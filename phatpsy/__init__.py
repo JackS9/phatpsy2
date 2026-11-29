@@ -144,6 +144,7 @@ from phatpsy.supercell import (
 from phatpsy.neb import (
     neb_search,
     interpolate_images,
+    interpolate_idpp_images,
     calculate_tangents,
     calculate_neb_forces,
     NEBResult,
@@ -280,6 +281,7 @@ from phatpsy.vb_correction import (
 from phatpsy.vb_driver import (
     LocalizedVBDriver,
     build_surface_plaquette_vb_specs,
+    build_surface_reaction_vb_specs,
     run_localized_vb,
 )
 from phatpsy.benchmarks import (
@@ -402,6 +404,7 @@ __all__ = [
     "attach_adsorbate",
     "neb_search",
     "interpolate_images",
+    "interpolate_idpp_images",
     "calculate_tangents",
     "calculate_neb_forces",
     "NEBResult",
@@ -503,6 +506,7 @@ __all__ = [
     "ProlateGrid",
     "LocalizedVBDriver",
     "build_surface_plaquette_vb_specs",
+    "build_surface_reaction_vb_specs",
     "run_localized_vb",
     "evaluate_diatomic_localized_vb_benchmark",
     "evaluate_h2o_localized_vb_benchmark",

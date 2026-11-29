@@ -11,6 +11,7 @@ Implements:
 - QuickMin damped dynamics velocity-projection optimizer.
 - Pathway energy barrier plotting and multi-frame XYZ / JSON export.
 """
+from collections import deque
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import List, Dict, Tuple, Optional, Any, Union, Callable, Sequence
@@ -55,6 +56,8 @@ class NEBResult:
     transition_state_energy: float
     climbing_image_enabled: bool
     trajectory_energies: List[List[float]] = field(default_factory=list)
+    final_states: List[Optional[CalculationState]] = field(default_factory=list, repr=False)
+    final_max_force: Optional[float] = None
 
     @property
     def barrier_forward_kcal(self) -> float:
@@ -294,6 +297,330 @@ def interpolate_images(
     return images
 
 
+def _equal_chord_polyline_resample(path_work: np.ndarray, num_images: int) -> np.ndarray:
+    """Resample an ``(M, n_free, 3)`` polyline at ``num_images`` equal Euclidean chords.
+
+    Falls back to equal cumulative arc-length interpolation if chord bisection cannot
+    bracket a strictly monotonic equal-chord solution. Endpoints ``0`` and ``-1`` are exact.
+    """
+    n_work, n_free, _ = path_work.shape
+    flat = path_work.reshape(n_work, -1)
+    segs = np.diff(flat, axis=0)
+    seg_lens = np.linalg.norm(segs, axis=1)
+    cum_s = np.concatenate([[0.0], np.cumsum(seg_lens)])
+    total_s = float(cum_s[-1])
+    if total_s <= 1e-12 or num_images <= 2:
+        return np.repeat(path_work[:1], num_images, axis=0)
+
+    def _march(target_chord: float) -> Tuple[Optional[np.ndarray], float]:
+        pts = [flat[0].copy()]
+        seg_idx = 0
+        u_cur = 0.0
+        cur_pt = flat[0].copy()
+        for _ in range(num_images - 2):
+            found = False
+            while seg_idx < n_work - 1:
+                a = flat[seg_idx]
+                b = flat[seg_idx + 1]
+                dvec = b - a
+                dd = float(np.dot(dvec, dvec))
+                end_dist = float(np.linalg.norm(b - cur_pt))
+                if end_dist + 1e-13 >= target_chord and dd > 1e-24:
+                    ap = a - cur_pt
+                    B = float(np.dot(dvec, ap))
+                    C = float(np.dot(ap, ap)) - target_chord * target_chord
+                    disc = max(0.0, B * B - dd * C)
+                    sq = math.sqrt(disc)
+                    roots = [(-B + sq) / dd, (-B - sq) / dd]
+                    valid = [u for u in roots if (u >= u_cur - 1e-12) and (u <= 1.0 + 1e-12)]
+                    if valid:
+                        u_next = float(np.clip(min(valid), max(u_cur, 0.0), 1.0))
+                        cur_pt = a + u_next * dvec
+                        pts.append(cur_pt.copy())
+                        u_cur = u_next
+                        found = True
+                        break
+                seg_idx += 1
+                u_cur = 0.0
+            if not found:
+                return None, -target_chord
+        last_chord = float(np.linalg.norm(flat[-1] - pts[-1]))
+        return np.asarray(pts + [flat[-1].copy()], dtype=np.float64), last_chord - target_chord
+
+    # Bracket [lo, hi]: at lo all chords fit easily (>0 residual), at hi march exhausts chain (<0)
+    direct = float(np.linalg.norm(flat[-1] - flat[0]))
+    lo = max(1e-8, 0.25 * direct / float(num_images - 1))
+    res_lo_pts, r_lo = _march(lo)
+    while (res_lo_pts is None or r_lo < 0.0) and lo > 1e-9:
+        lo *= 0.5
+        res_lo_pts, r_lo = _march(lo)
+    hi = total_s / float(num_images - 1) + 1e-6
+
+    best_pts = None
+    if res_lo_pts is not None and r_lo >= 0.0:
+        for _ in range(56):
+            mid = 0.5 * (lo + hi)
+            pts_m, r_m = _march(mid)
+            if pts_m is None or r_m < 0.0:
+                hi = mid
+            else:
+                lo = mid
+                best_pts = pts_m
+                if abs(r_m) < 1e-12:
+                    break
+        if best_pts is not None:
+            chords = np.linalg.norm(np.diff(best_pts, axis=0), axis=1)
+            if float(np.max(chords) - np.min(chords)) < 1e-7:
+                return best_pts.reshape(num_images, n_free, 3)
+
+    # Equal cumulative arc-length fallback
+    s_targets = np.linspace(0.0, total_s, num_images)
+    out_flat = np.column_stack([np.interp(s_targets, cum_s, flat[:, d]) for d in range(flat.shape[1])])
+    out_flat[0] = flat[0]
+    out_flat[-1] = flat[-1]
+    return out_flat.reshape(num_images, n_free, 3)
+
+
+def interpolate_idpp_images(
+    initial_deck: CalculationDeck,
+    final_deck: CalculationDeck,
+    num_images: int = 7,
+    waypoint_coords: Optional[Dict[str, Sequence[float]]] = None,
+    k_spring: float = 0.001,
+) -> List[CalculationDeck]:
+    """
+    Generate NEB pathway images via Image Dependent Pair Potential (IDPP) optimization
+    (Smidstrup, Pedersen, Stokbro & Jónsson, J. Chem. Phys. 2014, 140, 214106).
+
+    Minimizes deviations between intermediate interatomic distances and target
+    interpolated pair distances (weighted by ``d_target**-4``) plus an elastic band
+    spring term over free atoms, optionally passing through an explicit
+    bond-stretching / bond-forming ``waypoint_coords`` dictionary at the midpoint
+    image to force bond scission or formation rather than rigid sliding.
+    """
+    from scipy.optimize import minimize
+
+    if num_images < 3:
+        raise ValueError(f"num_images must be at least 3, got {num_images}")
+
+    init_d = copy.deepcopy(initial_deck)
+    fin_d = copy.deepcopy(final_deck)
+    init_d.ensure_atom_ids()
+    fin_d.ensure_atom_ids()
+    init_d.resolve_coordinates()
+    fin_d.resolve_coordinates()
+
+    init_atoms = init_d.geometry if hasattr(init_d, "geometry") else init_d.atoms
+    fin_atoms = fin_d.geometry if hasattr(fin_d, "geometry") else fin_d.atoms
+    if len(init_atoms) != len(fin_atoms):
+        raise ValueError(
+            f"Atom count mismatch: initial deck has {len(init_atoms)} atoms, "
+            f"final deck has {len(fin_atoms)} atoms"
+        )
+    for i, (a1, a2) in enumerate(zip(init_atoms, fin_atoms)):
+        if a1.element.upper() != a2.element.upper():
+            raise ValueError(f"Element mismatch at atom index {i}: '{a1.element}' vs '{a2.element}'")
+
+    n_atoms = len(init_atoms)
+    free_indices = [
+        i for i, a in enumerate(init_atoms)
+        if not a.fixed and not a.virtual and a.symmetry is None and a.equivalent_to is None
+    ]
+    if not free_indices:
+        return interpolate_images(init_d, fin_d, num_images=num_images)
+
+    free_set = set(free_indices)
+    non_virt = [i for i, a in enumerate(init_atoms) if not a.virtual]
+    r0 = np.array([a.xyz for a in init_atoms], dtype=np.float64)
+    r1 = np.array([a.xyz for a in fin_atoms], dtype=np.float64)
+
+    # Optional intermediate waypoint geometry forcing explicit bond stretch/formation
+    r_mid: Optional[np.ndarray] = None
+    if waypoint_coords is not None:
+        r_mid = 0.5 * (r0 + r1)
+        id_to_idx = {
+            (a.id or f"{a.element}{idx + 1}"): idx for idx, a in enumerate(init_atoms)
+        }
+        for key, xyz in waypoint_coords.items():
+            if key in id_to_idx:
+                r_mid[id_to_idx[key]] = np.asarray(xyz, dtype=np.float64)
+            elif str(key).isdigit() and 0 <= int(key) < n_atoms:
+                r_mid[int(key)] = np.asarray(xyz, dtype=np.float64)
+
+    # Pairs involving at least one free atom among all non-virtual centers
+    pair_i: List[int] = []
+    pair_j: List[int] = []
+    for idx_a in range(len(non_virt)):
+        ia = non_virt[idx_a]
+        for idx_b in range(idx_a + 1, len(non_virt)):
+            ib = non_virt[idx_b]
+            if (ia in free_set) or (ib in free_set):
+                pair_i.append(ia)
+                pair_j.append(ib)
+    p_i = np.asarray(pair_i, dtype=int)
+    p_j = np.asarray(pair_j, dtype=int)
+
+    def _pair_dists(r_mat: np.ndarray) -> np.ndarray:
+        diff = r_mat[p_i] - r_mat[p_j]
+        return np.maximum(np.linalg.norm(diff, axis=1), 1.0e-3)
+
+    d_start = _pair_dists(r0)
+    d_end = _pair_dists(r1)
+    d_mid = _pair_dists(r_mid) if r_mid is not None else None
+
+    n_free = len(free_indices)
+    free_arr = np.asarray(free_indices, dtype=int)
+    n_work = max(int(num_images), 9) if r_mid is not None else int(num_images)
+    if r_mid is not None:
+        d_r_wp = float(np.linalg.norm(r_mid[free_arr] - r0[free_arr]))
+        d_wp_p = float(np.linalg.norm(r1[free_arr] - r_mid[free_arr]))
+        mid_idx = int(np.clip(round((n_work - 1) * d_r_wp / max(d_r_wp + d_wp_p, 1.0e-12)), 1, n_work - 2))
+    else:
+        mid_idx = n_work // 2
+    alphas = np.linspace(0.0, 1.0, n_work)
+
+    # Seed initial Cartesian band without collapsing rotating multi-center bonds
+    seed_free: List[np.ndarray] = []
+    for k in range(1, n_work - 1):
+        if r_mid is not None:
+            if k <= mid_idx:
+                t = float(k) / float(max(mid_idx, 1))
+                rk = (1.0 - t) * r0[free_arr] + t * r_mid[free_arr]
+            else:
+                t = float(k - mid_idx) / float(max(n_work - 1 - mid_idx, 1))
+                rk = (1.0 - t) * r_mid[free_arr] + t * r1[free_arr]
+        elif n_free == 2:
+            # Rodrigues rotation + linear bond-length seed prevents midpoint compression
+            ia, ib = free_indices[0], free_indices[1]
+            t = float(alphas[k])
+            ra_t = (1.0 - t) * r0[ia] + t * r1[ia]
+            v0 = r0[ib] - r0[ia]
+            v1 = r1[ib] - r1[ia]
+            l0 = float(np.linalg.norm(v0))
+            l1 = float(np.linalg.norm(v1))
+            if l0 > 1e-8 and l1 > 1e-8:
+                u0 = v0 / l0
+                u1 = v1 / l1
+                dot_u = float(np.clip(np.dot(u0, u1), -1.0, 1.0))
+                lt = (1.0 - t) * l0 + t * l1
+                if dot_u > 0.999999:
+                    ut = u0
+                elif dot_u < -0.999999:
+                    perp = np.cross(u0, np.array([1.0, 0.0, 0.0]))
+                    if np.linalg.norm(perp) < 1e-6:
+                        perp = np.cross(u0, np.array([0.0, 1.0, 0.0]))
+                    perp /= max(float(np.linalg.norm(perp)), 1e-12)
+                    ang = math.pi * t
+                    ut = math.cos(ang) * u0 + math.sin(ang) * perp
+                else:
+                    omega = math.acos(dot_u)
+                    s_om = math.sin(omega)
+                    ut = (math.sin((1.0 - t) * omega) / s_om) * u0 + (math.sin(t * omega) / s_om) * u1
+                rb_t = ra_t + lt * ut
+                rk = np.vstack([ra_t, rb_t])
+            else:
+                rk = (1.0 - t) * r0[free_arr] + t * r1[free_arr]
+        else:
+            t = float(alphas[k])
+            rk = (1.0 - t) * r0[free_arr] + t * r1[free_arr]
+        seed_free.append(rk.ravel())
+
+    x_init = np.concatenate(seed_free) if seed_free else np.zeros(0, dtype=np.float64)
+    n_inter_work = n_work - 2
+
+    # Precompute target distances & inverse-4th weights per working intermediate image
+    d_targets: List[np.ndarray] = []
+    w_targets: List[np.ndarray] = []
+    for k in range(1, n_work - 1):
+        if d_mid is not None:
+            if k <= mid_idx:
+                t = float(k) / float(max(mid_idx, 1))
+                dt_k = (1.0 - t) * d_start + t * d_mid
+            else:
+                t = float(k - mid_idx) / float(max(n_work - 1 - mid_idx, 1))
+                dt_k = (1.0 - t) * d_mid + t * d_end
+        else:
+            t = float(alphas[k])
+            dt_k = (1.0 - t) * d_start + t * d_end
+        d_targets.append(dt_k)
+        w_targets.append(np.power(np.maximum(dt_k, 0.35), -4.0))
+
+    r_template = r0.copy()
+    local_free_map = {ga: li for li, ga in enumerate(free_indices)}
+    mask_i_free = np.array([ia in local_free_map for ia in p_i], dtype=bool)
+    mask_j_free = np.array([ib in local_free_map for ib in p_j], dtype=bool)
+    li_i = np.array([local_free_map.get(int(ia), -1) for ia in p_i], dtype=int)
+    li_j = np.array([local_free_map.get(int(ib), -1) for ib in p_j], dtype=int)
+
+    def _idpp_obj_grad(x_vec: np.ndarray) -> Tuple[float, np.ndarray]:
+        x_mats = x_vec.reshape(n_inter_work, n_free, 3)
+        grad_mats = np.zeros_like(x_mats)
+        obj = 0.0
+        for idx_k in range(n_inter_work):
+            rk_full = r_template.copy()
+            rk_full[free_arr] = x_mats[idx_k]
+            diff = rk_full[p_i] - rk_full[p_j]
+            rij = np.sqrt(np.maximum(np.sum(diff * diff, axis=1), 1.0e-12))
+            dt_k = d_targets[idx_k]
+            wk = w_targets[idx_k]
+            dr = rij - dt_k
+            obj += float(np.sum(wk * dr * dr))
+            coeff = (2.0 * wk * dr / rij)[:, None] * diff
+            g_k = np.zeros((n_free, 3), dtype=np.float64)
+            if np.any(mask_i_free):
+                np.add.at(g_k, li_i[mask_i_free], coeff[mask_i_free])
+            if np.any(mask_j_free):
+                np.add.at(g_k, li_j[mask_j_free], -coeff[mask_j_free])
+            grad_mats[idx_k] += g_k
+
+        if k_spring > 0.0:
+            x_prev_0 = r0[free_arr]
+            x_next_end = r1[free_arr]
+            for idx_k in range(n_inter_work):
+                xk = x_mats[idx_k]
+                xm = x_prev_0 if idx_k == 0 else x_mats[idx_k - 1]
+                xp = x_next_end if idx_k == n_inter_work - 1 else x_mats[idx_k + 1]
+                d_prev = xk - xm
+                obj += 0.5 * k_spring * float(np.sum(d_prev * d_prev))
+                grad_mats[idx_k] += k_spring * ((xk - xm) - (xp - xk))
+                if idx_k == n_inter_work - 1:
+                    d_last = x_next_end - xk
+                    obj += 0.5 * k_spring * float(np.sum(d_last * d_last))
+
+        return obj, grad_mats.ravel()
+
+    n_inter = num_images - 2
+    if x_init.size > 0:
+        opt = minimize(_idpp_obj_grad, x_init, jac=True, method="L-BFGS-B", options={"maxiter": 400, "ftol": 1e-11, "gtol": 1e-7})
+        x_opt_work = opt.x.reshape(n_inter_work, n_free, 3)
+        path_work = np.vstack([r0[free_arr][None, :, :], x_opt_work, r1[free_arr][None, :, :]])
+        path_resamp = _equal_chord_polyline_resample(path_work, num_images)
+        x_opt_mats = path_resamp[1:-1]
+    else:
+        x_opt_mats = np.zeros((n_inter, 0, 3), dtype=np.float64)
+
+    from phatpsy.schema import resolve_atom_coordinates
+
+    images: List[CalculationDeck] = [copy.deepcopy(init_d)]
+    images[0].title = f"{init_d.title or 'IDPP Image'} [Image 0/{num_images - 1}]"
+    for idx_k in range(n_inter):
+        deck_i = copy.deepcopy(init_d)
+        new_atoms = copy.deepcopy(init_atoms)
+        for li, ga in enumerate(free_indices):
+            new_atoms[ga].xyz = [float(v) for v in x_opt_mats[idx_k, li]]
+        resolve_atom_coordinates(new_atoms, force_symmetry=True)
+        if hasattr(deck_i, "geometry"):
+            deck_i.geometry = new_atoms
+        else:
+            deck_i.atoms = new_atoms
+        deck_i.title = f"{init_d.title or 'IDPP Image'} [Image {idx_k + 1}/{num_images - 1}]"
+        images.append(deck_i)
+    last_d = copy.deepcopy(fin_d)
+    last_d.title = f"{init_d.title or 'IDPP Image'} [Image {num_images - 1}/{num_images - 1}]"
+    images.append(last_d)
+    return images
+
+
 def calculate_tangents(
     coords: List[np.ndarray],
     energies: List[float],
@@ -404,6 +731,8 @@ def neb_search(
     callback: Optional[Callable[[int, List[float], float], None]] = None,
     quiet: bool = True,
     initial_images: Optional[Sequence[CalculationDeck]] = None,
+    optimizer: str = "quickmin",
+    climb_activation_tol: float = 0.035,
 ) -> NEBResult:
     """
     Performs Nudged Elastic Band (NEB) or Climbing-Image NEB (CI-NEB) transition state search.
@@ -423,10 +752,18 @@ def neb_search(
         callback: Optional callback func(iteration, energies, max_force).
         quiet: Whether to suppress verbose Fortran output (default: True).
         initial_images: Optional explicit sequence of images overriding linear interpolation.
+        optimizer: Band optimizer: ``"quickmin"`` (default), ``"fire"`` (Bitzek et al. 2006),
+            or ``"lbfgs"`` (global L-BFGS, Sheppard et al. 2008).
+        climb_activation_tol: Regular spring-coupled NEB force threshold below which
+            the climbing image activates (Henkelman, Uberuaga & Jónsson 2000).
 
     Returns:
         NEBResult with full pathway, transition state, and barrier metrics.
     """
+    opt_mode = str(optimizer or "quickmin").strip().lower()
+    if opt_mode not in ("quickmin", "fire", "lbfgs"):
+        raise ValueError(f"Unsupported NEB optimizer {optimizer!r}; expected 'quickmin', 'fire', or 'lbfgs'.")
+
     if driver is None:
         driver = PhatpsyDriver(quiet=quiet)
 
@@ -555,28 +892,86 @@ def neb_search(
     energies[-1] = e_end
     image_states[-1] = s_end
 
-    left = 1
-    right = n_images - 2
-    while left <= right:
-        if left < n_images - 1:
-            seed_l = image_states[left - 1] if warm_restart else None
-            el, sl = evaluate_image(left, x_coords[left], seed_state=seed_l)
-            energies[left] = el
-            image_states[left] = sl
-            left += 1
-        if right >= left:
-            seed_r = image_states[right + 1] if warm_restart else None
-            er, sr = evaluate_image(right, x_coords[right], seed_state=seed_r)
-            energies[right] = er
-            image_states[right] = sr
-            right -= 1
+    if warm_restart and vb_drv is not None and n_images > 2:
+        fwd_states: List[Optional[CalculationState]] = [None] * n_images
+        fwd_energies: List[float] = [0.0] * n_images
+        seed_fwd: Optional[CalculationState] = s_start
+        for idx in range(1, n_images - 1):
+            ef, sf = evaluate_image(idx, x_coords[idx], update_restart=False, seed_state=seed_fwd)
+            fwd_energies[idx] = ef
+            fwd_states[idx] = sf
+            if sf.converged:
+                seed_fwd = sf
 
-    # Velocities for QuickMin optimizer
+        rev_states: List[Optional[CalculationState]] = [None] * n_images
+        rev_energies: List[float] = [0.0] * n_images
+        seed_rev: Optional[CalculationState] = s_end
+        for idx in range(n_images - 2, 0, -1):
+            er, sr = evaluate_image(idx, x_coords[idx], update_restart=False, seed_state=seed_rev)
+            rev_energies[idx] = er
+            rev_states[idx] = sr
+            if sr.converged:
+                seed_rev = sr
+
+        for idx in range(1, n_images - 1):
+            sf = fwd_states[idx]
+            sr = rev_states[idx]
+            f_conv = bool(sf is not None and sf.converged)
+            r_conv = bool(sr is not None and sr.converged)
+            pick_fwd = (f_conv and not r_conv) or ((f_conv == r_conv) and fwd_energies[idx] <= rev_energies[idx])
+            if pick_fwd and sf is not None:
+                energies[idx] = fwd_energies[idx]
+                image_states[idx] = sf
+            elif sr is not None:
+                energies[idx] = rev_energies[idx]
+                image_states[idx] = sr
+    else:
+        left = 1
+        right = n_images - 2
+        while left <= right:
+            if left < n_images - 1:
+                seed_l = image_states[left - 1] if warm_restart else None
+                el, sl = evaluate_image(left, x_coords[left], seed_state=seed_l)
+                energies[left] = el
+                image_states[left] = sl
+                left += 1
+            if right >= left:
+                seed_r = image_states[right + 1] if warm_restart else None
+                er, sr = evaluate_image(right, x_coords[right], seed_state=seed_r)
+                energies[right] = er
+                image_states[right] = sr
+                right -= 1
+
+    # Velocities / optimizer state for QuickMin, FIRE, or global L-BFGS
     velocities: List[np.ndarray] = [np.zeros_like(x_coords[0]) for _ in range(n_images)]
     dt = 0.8  # QuickMin integration time step
+    fire_dt = 1.5
+    fire_dt_max = 3.5
+    fire_dt_min = 0.35
+    fire_alpha0 = 0.1
+    fire_alpha = fire_alpha0
+    fire_f_inc = 1.1
+    fire_f_dec = 0.5
+    fire_f_alpha = 0.99
+    fire_n_min = 5
+    fire_n_pos = 0
+
+    lbfgs_mem = 8
+    lbfgs_s_hist: deque = deque(maxlen=lbfgs_mem)
+    lbfgs_y_hist: deque = deque(maxlen=lbfgs_mem)
+    lbfgs_prev_x: Optional[np.ndarray] = None
+    lbfgs_prev_g: Optional[np.ndarray] = None
+    lbfgs_prev_climb: Optional[int] = None
+    prev_step_max_force: float = float("inf")
+    climb_unlocked = bool(climb) and int(max_iterations) <= 5
+    locked_climbing_idx: Optional[int] = None
+    climb_ref_energy: Optional[float] = None
+    climb_cooldown = 0
 
     converged = False
+    max_force = 0.0
     trajectory_energies: List[List[float]] = [list(energies)]
+    iteration = 0
 
     for iteration in range(1, max_iterations + 1):
         # 3. Compute gradients for all intermediate images
@@ -587,24 +982,81 @@ def neb_search(
         # 4. Compute Henkelman-Jónsson tangents
         tangents = calculate_tangents(x_coords, energies)
 
-        # 5. Identify climbing image if enabled
-        climbing_idx = None
-        if climb:
-            # Highest energy intermediate image (activate CI-NEB only when it forms an interior peak)
-            intermediate_energies = [(energies[i], i) for i in range(1, n_images - 1)]
-            cand_e, cand_idx = max(intermediate_energies, key=lambda pair: pair[0])
-            if cand_e > energies[cand_idx - 1] and cand_e > energies[cand_idx + 1]:
-                climbing_idx = cand_idx
-
-        # 6. Calculate NEB forces
-        forces, true_f, spring_f = calculate_neb_forces(
+        # 5. Evaluate regular spring-coupled NEB forces first (delayed CI activation)
+        reg_forces, true_f, spring_f = calculate_neb_forces(
             x_coords,
             energies,
             gradients,
             tangents,
             k_spring=k_spring,
-            climbing_index=climbing_idx,
+            climbing_index=None,
         )
+        reg_max_force = max((float(np.linalg.norm(reg_forces[i])) for i in range(1, n_images - 1)), default=0.0)
+        peaks = [
+            (energies[i], i)
+            for i in range(1, n_images - 1)
+            if energies[i] > energies[i - 1] and energies[i] > energies[i + 1]
+        ]
+
+        # 6. Identify climbing image with delayed activation, peak check, hysteresis & runaway guard
+        climbing_idx: Optional[int] = None
+        if climb and n_images > 2:
+            if climb_cooldown > 0:
+                climb_cooldown -= 1
+            elif not peaks:
+                climb_unlocked = False
+                locked_climbing_idx = None
+                climb_ref_energy = None
+            else:
+                unlock_thresh = max(float(climb_activation_tol), 5.0 * float(force_tol))
+                if not climb_unlocked and (
+                    reg_max_force < unlock_thresh
+                    or reg_max_force < force_tol
+                    or (iteration >= max(10, int(0.75 * max_iterations)) and reg_max_force < 0.08)
+                ):
+                    cand_e, cand_idx = max(peaks, key=lambda pair: pair[0])
+                    climb_unlocked = True
+                    locked_climbing_idx = cand_idx
+                    climb_ref_energy = float(cand_e)
+
+                if climb_unlocked:
+                    if locked_climbing_idx is None or not (
+                        energies[locked_climbing_idx] > energies[locked_climbing_idx - 1]
+                        and energies[locked_climbing_idx] > energies[locked_climbing_idx + 1]
+                    ):
+                        cand_e, cand_idx = max(peaks, key=lambda pair: pair[0])
+                        locked_climbing_idx = cand_idx
+                        climb_ref_energy = float(cand_e)
+                    else:
+                        cand_e, cand_idx = max(peaks, key=lambda pair: pair[0])
+                        if cand_idx != locked_climbing_idx and cand_e > energies[locked_climbing_idx] + 2.5e-3:
+                            locked_climbing_idx = cand_idx
+                            climb_ref_energy = float(cand_e)
+                    climbing_idx = locked_climbing_idx
+
+        if climbing_idx is not None:
+            forces, true_f, spring_f = calculate_neb_forces(
+                x_coords,
+                energies,
+                gradients,
+                tangents,
+                k_spring=k_spring,
+                climbing_index=climbing_idx,
+            )
+            f_perp_ci = true_f[climbing_idx] - float(np.dot(true_f[climbing_idx], tangents[climbing_idx])) * tangents[climbing_idx]
+            if (
+                climb_ref_energy is not None
+                and (energies[climbing_idx] - climb_ref_energy) > 0.20
+                and float(np.linalg.norm(f_perp_ci)) > 0.15
+            ):
+                climbing_idx = None
+                climb_unlocked = False
+                locked_climbing_idx = None
+                climb_ref_energy = None
+                climb_cooldown = 4
+                forces = reg_forces
+        else:
+            forces = reg_forces
 
         # Compute maximum force norm across intermediate images
         force_norms = [float(np.linalg.norm(forces[i])) for i in range(1, n_images - 1)]
@@ -613,44 +1065,197 @@ def neb_search(
         if callback:
             callback(iteration, list(energies), max_force)
 
-        if max_force < force_tol:
+        can_converge = (not climb) or (climbing_idx is not None) or (not peaks)
+        if can_converge and max_force < force_tol:
             converged = True
             break
 
-        # 7. QuickMin velocity-projection update for intermediate images
-        for i in range(1, n_images - 1):
-            f_i = forces[i]
-            v_i = velocities[i]
+        # 7. Coordinate update for intermediate images:
+        #    Global L-BFGS with Sheppard cosine-alignment check and history-only resets
+        #    (never roll back coordinates, so images can cross steep cliffs & inflection points).
+        if opt_mode == "lbfgs" and n_images > 2:
+            X_k = np.concatenate([x_coords[i] for i in range(1, n_images - 1)])
+            F_k = np.concatenate([forces[i] for i in range(1, n_images - 1)])
+            G_k = -F_k
+            if climbing_idx != lbfgs_prev_climb:
+                lbfgs_s_hist.clear()
+                lbfgs_y_hist.clear()
+                lbfgs_prev_x = None
+                lbfgs_prev_g = None
+            elif len(lbfgs_s_hist) >= 1 and max_force > max(2.5 * prev_step_max_force, prev_step_max_force + 0.12):
+                # Sharp single-step force jump (e.g. non-conservative NEB tangent rotation):
+                # drop stale curvature pairs but keep the new coordinates.
+                lbfgs_s_hist.clear()
+                lbfgs_y_hist.clear()
+            elif lbfgs_prev_x is not None and lbfgs_prev_g is not None:
+                s_k = X_k - lbfgs_prev_x
+                y_k = G_k - lbfgs_prev_g
+                sy_k = float(np.dot(s_k, y_k))
+                sn_k = float(np.linalg.norm(s_k))
+                yn_k = float(np.linalg.norm(y_k))
+                if sy_k > 1e-10 * sn_k * yn_k:
+                    lbfgs_s_hist.append(s_k)
+                    lbfgs_y_hist.append(y_k)
+                else:
+                    lbfgs_s_hist.clear()
+                    lbfgs_y_hist.clear()
 
-            f_norm = float(np.linalg.norm(f_i))
-            if f_norm > 1e-12:
-                f_unit = f_i / f_norm
-                v_proj = float(np.dot(v_i, f_unit))
-                if v_proj > 0.0:
-                    velocities[i] = v_proj * f_unit
+            base_alpha = 0.35 if climbing_idx is not None else 0.50
+            if not lbfgs_s_hist:
+                d_k = base_alpha * F_k
+            else:
+                q = G_k.copy()
+                k_len = len(lbfgs_s_hist)
+                alphas = [0.0] * k_len
+                rhos = [0.0] * k_len
+                for j in range(k_len - 1, -1, -1):
+                    sy_j = float(np.dot(lbfgs_s_hist[j], lbfgs_y_hist[j]))
+                    rhos[j] = 1.0 / sy_j
+                    alphas[j] = rhos[j] * float(np.dot(lbfgs_s_hist[j], q))
+                    q = q - alphas[j] * lbfgs_y_hist[j]
+                sy_last = float(np.dot(lbfgs_s_hist[-1], lbfgs_y_hist[-1]))
+                yy_last = max(float(np.dot(lbfgs_y_hist[-1], lbfgs_y_hist[-1])), 1e-18)
+                gamma = float(np.clip(sy_last / yy_last, 0.02, 1.0))
+                r = gamma * q
+                for j in range(k_len):
+                    beta = rhos[j] * float(np.dot(lbfgs_y_hist[j], r))
+                    r = r + lbfgs_s_hist[j] * (alphas[j] - beta)
+                d_k = -r
+                d_norm = float(np.linalg.norm(d_k))
+                f_norm = float(np.linalg.norm(F_k))
+                cos_a = float(np.dot(d_k, F_k)) / max(d_norm * f_norm, 1e-18)
+                if cos_a < 0.20:
+                    lbfgs_s_hist.clear()
+                    lbfgs_y_hist.clear()
+                    d_k = base_alpha * F_k
+
+            dof_img = x_coords[0].size
+            d_imgs = [d_k[idx_off * dof_img : (idx_off + 1) * dof_img] for idx_off in range(n_images - 2)]
+            max_img_disp = max((float(np.linalg.norm(di)) for di in d_imgs), default=0.0)
+            scale = 1.0
+            if max_img_disp > step_limit:
+                scale = min(scale, step_limit / max_img_disp)
+            if climbing_idx is not None:
+                climb_disp = float(np.linalg.norm(d_imgs[climbing_idx - 1]))
+                climb_step_lim = min(float(step_limit), 0.06)
+                if climb_disp > climb_step_lim:
+                    scale = min(scale, climb_step_lim / climb_disp)
+            if scale < 1.0:
+                d_imgs = [di * scale for di in d_imgs]
+
+            lbfgs_prev_x = X_k.copy()
+            lbfgs_prev_g = G_k.copy()
+            lbfgs_prev_climb = climbing_idx
+            prev_step_max_force = float(max_force)
+
+            for idx_off, i in enumerate(range(1, n_images - 1)):
+                x_coords[i] += d_imgs[idx_off]
+                images[i].atoms = unpack_coords(x_coords[i], images[i].atoms)
+                ei, si = evaluate_image(i, x_coords[i])
+                energies[i] = ei
+                image_states[i] = si
+        elif opt_mode == "fire" and n_images > 2:
+            f_dt_max_eff = fire_dt_max
+            f_dt_min_eff = fire_dt_min
+
+            f_vec = np.concatenate([forces[i] for i in range(1, n_images - 1)])
+            v_vec = np.concatenate([velocities[i] for i in range(1, n_images - 1)])
+            v_vec = v_vec + fire_dt * f_vec
+            power = float(np.dot(f_vec, v_vec))
+            f_norm_all = float(np.linalg.norm(f_vec))
+            v_norm_all = float(np.linalg.norm(v_vec))
+            if f_norm_all > 1e-12:
+                v_vec = (1.0 - fire_alpha) * v_vec + fire_alpha * (v_norm_all / f_norm_all) * f_vec
+            damped_reset = False
+            if power > 0.0:
+                fire_n_pos += 1
+                if fire_n_pos > fire_n_min:
+                    fire_dt = min(fire_dt * fire_f_inc, f_dt_max_eff)
+                    fire_alpha *= fire_f_alpha
+            else:
+                fire_n_pos = 0
+                fire_dt = max(fire_dt * fire_f_dec, f_dt_min_eff)
+                fire_alpha = fire_alpha0
+                v_vec = np.zeros_like(v_vec)
+                damped_reset = True
+
+            dof_img = x_coords[0].size
+            d_imgs_f: List[np.ndarray] = []
+            v_imgs_f: List[np.ndarray] = []
+            reset_scale = 0.50
+            for idx_off, i in enumerate(range(1, n_images - 1)):
+                if damped_reset:
+                    dx_i = reset_scale * fire_dt * forces[i]
+                    v_i_new = np.zeros_like(forces[i])
+                else:
+                    v_i_new = v_vec[idx_off * dof_img : (idx_off + 1) * dof_img]
+                    dx_i = fire_dt * v_i_new
+                d_imgs_f.append(dx_i)
+                v_imgs_f.append(v_i_new)
+
+            max_img_disp = max((float(np.linalg.norm(di)) for di in d_imgs_f), default=0.0)
+            scale = 1.0
+            if max_img_disp > step_limit:
+                scale = min(scale, step_limit / max_img_disp)
+            if climbing_idx is not None:
+                climb_disp = float(np.linalg.norm(d_imgs_f[climbing_idx - 1]))
+                climb_step_lim = min(float(step_limit), 0.05)
+                if climb_disp > climb_step_lim:
+                    scale = min(scale, climb_step_lim / climb_disp)
+            if scale < 1.0:
+                d_imgs_f = [di * scale for di in d_imgs_f]
+                if not damped_reset:
+                    v_imgs_f = [vi * scale for vi in v_imgs_f]
+
+            for idx_off, i in enumerate(range(1, n_images - 1)):
+                velocities[i] = v_imgs_f[idx_off]
+                x_coords[i] += d_imgs_f[idx_off]
+                images[i].atoms = unpack_coords(x_coords[i], images[i].atoms)
+                ei, si = evaluate_image(i, x_coords[i])
+                energies[i] = ei
+                image_states[i] = si
+        else:
+            for i in range(1, n_images - 1):
+                f_i = forces[i]
+                v_i = velocities[i]
+
+                f_norm = float(np.linalg.norm(f_i))
+                if f_norm > 1e-12:
+                    f_unit = f_i / f_norm
+                    v_proj = float(np.dot(v_i, f_unit))
+                    if v_proj > 0.0:
+                        velocities[i] = v_proj * f_unit
+                    else:
+                        velocities[i] = np.zeros_like(v_i)
                 else:
                     velocities[i] = np.zeros_like(v_i)
-            else:
-                velocities[i] = np.zeros_like(v_i)
 
-            # Coordinate displacement: dx = v * dt + 0.5 * f * dt^2
-            dx = velocities[i] * dt + 0.5 * f_i * (dt ** 2)
-            dx_norm = float(np.linalg.norm(dx))
-            if dx_norm > step_limit:
-                dx = dx * (step_limit / dx_norm)
+                # Coordinate displacement: dx = v * dt + 0.5 * f * dt^2
+                dx = velocities[i] * dt + 0.5 * f_i * (dt ** 2)
+                img_cap = float(step_limit)
+                dx_norm = float(np.linalg.norm(dx))
+                if dx_norm > img_cap:
+                    dx = dx * (img_cap / dx_norm)
 
-            x_coords[i] += dx
-            velocities[i] += f_i * dt
+                x_coords[i] += dx
+                velocities[i] += f_i * dt
 
-            # Update atom positions in image deck
-            images[i].atoms = unpack_coords(x_coords[i], images[i].atoms)
+                # Update atom positions in image deck
+                images[i].atoms = unpack_coords(x_coords[i], images[i].atoms)
 
-            # Re-evaluate energy at updated position
-            ei, si = evaluate_image(i, x_coords[i])
-            energies[i] = ei
-            image_states[i] = si
+                # Re-evaluate energy at updated position
+                ei, si = evaluate_image(i, x_coords[i])
+                energies[i] = ei
+                image_states[i] = si
 
         trajectory_energies.append(list(energies))
+
+    for i in range(n_images):
+        st_i = image_states[i]
+        if st_i is not None and st_i.converged:
+            vb_orbs = st_i.get("localized_orbitals_embedded", st_i.get("localized_orbitals"))
+            if vb_orbs is not None:
+                images[i]._vb_restart_orbitals = np.array(vb_orbs, copy=True)
 
     # 8. Compute final cumulative path distances
     path_distances = [0.0]
@@ -693,4 +1298,6 @@ def neb_search(
         transition_state_energy=ts_energy,
         climbing_image_enabled=bool(climb),
         trajectory_energies=trajectory_energies,
+        final_states=image_states,
+        final_max_force=float(max_force),
     )

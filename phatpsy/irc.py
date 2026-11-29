@@ -44,6 +44,7 @@ class IRCPoint:
     grad_norm: float        # Cartesian gradient norm ||g|| in Hartree / Bohr
     geometry: List[Dict[str, Any]]  # List of atom dictionaries with element, xyz, fixed, virtual
     virial_ratio: float = -2.0
+    state: Optional[Any] = field(default=None, repr=False)
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -445,6 +446,7 @@ def compute_irc(
         grad_norm=grad_norm_ts,
         geometry=make_geom_dict(coords0),
         virial_ratio=virial_ts,
+        state=ts_state,
     )
 
     # 2. Determine Transition Vector (Mode of Imaginary Frequency)
@@ -601,6 +603,7 @@ def compute_irc(
             grad_norm=g_norm,
             geometry=make_geom_dict(c_curr),
             virial_ratio=virial_curr,
+            state=last_state,
         )
         branch_points.append(pt0)
 
@@ -693,6 +696,7 @@ def compute_irc(
                 grad_norm=g_norm,
                 geometry=make_geom_dict(c_curr),
                 virial_ratio=virial_curr,
+                state=last_state,
             )
             branch_points.append(pt)
 

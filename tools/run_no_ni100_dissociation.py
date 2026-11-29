@@ -1,20 +1,19 @@
 #!/usr/bin/env python3
-"""Reproducible Stages 1 & 2 computational runner for NO adsorption on Ni(100).
+"""Reproducible Stages 1-4 computational runner for NO adsorption, dissociation & N2 formation on Ni(100).
 
 Bridges Chapter IX of Jack A. Smith's 1978 PhD dissertation (4-fold hollow Ni5
 two-orientation hypothesis and HREELS/XPS comparisons) with Phase 18 variational
 Localized VB (MaskedVB CAS / exact_backprojected embedding, analytical STO-6G
 nuclear gradients, clamped-substrate partial Hessians, harmonic-adsorbate ΔG(T),
-spin-resolved Mayer bond orders, and Bagus/Siegbahn CVS-Delta-CASSCF core-hole
-1s spectroscopy).
+spin-resolved Mayer bond orders, Bagus/Siegbahn CVS-Delta-CASSCF core-hole
+1s spectroscopy, CI-NEB, P-RFO transition states, and Page-McIver LQA IRCs).
 
 Outputs (under data/no_ni100_dissociation/):
   - stage1_gas_benchmarks.json
   - stage2_adsorption_sites.json
   - stage2_core_level_shifts.json
-
-Stages 3 (NO* -> N* + O* CI-NEB/P-RFO/IRC) and 4 (N2 catalytic network) are
-out of scope for this run and deferred to the commissioned follow-on study.
+  - stage3_no_dissociation.json
+  - stage4_n2_catalytic_network.json
 """
 from __future__ import annotations
 
@@ -36,7 +35,10 @@ from phatpsy.chemisorption import (
     compute_surface_core_level_shifts,
     get_mayer_bond_order,
 )
+from phatpsy.dimer import refine_saddle_prfo
+from phatpsy.irc import compute_irc
 from phatpsy.multicenter_integrals import sto_ng_ao_integrals
+from phatpsy.neb import interpolate_idpp_images, neb_search
 from phatpsy.optimize import optimize_geometry
 from phatpsy.schema import AtomConfig, CalculationDeck, ControlConfig
 from phatpsy.vb_driver import (
@@ -44,11 +46,13 @@ from phatpsy.vb_driver import (
     _atomic_num,
     _resolve_atom_stos,
     build_surface_plaquette_vb_specs,
+    build_surface_reaction_vb_specs,
 )
 from phatpsy.vibrations import (
     ATOMIC_MASSES_AMU,
     GAS_CONSTANT_R_CAL_MOL_K,
     HARTREE_TO_KCAL,
+    compute_hessian,
     compute_thermochemistry,
     compute_vibrations,
 )
@@ -1217,9 +1221,1727 @@ def run_stage2_adsorption(stage1_data: Dict[str, Any], *, force: bool = False, s
     return sites, cores
 
 
+# ---------------------------------------------------------------------------
+# Stages 3 & 4 Shared Reaction-Path Helpers
+# ---------------------------------------------------------------------------
+
+
+def _rxn_deck(
+    title: str,
+    ads_atoms: Sequence[AtomConfig],
+    reaction_type: str,
+    net_spin: int,
+    *,
+    basis: str = "SZ",
+    max_cycles: int = 350,
+    convergence: float = 1.0e-6,
+) -> CalculationDeck:
+    a_ni, s_ni = _ni4_ni9_geometry(basis)
+    dk = CalculationDeck(
+        title=title,
+        net_spin=int(net_spin),
+        control=_surface_ctrl(basis, has_spectators=True, max_cycles=max_cycles, convergence=convergence),
+        geometry=a_ni + [copy.deepcopy(a) for a in ads_atoms] + s_ni,
+    )
+    dk.control.target_spin = int(net_spin)
+    dk.control.vb_orbital_specs = build_surface_reaction_vb_specs(dk, reaction_type)
+    return dk
+
+
+def _write_clean_reaction_yaml(yaml_name: str, deck: CalculationDeck) -> None:
+    p = EXAMPLES_DIR / yaml_name
+    d = copy.deepcopy(deck)
+    if hasattr(d, "_vb_restart_orbitals"):
+        delattr(d, "_vb_restart_orbitals")
+    d.to_yaml(p)
+
+
+def _ni_spin_summary(res: Mapping[str, Any], deck: CalculationDeck) -> Dict[str, Any]:
+    """Extract per-atom Mulliken spin populations on active Ni centers from rdm1_ao_spin."""
+    spins_ao = np.asarray(res["rdm1_ao_spin"], dtype=float)
+    S = np.asarray(res["ao_overlap"], dtype=float)
+    Pa_S = np.diag(spins_ao[0] @ S)
+    Pb_S = np.diag(spins_ao[1] @ S)
+    bi = res.get("basis_info") or {}
+    iatomx = np.asarray(bi.get("iatomx", []), dtype=int)
+    ni_spins: Dict[str, float] = {}
+    tot_ni = 0.0
+    for g1 in sorted(set(iatomx.tolist())):
+        if 1 <= g1 <= len(deck.geometry):
+            ac = deck.geometry[g1 - 1]
+            aid = ac.id or f"{ac.element}{g1}"
+            if ac.element.strip().capitalize() == "Ni":
+                idx = np.where(iatomx == g1)[0]
+                s_val = float(np.sum(Pa_S[idx]) - np.sum(Pb_S[idx]))
+                ni_spins[aid] = round(s_val, 4)
+                tot_ni += s_val
+    return {"per_active_ni_spin": ni_spins, "total_active_ni_spin": round(tot_ni, 4)}
+
+
+def _extract_rxn_state_record(
+    res: Mapping[str, Any],
+    deck: CalculationDeck,
+    vib=None,
+    grad_norm: Optional[float] = None,
+) -> Dict[str, Any]:
+    e_tot = float(res["total_energy"])
+    mb = compute_mayer_bond_orders(res)
+    by_id = {a.id: np.asarray(a.xyz, dtype=float) for a in deck.geometry}
+    ads_coords = {a.id: [round(float(v), 6) for v in a.xyz] for a in deck.geometry if a.element != "Ni"}
+    ni_ids = [a.id for a in deck.geometry if a.element == "Ni" and a.is_active]
+    pair_bos = {}
+    for a1 in ads_coords:
+        pair_bos[f"sum_Ni_{a1}"] = round(sum(get_mayer_bond_order(mb, nid, a1) for nid in ni_ids), 4)
+    ids_ads = list(ads_coords.keys())
+    for i in range(len(ids_ads)):
+        for j in range(i + 1, len(ids_ads)):
+            pair_bos[f"{ids_ads[i]}-{ids_ads[j]}"] = round(get_mayer_bond_order(mb, ids_ads[i], ids_ads[j]), 4)
+    dists = {}
+    for i in range(len(ids_ads)):
+        for j in range(i + 1, len(ids_ads)):
+            dists[f"{ids_ads[i]}-{ids_ads[j]}"] = round(float(np.linalg.norm(by_id[ids_ads[i]] - by_id[ids_ads[j]])), 5)
+
+    net_charges = res.get("net_charges") or {}
+    kmap = res.get("koopmans_core_energies_ha") or {}
+    koop_ev = {k: round(-float(v) * HARTREE_TO_EV, 4) for k, v in kmap.items() if k.endswith("_1s")}
+
+    rec: Dict[str, Any] = {
+        "converged": bool(res["converged"]),
+        "total_energy_ha": round(e_tot, 8),
+        "net_spin": int(deck.net_spin),
+        "adsorbate_xyz_bohr": ads_coords,
+        "inter_adsorbate_distances_bohr": dists,
+        "mayer_bond_orders": pair_bos,
+        "active_natural_occupations": [round(float(x), 4) for x in res.get("active_natural_occupations", [])],
+        "net_charges_adsorbates": {aid: round(float(net_charges.get(aid, 0.0)), 4) for aid in ads_coords},
+        "active_ni_spin": _ni_spin_summary(res, deck),
+        "koopmans_1s_be_ev": koop_ev,
+        "koopmans_method": "koopmans_orbital_energy",
+        "expected_koopmans_offset_ev": 15.0,
+    }
+    if grad_norm is not None:
+        rec["max_grad_norm_ha_bohr"] = round(float(grad_norm), 6)
+    if vib is not None:
+        freqs = sorted([round(float(m.frequency_cm), 2) for m in vib.vibrational_modes])
+        th = _thermo_at_temps(vib, [300.0, 700.0], spin_mult=int(deck.net_spin) + 1, is_adsorbate=True)
+        rec["vibrations"] = {
+            "num_modes": int(vib.num_modes),
+            "num_vibrational_modes": int(vib.num_vibrational_modes),
+            "num_imaginary": int(vib.num_imaginary),
+            "frequencies_cm": freqs,
+            "zpve_kcal_mol": round(float(vib.thermochemistry.zero_point_energy_kcal), 4),
+        }
+        rec["thermochemistry"] = {
+            "300K": th["300K"],
+            "700K": th["700K"],
+        }
+    return rec
+
+
+def _optimize_and_verify_min(
+    drv: LocalizedVBDriver,
+    deck: CalculationDeck,
+    *,
+    max_steps: int = 24,
+    grad_tol: float = 1.2e-4,
+) -> Tuple[CalculationDeck, Dict[str, Any], Any]:
+    opt = optimize_geometry(deck, driver=drv, max_steps=max_steps, grad_tol=grad_tol, energy_tol=1.0e-7, step_limit=0.14, quiet=True)
+    dk_opt = copy.deepcopy(opt.optimized_deck)
+    warm = opt.final_state.get("localized_orbitals_embedded", opt.final_state.get("localized_orbitals"))
+    if warm is not None:
+        dk_opt._vb_restart_orbitals = warm
+    vib = compute_vibrations(
+        dk_opt,
+        driver=drv,
+        step_size=0.005,
+        method="central",
+        spin_multiplicity=int(dk_opt.net_spin) + 1,
+        temperature_k=300.0,
+        is_adsorbate=True,
+        quiet=True,
+    )
+    for attempt in range(2):
+        if int(vib.num_imaginary) == 0:
+            break
+        mode0 = np.asarray(vib.imaginary_modes[0].displacements, dtype=float)
+        nrm = float(np.linalg.norm(mode0))
+        if nrm < 1e-8:
+            break
+        mode0 = mode0 / nrm
+        for idx_a, at in enumerate(dk_opt.geometry):
+            if not at.fixed and not at.virtual:
+                disp = 0.14 * mode0[idx_a]
+                at.xyz = [float(at.xyz[k] + disp[k]) for k in range(3)]
+        opt2 = optimize_geometry(dk_opt, driver=drv, max_steps=20, grad_tol=min(grad_tol, 1.0e-4), energy_tol=1.0e-7, step_limit=0.12, quiet=True)
+        dk_opt = copy.deepcopy(opt2.optimized_deck)
+        warm2 = opt2.final_state.get("localized_orbitals_embedded", opt2.final_state.get("localized_orbitals"))
+        if warm2 is not None:
+            dk_opt._vb_restart_orbitals = warm2
+        vib = compute_vibrations(
+            dk_opt,
+            driver=drv,
+            step_size=0.005,
+            method="central",
+            spin_multiplicity=int(dk_opt.net_spin) + 1,
+            temperature_k=300.0,
+            is_adsorbate=True,
+            quiet=True,
+        )
+    res_f, g_f = drv.energy_and_gradient(dk_opt, warm_orbitals=getattr(dk_opt, "_vb_restart_orbitals", None))
+    free_gnorm = max(
+        float(np.linalg.norm(g_f[i])) for i, a in enumerate(dk_opt.geometry) if not a.fixed and not a.virtual
+    )
+    return dk_opt, res_f, (vib, free_gnorm)
+
+
+def _pair_distance(deck: CalculationDeck, aid_a: str, aid_b: str) -> float:
+    by_id = {a.id: np.asarray(a.xyz, dtype=float) for a in deck.geometry}
+    return float(np.linalg.norm(by_id[aid_b] - by_id[aid_a]))
+
+
+def _reactive_mode_analysis(
+    deck: CalculationDeck,
+    mode_obj: Any,
+    reactive_pair: Tuple[str, str],
+    *,
+    mode_kind: str = "stretch",
+    product_sign: int = 1,
+    target_disp_vec: Optional[np.ndarray] = None,
+) -> Tuple[float, np.ndarray, float]:
+    """Orient imaginary normal mode toward product and measure reactive bond-stretch/tilt projection."""
+    id_to_idx = {(a.id or f"{a.element}{i + 1}"): i for i, a in enumerate(deck.geometry)}
+    ia = id_to_idx[reactive_pair[0]]
+    ib = id_to_idx[reactive_pair[1]]
+    ra = np.asarray(deck.geometry[ia].xyz, dtype=float)
+    rb = np.asarray(deck.geometry[ib].xyz, dtype=float)
+    vec_ab = rb - ra
+    u_ab = vec_ab / max(float(np.linalg.norm(vec_ab)), 1e-12)
+
+    disp = np.asarray(mode_obj.displacements, dtype=float).copy()
+    disp_norm = max(float(np.linalg.norm(disp)), 1e-12)
+    da = disp[ia]
+    db = disp[ib]
+    dr_proj = float(np.dot(db - da, u_ab))
+    if mode_kind == "tilt" and target_disp_vec is not None:
+        free_indices = [i for i, a in enumerate(deck.geometry) if not a.fixed and not a.virtual]
+        disp_free = disp[free_indices].reshape(-1)
+        tgt = np.asarray(target_disp_vec, dtype=float).reshape(-1)
+        tgt_u = tgt / max(float(np.linalg.norm(tgt)), 1e-12)
+        dot_t = float(np.dot(disp_free, tgt_u))
+        if dot_t < 0.0:
+            disp = -disp
+            dot_t = -dot_t
+            dr_proj = -dr_proj
+        eta_stretch = abs(dr_proj) / (math.sqrt(2.0) * disp_norm)
+        proj = abs(dot_t) / disp_norm
+    elif mode_kind == "desorb_nn":
+        # Product N2(g) has both larger z and shorter R_NN: orient along (+dz_com - dr_ab)
+        if (float(da[2] + db[2]) - dr_proj) < 0.0:
+            disp = -disp
+            da = disp[ia]
+            db = disp[ib]
+            dr_proj = -dr_proj
+        eta_stretch = abs(dr_proj) / (math.sqrt(2.0) * disp_norm)
+        eta_z_com = abs(float(da[2] + db[2])) / (math.sqrt(2.0) * disp_norm)
+        proj = float(math.hypot(eta_stretch, eta_z_com))
+    else:
+        if dr_proj * float(product_sign) < 0.0:
+            disp = -disp
+            da = disp[ia]
+            db = disp[ib]
+            dr_proj = -dr_proj
+        eta_stretch = abs(dr_proj) / (math.sqrt(2.0) * disp_norm)
+        proj = eta_stretch
+    return float(proj), disp, float(eta_stretch)
+
+
+def _validate_ts_gate(
+    label: str,
+    neb_res: Any,
+    dk_ts: CalculationDeck,
+    res_ts: Mapping[str, Any],
+    vib_ts: Any,
+    gnorm: float,
+    e_react: float,
+    e_prod: float,
+    *,
+    force_tol: float,
+    reactive_pair: Tuple[str, str],
+    mode_kind: str = "stretch",
+    product_sign: int = 1,
+    target_disp_vec: Optional[np.ndarray] = None,
+    min_elongated_dist: Optional[float] = None,
+    max_mayer_bo: Optional[float] = None,
+) -> Tuple[float, np.ndarray]:
+    """Hard acceptance gate enforced BEFORE YAML export or IRC tracing."""
+    if not bool(getattr(neb_res, "converged", False)):
+        raise RuntimeError(f"TS Gate FAILED for {label}: CI-NEB did not converge (neb.converged=False).")
+    if float(gnorm) > float(force_tol):
+        raise RuntimeError(
+            f"TS Gate FAILED for {label}: P-RFO max gradient {gnorm:.6e} > target {force_tol:.6e} Ha/Bohr."
+        )
+    if int(vib_ts.num_imaginary) != 1:
+        raise RuntimeError(
+            f"TS Gate FAILED for {label}: expected num_imaginary == 1, got {vib_ts.num_imaginary} "
+            f"(freqs={[round(float(m.frequency_cm), 2) for m in vib_ts.vibrational_modes]})."
+        )
+    imag_freq = float(vib_ts.imaginary_modes[0].frequency_cm)
+    if imag_freq >= -30.0:
+        raise RuntimeError(
+            f"TS Gate FAILED for {label}: imaginary frequency {imag_freq:.2f} cm^-1 too shallow (>= -30 cm^-1)."
+        )
+
+    proj, oriented_disp, eta_stretch = _reactive_mode_analysis(
+        dk_ts,
+        vib_ts.imaginary_modes[0],
+        reactive_pair,
+        mode_kind=mode_kind,
+        product_sign=product_sign,
+        target_disp_vec=target_disp_vec,
+    )
+    if mode_kind == "desorb_nn":
+        id_to_idx = {(a.id or f"{a.element}{i + 1}"): i for i, a in enumerate(dk_ts.geometry)}
+        ia, ib = id_to_idx[reactive_pair[0]], id_to_idx[reactive_pair[1]]
+        eta_z_com = abs(float(oriented_disp[ia, 2] + oriented_disp[ib, 2])) / (
+            math.sqrt(2.0) * max(float(np.linalg.norm(oriented_disp)), 1e-12)
+        )
+        if proj < 0.50 or not (eta_stretch >= 0.15 or eta_z_com >= 0.35):
+            raise RuntimeError(
+                f"TS Gate FAILED for {label}: imaginary mode lacks N-N / desorption character "
+                f"(proj={proj:.3f}, eta_NN={eta_stretch:.3f}, eta_z={eta_z_com:.3f})."
+            )
+    elif proj < 0.35:
+        kind_desc = "tilt" if mode_kind == "tilt" else "stretch"
+        raise RuntimeError(
+            f"TS Gate FAILED for {label}: imaginary mode {imag_freq:.1f} cm^-1 is not predominantly "
+            f"{reactive_pair[0]}-{reactive_pair[1]} {kind_desc} (proj={proj:.3f} < 0.35)."
+        )
+
+    r_pair = _pair_distance(dk_ts, reactive_pair[0], reactive_pair[1])
+    if min_elongated_dist is not None and r_pair < float(min_elongated_dist):
+        raise RuntimeError(
+            f"TS Gate FAILED for {label}: {reactive_pair[0]}-{reactive_pair[1]} distance {r_pair:.4f} Bohr "
+            f"< required elongated minimum {min_elongated_dist:.4f} Bohr."
+        )
+
+    mayer_ab = get_mayer_bond_order(compute_mayer_bond_orders(res_ts), reactive_pair[0], reactive_pair[1])
+    if max_mayer_bo is not None and mayer_ab > float(max_mayer_bo):
+        raise RuntimeError(
+            f"TS Gate FAILED for {label}: Mayer BO({reactive_pair[0]}-{reactive_pair[1]})={mayer_ab:.4f} "
+            f"> {max_mayer_bo:.4f}."
+        )
+
+    e_ts = float(res_ts["total_energy"])
+    if e_ts <= max(float(e_react), float(e_prod)) - 1.0e-5:
+        raise RuntimeError(
+            f"TS Gate FAILED for {label}: TS energy {e_ts:.8f} is not above endpoints "
+            f"(react={e_react:.8f}, prod={e_prod:.8f})."
+        )
+
+    return float(proj), oriented_disp
+
+
+def _refine_ts_and_verify(
+    drv: LocalizedVBDriver,
+    ts_guess: CalculationDeck,
+    *,
+    force_tol: float = 1.2e-4,
+    max_cycles: int = 20,
+) -> Tuple[CalculationDeck, Dict[str, Any], Any, np.ndarray]:
+    dk_cur = copy.deepcopy(ts_guess)
+    if getattr(dk_cur, "_vb_restart_orbitals", None) is None:
+        st0 = drv.run_deck(dk_cur)
+        dk_cur._vb_restart_orbitals = st0.get("localized_orbitals_embedded", st0.get("localized_orbitals"))
+
+    vib = None
+    H_mw_final = None
+    res_f = None
+    gnorm = 0.0
+    for attempt in range(2):
+        H0, _, _ = compute_hessian(
+            dk_cur,
+            driver=drv,
+            step_size=0.005,
+            method="forward",
+            use_analytical_gradients=True,
+            quiet=True,
+        )
+        prfo = refine_saddle_prfo(
+            dk_cur,
+            driver=drv,
+            max_cycles=max_cycles,
+            force_tol=force_tol,
+            step_size=0.005,
+            trust_radius=0.12,
+            hessian_recalc=6,
+            initial_hessian=H0,
+            hessian_method="forward",
+            quiet=True,
+        )
+        dk_cur = copy.deepcopy(prfo.saddle_deck)
+        if prfo.saddle_state is not None and prfo.saddle_state.converged:
+            warm_s = prfo.saddle_state.get(
+                "localized_orbitals_embedded",
+                prfo.saddle_state.get("localized_orbitals"),
+            )
+            if warm_s is not None:
+                dk_cur._vb_restart_orbitals = warm_s
+        st_ts, g_ts = drv.energy_and_gradient(dk_cur)
+        warm_ts = st_ts.get("localized_orbitals_embedded", st_ts.get("localized_orbitals"))
+        if warm_ts is not None:
+            dk_cur._vb_restart_orbitals = warm_ts
+        vib = compute_vibrations(
+            dk_cur,
+            driver=drv,
+            step_size=0.005,
+            method="central",
+            spin_multiplicity=int(dk_cur.net_spin) + 1,
+            temperature_k=300.0,
+            is_adsorbate=True,
+            quiet=True,
+        )
+        res_f = st_ts
+        gnorm = max(
+            float(np.linalg.norm(g_ts[i]))
+            for i, a in enumerate(dk_cur.geometry)
+            if not a.fixed and not a.virtual
+        )
+        H_mw_final = np.asarray(vib.hessian_mass_weighted, dtype=float)
+        if int(vib.num_imaginary) == 1:
+            break
+        if attempt == 0 and int(vib.num_imaginary) > 1:
+            # Displace slightly along the second imaginary mode (index 1) to escape higher-order hilltop
+            mode_sec = np.asarray(vib.imaginary_modes[1].displacements, dtype=float)
+            nrm = float(np.linalg.norm(mode_sec))
+            if nrm > 1e-8:
+                mode_sec = mode_sec / nrm
+                for idx_a, at in enumerate(dk_cur.geometry):
+                    if not at.fixed and not at.virtual:
+                        at.xyz = [float(at.xyz[k] + 0.10 * mode_sec[idx_a, k]) for k in range(3)]
+        else:
+            break
+    return dk_cur, res_f, (vib, gnorm), H_mw_final
+
+
+def _ads_rmsd_bohr(rec_or_deck: Any, ref_deck: Optional[CalculationDeck]) -> Optional[float]:
+    if ref_deck is None:
+        return None
+    if isinstance(rec_or_deck, Mapping):
+        coords_a = {str(k): np.asarray(v, dtype=float) for k, v in rec_or_deck.get("adsorbate_xyz_bohr", {}).items()}
+    else:
+        coords_a = {
+            (a.id or f"{a.element}{i + 1}"): np.asarray(a.xyz, dtype=float)
+            for i, a in enumerate(rec_or_deck.geometry)
+            if not a.fixed and not a.virtual
+        }
+    coords_b = {
+        (a.id or f"{a.element}{i + 1}"): np.asarray(a.xyz, dtype=float)
+        for i, a in enumerate(ref_deck.geometry)
+        if not a.fixed and not a.virtual
+    }
+    shared = sorted(set(coords_a) & set(coords_b))
+    if not shared:
+        return None
+    sq = [float(np.sum((coords_a[k] - coords_b[k]) ** 2)) for k in shared]
+    return float(math.sqrt(sum(sq) / float(len(shared))))
+
+
+def _trace_and_analyze_irc(
+    drv: LocalizedVBDriver,
+    ts_deck: CalculationDeck,
+    initial_hessian_mw: np.ndarray,
+    *,
+    normal_mode: Optional[np.ndarray] = None,
+    imag_freq_cm: Optional[float] = None,
+    dk_react: Optional[CalculationDeck] = None,
+    dk_prod: Optional[CalculationDeck] = None,
+    step_size: float = 0.24,
+    max_steps: int = 32,
+    grad_tol: float = 5.0e-4,
+) -> Dict[str, Any]:
+    irc = compute_irc(
+        ts_deck,
+        driver=drv,
+        step_size=step_size,
+        max_steps=max_steps,
+        direction="both",
+        grad_tol=grad_tol,
+        energy_tol=1.0e-6,
+        normal_mode=normal_mode,
+        finite_diff_step=0.005,
+        warm_restart=True,
+        quiet=True,
+        integrator="lqa",
+        initial_hessian_mw=initial_hessian_mw,
+    )
+    pts_out: List[Dict[str, Any]] = []
+    warm = getattr(ts_deck, "_vb_restart_orbitals", None)
+    e_ts = float(irc.ts_energy)
+    end_decks: List[Tuple[CalculationDeck, Any]] = []
+    for pt in irc.points:
+        dk_p = copy.deepcopy(ts_deck)
+        for a, gdict in zip(dk_p.geometry, pt.geometry):
+            a.xyz = list(gdict["xyz"])
+        res_p = getattr(pt, "state", None)
+        if res_p is None:
+            res_p = drv.run_deck(dk_p, warm_orbitals=warm)
+        warm = res_p.get("localized_orbitals_embedded", res_p.get("localized_orbitals"))
+        rec_p = _extract_rxn_state_record(res_p, dk_p, grad_norm=pt.grad_norm)
+        rec_p["step"] = int(pt.step)
+        rec_p["direction"] = str(pt.direction)
+        rec_p["s_amu_bohr"] = round(float(pt.s), 5)
+        rec_p["irc_energy_ha"] = round(float(pt.energy), 8)
+        rec_p["delta_e_vs_ts_kcal_mol"] = round((float(pt.energy) - e_ts) * HARTREE_TO_KCAL_MOL, 3)
+        rec_p["delta_e_vs_ts_ev"] = round((float(pt.energy) - e_ts) * HARTREE_TO_EV, 4)
+        pts_out.append(rec_p)
+        end_decks.append((dk_p, warm))
+
+    # Check monotonicity of both IRC branches away from TS
+    rev_e = [float(p.energy) for p in irc.reverse_points]
+    fwd_e = [float(p.energy) for p in irc.forward_points]
+    mono_rev = len(rev_e) >= 2 and all(rev_e[i] <= rev_e[i - 1] + 2.5e-6 for i in range(1, len(rev_e)))
+    mono_fwd = len(fwd_e) >= 2 and all(fwd_e[i] <= fwd_e[i - 1] + 2.5e-6 for i in range(1, len(fwd_e)))
+
+    def _endpoint_basin_info(
+        rec_end: Mapping[str, Any],
+        dk_warm_pair: Optional[Tuple[CalculationDeck, Any]],
+    ) -> Dict[str, Any]:
+        rmsd_r = _ads_rmsd_bohr(rec_end, dk_react)
+        rmsd_p = _ads_rmsd_bohr(rec_end, dk_prod)
+        info: Dict[str, Any] = {
+            "s_amu_bohr": rec_end.get("s_amu_bohr"),
+            "delta_e_vs_ts_kcal_mol": rec_end.get("delta_e_vs_ts_kcal_mol"),
+            "inter_adsorbate_distances_bohr": rec_end.get("inter_adsorbate_distances_bohr", {}),
+            "mayer_bond_orders": rec_end.get("mayer_bond_orders", {}),
+            "max_grad_norm_ha_bohr": rec_end.get("max_grad_norm_ha_bohr"),
+            "rmsd_to_reactant_bohr": round(rmsd_r, 4) if rmsd_r is not None else None,
+            "rmsd_to_product_bohr": round(rmsd_p, 4) if rmsd_p is not None else None,
+        }
+        if dk_react is not None and dk_prod is not None and rec_end:
+            max_z = max(float(v[2]) for v in rec_end.get("adsorbate_xyz_bohr", {}).values())
+            end_grad = float(rec_end.get("max_grad_norm_ha_bohr") or 0.0)
+            if max_z < 5.5 and end_grad > grad_tol and dk_warm_pair is not None:
+                dk_q = copy.deepcopy(dk_warm_pair[0])
+                if dk_warm_pair[1] is not None:
+                    dk_q._vb_restart_orbitals = dk_warm_pair[1]
+                opt_q = optimize_geometry(
+                    dk_q,
+                    driver=drv,
+                    max_steps=14,
+                    grad_tol=3.0e-4,
+                    energy_tol=1.0e-7,
+                    step_limit=0.14,
+                    quiet=True,
+                )
+                q_e = float(opt_q.final_energy)
+                q_r = _ads_rmsd_bohr(opt_q.optimized_deck, dk_react)
+                q_p = _ads_rmsd_bohr(opt_q.optimized_deck, dk_prod)
+            else:
+                q_e = float(rec_end["irc_energy_ha"])
+                q_r = rmsd_r
+                q_p = rmsd_p
+            info["quenched_energy_ha"] = round(q_e, 8)
+            info["quenched_rmsd_to_reactant_bohr"] = round(q_r, 4) if q_r is not None else None
+            info["quenched_rmsd_to_product_bohr"] = round(q_p, 4) if q_p is not None else None
+        return info
+
+    rev_end = pts_out[0] if pts_out else {}
+    fwd_end = pts_out[-1] if pts_out else {}
+    rev_info = _endpoint_basin_info(rev_end, end_decks[0] if end_decks else None)
+    fwd_info = _endpoint_basin_info(fwd_end, end_decks[-1] if end_decks else None)
+
+    confirmed = True
+    if dk_react is not None and dk_prod is not None:
+        q_rr = rev_info.get("quenched_rmsd_to_reactant_bohr")
+        q_rp = rev_info.get("quenched_rmsd_to_product_bohr")
+        q_fr = fwd_info.get("quenched_rmsd_to_reactant_bohr")
+        q_fp = fwd_info.get("quenched_rmsd_to_product_bohr")
+        confirmed = bool(
+            q_rr is not None and q_rp is not None and q_fr is not None and q_fp is not None
+            and q_rr < q_rp and q_fp < q_fr
+        )
+        if not confirmed:
+            raise RuntimeError(
+                f"IRC connectivity check FAILED: rev={rev_info}, fwd={fwd_info}"
+            )
+
+    init_freq = float(
+        irc.initial_mode_frequency_cm
+        if irc.initial_mode_frequency_cm is not None
+        else (imag_freq_cm or 0.0)
+    )
+    return {
+        "ts_energy_ha": round(e_ts, 8),
+        "initial_mode_frequency_cm": round(init_freq, 2),
+        "num_points": len(pts_out),
+        "num_reverse_points": len(irc.reverse_points),
+        "num_forward_points": len(irc.forward_points),
+        "monotonic_reverse": bool(mono_rev),
+        "monotonic_forward": bool(mono_fwd),
+        "confirmed_reactant_product_connectivity": bool(confirmed),
+        "barrier_forward_kcal_mol": round(float(irc.barrier_forward_kcal), 3),
+        "barrier_reverse_kcal_mol": round(float(irc.barrier_reverse_kcal), 3),
+        "reaction_energy_kcal_mol": round(float(irc.reaction_energy_kcal), 3),
+        "basin_connectivity": {
+            "reverse_end": rev_info,
+            "forward_end": fwd_info,
+        },
+        "points": pts_out,
+    }
+
+
+def _warm_deck(drv: LocalizedVBDriver, deck: CalculationDeck) -> float:
+    """Evaluate or reuse a converged state so ._vb_restart_orbitals is populated."""
+    warm = getattr(deck, "_vb_restart_orbitals", None)
+    res = drv.run_deck(deck, warm_orbitals=warm)
+    orb = res.get("localized_orbitals_embedded", res.get("localized_orbitals"))
+    if orb is not None:
+        deck._vb_restart_orbitals = orb
+    return float(res["total_energy"])
+
+
+def _run_idpp_neb_prfo_irc(
+    drv: LocalizedVBDriver,
+    out_path: Path,
+    data: Dict[str, Any],
+    sp_dict: Dict[str, Any],
+    ts_key: str,
+    irc_parent: Dict[str, Any],
+    irc_key: str,
+    *,
+    label: str,
+    dk_react: CalculationDeck,
+    dk_prod: CalculationDeck,
+    waypoint_coords: Optional[Mapping[str, Sequence[float]]] = None,
+    num_images: int = 5,
+    k_spring: float = 0.10,
+    max_neb_iters: int = 55,
+    neb_force_tol: float = 0.003,
+    neb_step_limit: float = 0.08,
+    prfo_force_tol: float = 1.5e-4,
+    max_prfo_cycles: int = 30,
+    reactive_pair: Tuple[str, str],
+    mode_kind: str = "stretch",
+    product_sign: int = 1,
+    min_elongated_dist: Optional[float] = None,
+    max_mayer_bo: Optional[float] = None,
+    yaml_name: Optional[str] = None,
+    irc_step_size: float = 0.24,
+    irc_max_steps: int = 32,
+    irc_grad_tol: float = 5.0e-4,
+    e_rel_ref_ha: Optional[float] = None,
+    summary_tag: str = "[Stage]",
+) -> None:
+    """Run IDPP-seeded L-BFGS CI-NEB -> P-RFO -> Gate check -> YAML -> LQA IRC."""
+    irc_target = irc_parent.get(irc_key, {})
+    if ts_key in sp_dict and bool(irc_target):
+        return
+
+    oriented_mode_ts: Optional[np.ndarray] = None
+    imag_freq_ts: Optional[float] = None
+    H_ts_mw: Optional[np.ndarray] = None
+    dk_ts: Optional[CalculationDeck] = None
+    target_disp_vec: Optional[np.ndarray] = None
+    if mode_kind == "tilt":
+        free_react = np.concatenate([np.asarray(a.xyz, dtype=float) for a in dk_react.geometry if not a.fixed and not a.virtual])
+        free_prod = np.concatenate([np.asarray(a.xyz, dtype=float) for a in dk_prod.geometry if not a.fixed and not a.virtual])
+        target_disp_vec = free_prod - free_react
+
+    if ts_key not in sp_dict:
+        t0 = time.perf_counter()
+        e_react = _warm_deck(drv, dk_react)
+        e_prod = _warm_deck(drv, dk_prod)
+        init_imgs = interpolate_idpp_images(
+            dk_react,
+            dk_prod,
+            num_images=num_images,
+            waypoint_coords=waypoint_coords,
+        )
+        def _neb_cb(it_idx: int, e_list: List[float], fmax: float) -> None:
+            print(
+                f"{summary_tag} {ts_key} NEB iter {it_idx:02d}: maxF={fmax:.5f} Ha/Bohr | "
+                f"dE_eV={[round((e - e_react) * HARTREE_TO_EV, 3) for e in e_list]}",
+                flush=True,
+            )
+
+        neb = neb_search(
+            dk_react,
+            dk_prod,
+            num_images=num_images,
+            driver=drv,
+            k_spring=k_spring,
+            max_iterations=max_neb_iters,
+            force_tol=neb_force_tol,
+            step_limit=neb_step_limit,
+            climb=True,
+            warm_restart=True,
+            callback=_neb_cb,
+            quiet=True,
+            initial_images=init_imgs,
+            optimizer="lbfgs",
+            climb_activation_tol=0.12,
+        )
+        if not bool(neb.converged):
+            f_fin = getattr(neb, "final_max_force", None)
+            f_str = f"{float(f_fin):.5f}" if f_fin is not None else "n/a"
+            raise RuntimeError(
+                f"TS Gate FAILED for {label}: CI-NEB did not converge in {neb.num_iterations} iters "
+                f"(max_force={f_str} > {neb_force_tol}, energies={[round(float(e), 8) for e in neb.energies]})."
+            )
+
+        ts_idx = int(neb.transition_state_index)
+        dk_ts_guess = copy.deepcopy(neb.images[ts_idx])
+        if getattr(dk_ts_guess, "_vb_restart_orbitals", None) is None and getattr(neb, "final_states", None):
+            st_ts_neb = neb.final_states[ts_idx]
+            if st_ts_neb is not None:
+                orb_neb = st_ts_neb.get("localized_orbitals_embedded", st_ts_neb.get("localized_orbitals"))
+                if orb_neb is not None:
+                    dk_ts_guess._vb_restart_orbitals = orb_neb
+
+        dk_ts, res_ts, (vib_ts, gn_ts), H_ts_mw = _refine_ts_and_verify(
+            drv, dk_ts_guess, force_tol=prfo_force_tol, max_cycles=max_prfo_cycles
+        )
+        r_ab_diag = _pair_distance(dk_ts, reactive_pair[0], reactive_pair[1])
+        vib_freqs_diag = [round(float(m.frequency_cm), 1) for m in vib_ts.modes if not m.is_tr_mode]
+        print(
+            f"{summary_tag} {ts_key} P-RFO check: E={float(res_ts['total_energy']):.8f} Ha | "
+            f"gmax={gn_ts:.2e} | n_imag={vib_ts.num_imaginary} | "
+            f"R({reactive_pair[0]}-{reactive_pair[1]})={r_ab_diag:.4f} | freqs={vib_freqs_diag}",
+            flush=True,
+        )
+        proj, oriented_mode_ts = _validate_ts_gate(
+            label,
+            neb,
+            dk_ts,
+            res_ts,
+            vib_ts,
+            gn_ts,
+            e_react,
+            e_prod,
+            force_tol=prfo_force_tol,
+            reactive_pair=reactive_pair,
+            mode_kind=mode_kind,
+            product_sign=product_sign,
+            target_disp_vec=target_disp_vec,
+            min_elongated_dist=min_elongated_dist,
+            max_mayer_bo=max_mayer_bo,
+        )
+        imag_freq_ts = float(vib_ts.imaginary_modes[0].frequency_cm)
+
+        # Gate passed — export YAML and record stationary point
+        if yaml_name is not None:
+            _write_clean_reaction_yaml(yaml_name, dk_ts)
+
+        rec_ts = _extract_rxn_state_record(res_ts, dk_ts, vib=vib_ts, grad_norm=gn_ts)
+        rec_ts["neb_images_energies_ha"] = [round(float(e), 8) for e in neb.energies]
+        rec_ts["neb_converged"] = bool(neb.converged)
+        rec_ts["imag_mode_reactive_projection"] = round(float(proj), 4)
+        rec_ts["idpp_seeded"] = True
+        rec_ts["neb_optimizer"] = "lbfgs"
+        if e_rel_ref_ha is not None:
+            rec_ts["e_rel_vs_reactant_ev"] = round((rec_ts["total_energy_ha"] - float(e_rel_ref_ha)) * HARTREE_TO_EV, 4)
+            rec_ts["e_rel_vs_reactant_kcal_mol"] = round((rec_ts["total_energy_ha"] - float(e_rel_ref_ha)) * HARTREE_TO_KCAL_MOL, 3)
+        if ts_key == "TS_diss":
+            rec_ts["e_rel_vs_eta2_ev"] = round((rec_ts["total_energy_ha"] - float(e_react)) * HARTREE_TO_EV, 4)
+            rec_ts["e_rel_vs_eta2_kcal_mol"] = round((rec_ts["total_energy_ha"] - float(e_react)) * HARTREE_TO_KCAL_MOL, 3)
+
+        sp_dict[ts_key] = rec_ts
+        r_ab = _pair_distance(dk_ts, reactive_pair[0], reactive_pair[1])
+        ea_disp = (rec_ts["total_energy_ha"] - e_react) * HARTREE_TO_EV
+        print(
+            f"{summary_tag} {ts_key}: E={rec_ts['total_energy_ha']:.8f} Ha (Ea_f={ea_disp:+.3f} eV) | "
+            f"R({reactive_pair[0]}-{reactive_pair[1]})={r_ab:.4f} Bohr | n_imag={vib_ts.num_imaginary} "
+            f"| proj={proj:.3f} | gmax={gn_ts:.2e} ({time.perf_counter()-t0:.1f}s)",
+            flush=True,
+        )
+        _save_json(out_path, data)
+    else:
+        # Resume IRC from already validated & checkpointed TS
+        dk_ts = copy.deepcopy(dk_react)
+        xyz_ts = sp_dict[ts_key]["adsorbate_xyz_bohr"]
+        for a in dk_ts.geometry:
+            if a.id in xyz_ts:
+                a.xyz = list(xyz_ts[a.id])
+        _warm_deck(drv, dk_ts)
+        vib_ts = compute_vibrations(
+            dk_ts,
+            driver=drv,
+            step_size=0.005,
+            method="central",
+            spin_multiplicity=int(dk_ts.net_spin) + 1,
+            temperature_k=300.0,
+            is_adsorbate=True,
+            quiet=True,
+        )
+        if int(vib_ts.num_imaginary) != 1:
+            raise RuntimeError(f"Saved TS {ts_key} failed validation on resume: num_imaginary={vib_ts.num_imaginary}")
+        imag_freq_ts = float(vib_ts.imaginary_modes[0].frequency_cm)
+        _, oriented_mode_ts, _ = _reactive_mode_analysis(
+            dk_ts,
+            vib_ts.imaginary_modes[0],
+            reactive_pair,
+            mode_kind=mode_kind,
+            product_sign=product_sign,
+            target_disp_vec=target_disp_vec,
+        )
+        H_ts_mw = np.asarray(vib_ts.hessian_mass_weighted, dtype=float)
+
+    t1 = time.perf_counter()
+    irc_res = _trace_and_analyze_irc(
+        drv,
+        dk_ts,
+        H_ts_mw,
+        normal_mode=oriented_mode_ts,
+        imag_freq_cm=imag_freq_ts,
+        dk_react=dk_react,
+        dk_prod=dk_prod,
+        step_size=irc_step_size,
+        max_steps=irc_max_steps,
+        grad_tol=irc_grad_tol,
+    )
+    irc_parent[irc_key] = irc_res
+    print(
+        f"{summary_tag} {ts_key} LQA IRC: {irc_res['num_points']} pts "
+        f"(rev={irc_res['num_reverse_points']}, fwd={irc_res['num_forward_points']}) | "
+        f"mono=({irc_res['monotonic_reverse']}, {irc_res['monotonic_forward']}) | "
+        f"conn={irc_res['confirmed_reactant_product_connectivity']} | "
+        f"Ea_fwd={irc_res['barrier_forward_kcal_mol']:.2f} kcal/mol ({time.perf_counter()-t1:.1f}s)",
+        flush=True,
+    )
+    _save_json(out_path, data)
+
+
+def _basis_sp_suite(
+    drv: LocalizedVBDriver,
+    stationary_decks: Mapping[str, Tuple[CalculationDeck, Mapping[str, Any]]],
+    reaction_type: str,
+) -> Dict[str, Dict[str, Any]]:
+    """Run SZP and locally-dense DZP_ads_SZP_Ni single points via exact L2 warm orbital projection."""
+    out: Dict[str, Dict[str, Any]] = {}
+    for tier in ("SZP", "DZP_ads_SZP_Ni"):
+        tier_res: Dict[str, Any] = {}
+        for label, (dk_sz, res_sz) in stationary_decks.items():
+            dk_t = copy.deepcopy(dk_sz)
+            dk_t.control.max_cycles = 2500
+            if tier == "SZP":
+                dk_t.control.default_basis = "SZP"
+                for a in dk_t.geometry:
+                    a.basis = "SZP"
+            else:
+                dk_t.control.default_basis = "SZP"
+                for a in dk_t.geometry:
+                    if a.element != "Ni":
+                        a.basis = "DZP"
+                    elif a.is_active:
+                        a.basis = "SZP"
+                    else:
+                        a.basis = "SZ"
+            dk_t.control.vb_orbital_specs = build_surface_reaction_vb_specs(dk_t, reaction_type)
+            warm_p = _project_warm_orbitals_cross_basis(dk_sz, res_sz, dk_t)
+            res_p = drv.run_deck(dk_t, warm_orbitals=warm_p)
+            tier_res[label] = {
+                "total_energy_ha": round(float(res_p["total_energy"]), 8),
+                "converged": bool(res_p["converged"]),
+                "cycles": int(res_p["cycles"]),
+            }
+        out[tier] = tier_res
+    return out
+
+
+# ---------------------------------------------------------------------------
+# Stage 3: Elementary NO* -> N* + O* Dissociation Pathway & IRC
+# ---------------------------------------------------------------------------
+
+
+def run_stage3_dissociation(
+    stage1: Mapping[str, Any],
+    stage2: Mapping[str, Any],
+    cores_s2: Mapping[str, Any],
+    *,
+    force: bool = False,
+) -> Dict[str, Any]:
+    out_path = OUT_DIR / "stage3_no_dissociation.json"
+    data = _load_json(out_path) if not force else {}
+    data.setdefault("metadata", {
+        "stage": "Stage 3: NO* -> N* + O* Elementary Dissociation on Ferromagnetic Ni4/Ni9(100)",
+        "dissertation_year": 1978,
+        "lattice_constant_bohr": 4.71,
+        "active_space": "CAS(9e, 10o) reaction-invariant (no_dissociation)",
+        "reactive_spin_sector": "net_spin = 3 (6 alpha, 3 beta; S = 3/2)",
+        "experimental_report_only": {
+            "clean_ni100_ea_ev": "0.4-0.9 (modern DFT/UHV)",
+            "nitride_n1s_xps_ev": "~397.2",
+        },
+    })
+    data.setdefault("stationary_points", {})
+    data.setdefault("superseded_attempts", {})
+    data.setdefault("spin_quenching", {})
+    data.setdefault("irc", {})
+    data.setdefault("irc_tilt", {})
+    data.setdefault("core_1s_cvs", {})
+    data.setdefault("basis_refinements", {})
+    data.setdefault("ni2_basis_check", {})
+
+    drv = LocalizedVBDriver(quiet=True)
+
+    # 1. Stationary endpoints: tilted hollow reactant + primary N_hollow+O_bridge + separated N_bridge+O_hollow
+    if "NO_mol_tilted_S3" not in data["stationary_points"]:
+        t0 = time.perf_counter()
+        gm_t = stage2["sites"]["Ni4_Ni9_hollow_Ndown_tilted_test"]["geometry_metrics"]
+        dk_r0 = _rxn_deck(
+            "Stage 3 Tilted Hollow NO* Reactant (CAS(9e,10o), net_spin=3)",
+            [
+                AtomConfig(id="N1", element="N", xyz=list(gm_t["n_xyz_bohr"]), active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=list(gm_t["o_xyz_bohr"]), active=True, fixed=False, basis="SZ"),
+            ],
+            "no_dissociation",
+            net_spin=3,
+        )
+        dk_r, res_r, (vib_r, gn_r) = _optimize_and_verify_min(drv, dk_r0, grad_tol=1.0e-4)
+        rec_r = _extract_rxn_state_record(res_r, dk_r, vib=vib_r, grad_norm=gn_r)
+        rec_r["e_rel_vs_reactant_ev"] = 0.0
+        rec_r["e_rel_vs_reactant_kcal_mol"] = 0.0
+        data["stationary_points"]["NO_mol_tilted_S3"] = rec_r
+        print(f"[Stage 3] NO_mol_tilted_S3: E={rec_r['total_energy_ha']:.8f} Ha | n_imag={vib_r.num_imaginary} | nu_max={max(rec_r['vibrations']['frequencies_cm']):.1f} cm^-1 ({time.perf_counter()-t0:.1f}s)", flush=True)
+        _save_json(out_path, data)
+
+    if "NO_mol_C4v_S3" not in data["stationary_points"]:
+        gm_c = stage2["sites"]["Ni4_Ni9_hollow_Ndown"]["geometry_metrics"]
+        dk_c0 = _rxn_deck(
+            "Stage 3 Upright C4v Hollow NO* Reference (net_spin=3)",
+            [
+                AtomConfig(id="N1", element="N", xyz=list(gm_c["n_xyz_bohr"]), active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=list(gm_c["o_xyz_bohr"]), active=True, fixed=False, basis="SZ"),
+            ],
+            "no_dissociation",
+            net_spin=3,
+        )
+        res_c = drv.run_deck(dk_c0)
+        rec_c = _extract_rxn_state_record(res_c, dk_c0)
+        e_ref = float(data["stationary_points"]["NO_mol_tilted_S3"]["total_energy_ha"])
+        rec_c["e_rel_vs_reactant_ev"] = round((rec_c["total_energy_ha"] - e_ref) * HARTREE_TO_EV, 4)
+        data["stationary_points"]["NO_mol_C4v_S3"] = rec_c
+        _save_json(out_path, data)
+
+    if "N_hollow_O_bridge" not in data["stationary_points"]:
+        t0 = time.perf_counter()
+        dk_p0 = _rxn_deck(
+            "Stage 3 Dissociated N*(hollow) + O*(bridge) on Ferromagnetic Ni4/Ni9",
+            [
+                AtomConfig(id="N1", element="N", xyz=[-0.582, 0.04, 0.371], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=[2.711, -0.04, 1.633], active=True, fixed=False, basis="SZ"),
+            ],
+            "no_dissociation",
+            net_spin=3,
+        )
+        dk_p, res_p, (vib_p, gn_p) = _optimize_and_verify_min(drv, dk_p0, grad_tol=1.0e-4)
+        _write_clean_reaction_yaml("NO_Ni100_dissociated_N_O.yaml", dk_p)
+        rec_p = _extract_rxn_state_record(res_p, dk_p, vib=vib_p, grad_norm=gn_p)
+        e_ref = float(data["stationary_points"]["NO_mol_tilted_S3"]["total_energy_ha"])
+        rec_p["e_rel_vs_reactant_ev"] = round((rec_p["total_energy_ha"] - e_ref) * HARTREE_TO_EV, 4)
+        rec_p["e_rel_vs_reactant_kcal_mol"] = round((rec_p["total_energy_ha"] - e_ref) * HARTREE_TO_KCAL_MOL, 3)
+        data["stationary_points"]["N_hollow_O_bridge"] = rec_p
+        print(f"[Stage 3] N_hollow_O_bridge: E={rec_p['total_energy_ha']:.8f} Ha (dE={rec_p['e_rel_vs_reactant_ev']:+.3f} eV) | n_imag={vib_p.num_imaginary} ({time.perf_counter()-t0:.1f}s)", flush=True)
+        _save_json(out_path, data)
+
+    if "N_bridge_O_hollow" not in data["stationary_points"]:
+        t0 = time.perf_counter()
+        dk_p2_0 = _rxn_deck(
+            "Stage 3 Separated Dissociated N*(bridge) + O*(hollow) on Ferromagnetic Ni4/Ni9",
+            [
+                AtomConfig(id="N1", element="N", xyz=[-2.730, 0.03, 1.768], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=[1.137, 0.02, 1.167], active=True, fixed=False, basis="SZ"),
+            ],
+            "no_dissociation",
+            net_spin=3,
+        )
+        dk_p2, res_p2, (vib_p2, gn_p2) = _optimize_and_verify_min(drv, dk_p2_0, grad_tol=1.0e-4)
+        rec_p2 = _extract_rxn_state_record(res_p2, dk_p2, vib=vib_p2, grad_norm=gn_p2)
+        e_ref = float(data["stationary_points"]["NO_mol_tilted_S3"]["total_energy_ha"])
+        rec_p2["e_rel_vs_reactant_ev"] = round((rec_p2["total_energy_ha"] - e_ref) * HARTREE_TO_EV, 4)
+        rec_p2["e_rel_vs_reactant_kcal_mol"] = round((rec_p2["total_energy_ha"] - e_ref) * HARTREE_TO_KCAL_MOL, 3)
+        data["stationary_points"]["N_bridge_O_hollow"] = rec_p2
+        print(f"[Stage 3] N_bridge_O_hollow: E={rec_p2['total_energy_ha']:.8f} Ha (dE={rec_p2['e_rel_vs_reactant_ev']:+.3f} eV) | n_imag={vib_p2.num_imaginary} ({time.perf_counter()-t0:.1f}s)", flush=True)
+        _save_json(out_path, data)
+
+    # Rebuild deck helper
+    def _deck_from_rec(title: str, rec: Mapping[str, Any], ns: int = 3) -> CalculationDeck:
+        xyz = rec["adsorbate_xyz_bohr"]
+        return _rxn_deck(
+            title,
+            [
+                AtomConfig(id="N1", element="N", xyz=list(xyz["N1"]), active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=list(xyz["O1"]), active=True, fixed=False, basis="SZ"),
+            ],
+            "no_dissociation",
+            net_spin=ns,
+        )
+
+    dk_react = _deck_from_rec("Stage 3 Reactant NO_mol_tilted_S3", data["stationary_points"]["NO_mol_tilted_S3"])
+    dk_prod = _deck_from_rec("Stage 3 Product N_hollow_O_bridge", data["stationary_points"]["N_hollow_O_bridge"])
+
+    # Side-on eta2-NO* precursor minimum between NO_mol_tilted_S3 and N_hollow_O_bridge (warm-seeded on ground sheet)
+    if "NO_eta2_precursor" not in data["stationary_points"]:
+        t0 = time.perf_counter()
+        _warm_deck(drv, dk_react)
+        dk_eta0 = _rxn_deck(
+            "Stage 3 Side-On eta2-NO* Precursor on Ferromagnetic Ni4/Ni9",
+            [
+                AtomConfig(id="N1", element="N", xyz=[0.0069, 0.6436, 0.3965], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=[1.2563, -0.8735, 2.3692], active=True, fixed=False, basis="SZ"),
+            ],
+            "no_dissociation",
+            net_spin=3,
+        )
+        st_eta0 = drv.run_deck(dk_eta0, warm_orbitals=getattr(dk_react, "_vb_restart_orbitals", None))
+        dk_eta0._vb_restart_orbitals = st_eta0.get("localized_orbitals_embedded", st_eta0.get("localized_orbitals"))
+        dk_eta, res_eta, (vib_eta, gn_eta) = _optimize_and_verify_min(drv, dk_eta0, grad_tol=1.0e-4)
+        _write_clean_reaction_yaml("NO_Ni100_eta2_precursor.yaml", dk_eta)
+        rec_eta = _extract_rxn_state_record(res_eta, dk_eta, vib=vib_eta, grad_norm=gn_eta)
+        e_ref = float(data["stationary_points"]["NO_mol_tilted_S3"]["total_energy_ha"])
+        rec_eta["e_rel_vs_reactant_ev"] = round((rec_eta["total_energy_ha"] - e_ref) * HARTREE_TO_EV, 4)
+        rec_eta["e_rel_vs_reactant_kcal_mol"] = round((rec_eta["total_energy_ha"] - e_ref) * HARTREE_TO_KCAL_MOL, 3)
+        data["stationary_points"]["NO_eta2_precursor"] = rec_eta
+        print(
+            f"[Stage 3] NO_eta2_precursor: E={rec_eta['total_energy_ha']:.8f} Ha "
+            f"(dE={rec_eta['e_rel_vs_reactant_ev']:+.3f} eV) | n_imag={vib_eta.num_imaginary} "
+            f"| nu_max={max(rec_eta['vibrations']['frequencies_cm']):.1f} cm^-1 ({time.perf_counter()-t0:.1f}s)",
+            flush=True,
+        )
+        _save_json(out_path, data)
+
+    dk_eta2 = _deck_from_rec("Stage 3 NO_eta2_precursor", data["stationary_points"]["NO_eta2_precursor"])
+
+    # 2a. Elementary N-O Bond Scission TS_diss FIRST (NO_eta2_precursor -> TS_diss -> N_hollow_O_bridge)
+    e_s3_ref = float(data["stationary_points"]["NO_mol_tilted_S3"]["total_energy_ha"])
+    _run_idpp_neb_prfo_irc(
+        drv,
+        out_path,
+        data,
+        data["stationary_points"],
+        "TS_diss",
+        data,
+        "irc",
+        label="Stage 3 TS_diss",
+        dk_react=dk_eta2,
+        dk_prod=dk_prod,
+        waypoint_coords={"N1": [-0.5025, 0.0, 0.375], "O1": [2.200, 0.0, 2.000]},
+        num_images=5,
+        k_spring=0.10,
+        max_neb_iters=55,
+        neb_force_tol=0.003,
+        neb_step_limit=0.08,
+        prfo_force_tol=1.2e-4,
+        max_prfo_cycles=30,
+        reactive_pair=("N1", "O1"),
+        mode_kind="stretch",
+        product_sign=1,
+        min_elongated_dist=3.00,
+        max_mayer_bo=0.78,
+        yaml_name="NO_Ni100_TS_dissoc.yaml",
+        irc_step_size=0.24,
+        irc_max_steps=32,
+        irc_grad_tol=5.0e-4,
+        e_rel_ref_ha=e_s3_ref,
+        summary_tag="[Stage 3]",
+    )
+
+    # 2b. Molecular Tilt TS_tilt SECOND (NO_mol_tilted_S3 -> TS_tilt -> NO_eta2_precursor)
+    _run_idpp_neb_prfo_irc(
+        drv,
+        out_path,
+        data,
+        data["stationary_points"],
+        "TS_tilt",
+        data,
+        "irc_tilt",
+        label="Stage 3 TS_tilt",
+        dk_react=dk_react,
+        dk_prod=dk_eta2,
+        waypoint_coords={"N1": [0.45, 0.25, 0.72], "O1": [1.35, -0.30, 3.25]},
+        num_images=5,
+        k_spring=0.10,
+        max_neb_iters=55,
+        neb_force_tol=0.003,
+        neb_step_limit=0.08,
+        prfo_force_tol=1.2e-4,
+        max_prfo_cycles=30,
+        reactive_pair=("N1", "O1"),
+        mode_kind="tilt",
+        product_sign=1,
+        min_elongated_dist=None,
+        max_mayer_bo=None,
+        yaml_name=None,
+        irc_step_size=0.24,
+        irc_max_steps=32,
+        irc_grad_tol=5.0e-4,
+        e_rel_ref_ha=e_s3_ref,
+        summary_tag="[Stage 3]",
+    )
+
+    dk_ts = _deck_from_rec("Stage 3 TS_diss", data["stationary_points"]["TS_diss"])
+
+    # 3. Ferromagnetic spin-quenching comparison (S = 7/2, 5/2, 3/2, 1/2)
+    if not data["spin_quenching"]:
+        t0 = time.perf_counter()
+        sq_out: Dict[str, Any] = {}
+        for lbl, dk_s in [("NO_mol_tilted", dk_react), ("NO_eta2_precursor", dk_eta2), ("TS_diss", dk_ts), ("N_hollow_O_bridge", dk_prod)]:
+            row = {}
+            for ns in (7, 5, 3, 1):
+                dk_ns = copy.deepcopy(dk_s)
+                dk_ns.net_spin = ns
+                dk_ns.control.target_spin = ns
+                rs = drv.run_deck(dk_ns)
+                row[f"net_spin_{ns}"] = {
+                    "total_energy_ha": round(float(rs["total_energy"]), 8),
+                    "converged": bool(rs["converged"]),
+                }
+            sq_out[lbl] = row
+        e_r3 = sq_out["NO_mol_tilted"]["net_spin_3"]["total_energy_ha"]
+        e_p7 = sq_out["N_hollow_O_bridge"]["net_spin_7"]["total_energy_ha"]
+        e_p3 = sq_out["N_hollow_O_bridge"]["net_spin_3"]["total_energy_ha"]
+        sq_out["spin_locked_S7_reaction_ev"] = round((e_p7 - sq_out["NO_mol_tilted"]["net_spin_7"]["total_energy_ha"]) * HARTREE_TO_EV, 4)
+        sq_out["spin_quenched_S3_reaction_ev"] = round((e_p3 - e_r3) * HARTREE_TO_EV, 4)
+        sq_out["product_S7_vs_S3_gap_ev"] = round((e_p7 - e_p3) * HARTREE_TO_EV, 4)
+        data["spin_quenching"] = sq_out
+        print(f"[Stage 3] Spin-quenching: S=7 dE={sq_out['spin_locked_S7_reaction_ev']:+.3f} eV vs S=3 dE={sq_out['spin_quenched_S3_reaction_ev']:+.3f} eV ({time.perf_counter()-t0:.1f}s)", flush=True)
+        _save_json(out_path, data)
+
+    # 4. Bagus/Siegbahn CVS-Delta-CASSCF N 1s & O 1s nitride/oxide shifts across dissociation
+    ref_n1s_mol = float(cores_s2["systems"]["Ni4_Ni9_hollow_Ndown"]["N1"]["be_multiplet_avg_ev"])
+    ref_o1s_mol = float(cores_s2["systems"]["Ni4_Ni9_hollow_Ndown"]["O1"]["be_multiplet_avg_ev"])
+    for lbl, dk_c in [
+        ("NO_mol_tilted_S3", dk_react),
+        ("NO_eta2_precursor", dk_eta2),
+        ("TS_diss", dk_ts),
+        ("N_hollow_O_bridge", dk_prod),
+        ("N_bridge_O_hollow", _deck_from_rec("Stage 3 N_bridge_O_hollow", data["stationary_points"]["N_bridge_O_hollow"])),
+    ]:
+        if lbl in data["core_1s_cvs"] and data["core_1s_cvs"][lbl]["N1"].get("converged") and data["core_1s_cvs"][lbl]["O1"].get("converged"):
+            continue
+        t0 = time.perf_counter()
+        res_gs = drv.run_deck(dk_c)
+        n1_r = compute_delta_casscf_core_1s_be(dk_c, "N1", warm_ground_state=res_gs, maxiter=500, gtol=1.0e-4)
+        o1_r = compute_delta_casscf_core_1s_be(dk_c, "O1", warm_ground_state=res_gs, maxiter=500, gtol=1.0e-4)
+        data["core_1s_cvs"][lbl] = {
+            "N1": n1_r,
+            "O1": o1_r,
+            "delta_N1s_vs_mol_hollow_ev": round(n1_r["be_multiplet_avg_ev"] - ref_n1s_mol, 4),
+            "delta_O1s_vs_mol_hollow_ev": round(o1_r["be_multiplet_avg_ev"] - ref_o1s_mol, 4),
+        }
+        print(f"[Stage 3 CVS] {lbl}: N1s={n1_r['be_multiplet_avg_ev']:.3f} eV (d={data['core_1s_cvs'][lbl]['delta_N1s_vs_mol_hollow_ev']:+.3f}) | O1s={o1_r['be_multiplet_avg_ev']:.3f} eV ({time.perf_counter()-t0:.1f}s)", flush=True)
+        _save_json(out_path, data)
+
+    # 5. Basis-set dependence: SZP and DZP_ads_SZP_Ni single-point refinements on Ni4/Ni9 + Ni2 SZ/DZP check
+    if not data["basis_refinements"]:
+        t0 = time.perf_counter()
+        res_r_sz = drv.run_deck(dk_react)
+        res_eta_sz = drv.run_deck(dk_eta2)
+        res_ts_sz = drv.run_deck(dk_ts)
+        res_p_sz = drv.run_deck(dk_prod)
+        sp_all = _basis_sp_suite(
+            drv,
+            {
+                "NO_mol_tilted_S3": (dk_react, res_r_sz),
+                "NO_eta2_precursor": (dk_eta2, res_eta_sz),
+                "TS_diss": (dk_ts, res_ts_sz),
+                "N_hollow_O_bridge": (dk_prod, res_p_sz),
+            },
+            "no_dissociation",
+        )
+        for btier, ents in sp_all.items():
+            er = ents["NO_mol_tilted_S3"]["total_energy_ha"]
+            e_eta = ents["NO_eta2_precursor"]["total_energy_ha"]
+            ets = ents["TS_diss"]["total_energy_ha"]
+            ep = ents["N_hollow_O_bridge"]["total_energy_ha"]
+            ents["ea_diss_ev"] = round((ets - er) * HARTREE_TO_EV, 4)
+            ents["ea_diss_kcal_mol"] = round((ets - er) * HARTREE_TO_KCAL_MOL, 3)
+            ents["ea_diss_from_eta2_ev"] = round((ets - e_eta) * HARTREE_TO_EV, 4)
+            ents["de_diss_ev"] = round((ep - er) * HARTREE_TO_EV, 4)
+            ents["de_diss_kcal_mol"] = round((ep - er) * HARTREE_TO_KCAL_MOL, 3)
+        data["basis_refinements"] = sp_all
+        print(f"[Stage 3 Basis SP] SZP Ea={sp_all['SZP']['ea_diss_ev']:.3f} eV, dE={sp_all['SZP']['de_diss_ev']:.3f} eV | DZP_NO/SZP_Ni Ea={sp_all['DZP_ads_SZP_Ni']['ea_diss_ev']:.3f} eV, dE={sp_all['DZP_ads_SZP_Ni']['de_diss_ev']:.3f} eV ({time.perf_counter()-t0:.1f}s)", flush=True)
+        _save_json(out_path, data)
+
+    if not data["ni2_basis_check"]:
+        # Fast uniform SZ vs DZP comparison on ferromagnetic Ni2 model (reactant vs dissociated)
+        ni2_mol_dk = CalculationDeck.from_yaml(EXAMPLES_DIR / "NO_Ni2_bridge_Ndown.yaml")
+        ni2_mol_dk.net_spin = 1
+        ni2_mol_dk.control.target_spin = 1
+        ni2_mol_dk.control.vb_orbital_specs = build_surface_reaction_vb_specs(ni2_mol_dk, "no_dissociation")
+        ni2_prod_dk = copy.deepcopy(ni2_mol_dk)
+        for a in ni2_prod_dk.geometry:
+            if a.id == "N1":
+                a.xyz = [-2.355, 0.0, 1.50]
+            elif a.id == "O1":
+                a.xyz = [2.355, 0.0, 1.50]
+        ni2_out: Dict[str, Any] = {}
+        r_m_sz = drv.run_deck(ni2_mol_dk)
+        r_p_sz = drv.run_deck(ni2_prod_dk)
+        ni2_out["SZ"] = {
+            "e_mol_ha": round(float(r_m_sz["total_energy"]), 8),
+            "e_prod_ha": round(float(r_p_sz["total_energy"]), 8),
+            "de_diss_ev": round((float(r_p_sz["total_energy"]) - float(r_m_sz["total_energy"])) * HARTREE_TO_EV, 4),
+            "converged": bool(r_m_sz["converged"] and r_p_sz["converged"]),
+        }
+        ni2_mol_dzp = copy.deepcopy(ni2_mol_dk)
+        ni2_mol_dzp.control.default_basis = "DZP"
+        ni2_mol_dzp.control.max_cycles = 1500
+        for a in ni2_mol_dzp.geometry:
+            a.basis = "DZP"
+        ni2_mol_dzp.control.vb_orbital_specs = build_surface_reaction_vb_specs(ni2_mol_dzp, "no_dissociation")
+        ni2_prod_dzp = copy.deepcopy(ni2_mol_dzp)
+        for a in ni2_prod_dzp.geometry:
+            if a.id == "N1":
+                a.xyz = [-2.355, 0.0, 1.50]
+            elif a.id == "O1":
+                a.xyz = [2.355, 0.0, 1.50]
+        r_m_dzp = drv.run_deck(ni2_mol_dzp, warm_orbitals=_project_warm_orbitals_cross_basis(ni2_mol_dk, r_m_sz, ni2_mol_dzp))
+        r_p_dzp = drv.run_deck(ni2_prod_dzp, warm_orbitals=_project_warm_orbitals_cross_basis(ni2_prod_dk, r_p_sz, ni2_prod_dzp))
+        ni2_out["DZP"] = {
+            "e_mol_ha": round(float(r_m_dzp["total_energy"]), 8),
+            "e_prod_ha": round(float(r_p_dzp["total_energy"]), 8),
+            "de_diss_ev": round((float(r_p_dzp["total_energy"]) - float(r_m_dzp["total_energy"])) * HARTREE_TO_EV, 4),
+            "converged": bool(r_m_dzp["converged"] and r_p_dzp["converged"]),
+        }
+        data["ni2_basis_check"] = ni2_out
+        _save_json(out_path, data)
+
+    return data
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: Catalytic NO -> N2 Network (Direct, N2O-Mediated, O* Poisoning)
+# ---------------------------------------------------------------------------
+
+
+def run_stage4_n2_network(
+    stage1: Mapping[str, Any],
+    stage2: Mapping[str, Any],
+    stage3: Mapping[str, Any],
+    *,
+    force: bool = False,
+) -> Dict[str, Any]:
+    out_path = OUT_DIR / "stage4_n2_catalytic_network.json"
+    data = _load_json(out_path) if not force else {}
+    data.setdefault("metadata", {
+        "stage": "Stage 4: Catalytic NO -> N2 Pathways & O* Self-Poisoning on Ferromagnetic Ni4/Ni9(100)",
+        "dissertation_year": 1978,
+        "lattice_constant_bohr": 4.71,
+        "experimental_report_only": {
+            "direct_nn_tpd_k": "~750 K (Ea ~ 1.8-2.4 eV)",
+            "brundle_low_t_n2_k": "~250-400 K (N2O* / associative intermediate)",
+        },
+    })
+    data.setdefault("pathway_A_direct_NN", {"stationary_points": {}, "irc": {}, "basis_refinements": {}})
+    data.setdefault("pathway_B_N2O_mediated", {"stationary_points": {}, "irc_NNO": {}, "irc_N2O": {}, "cvs_n2o": {}, "basis_refinements": {}})
+    data.setdefault("pathway_C_O_poisoning", {"stationary_points": {}, "irc": {}, "basis_refinements": {}, "poisoning_metrics": {}})
+    data.setdefault("free_energy_landscape", {})
+
+    drv = LocalizedVBDriver(quiet=True)
+
+    # =========================================================================
+    # Pathway A: Direct N* + N* / N2_surf* -> TS_NN -> N2(g) + 2* (CAS(8e,10o), net_spin=2)
+    # =========================================================================
+    pa = data["pathway_A_direct_NN"]
+    if "N2_surf_dimer" not in pa["stationary_points"]:
+        t0 = time.perf_counter()
+        dk_a0 = _rxn_deck(
+            "Stage 4A Surface N2* / Nitride Pair on Ni4/Ni9 (net_spin=2)",
+            [
+                AtomConfig(id="N1", element="N", xyz=[-1.30, -0.04, 1.35], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="N2", element="N", xyz=[1.30, 0.04, 1.35], active=True, fixed=False, basis="SZ"),
+            ],
+            "nn_recombination",
+            net_spin=2,
+        )
+        dk_a, res_a, (vib_a, gn_a) = _optimize_and_verify_min(drv, dk_a0, grad_tol=1.0e-4)
+        pa["stationary_points"]["N2_surf_dimer"] = _extract_rxn_state_record(res_a, dk_a, vib=vib_a, grad_norm=gn_a)
+        print(f"[Stage 4A] N2_surf_dimer: E={pa['stationary_points']['N2_surf_dimer']['total_energy_ha']:.8f} | R_NN={pa['stationary_points']['N2_surf_dimer']['inter_adsorbate_distances_bohr']['N1-N2']:.4f} | n_imag={vib_a.num_imaginary} ({time.perf_counter()-t0:.1f}s)", flush=True)
+        _save_json(out_path, data)
+
+    if "N_N_separated" not in pa["stationary_points"]:
+        # Relaxed wider atomic nitride pair N1+N2 near outer hollow/bridge boundaries (BO_NN < 0.05)
+        dk_sep0 = _rxn_deck(
+            "Stage 4A Separated N* + N* on Ni4/Ni9",
+            [
+                AtomConfig(id="N1", element="N", xyz=[-2.48, -0.71, 1.94], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="N2", element="N", xyz=[2.43, 0.25, 1.47], active=True, fixed=False, basis="SZ"),
+            ],
+            "nn_recombination",
+            net_spin=2,
+        )
+        res_sep = drv.run_deck(dk_sep0)
+        pa["stationary_points"]["N_N_separated"] = _extract_rxn_state_record(res_sep, dk_sep0)
+        _save_json(out_path, data)
+
+    if "N2_desorbed_z8" not in pa["stationary_points"]:
+        # Desorbed N2(g) above ferromagnetic Ni4/Ni9 (internal R_NN equilibrium at z=8.0 Bohr)
+        r_n2_eq = float(stage1["species"]["N2"]["SZ"]["bond_lengths_bohr"]["R_eq"])
+        dk_n2g = _rxn_deck(
+            "Stage 4A Desorbed N2(g) at z=8 Bohr above Ni4/Ni9",
+            [
+                AtomConfig(id="N1", element="N", xyz=[-0.5 * r_n2_eq, 0.0, 8.0], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="N2", element="N", xyz=[0.5 * r_n2_eq, 0.0, 8.0], active=True, fixed=False, basis="SZ"),
+            ],
+            "nn_recombination",
+            net_spin=2,
+        )
+        res_n2g = drv.run_deck(dk_n2g)
+        rec_g = _extract_rxn_state_record(res_n2g, dk_n2g)
+        # Attach clean Ni4/Ni9 + gas N2 vib/thermo at 300K and 700K
+        n2_s1 = stage1["species"]["N2"]["SZ"]
+        rec_g["thermochemistry"] = {
+            "n2_gas_300K": n2_s1["thermochemistry"]["300K"],
+            "n2_gas_700K": n2_s1["thermochemistry"]["700K"],
+            "clean_ni4_net_spin8_ha": stage2["clean_references"]["Ni4_Ni9_SZ"]["total_energy_ha"],
+        }
+        pa["stationary_points"]["N2_desorbed_z8"] = rec_g
+        _save_json(out_path, data)
+
+    def _deck_4a(title: str, rec: Mapping[str, Any]) -> CalculationDeck:
+        xyz = rec["adsorbate_xyz_bohr"]
+        return _rxn_deck(
+            title,
+            [
+                AtomConfig(id="N1", element="N", xyz=list(xyz["N1"]), active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="N2", element="N", xyz=list(xyz["N2"]), active=True, fixed=False, basis="SZ"),
+            ],
+            "nn_recombination",
+            net_spin=2,
+        )
+
+    dk_4a_react = _deck_4a("4A N2_surf_dimer", pa["stationary_points"]["N2_surf_dimer"])
+    dk_4a_prod = _deck_4a("4A N2_desorbed_z8", pa["stationary_points"]["N2_desorbed_z8"])
+
+    _run_idpp_neb_prfo_irc(
+        drv,
+        out_path,
+        data,
+        pa["stationary_points"],
+        "TS_NN",
+        pa,
+        "irc",
+        label="Stage 4A TS_NN",
+        dk_react=dk_4a_react,
+        dk_prod=dk_4a_prod,
+        waypoint_coords={"N1": [-1.18, 0.0, 3.30], "N2": [1.18, 0.0, 3.30]},
+        num_images=5,
+        k_spring=0.10,
+        max_neb_iters=55,
+        neb_force_tol=0.003,
+        neb_step_limit=0.08,
+        prfo_force_tol=1.5e-4,
+        max_prfo_cycles=30,
+        reactive_pair=("N1", "N2"),
+        mode_kind="desorb_nn",
+        product_sign=-1,
+        yaml_name="N2_Ni100_TS_recomb.yaml",
+        irc_step_size=0.32,
+        irc_max_steps=42,
+        irc_grad_tol=5.0e-4,
+        summary_tag="[Stage 4A]",
+    )
+
+    dk_ts_nn = _deck_4a("4A TS_NN", pa["stationary_points"]["TS_NN"])
+    if not pa["basis_refinements"]:
+        sp_4a = _basis_sp_suite(
+            drv,
+            {
+                "N2_surf_dimer": (dk_4a_react, drv.run_deck(dk_4a_react)),
+                "TS_NN": (dk_ts_nn, drv.run_deck(dk_ts_nn)),
+                "N2_desorbed_z8": (dk_4a_prod, drv.run_deck(dk_4a_prod)),
+            },
+            "nn_recombination",
+        )
+        for btier, ents in sp_4a.items():
+            ents["ea_desorb_ev"] = round((ents["TS_NN"]["total_energy_ha"] - ents["N2_surf_dimer"]["total_energy_ha"]) * HARTREE_TO_EV, 4)
+            ents["barrier_above_n2g_ev"] = round((ents["TS_NN"]["total_energy_ha"] - ents["N2_desorbed_z8"]["total_energy_ha"]) * HARTREE_TO_EV, 4)
+        pa["basis_refinements"] = sp_4a
+        _save_json(out_path, data)
+
+    # =========================================================================
+    # Pathway B: NO* + N* -> TS_NNO -> N2O* -> TS_N2O -> N2(g) + O* (CAS(8e,10o), net_spin=4)
+    # =========================================================================
+    pb = data["pathway_B_N2O_mediated"]
+    if "NO_plus_N" not in pb["stationary_points"]:
+        t0 = time.perf_counter()
+        dk_b_r0 = _rxn_deck(
+            "Stage 4B Coadsorbed N*(hollow) + NO*(bridge) Reactant (net_spin=4)",
+            [
+                AtomConfig(id="N1", element="N", xyz=[-0.577, 0.02, 0.339], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="N2", element="N", xyz=[2.636, -0.02, 2.011], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=[2.718, -0.04, 4.476], active=True, fixed=False, basis="SZ"),
+            ],
+            "n2o_pathway",
+            net_spin=4,
+        )
+        dk_b_r, res_b_r, (vib_b_r, gn_b_r) = _optimize_and_verify_min(drv, dk_b_r0, grad_tol=1.2e-4)
+        pb["stationary_points"]["NO_plus_N"] = _extract_rxn_state_record(res_b_r, dk_b_r, vib=vib_b_r, grad_norm=gn_b_r)
+        print(f"[Stage 4B] NO_plus_N: E={pb['stationary_points']['NO_plus_N']['total_energy_ha']:.8f} | n_imag={vib_b_r.num_imaginary} ({time.perf_counter()-t0:.1f}s)", flush=True)
+        _save_json(out_path, data)
+
+    if "N2O_intermediate" not in pb["stationary_points"]:
+        t0 = time.perf_counter()
+        dk_b_m0 = _rxn_deck(
+            "Stage 4B Bent N2O* Intermediate on Ni4/Ni9 (net_spin=4)",
+            [
+                AtomConfig(id="N1", element="N", xyz=[-0.622, -0.01, 0.413], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="N2", element="N", xyz=[0.712, 0.03, 3.031], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=[3.102, -0.01, 1.582], active=True, fixed=False, basis="SZ"),
+            ],
+            "n2o_pathway",
+            net_spin=4,
+        )
+        dk_b_m, res_b_m, (vib_b_m, gn_b_m) = _optimize_and_verify_min(drv, dk_b_m0, grad_tol=1.2e-4)
+        _write_clean_reaction_yaml("N2O_Ni100_intermediate.yaml", dk_b_m)
+        pb["stationary_points"]["N2O_intermediate"] = _extract_rxn_state_record(res_b_m, dk_b_m, vib=vib_b_m, grad_norm=gn_b_m)
+        print(f"[Stage 4B] N2O_intermediate: E={pb['stationary_points']['N2O_intermediate']['total_energy_ha']:.8f} | n_imag={vib_b_m.num_imaginary} ({time.perf_counter()-t0:.1f}s)", flush=True)
+        _save_json(out_path, data)
+
+    if "N2_plus_O_hollow" not in pb["stationary_points"]:
+        t0 = time.perf_counter()
+        r_n2_eq = float(stage1["species"]["N2"]["SZ"]["bond_lengths_bohr"]["R_eq"])
+        # Clamp N2 far above surface (z=8 Bohr, R_NN=R_eq) and relax O1* inside the 4-fold hollow -> clean n_imag=0 O* minimum
+        dk_b_p0 = _rxn_deck(
+            "Stage 4B Product O*(hollow) + Desorbed N2(g, z=8 Bohr)",
+            [
+                AtomConfig(id="N1", element="N", xyz=[-0.5 * r_n2_eq, 0.0, 8.0], active=True, fixed=True, basis="SZ"),
+                AtomConfig(id="N2", element="N", xyz=[0.5 * r_n2_eq, 0.0, 8.0], active=True, fixed=True, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=[0.837, -0.01, 0.375], active=True, fixed=False, basis="SZ"),
+            ],
+            "n2o_pathway",
+            net_spin=4,
+        )
+        dk_b_p, res_b_p, (vib_b_p, gn_b_p) = _optimize_and_verify_min(drv, dk_b_p0, grad_tol=1.0e-4)
+        rec_bp = _extract_rxn_state_record(res_b_p, dk_b_p, vib=vib_b_p, grad_norm=gn_b_p)
+        # Also evaluate z=12 Bohr asymptotic check & record N2(g) thermo
+        dk_b_p12 = copy.deepcopy(dk_b_p)
+        for a in dk_b_p12.geometry:
+            if a.id in ("N1", "N2"):
+                a.xyz[2] = 12.0
+        res_p12 = drv.run_deck(dk_b_p12)
+        rec_bp["asymptotic_z12_ha"] = round(float(res_p12["total_energy"]), 8)
+        pb["stationary_points"]["N2_plus_O_hollow"] = rec_bp
+        print(f"[Stage 4B] N2_plus_O_hollow: E={rec_bp['total_energy_ha']:.8f} | O* n_imag={vib_b_p.num_imaginary} | z12={rec_bp['asymptotic_z12_ha']:.8f} ({time.perf_counter()-t0:.1f}s)", flush=True)
+        _save_json(out_path, data)
+
+    def _deck_4b(title: str, rec: Mapping[str, Any], *, fix_n2: bool = False) -> CalculationDeck:
+        xyz = rec["adsorbate_xyz_bohr"]
+        return _rxn_deck(
+            title,
+            [
+                AtomConfig(id="N1", element="N", xyz=list(xyz["N1"]), active=True, fixed=fix_n2, basis="SZ"),
+                AtomConfig(id="N2", element="N", xyz=list(xyz["N2"]), active=True, fixed=fix_n2, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=list(xyz["O1"]), active=True, fixed=False, basis="SZ"),
+            ],
+            "n2o_pathway",
+            net_spin=4,
+        )
+
+    dk_4b_r = _deck_4b("4B NO_plus_N", pb["stationary_points"]["NO_plus_N"])
+    dk_4b_m = _deck_4b("4B N2O_intermediate", pb["stationary_points"]["N2O_intermediate"])
+    dk_4b_p = _deck_4b("4B N2_plus_O_hollow", pb["stationary_points"]["N2_plus_O_hollow"], fix_n2=False)
+
+    _run_idpp_neb_prfo_irc(
+        drv,
+        out_path,
+        data,
+        pb["stationary_points"],
+        "TS_NNO",
+        pb,
+        "irc_NNO",
+        label="Stage 4B TS_NNO",
+        dk_react=dk_4b_r,
+        dk_prod=dk_4b_m,
+        waypoint_coords={"N1": [-0.60, 0.0, 0.38], "N2": [1.65, 0.0, 2.55], "O1": [3.65, 0.0, 4.20]},
+        num_images=5,
+        k_spring=0.10,
+        max_neb_iters=55,
+        neb_force_tol=0.003,
+        neb_step_limit=0.08,
+        prfo_force_tol=1.5e-4,
+        max_prfo_cycles=30,
+        reactive_pair=("N1", "N2"),
+        mode_kind="stretch",
+        product_sign=-1,
+        irc_step_size=0.24,
+        irc_max_steps=32,
+        irc_grad_tol=5.0e-4,
+        summary_tag="[Stage 4B]",
+    )
+
+    _run_idpp_neb_prfo_irc(
+        drv,
+        out_path,
+        data,
+        pb["stationary_points"],
+        "TS_N2O",
+        pb,
+        "irc_N2O",
+        label="Stage 4B TS_N2O",
+        dk_react=dk_4b_m,
+        dk_prod=dk_4b_p,
+        waypoint_coords={"N1": [-0.85, 0.0, 3.20], "N2": [1.10, 0.0, 4.10], "O1": [2.55, 0.0, 1.25]},
+        num_images=5,
+        k_spring=0.10,
+        max_neb_iters=55,
+        neb_force_tol=0.003,
+        neb_step_limit=0.08,
+        prfo_force_tol=1.5e-4,
+        max_prfo_cycles=30,
+        reactive_pair=("N2", "O1"),
+        mode_kind="stretch",
+        product_sign=1,
+        min_elongated_dist=3.00,
+        irc_step_size=0.32,
+        irc_max_steps=42,
+        irc_grad_tol=5.0e-4,
+        summary_tag="[Stage 4B]",
+    )
+
+    if not pb["cvs_n2o"]:
+        res_m_gs = drv.run_deck(dk_4b_m)
+        pb["cvs_n2o"] = {
+            "N1_terminal": compute_delta_casscf_core_1s_be(dk_4b_m, "N1", warm_ground_state=res_m_gs, maxiter=500, gtol=1.0e-4),
+            "N2_central": compute_delta_casscf_core_1s_be(dk_4b_m, "N2", warm_ground_state=res_m_gs, maxiter=500, gtol=1.0e-4),
+            "O1": compute_delta_casscf_core_1s_be(dk_4b_m, "O1", warm_ground_state=res_m_gs, maxiter=500, gtol=1.0e-4),
+        }
+        _save_json(out_path, data)
+
+    if not pb["basis_refinements"]:
+        dk_ts_nno = _deck_4b("4B TS_NNO", pb["stationary_points"]["TS_NNO"])
+        dk_ts_n2o = _deck_4b("4B TS_N2O", pb["stationary_points"]["TS_N2O"])
+        sp_4b = _basis_sp_suite(
+            drv,
+            {
+                "NO_plus_N": (dk_4b_r, drv.run_deck(dk_4b_r)),
+                "TS_NNO": (dk_ts_nno, drv.run_deck(dk_ts_nno)),
+                "N2O_intermediate": (dk_4b_m, drv.run_deck(dk_4b_m)),
+                "TS_N2O": (dk_ts_n2o, drv.run_deck(dk_ts_n2o)),
+                "N2_plus_O_hollow": (dk_4b_p, drv.run_deck(dk_4b_p)),
+            },
+            "n2o_pathway",
+        )
+        for btier, ents in sp_4b.items():
+            ents["ea_nno_ev"] = round((ents["TS_NNO"]["total_energy_ha"] - ents["NO_plus_N"]["total_energy_ha"]) * HARTREE_TO_EV, 4)
+            ents["ea_n2o_scission_ev"] = round((ents["TS_N2O"]["total_energy_ha"] - ents["N2O_intermediate"]["total_energy_ha"]) * HARTREE_TO_EV, 4)
+            ents["de_net_n2o_ev"] = round((ents["N2_plus_O_hollow"]["total_energy_ha"] - ents["NO_plus_N"]["total_energy_ha"]) * HARTREE_TO_EV, 4)
+        pb["basis_refinements"] = sp_4b
+        _save_json(out_path, data)
+
+    # =========================================================================
+    # Pathway C: Oxygen Self-Poisoning (NO* + O* -> TS_diss_O -> N* + 2O*, CAS(9e,10o), net_spin=3)
+    # =========================================================================
+    pc = data["pathway_C_O_poisoning"]
+    if "NO_plus_O_react" not in pc["stationary_points"]:
+        t0 = time.perf_counter()
+        dk_c_r0 = _rxn_deck(
+            "Stage 4C NO*(bridge) + O*(hollow) Poisoned Reactant (net_spin=3)",
+            [
+                AtomConfig(id="N1", element="N", xyz=[0.003, 3.196, 1.674], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=[0.077, 2.389, 4.221], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O2", element="O", xyz=[-0.009, -0.849, 0.283], active=True, fixed=False, basis="SZ"),
+            ],
+            "no_dissociation_o_poisoned",
+            net_spin=3,
+        )
+        dk_c_r, res_c_r, (vib_c_r, gn_c_r) = _optimize_and_verify_min(drv, dk_c_r0, grad_tol=1.2e-4)
+        pc["stationary_points"]["NO_plus_O_react"] = _extract_rxn_state_record(res_c_r, dk_c_r, vib=vib_c_r, grad_norm=gn_c_r)
+        print(f"[Stage 4C] NO_plus_O_react: E={pc['stationary_points']['NO_plus_O_react']['total_energy_ha']:.8f} | n_imag={vib_c_r.num_imaginary} ({time.perf_counter()-t0:.1f}s)", flush=True)
+        _save_json(out_path, data)
+
+    if "N_plus_2O_prod" not in pc["stationary_points"]:
+        t0 = time.perf_counter()
+        dk_c_p0 = _rxn_deck(
+            "Stage 4C Dissociated N* + 2 O* Poisoned Product (net_spin=3)",
+            [
+                AtomConfig(id="N1", element="N", xyz=[-3.103, 1.044, 2.488], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=[3.618, 3.041, 2.315], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O2", element="O", xyz=[0.030, -0.735, 0.248], active=True, fixed=False, basis="SZ"),
+            ],
+            "no_dissociation_o_poisoned",
+            net_spin=3,
+        )
+        dk_c_p, res_c_p, (vib_c_p, gn_c_p) = _optimize_and_verify_min(drv, dk_c_p0, grad_tol=1.2e-4)
+        pc["stationary_points"]["N_plus_2O_prod"] = _extract_rxn_state_record(res_c_p, dk_c_p, vib=vib_c_p, grad_norm=gn_c_p)
+        print(f"[Stage 4C] N_plus_2O_prod: E={pc['stationary_points']['N_plus_2O_prod']['total_energy_ha']:.8f} | n_imag={vib_c_p.num_imaginary} ({time.perf_counter()-t0:.1f}s)", flush=True)
+        _save_json(out_path, data)
+
+    def _deck_4c(title: str, rec: Mapping[str, Any]) -> CalculationDeck:
+        xyz = rec["adsorbate_xyz_bohr"]
+        return _rxn_deck(
+            title,
+            [
+                AtomConfig(id="N1", element="N", xyz=list(xyz["N1"]), active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=list(xyz["O1"]), active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O2", element="O", xyz=list(xyz["O2"]), active=True, fixed=False, basis="SZ"),
+            ],
+            "no_dissociation_o_poisoned",
+            net_spin=3,
+        )
+
+    dk_4c_r = _deck_4c("4C NO_plus_O_react", pc["stationary_points"]["NO_plus_O_react"])
+    dk_4c_p = _deck_4c("4C N_plus_2O_prod", pc["stationary_points"]["N_plus_2O_prod"])
+
+    _run_idpp_neb_prfo_irc(
+        drv,
+        out_path,
+        data,
+        pc["stationary_points"],
+        "TS_diss_O",
+        pc,
+        "irc",
+        label="Stage 4C TS_diss_O",
+        dk_react=dk_4c_r,
+        dk_prod=dk_4c_p,
+        waypoint_coords={"N1": [-1.55, 2.15, 1.95], "O1": [1.95, 2.55, 2.35], "O2": [0.01, -0.80, 0.27]},
+        num_images=5,
+        k_spring=0.10,
+        max_neb_iters=55,
+        neb_force_tol=0.003,
+        neb_step_limit=0.08,
+        prfo_force_tol=1.5e-4,
+        max_prfo_cycles=30,
+        reactive_pair=("N1", "O1"),
+        mode_kind="stretch",
+        product_sign=1,
+        min_elongated_dist=3.00,
+        max_mayer_bo=0.78,
+        irc_step_size=0.25,
+        irc_max_steps=32,
+        irc_grad_tol=5.0e-4,
+        summary_tag="[Stage 4C]",
+    )
+
+    if not pc["basis_refinements"]:
+        dk_ts_o = _deck_4c("4C TS_diss_O", pc["stationary_points"]["TS_diss_O"])
+        sp_4c = _basis_sp_suite(
+            drv,
+            {
+                "NO_plus_O_react": (dk_4c_r, drv.run_deck(dk_4c_r)),
+                "TS_diss_O": (dk_ts_o, drv.run_deck(dk_ts_o)),
+                "N_plus_2O_prod": (dk_4c_p, drv.run_deck(dk_4c_p)),
+            },
+            "no_dissociation_o_poisoned",
+        )
+        for btier, ents in sp_4c.items():
+            er = ents["NO_plus_O_react"]["total_energy_ha"]
+            ents["ea_diss_o_ev"] = round((ents["TS_diss_O"]["total_energy_ha"] - er) * HARTREE_TO_EV, 4)
+            ents["de_diss_o_ev"] = round((ents["N_plus_2O_prod"]["total_energy_ha"] - er) * HARTREE_TO_EV, 4)
+        pc["basis_refinements"] = sp_4c
+
+        # Poisoning shift delta_Ea vs clean Stage 3 NO* dissociation + O* desorption trap energy
+        ea_clean_sz = (stage3["stationary_points"]["TS_diss"]["total_energy_ha"] - stage3["stationary_points"]["NO_mol_tilted_S3"]["total_energy_ha"]) * HARTREE_TO_EV
+        ea_pois_sz = (pc["stationary_points"]["TS_diss_O"]["total_energy_ha"] - pc["stationary_points"]["NO_plus_O_react"]["total_energy_ha"]) * HARTREE_TO_EV
+        de_clean_sz = stage3["stationary_points"]["N_hollow_O_bridge"]["e_rel_vs_reactant_ev"]
+        de_pois_sz = (pc["stationary_points"]["N_plus_2O_prod"]["total_energy_ha"] - pc["stationary_points"]["NO_plus_O_react"]["total_energy_ha"]) * HARTREE_TO_EV
+        # Compute O* binding energy vs 1/2 O2(g) on clean Ni4/Ni9 + O* (matched 2p-3d active spec)
+        e_o_clean_ha = float(stage2["clean_references"]["Ni4_Ni9_with_O_SZ"]["total_energy_ha"])
+        e_slab_ha = float(stage2["clean_references"]["Ni4_Ni9_SZ"]["total_energy_ha"])
+        e_o2_ha = float(stage1["species"]["O2"]["SZ"]["total_energy_ha"])
+        pc["poisoning_metrics"] = {
+            "ea_clean_sz_ev": round(ea_clean_sz, 4),
+            "ea_o_coads_sz_ev": round(ea_pois_sz, 4),
+            "delta_ea_poisoning_sz_ev": round(ea_pois_sz - ea_clean_sz, 4),
+            "de_clean_sz_ev": round(de_clean_sz, 4),
+            "de_o_coads_sz_ev": round(de_pois_sz, 4),
+            "delta_de_poisoning_sz_ev": round(de_pois_sz - de_clean_sz, 4),
+            "delta_ea_poisoning_szp_ev": round(sp_4c["SZP"]["ea_diss_o_ev"] - stage3["basis_refinements"]["SZP"]["ea_diss_ev"], 4),
+            "o_coads_trap_energy_vs_half_o2_ev": round((e_o_clean_ha - e_slab_ha - 0.5 * e_o2_ha) * HARTREE_TO_EV, 4),
+        }
+        _save_json(out_path, data)
+
+    # =========================================================================
+    # Unified Comparative Free-Energy Landscape: 2 NO(g) + * -> N2(g) + 2 O* (300 K vs 700 K)
+    # =========================================================================
+    def _g_val(rec_th: Mapping[str, Any], tk: str, spin_mult_clean: Optional[int] = None) -> float:
+        return float(rec_th["thermochemistry"][tk]["total_gibbs_free_energy_g_t"])
+
+    e_slab = float(stage2["clean_references"]["Ni4_Ni9_SZ"]["total_energy_ha"])
+    g_slab_300 = e_slab - (300.0 * GAS_CONSTANT_R_CAL_MOL_K / 1000.0) * math.log(9.0) / HARTREE_TO_KCAL
+    g_slab_700 = e_slab - (700.0 * GAS_CONSTANT_R_CAL_MOL_K / 1000.0) * math.log(9.0) / HARTREE_TO_KCAL
+
+    s3_sp = stage3["stationary_points"]
+    no_g_sz = stage1["species"]["NO"]["SZ"]
+    n2_g_sz = stage1["species"]["N2"]["SZ"]
+    o2_g_sz = stage1["species"]["O2"]["SZ"]
+    no_m_sz = stage2["gas_no_plaquette_matched_references"]["SZ"]
+
+    # Helper for G_step relative to initial state in each decoupled cycle
+    def _rel_temps(e_x: float, g3_x: float, g7_x: float, e_ref: float, g3_ref: float, g7_ref: float) -> Dict[str, float]:
+        return {
+            "delta_e_ev": round((e_x - e_ref) * HARTREE_TO_EV, 4),
+            "delta_g_300K_ev": round((g3_x - g3_ref) * HARTREE_TO_EV, 4),
+            "delta_g_700K_ev": round((g7_x - g7_ref) * HARTREE_TO_EV, 4),
+            "delta_g_300K_kcal_mol": round((g3_x - g3_ref) * HARTREE_TO_KCAL_MOL, 3),
+            "delta_g_700K_kcal_mol": round((g7_x - g7_ref) * HARTREE_TO_KCAL_MOL, 3),
+        }
+
+    # Cycle 1: Single NO(g) + * -> NO* -> TS_diss -> N* + O*
+    ref_no_e = e_slab + float(no_m_sz["total_energy_ha"])
+    ref_no_3 = g_slab_300 + float(no_m_sz["thermochemistry"]["300K"]["total_gibbs_free_energy_g_t"])
+    ref_no_7 = g_slab_700 + float(no_m_sz["thermochemistry"]["700K"]["total_gibbs_free_energy_g_t"])
+
+    # Cycle 2 (Pathway A): N2_surf* -> TS_NN -> N2(g) + * (showing desorption -T Delta S rescue from 300 K -> 700 K!)
+    r_dim = pa["stationary_points"]["N2_surf_dimer"]
+    r_tsnn = pa["stationary_points"]["TS_NN"]
+    r_n2g = pa["stationary_points"]["N2_desorbed_z8"]
+    g3_n2g_des = r_n2g["total_energy_ha"] + (float(n2_g_sz["thermochemistry"]["300K"]["total_gibbs_free_energy_g_t"]) - float(n2_g_sz["total_energy_ha"])) - (300.0 * GAS_CONSTANT_R_CAL_MOL_K / 1000.0) * math.log(9.0) / HARTREE_TO_KCAL
+    g7_n2g_des = r_n2g["total_energy_ha"] + (float(n2_g_sz["thermochemistry"]["700K"]["total_gibbs_free_energy_g_t"]) - float(n2_g_sz["total_energy_ha"])) - (700.0 * GAS_CONSTANT_R_CAL_MOL_K / 1000.0) * math.log(9.0) / HARTREE_TO_KCAL
+
+    # Cycle 3 (Pathway B): NO* + N* -> TS_NNO -> N2O* -> TS_N2O -> N2(g) + O*
+    r_br = pb["stationary_points"]["NO_plus_N"]
+    r_bnno = pb["stationary_points"]["TS_NNO"]
+    r_bm = pb["stationary_points"]["N2O_intermediate"]
+    r_bn2o = pb["stationary_points"]["TS_N2O"]
+    r_bp = pb["stationary_points"]["N2_plus_O_hollow"]
+    # Add gas N2 thermal+rotational+translational correction (G_gas(T) - E_elec) to desorbed N2 + O*_hollow
+    g3_bp = float(r_bp["thermochemistry"]["300K"]["total_gibbs_free_energy_g_t"]) + (float(n2_g_sz["thermochemistry"]["300K"]["total_gibbs_free_energy_g_t"]) - float(n2_g_sz["total_energy_ha"]))
+    g7_bp = float(r_bp["thermochemistry"]["700K"]["total_gibbs_free_energy_g_t"]) + (float(n2_g_sz["thermochemistry"]["700K"]["total_gibbs_free_energy_g_t"]) - float(n2_g_sz["total_energy_ha"]))
+
+    r_cr = pc["stationary_points"]["NO_plus_O_react"]
+    r_ctso = pc["stationary_points"]["TS_diss_O"]
+    r_cp = pc["stationary_points"]["N_plus_2O_prod"]
+
+    data["free_energy_landscape"] = {
+        "cycle1_no_dissociation": {
+            "NO_gas_plus_slab": {"delta_e_ev": 0.0, "delta_g_300K_ev": 0.0, "delta_g_700K_ev": 0.0},
+            "NO_mol_tilted": _rel_temps(s3_sp["NO_mol_tilted_S3"]["total_energy_ha"], _g_val(s3_sp["NO_mol_tilted_S3"], "300K"), _g_val(s3_sp["NO_mol_tilted_S3"], "700K"), ref_no_e, ref_no_3, ref_no_7),
+            "TS_tilt": _rel_temps(s3_sp["TS_tilt"]["total_energy_ha"], _g_val(s3_sp["TS_tilt"], "300K"), _g_val(s3_sp["TS_tilt"], "700K"), ref_no_e, ref_no_3, ref_no_7),
+            "NO_eta2_precursor": _rel_temps(s3_sp["NO_eta2_precursor"]["total_energy_ha"], _g_val(s3_sp["NO_eta2_precursor"], "300K"), _g_val(s3_sp["NO_eta2_precursor"], "700K"), ref_no_e, ref_no_3, ref_no_7),
+            "TS_diss": _rel_temps(s3_sp["TS_diss"]["total_energy_ha"], _g_val(s3_sp["TS_diss"], "300K"), _g_val(s3_sp["TS_diss"], "700K"), ref_no_e, ref_no_3, ref_no_7),
+            "N_hollow_O_bridge": _rel_temps(s3_sp["N_hollow_O_bridge"]["total_energy_ha"], _g_val(s3_sp["N_hollow_O_bridge"], "300K"), _g_val(s3_sp["N_hollow_O_bridge"], "700K"), ref_no_e, ref_no_3, ref_no_7),
+        },
+        "cycle2_direct_nn_desorption": {
+            "N2_surf_dimer": {"delta_e_ev": 0.0, "delta_g_300K_ev": 0.0, "delta_g_700K_ev": 0.0},
+            "TS_NN": _rel_temps(r_tsnn["total_energy_ha"], _g_val(r_tsnn, "300K"), _g_val(r_tsnn, "700K"), r_dim["total_energy_ha"], _g_val(r_dim, "300K"), _g_val(r_dim, "700K")),
+            "N2_gas_plus_slab": _rel_temps(r_n2g["total_energy_ha"], g3_n2g_des, g7_n2g_des, r_dim["total_energy_ha"], _g_val(r_dim, "300K"), _g_val(r_dim, "700K")),
+        },
+        "cycle3_n2o_mediated_to_n2": {
+            "NO_plus_N": {"delta_e_ev": 0.0, "delta_g_300K_ev": 0.0, "delta_g_700K_ev": 0.0},
+            "TS_NNO": _rel_temps(r_bnno["total_energy_ha"], _g_val(r_bnno, "300K"), _g_val(r_bnno, "700K"), r_br["total_energy_ha"], _g_val(r_br, "300K"), _g_val(r_br, "700K")),
+            "N2O_intermediate": _rel_temps(r_bm["total_energy_ha"], _g_val(r_bm, "300K"), _g_val(r_bm, "700K"), r_br["total_energy_ha"], _g_val(r_br, "300K"), _g_val(r_br, "700K")),
+            "TS_N2O": _rel_temps(r_bn2o["total_energy_ha"], _g_val(r_bn2o, "300K"), _g_val(r_bn2o, "700K"), r_br["total_energy_ha"], _g_val(r_br, "300K"), _g_val(r_br, "700K")),
+            "N2_gas_plus_O_hollow": _rel_temps(r_bp["total_energy_ha"], g3_bp, g7_bp, r_br["total_energy_ha"], _g_val(r_br, "300K"), _g_val(r_br, "700K")),
+        },
+        "cycle4_o_poisoned_no_dissociation": {
+            "NO_plus_O_react": {"delta_e_ev": 0.0, "delta_g_300K_ev": 0.0, "delta_g_700K_ev": 0.0},
+            "TS_diss_O": _rel_temps(r_ctso["total_energy_ha"], _g_val(r_ctso, "300K"), _g_val(r_ctso, "700K"), r_cr["total_energy_ha"], _g_val(r_cr, "300K"), _g_val(r_cr, "700K")),
+            "N_plus_2O_prod": _rel_temps(r_cp["total_energy_ha"], _g_val(r_cp, "300K"), _g_val(r_cp, "700K"), r_cr["total_energy_ha"], _g_val(r_cr, "300K"), _g_val(r_cr, "700K")),
+        },
+        "gas_phase_overall_2NO_to_N2_O2_SZ_deltaG_ev": {
+            "300K": round((float(n2_g_sz["thermochemistry"]["300K"]["total_gibbs_free_energy_g_t"]) + float(o2_g_sz["thermochemistry"]["300K"]["total_gibbs_free_energy_g_t"]) - 2.0 * float(no_g_sz["thermochemistry"]["300K"]["total_gibbs_free_energy_g_t"])) * HARTREE_TO_EV, 4),
+            "700K": round((float(n2_g_sz["thermochemistry"]["700K"]["total_gibbs_free_energy_g_t"]) + float(o2_g_sz["thermochemistry"]["700K"]["total_gibbs_free_energy_g_t"]) - 2.0 * float(no_g_sz["thermochemistry"]["700K"]["total_gibbs_free_energy_g_t"])) * HARTREE_TO_EV, 4),
+        },
+    }
+    _save_json(out_path, data)
+    return data
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run NO on Ni(100) Stages 1-2 computational study.")
-    parser.add_argument("--stage", choices=("all", "1", "2"), default="all")
+    parser = argparse.ArgumentParser(description="Run NO on Ni(100) Stages 1-4 computational study.")
+    parser.add_argument("--stage", choices=("all", "1", "2", "3", "4"), default="all")
     parser.add_argument("--force", action="store_true", help="Recompute existing cached JSON entries.")
     parser.add_argument("--skip-dzp-slab", action="store_true", help="Skip DZP Ni4/Ni9 single-point refinements.")
     args = parser.parse_args()
@@ -1229,8 +2951,20 @@ def main() -> int:
         stage1 = run_stage1_gas_benchmarks(force=args.force)
     else:
         stage1 = _load_json(OUT_DIR / "stage1_gas_benchmarks.json")
+
     if args.stage in ("all", "2"):
-        run_stage2_adsorption(stage1, force=args.force, skip_dzp_slab=args.skip_dzp_slab)
+        stage2, cores_s2 = run_stage2_adsorption(stage1, force=args.force, skip_dzp_slab=args.skip_dzp_slab)
+    else:
+        stage2 = _load_json(OUT_DIR / "stage2_adsorption_sites.json")
+        cores_s2 = _load_json(OUT_DIR / "stage2_core_level_shifts.json")
+
+    if args.stage in ("all", "3"):
+        stage3 = run_stage3_dissociation(stage1, stage2, cores_s2, force=args.force)
+    else:
+        stage3 = _load_json(OUT_DIR / "stage3_no_dissociation.json")
+
+    if args.stage in ("all", "4"):
+        run_stage4_n2_network(stage1, stage2, stage3, force=args.force)
     return 0
 
 

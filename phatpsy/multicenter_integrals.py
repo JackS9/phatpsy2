@@ -865,6 +865,17 @@ def _partition_mol_shell_blocks(
     diffuse_exp_cutoff: float = 0.35,
 ) -> Tuple[List[Tuple[int, int]], List[bool]]:
     """Group shell indices into blocks keeping fixed/moving sets and diffuse shells separate."""
+    if fixed_set:
+        aosl = mol.aoslice_by_atom()
+        blocks = []
+        block_is_fixed = []
+        for ia in range(int(mol.natm)):
+            sh0, sh1 = int(aosl[ia, 0]), int(aosl[ia, 1])
+            if sh1 > sh0:
+                blocks.append((sh0, sh1))
+                block_is_fixed.append(ia in fixed_set)
+        return blocks, block_is_fixed
+
     nbas = int(mol.nbas)
     blocks: List[Tuple[int, int]] = []
     block_is_fixed: List[bool] = []

@@ -1,0 +1,296 @@
+title: Stage 3 Side-On eta2-NO* Precursor on Ferromagnetic Ni4/Ni9
+control:
+  method: masked_vb
+  vb_wavefunction: cas
+  domain_mode: custom
+  core_embedding: exact_backprojected
+  environment_embedding: exact_backprojected
+  integral_backend: sto_ng
+  sto_ng_primitives: 6
+  vb_orbital_specs:
+  - role: inactive
+    atoms:
+    - Ni1
+  - role: inactive
+    atoms:
+    - Ni1
+  - role: inactive
+    atoms:
+    - Ni1
+  - role: inactive
+    atoms:
+    - Ni1
+  - role: active
+    atoms:
+    - Ni1
+    - N1
+    - O1
+  - role: active
+    atoms:
+    - Ni1
+    - N1
+    - O1
+  - role: inactive
+    atoms:
+    - Ni2
+  - role: inactive
+    atoms:
+    - Ni2
+  - role: inactive
+    atoms:
+    - Ni2
+  - role: inactive
+    atoms:
+    - Ni2
+  - role: active
+    atoms:
+    - Ni2
+    - N1
+    - O1
+  - role: active
+    atoms:
+    - Ni2
+    - N1
+    - O1
+  - role: inactive
+    atoms:
+    - Ni3
+  - role: inactive
+    atoms:
+    - Ni3
+  - role: inactive
+    atoms:
+    - Ni3
+  - role: inactive
+    atoms:
+    - Ni3
+  - role: active
+    atoms:
+    - Ni3
+    - N1
+    - O1
+  - role: active
+    atoms:
+    - Ni3
+    - N1
+    - O1
+  - role: inactive
+    atoms:
+    - Ni4
+  - role: inactive
+    atoms:
+    - Ni4
+  - role: inactive
+    atoms:
+    - Ni4
+  - role: inactive
+    atoms:
+    - Ni4
+  - role: active
+    atoms:
+    - Ni4
+    - N1
+    - O1
+  - role: active
+    atoms:
+    - Ni4
+    - N1
+    - O1
+  - role: inactive
+    atoms:
+    - N1
+  - role: inactive
+    atoms:
+    - O1
+  - role: inactive
+    atoms:
+    - N1
+    - O1
+    - Ni1
+    - Ni2
+    - Ni3
+    - Ni4
+  - role: inactive
+    atoms:
+    - N1
+    - O1
+    - Ni1
+    - Ni2
+    - Ni3
+    - Ni4
+  - role: inactive
+    atoms:
+    - N1
+    - O1
+    - Ni1
+    - Ni2
+    - Ni3
+    - Ni4
+  - role: active
+    atoms:
+    - N1
+    - O1
+    - Ni1
+    - Ni2
+    - Ni3
+    - Ni4
+  - role: active
+    atoms:
+    - N1
+    - O1
+    - Ni1
+    - Ni2
+    - Ni3
+    - Ni4
+  target_spin: 3
+  spin_unrestricted: false
+  max_cycles: 350
+  convergence: 1.0e-06
+  use_grid_fit: true
+  atomic_smearing: 0.0
+  use_global_fermi: false
+  fermi_temperature: null
+  exchange_kernel: hartree-fock
+  exchange_alpha: 0.6666666666666666
+  correlation_kernel: null
+  use_dispersion: false
+  dispersion_model: d3bj
+  default_basis: SZ
+  separate_atoms_first_cycle: true
+  debug: false
+  trace: false
+geometry:
+- element: Ni
+  xyz:
+  - 2.355
+  - 2.355
+  - 0.0
+  id: Ni1
+  fixed: true
+  active: true
+  basis: SZ
+- element: Ni
+  xyz:
+  - -2.355
+  - 2.355
+  - 0.0
+  id: Ni2
+  fixed: true
+  active: true
+  basis: SZ
+- element: Ni
+  xyz:
+  - -2.355
+  - -2.355
+  - 0.0
+  id: Ni3
+  fixed: true
+  active: true
+  basis: SZ
+- element: Ni
+  xyz:
+  - 2.355
+  - -2.355
+  - 0.0
+  id: Ni4
+  fixed: true
+  active: true
+  basis: SZ
+- element: N
+  xyz:
+  - 0.029476
+  - 0.614873
+  - 0.447269
+  id: N1
+  active: true
+  basis: SZ
+- element: O
+  xyz:
+  - 0.992069
+  - -1.174461
+  - 2.343294
+  id: O1
+  active: true
+  basis: SZ
+- element: Ni
+  xyz:
+  - 0.0
+  - 0.0
+  - -3.330473
+  id: Ni5
+  fixed: true
+  active: false
+  basis: SZ
+- element: Ni
+  xyz:
+  - 7.065
+  - 2.355
+  - 0.0
+  id: Ni6
+  fixed: true
+  active: false
+  basis: SZ
+- element: Ni
+  xyz:
+  - 7.065
+  - -2.355
+  - 0.0
+  id: Ni7
+  fixed: true
+  active: false
+  basis: SZ
+- element: Ni
+  xyz:
+  - -7.065
+  - 2.355
+  - 0.0
+  id: Ni8
+  fixed: true
+  active: false
+  basis: SZ
+- element: Ni
+  xyz:
+  - -7.065
+  - -2.355
+  - 0.0
+  id: Ni9
+  fixed: true
+  active: false
+  basis: SZ
+- element: Ni
+  xyz:
+  - 2.355
+  - 7.065
+  - 0.0
+  id: Ni10
+  fixed: true
+  active: false
+  basis: SZ
+- element: Ni
+  xyz:
+  - -2.355
+  - 7.065
+  - 0.0
+  id: Ni11
+  fixed: true
+  active: false
+  basis: SZ
+- element: Ni
+  xyz:
+  - 2.355
+  - -7.065
+  - 0.0
+  id: Ni12
+  fixed: true
+  active: false
+  basis: SZ
+- element: Ni
+  xyz:
+  - -2.355
+  - -7.065
+  - 0.0
+  id: Ni13
+  fixed: true
+  active: false
+  basis: SZ
+net_spin: 3
