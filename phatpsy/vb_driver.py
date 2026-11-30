@@ -850,7 +850,7 @@ def _build_setup_from_orbital_specs(
                 frag_groups.append(sorted(comp))
 
             ni_set = set(ni_atom_idxs)
-            frag_data: List[Tuple[List[int], np.ndarray, np.ndarray, np.ndarray, List[np.ndarray], List[np.ndarray], List[np.ndarray]]] = []
+            frag_data: List[Tuple[List[int], np.ndarray, np.ndarray, np.ndarray, List[np.ndarray], List[np.ndarray], List[np.ndarray], int, int]] = []
             frag_ok = True
             for f_atoms in frag_groups:
                 f_ao = np.where(np.isin(atom_of, f_atoms))[0]
@@ -919,7 +919,8 @@ def _build_setup_from_orbital_specs(
                 n_ac_end = min(C_f.shape[1], nb_f + max(2, n_ac_f))
                 inact_pools_f = [C_f[:, :n_in_cut], C_f[:, n_in_cut:]]
                 act_pools_f = [C_f[:, nb_f:n_ac_end], C_f[:, :nb_f], C_f[:, n_ac_end:]]
-                frag_data.append((f_atoms, f_ao, emb_f.S, emb_f.h, inact_pools_f, act_pools_f, []))
+                val_rank_f = max(0, int(f_ao.size) - len(f_cols))
+                frag_data.append((f_atoms, f_ao, emb_f.S, emb_f.h, inact_pools_f, act_pools_f, [], val_rank_f, ne_f))
 
             if frag_ok and len(frag_data) == len(frag_groups):
                 frag_seeds: List[Optional[np.ndarray]] = [None] * len(roles)
@@ -959,23 +960,53 @@ def _build_setup_from_orbital_specs(
                         ni_act_used[ai] += 1
                         v[idx_ni] = C_ni[:, col]
                     elif len(ads_in_m) > 0:
-                        hit = next(
-                            (fd for fd in frag_data if any(a_f in ads_in_m for a_f in fd[0])),
-                            None,
-                        )
-                        if hit is None:
+                        cands = [
+                            fd for fd in frag_data
+                            if any(a_f in ads_in_m for a_f in fd[0]) and len(fd[6]) < fd[7]
+                        ]
+                        if cands:
+                            if len(cands) == 1:
+                                hit = cands[0]
+                            elif role == "inactive":
+                                hit = min(cands, key=lambda fd: (-fd[8], len(fd[6]), fd[0][0]))
+                            else:
+                                hit = min(cands, key=lambda fd: (-(fd[8] % 2), fd[8], len(fd[6]), fd[0][0]))
+                            _, f_ao, S_f, h_f, inact_pools_f, act_pools_f, Q_f, _, _ = hit
+                            m_f = np.intersect1d(m, f_ao)
+                            local_m = np.searchsorted(f_ao, m_f)
+                            if local_m.size == 0:
+                                frag_ok = False
+                                break
+                            pools_f = inact_pools_f if role == "inactive" else act_pools_f
+                            v_f = _pick_mask_in_subspace(local_m, S_f, h_f, pools_f, Q_f)
+                            Q_f.append(v_f)
+                            v[f_ao] = v_f
+                        elif len(ni_in_m) > 0:
+                            ni_cand = next(
+                                (
+                                    ai for ai in ni_in_m
+                                    if (
+                                        ni_inact_used[ai] < ni_orbs[ai][1].shape[1]
+                                        if role == "inactive"
+                                        else 4 + ni_act_used[ai] < ni_orbs[ai][1].shape[1]
+                                    )
+                                ),
+                                None,
+                            )
+                            if ni_cand is None:
+                                frag_ok = False
+                                break
+                            idx_ni, C_ni = ni_orbs[ni_cand]
+                            if role == "inactive":
+                                col = ni_inact_used[ni_cand]
+                                ni_inact_used[ni_cand] += 1
+                            else:
+                                col = 4 + ni_act_used[ni_cand]
+                                ni_act_used[ni_cand] += 1
+                            v[idx_ni] = C_ni[:, col]
+                        else:
                             frag_ok = False
                             break
-                        _, f_ao, S_f, h_f, inact_pools_f, act_pools_f, Q_f = hit
-                        m_f = np.intersect1d(m, f_ao)
-                        local_m = np.searchsorted(f_ao, m_f)
-                        if local_m.size == 0:
-                            frag_ok = False
-                            break
-                        pools_f = inact_pools_f if role == "inactive" else act_pools_f
-                        v_f = _pick_mask_in_subspace(local_m, S_f, h_f, pools_f, Q_f)
-                        Q_f.append(v_f)
-                        v[f_ao] = v_f
                     else:
                         frag_ok = False
                         break
@@ -1149,6 +1180,128 @@ def build_surface_plaquette_vb_specs(
                 specs.append({"role": "inactive", "atoms": [aid] + ni_ids})
             for _ in range(n_ac_ex):
                 specs.append({"role": "active", "atoms": [aid] + ni_ids})
+
+    return specs
+
+
+def build_surface_reaction_vb_specs(
+    deck_or_atoms: Union[CalculationDeck, Sequence[AtomConfig]],
+    reaction_type: str = "no_dissociation",
+    *,
+    include_cores: Optional[bool] = None,
+) -> List[Dict[str, Any]]:
+    """Construct reaction-invariant ``vb_orbital_specs`` for continuous catalytic paths on ``Ni_k``.
+
+    Preserves exact orbital subspace continuity from chemisorbed molecular precursors through
+    transition states to dissociated/recombined surface products so NEB, P-RFO, and IRC paths
+    move on a single smooth Born–Oppenheimer surface.
+
+    Supported ``reaction_type`` values:
+      - ``"no_dissociation"``: ``NO* -> N* + O*`` (``CAS(2k+1, 2k+2)``; promotes the two ``N-O``
+        pi-bonding inactive orbitals from ``[N1, O1]`` to ``[N1, O1] + ni_ids`` so covalent
+        ``Ni-N`` and ``Ni-O`` bonds form smoothly upon scission).
+      - ``"nn_recombination"``: ``N* + N* -> N2(g) + 2*`` (``CAS(2k, 2k+2)``).
+      - ``"n2o_pathway"``: ``NO* + N* -> N2O* -> N2(g) + O*`` (``CAS(2k, 2k+2)``).
+      - ``"no_dissociation_o_poisoned"``: ``NO* + O* -> N* + 2O*`` (``CAS(2k+1, 2k+2)``,
+        identifying the reactive ``N1, O1`` pair explicitly alongside spectator ``O2``).
+    """
+    if isinstance(deck_or_atoms, CalculationDeck):
+        atoms_all = list(deck_or_atoms.geometry)
+        core_emb = str(getattr(deck_or_atoms.control, "core_embedding", "exact_backprojected") or "exact_backprojected").lower()
+        if include_cores is None:
+            include_cores = (core_emb == "all_electron")
+    else:
+        atoms_all = list(deck_or_atoms)
+        if include_cores is None:
+            include_cores = False
+
+    active = [a for a in atoms_all if not getattr(a, "virtual", False) and getattr(a, "is_active", True)]
+    if not active:
+        raise ValueError("build_surface_reaction_vb_specs requires at least one non-virtual active atom.")
+
+    aids = [a.id or f"{a.element.strip().capitalize()}{i + 1}" for i, a in enumerate(active)]
+    elems = [a.element.strip().capitalize() for a in active]
+    ni_ids = [aids[i] for i, e in enumerate(elems) if e == "Ni"]
+    n_ids = [aids[i] for i, e in enumerate(elems) if e == "N"]
+    o_ids = [aids[i] for i, e in enumerate(elems) if e == "O"]
+
+    rtype = str(reaction_type or "no_dissociation").strip().lower()
+    if rtype not in ("no_dissociation", "nn_recombination", "n2o_pathway", "no_dissociation_o_poisoned"):
+        raise ValueError(f"Unsupported reaction_type={reaction_type!r}.")
+
+    specs: List[Dict[str, Any]] = []
+    if include_cores:
+        for i, aid in enumerate(aids):
+            nc = _core_shells_count(int(ATOMIC_NUMBERS[elems[i]]))
+            for _ in range(nc):
+                specs.append({"role": "inactive", "atoms": [aid]})
+
+    if rtype == "no_dissociation":
+        n_id = "N1" if "N1" in n_ids else n_ids[0]
+        o_id = "O1" if "O1" in o_ids else o_ids[0]
+        ads_ids = [n_id, o_id]
+        for nid in ni_ids:
+            for _ in range(4):
+                specs.append({"role": "inactive", "atoms": [nid]})
+            for _ in range(2):
+                specs.append({"role": "active", "atoms": [nid] + ads_ids})
+        specs.append({"role": "inactive", "atoms": [n_id]})
+        specs.append({"role": "inactive", "atoms": [o_id]})
+        dom_rxn = ads_ids + ni_ids
+        for _ in range(3):
+            specs.append({"role": "inactive", "atoms": dom_rxn})
+        for _ in range(2):
+            specs.append({"role": "active", "atoms": dom_rxn})
+    elif rtype == "no_dissociation_o_poisoned":
+        n_id = "N1" if "N1" in n_ids else n_ids[0]
+        o_id = "O1" if "O1" in o_ids else o_ids[0]
+        o2_id = "O2" if "O2" in o_ids else next((oid for oid in o_ids if oid != o_id), o_id)
+        ads_ids = [n_id, o_id, o2_id]
+        for nid in ni_ids:
+            for _ in range(4):
+                specs.append({"role": "inactive", "atoms": [nid]})
+            for _ in range(2):
+                specs.append({"role": "active", "atoms": [nid] + ads_ids})
+        for aid in ads_ids:
+            specs.append({"role": "inactive", "atoms": [aid]})
+        dom_rxn = ads_ids + ni_ids
+        for _ in range(5):
+            specs.append({"role": "inactive", "atoms": dom_rxn})
+        for _ in range(2):
+            specs.append({"role": "active", "atoms": dom_rxn})
+    elif rtype == "nn_recombination":
+        n1_id = "N1" if "N1" in n_ids else n_ids[0]
+        n2_id = "N2" if "N2" in n_ids else n_ids[1]
+        ads_ids = [n1_id, n2_id]
+        for nid in ni_ids:
+            for _ in range(4):
+                specs.append({"role": "inactive", "atoms": [nid]})
+            for _ in range(2):
+                specs.append({"role": "active", "atoms": [nid] + ads_ids})
+        specs.append({"role": "inactive", "atoms": [n1_id]})
+        specs.append({"role": "inactive", "atoms": [n2_id]})
+        dom_rxn = ads_ids + ni_ids
+        for _ in range(3):
+            specs.append({"role": "inactive", "atoms": dom_rxn})
+        for _ in range(2):
+            specs.append({"role": "active", "atoms": dom_rxn})
+    else:  # "n2o_pathway"
+        n1_id = "N1" if "N1" in n_ids else n_ids[0]
+        n2_id = "N2" if "N2" in n_ids else n_ids[1]
+        o1_id = "O1" if "O1" in o_ids else o_ids[0]
+        ads_ids = [n1_id, n2_id, o1_id]
+        for nid in ni_ids:
+            for _ in range(4):
+                specs.append({"role": "inactive", "atoms": [nid]})
+            for _ in range(2):
+                specs.append({"role": "active", "atoms": [nid] + ads_ids})
+        for aid in ads_ids:
+            specs.append({"role": "inactive", "atoms": [aid]})
+        dom_rxn = ads_ids + ni_ids
+        for _ in range(5):
+            specs.append({"role": "inactive", "atoms": dom_rxn})
+        for _ in range(2):
+            specs.append({"role": "active", "atoms": dom_rxn})
 
     return specs
 
@@ -2997,6 +3150,8 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
         return np.zeros((n_all_atoms, 3), dtype=float)
 
     inter = cas_nuclear_gradient_intermediates(Xi, Xa, ints, nelec_act, pyscf_ctx=ctx)
+    if getattr(ctx, "_eri_s8", None) is not None:
+        ctx._eri_s8 = None
     D_tot = inter["D_tot"]
     dE_dS = inter["dE_dS"]
     Pa = inter["Pa"]
@@ -3005,25 +3160,30 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
 
     ao_map = ctx.ao_map
     nao_py = int(ao_map.shape[0])
-    n2 = nao_py * nao_py
     n_act = int(Ca.shape[1])
 
     D_py = ao_map @ D_tot @ ao_map.T
     dS_py = ao_map @ dE_dS @ ao_map.T
     Pa_py = ao_map @ Pa @ ao_map.T
     Ca_py = ao_map @ Ca if n_act > 0 else np.zeros((nao_py, 0), dtype=float)
-    Ca2_rsvw = (
-        np.einsum("rv,sw->rsvw", Ca_py, Ca_py, optimize=True).reshape(n2, n_act * n_act)
-        if n_act > 0
-        else None
-    )
 
     s1 = -mol.intor("int1e_ipovlp")
     h1_ip = -(mol.intor("int1e_ipkin") + mol.intor("int1e_ipnuc"))
 
     tril_r, tril_c = np.tril_indices(nao_py)
-    D_flat = D_py.ravel()
-    Pa_flat = Pa_py.ravel() if n_act > 0 else None
+    off_w = np.where(tril_r == tril_c, 1.0, 2.0)
+    D_tril_w = D_py[tril_r, tril_c] * off_w
+    if n_act > 0:
+        Pa_tril_w = Pa_py[tril_r, tril_c] * off_w
+        tril_diff = tril_r != tril_c
+        Ca2_tril_sym = np.where(
+            tril_diff[:, None, None],
+            Ca_py[tril_r, :, None] * Ca_py[tril_c, None, :] + Ca_py[tril_c, :, None] * Ca_py[tril_r, None, :],
+            Ca_py[tril_r, :, None] * Ca_py[tril_c, None, :],
+        ).reshape(tril_r.size, n_act * n_act)
+    else:
+        Pa_tril_w = None
+        Ca2_tril_sym = None
 
     # Partition shells into chunks (<= ~18 AOs per chunk) for parallel GIL-free int2e_ip1 evaluation
     nbas = int(mol.nbas)
@@ -3075,21 +3235,33 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
         Ca_q = Ca_py[q0:q1, :] if n_act > 0 else None
 
         buf = np.empty((np_ia, nq_c, nao_py, nao_py), dtype=float)
+        if n_act > 0:
+            DPa_qr = np.column_stack((D_qr_flat, Pa_qr_flat))
         for x in range(3):
-            buf[:, :, tril_r, tril_c] = ip_slice[x]
-            buf[:, :, tril_c, tril_r] = ip_slice[x]
-            buf_2d = buf.reshape(np_ia * nq_c, n2)
-            buf_ex_2d = buf.transpose(0, 3, 1, 2).reshape(np_ia * nao_py, nq_c * nao_py)
-            J_D = (buf_2d @ D_flat).reshape(np_ia, nq_c)
-            K_D = (buf_ex_2d @ D_qr_flat).reshape(np_ia, nao_py)
-            val = 2.0 * float(np.sum(D_pq * J_D)) - float(np.sum(D_p * K_D))
+            ip_x = ip_slice[x]
+            ip_2d = ip_x.reshape(np_ia * nq_c, tril_r.size)
+            J_D = (ip_2d @ D_tril_w).reshape(np_ia, nq_c)
             if n_act > 0:
-                J_P = (buf_2d @ Pa_flat).reshape(np_ia, nq_c)
-                K_P = (buf_ex_2d @ Pa_qr_flat).reshape(np_ia, nao_py)
-                val -= 2.0 * float(np.sum(Pa_pq * J_P)) - float(np.sum(Pa_p * K_P))
-                V_pqvw = (buf_2d @ Ca2_rsvw).reshape(np_ia, nq_c, n_act, n_act)
+                J_P = (ip_2d @ Pa_tril_w).reshape(np_ia, nq_c)
+                V_pqvw = (ip_2d @ Ca2_tril_sym).reshape(np_ia, nq_c, n_act, n_act)
+
+            buf[:, :, tril_r, tril_c] = ip_x
+            buf[:, :, tril_c, tril_r] = ip_x
+            buf_ex_2d = buf.transpose(0, 3, 1, 2).reshape(np_ia * nao_py, nq_c * nao_py)
+            if n_act > 0:
+                K_both = buf_ex_2d @ DPa_qr
+                K_D = K_both[:, 0].reshape(np_ia, nao_py)
+                K_P = K_both[:, 1].reshape(np_ia, nao_py)
+                val = (
+                    2.0 * float(np.sum(D_pq * J_D))
+                    - float(np.sum(D_p * K_D))
+                    - (2.0 * float(np.sum(Pa_pq * J_P)) - float(np.sum(Pa_p * K_P)))
+                )
                 W_pt = np.einsum("pqvw,tuvw,qu->pt", V_pqvw, dm2, Ca_q, optimize=True)
                 val += 2.0 * float(np.sum(Ca_p * W_pt))
+            else:
+                K_D = (buf_ex_2d @ D_qr_flat).reshape(np_ia, nao_py)
+                val = 2.0 * float(np.sum(D_pq * J_D)) - float(np.sum(D_p * K_D))
             g_part[x] = val
         return ia, g_part
 

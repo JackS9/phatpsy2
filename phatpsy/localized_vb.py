@@ -273,6 +273,8 @@ def _fci_ground_state(
         civec[addr] = v0
         return float(pw[0] + ecore), civec.reshape(na, nb)
     if ci0_guess is not None and isinstance(ci0_guess, np.ndarray) and ci0_guess.shape == (na, nb):
+        solver.davidson_only = True
+        solver.max_space = 24
         e, civec = solver.kernel(h1, eri_act, nact, nelec_act, ecore=ecore, ci0=ci0_guess)
         return float(e), civec
     hdiag = solver.make_hdiag(h1, eri_act, nact, nelec_act)

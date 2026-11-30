@@ -305,3 +305,287 @@ def test_neb_molecular_eo_to_aa_isomerization():
     assert d["climbing_image_enabled"] is True
 
 
+def test_neb_lbfgs_optimizer_converges():
+    """Verify global L-BFGS CI-NEB converges cleanly to the saddle on a 2D Muller-like potential."""
+    from dataclasses import dataclass as _dc
+
+    @_dc
+    class _State:
+        total_energy: float
+        converged: bool = True
+
+        def get(self, *_args, **_kwargs):
+            return None
+
+    class _DoubleWellDriver:
+        @staticmethod
+        def _eval(x: float, y: float):
+            # V(x,y) = (x^2 - 1)^2 + 5 * (y - 0.35 * (1 - x^2))^2; saddle at (0, 0.35), V = 1.0 Ha
+            u = 1.0 - x * x
+            dy = y - 0.35 * u
+            e = u * u + 5.0 * dy * dy
+            gx = -4.0 * x * u + 10.0 * dy * (0.7 * x)
+            gy = 10.0 * dy
+            return float(e), np.array([gx, gy, 0.0], dtype=float)
+
+        def run_deck(self, deck, **_kwargs):
+            x, y, _ = deck.geometry[0].xyz
+            e, _ = self._eval(x, y)
+            return _State(total_energy=e)
+
+        def gradient(self, deck, **_kwargs):
+            x, y, _ = deck.geometry[0].xyz
+            _, g = self._eval(x, y)
+            return g.reshape(1, 3)
+
+    dk_r = build_molecule([("H", [-1.0, 0.0, 0.0])], basis="SZ", title="Reactant", spins="up", net_spin=1)
+    dk_p = build_molecule([("H", [1.0, 0.0, 0.0])], basis="SZ", title="Product", spins="up", net_spin=1)
+    # Curved initial path with y = 0.0 (below saddle ridge y = 0.35) so L-BFGS must relax y & x
+    res = neb_search(
+        initial_deck=dk_r,
+        final_deck=dk_p,
+        driver=_DoubleWellDriver(),
+        num_images=5,
+        k_spring=0.5,
+        max_iterations=35,
+        force_tol=1e-3,
+        step_limit=0.25,
+        climb=True,
+        warm_restart=False,
+        quiet=True,
+        optimizer="lbfgs",
+    )
+    assert res.converged is True
+    assert res.final_max_force is not None and res.final_max_force < 1e-3
+    assert res.transition_state_index == 2
+    x_ts, y_ts, _ = res.transition_state_deck.geometry[0].xyz
+    assert abs(x_ts) < 0.05 and abs(y_ts - 0.35) < 0.05
+    assert abs(res.transition_state_energy - 1.0) < 1e-3
+
+
+def test_neb_lbfgs_delayed_climbing_avoids_convex_wall_runaway():
+    """Verify delayed CI activation + convex runaway guard relax an off-axis seed onto the exact saddle."""
+    from dataclasses import dataclass as _dc
+
+    @_dc
+    class _State:
+        total_energy: float
+        converged: bool = True
+
+        def get(self, *_args, **_kwargs):
+            return None
+
+    class _ExothermicWallDriver:
+        @staticmethod
+        def _eval(x: float, y: float):
+            # Exothermic PES: R=(-1,0) E=0.0, TS=(0,0) E=+0.03, P=(+1,0) E=-0.07; convex wall in y
+            a, b, c = 0.06, 0.2625, 0.60
+            e = (
+                0.03
+                + a * (0.25 * (x ** 4) - 0.5 * (x ** 2))
+                + b * ((x ** 5) / 5.0 - (x ** 3) / 3.0)
+                + c * ((x ** 6) / 6.0 - 0.25 * (x ** 4))
+                + 0.140625 * (y ** 2)
+            )
+            gx = x * (x * x - 1.0) * (a + b * x + c * (x * x))
+            gy = 0.28125 * y
+            return float(e), np.array([gx, gy, 0.0], dtype=float)
+
+        def run_deck(self, deck, **_kwargs):
+            x, y, _ = deck.geometry[0].xyz
+            e, _ = self._eval(x, y)
+            return _State(total_energy=e)
+
+        def gradient(self, deck, **_kwargs):
+            x, y, _ = deck.geometry[0].xyz
+            _, g = self._eval(x, y)
+            return g.reshape(1, 3)
+
+    dk_r = build_molecule([("H", [-1.0, 0.0, 0.0])], basis="SZ", title="R", spins="up", net_spin=1)
+    dk_p = build_molecule([("H", [1.0, 0.0, 0.0])], basis="SZ", title="P", spins="up", net_spin=1)
+    # Seed interior images high on the y=0.8 convex wall (~+0.12 Ha > saddle energy +0.03 Ha)
+    init_imgs = interpolate_images(dk_r, dk_p, num_images=5)
+    for k in range(1, 4):
+        init_imgs[k].geometry[0].xyz[1] = 0.8
+
+    res = neb_search(
+        initial_deck=dk_r,
+        final_deck=dk_p,
+        driver=_ExothermicWallDriver(),
+        num_images=5,
+        k_spring=0.20,
+        max_iterations=45,
+        force_tol=1e-3,
+        step_limit=0.12,
+        climb=True,
+        warm_restart=False,
+        quiet=True,
+        initial_images=init_imgs,
+        optimizer="lbfgs",
+    )
+    assert res.converged is True
+    assert res.final_max_force is not None and res.final_max_force < 1e-3
+    x_ts, y_ts, _ = res.transition_state_deck.geometry[0].xyz
+    assert abs(x_ts) < 0.03 and abs(y_ts) < 0.03
+    assert abs(res.transition_state_energy - 0.03) < 5e-4
+
+
+def test_interpolate_idpp_equal_chord_asymmetric_waypoint():
+    """Verify IDPP with an asymmetric waypoint resamples at equal Euclidean chord lengths."""
+    from phatpsy.neb import interpolate_idpp_images
+
+    dk_r = build_molecule(
+        [("N", [0.8, 0.0, 0.9]), ("O", [0.5, 0.0, 3.7])],
+        basis="SZ",
+        title="R_asym",
+        spins="up",
+        net_spin=2,
+    )
+    dk_p = build_molecule(
+        [("N", [-0.6, 0.0, 0.4]), ("O", [2.7, 0.0, 1.6])],
+        basis="SZ",
+        title="P_asym",
+        spins="up",
+        net_spin=2,
+    )
+    wp = {"N1": [-0.40, 0.0, 0.50], "O1": [2.68, 0.0, 2.15]}
+    imgs = interpolate_idpp_images(dk_r, dk_p, num_images=5, waypoint_coords=wp)
+    assert len(imgs) == 5
+
+    pts = np.array([
+        np.concatenate([np.asarray(a.xyz, dtype=float) for a in im.geometry])
+        for im in imgs
+    ])
+    seg_lens = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+    assert float(np.max(seg_lens) - np.min(seg_lens)) < 1e-6
+
+    # Verify the resampled path still passes near the requested waypoint
+    wp_vec = np.concatenate([np.asarray(wp["N1"], dtype=float), np.asarray(wp["O1"], dtype=float)])
+    dists_to_wp = [float(np.linalg.norm(p - wp_vec)) for p in pts[1:-1]]
+    assert min(dists_to_wp) < 0.6
+
+
+def test_neb_lbfgs_rollback_handles_nonconservative_overshoot():
+    """Verify monotonic force-rollback + QuickMin fallback converges on curved non-conservative tangent switches."""
+    from dataclasses import dataclass as _dc
+
+    @_dc
+    class _State:
+        total_energy: float
+        converged: bool = True
+
+        def get(self, *_args, **_kwargs):
+            return None
+
+    class _CurvedSaddleDriver:
+        @staticmethod
+        def _eval(x: float, y: float):
+            yc = 0.55 * (1.0 - x * x)
+            dy = y - yc
+            dy_dx = 1.10 * x
+            e = 0.04 * ((x * x - 1.0) ** 2) + 0.05 * ((x ** 3) / 3.0 - x) + 1.5 * (dy ** 2)
+            gx = (x * x - 1.0) * (0.16 * x + 0.05) + 3.0 * dy * dy_dx
+            gy = 3.0 * dy
+            return float(e), np.array([gx, gy, 0.0], dtype=float)
+
+        def run_deck(self, deck, **_kwargs):
+            x, y, _ = deck.geometry[0].xyz
+            e, _ = self._eval(x, y)
+            return _State(total_energy=e)
+
+        def gradient(self, deck, **_kwargs):
+            x, y, _ = deck.geometry[0].xyz
+            _, g = self._eval(x, y)
+            return g.reshape(1, 3)
+
+    dk_r = build_molecule([("H", [-1.0, 0.0, 0.0])], basis="SZ", title="R_curv", spins="up", net_spin=1)
+    dk_p = build_molecule([("H", [1.0, 0.0, 0.0])], basis="SZ", title="P_curv", spins="up", net_spin=1)
+    res = neb_search(
+        initial_deck=dk_r,
+        final_deck=dk_p,
+        driver=_CurvedSaddleDriver(),
+        num_images=5,
+        k_spring=0.20,
+        max_iterations=55,
+        force_tol=1e-3,
+        step_limit=0.10,
+        climb=True,
+        warm_restart=False,
+        quiet=True,
+        optimizer="lbfgs",
+        climb_activation_tol=0.05,
+    )
+    assert res.converged is True
+    assert res.final_max_force is not None and res.final_max_force < 1e-3
+    x_ts, y_ts, _ = res.transition_state_deck.geometry[0].xyz
+    assert abs(x_ts - (-0.3125)) < 0.04
+    assert abs(y_ts - 0.55 * (1.0 - (-0.3125) ** 2)) < 0.04
+
+
+def test_neb_lbfgs_climbs_steep_inflection_barrier():
+    """Verify CI-L-BFGS climbs a steep +3.4 eV barrier across an inflection point when starting below."""
+    from dataclasses import dataclass as _dc
+
+    @_dc
+    class _State:
+        total_energy: float
+        converged: bool = True
+
+        def get(self, *_args, **_kwargs):
+            return None
+
+    class _SharpBarrierDriver:
+        @staticmethod
+        def _eval(x: float, y: float):
+            yc = 0.30 * (1.0 - x * x)
+            dy = y - yc
+            dy_dx = 0.60 * x
+            bump = 0.125 * np.exp(-((x - 0.20) / 0.28) ** 2)
+            dbump = bump * (-2.0 * (x - 0.20) / (0.28 ** 2))
+            slope = 0.011 * (x + 1.0)
+            e = bump + slope + 1.5 * (dy ** 2)
+            gx = dbump + 0.011 + 3.0 * dy * dy_dx
+            gy = 3.0 * dy
+            return float(e), np.array([gx, gy, 0.0], dtype=float)
+
+        def run_deck(self, deck, **_kwargs):
+            x, y, _ = deck.geometry[0].xyz
+            e, _ = self._eval(x, y)
+            return _State(total_energy=e)
+
+        def gradient(self, deck, **_kwargs):
+            x, y, _ = deck.geometry[0].xyz
+            _, g = self._eval(x, y)
+            return g.reshape(1, 3)
+
+    coords = [[-1.0, 0.0, 0.0], [-0.60, 0.20, 0.0], [-0.15, 0.29, 0.0], [0.65, 0.17, 0.0], [1.0, 0.0, 0.0]]
+    init_imgs = [build_molecule([("H", c)], basis="SZ", title=f"I{k}", spins="up", net_spin=1) for k, c in enumerate(coords)]
+
+    res = neb_search(
+        initial_deck=init_imgs[0],
+        final_deck=init_imgs[-1],
+        driver=_SharpBarrierDriver(),
+        num_images=5,
+        k_spring=0.20,
+        max_iterations=40,
+        force_tol=0.003,
+        step_limit=0.10,
+        climb=True,
+        warm_restart=False,
+        quiet=True,
+        initial_images=init_imgs,
+        optimizer="lbfgs",
+        climb_activation_tol=0.045,
+    )
+    assert res.converged is True
+    assert res.final_max_force is not None and res.final_max_force < 0.003
+    x_ts, y_ts, _ = res.transition_state_deck.geometry[0].xyz
+    assert abs(x_ts - 0.20) < 0.03
+    assert abs(y_ts - 0.30 * (1.0 - 0.20 ** 2)) < 0.03
+
+
+
+
+
+
+
