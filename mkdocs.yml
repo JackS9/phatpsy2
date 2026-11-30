@@ -1,5 +1,5 @@
 site_name: PHATPSY 2.0
-site_description: User manual and reference for PHATPSY 2.0 — Projected Hamiltonian Approach to Polyatomic Systems
+site_description: User manual and scientific reference for PHATPSY 2.0 — a localized valence-bond quantum chemistry package with exact-integral active-site embedding
 site_url: https://jacks9.github.io/phatpsy2/
 repo_url: https://github.com/JackS9/phatpsy2
 repo_name: JackS9/phatpsy2
@@ -117,10 +117,13 @@ nav:
       - Practical Guidance:
           - user/guide/troubleshooting.md
   - Science:
-      - science/methodology_overview.md
-      - science/equation_mapping.md
-      - science/model_potentials.md
-      - science/analytical_gradients.md
+      - Localized Valence-Bond Methodology: science/methodology_overview.md
+      - Analytical Gradients: science/analytical_gradients.md
+      - Heritage (1978 PHATPSY):
+          - Overview: science/heritage/index.md
+          - 1978 Projected Hamiltonian SCF: science/heritage/projected_hamiltonian_1978.md
+          - Dissertation Equation Mapping: science/equation_mapping.md
+          - Model Potentials & Screening Fits: science/model_potentials.md
   - Development:
       - development/architecture.md
       - development/validation_standards.md

@@ -1,32 +1,40 @@
 # YAML Input Format
 
-PHATPSY 2.0 uses structured YAML (or JSON) calculation decks to define chemical systems, basis sets, and numerical control parameters. This replaces legacy FORTRAN 66 fixed-format punch cards and Namelist inputs with modern, validated schemas.
+YAML is the reference representation of a PHATPSY 2.0 calculation. Every calculation deck is a structured, schema-validated YAML (or JSON) document that round-trips identically through the Python API (`CalculationDeck`) and the `phatpsy` CLI.
 
 ---
 
 ## Top-Level Structure
 
-A valid PHATPSY calculation deck contains four primary keys:
+A PHATPSY 2.0 calculation deck defines a title, net spin balance, atomic geometry with explicit `valence_config` spin/orbital declarations, and element basis mappings (optional `control:` settings override defaults when needed):
 
 ```yaml
-title: "Molecule or System Description"
-net_spin: 1
-
-control:
-  # Convergence and numerical iteration options
-  spin_unrestricted: true
-  max_cycles: 200
-  convergence: 1.0e-6
+title: "Diatomic Nitrogen (N2)"
+net_spin: 0
 
 geometry:
-  # List of atomic centers and coordinates
   - element: N
     id: N1
     xyz: [0.0, 0.0, 1.0372]
     spin: up
+    hybridization: sp
+    valence_config:
+      - {orbital_type: sigma, occupation: 1, spin: up, connect_to: N2}
+      - {orbital_type: pi, occupation: 1, spin: up, connect_to: N2}
+      - {orbital_type: pi, occupation: 1, spin: up, connect_to: N2}
+      - {orbital_type: lone_pair, occupation: 2}
+  - element: N
+    id: N2
+    xyz: [0.0, 0.0, -1.0372]
+    spin: down
+    hybridization: sp
+    valence_config:
+      - {orbital_type: sigma, occupation: 1, spin: down, connect_to: N1}
+      - {orbital_type: pi, occupation: 1, spin: down, connect_to: N1}
+      - {orbital_type: pi, occupation: 1, spin: down, connect_to: N1}
+      - {orbital_type: lone_pair, occupation: 2}
 
 elements:
-  # Basis set assignment per chemical element
   N:
     symbol: N
     basis: DZ
@@ -93,11 +101,16 @@ The `geometry:` key contains a list of atomic specifications. Each entry defines
   * `connect_to` (`str`, optional): Target atom `id` this orbital points toward. A dative/coordinate bond is encoded as a matched pair: a donor `lone_pair` (`occupation: 2`, `connect_to: <acceptor>`) and a vacant acceptor orbital on the partner (`occupation: 0`, `connect_to: <donor>`).
   * `plane` (`list[str]`, optional): 1–3 atom `id` labels defining a reference plane, paired with `orientation: "in_plane"` (default) or `"out_of_plane"` (requires $\ge 2$ plane labels).
 
-### Special Center Roles
+### Special Center Roles (Settled Deck Vocabulary)
 
-* **`fixed`** (`bool`, default `false`): If `true`, freezes this atom in two senses: (1) its position is excluded from geometry optimizations, MD, and PES scans; (2) its electronic state is frozen during SCF — the atom emits `QFIXED=T`, so its orbitals, eigenvalues, and model potential are computed once and never iterated (`qdone = QFIXED` in `src/scf.f90`). Ideal for anchoring bottom layers of a crystal slab or freezing buffer atoms.
-* **`virtual`** (`bool`, default `false`): If `true`, marks this center as a ghost/virtual projector site (carries model potential projectors without contributing nuclear charges or electrons).
-* **`cutoff`** (`float`, optional): Two-center interaction cutoff radius (`RMAX`, in **Bohrs**) for an active atom. Neighbors beyond $R_{AB} > \text{cutoff}$ are excluded from the two-center (`BLOOP`) loop (e.g., `cutoff: 5.0` restricts an active FCC Nickel center with $R_{\text{NN}} = 4.71\text{ Bohr}$ and $R_{\text{NNN}} = 6.66\text{ Bohr}$ strictly to its first-nearest-neighbor shell). Can also be set globally in the `control:` block via `control.cutoff`. See the [generated YAML key reference](reference.md) for defaults.
+PHATPSY 2.0 separates atomic roles along four independent axes — **kind** (physical vs. virtual), **electronic state** (variational vs. fixed state / frozen core), **position** (free vs. clamped), and **participation** (active region vs. environment):
+
+* **`active`** (`bool`, optional): Declares membership in the **active** embedding region ($\mathcal{A}$) vs. the non-bonded environment ($\mathcal{B}$). Reserved strictly for orbitals/the active space and the active embedding region.
+* **`fixed`** (`bool`, default `false`): Marks a **clamped** center whose nuclear position is held during geometry optimization, MD, and vibrational Hessians (and, in the heritage `phatpsy_scf` engine, also holds its electronic state fixed). *(Schema note: the rename of `fixed` $\to$ `clamped` and addition of a separate `fixed_state` key are tracked in `ROADMAP.md`; existing decks continue to load unchanged.)*
+* **`virtual`** (`bool`, default `false`): Marks a **virtual** center (coordination-completion / external potential site without nuclear charge or electrons; every non-virtual atom is **physical** — the legacy term *"real"* is retired).
+* **`cutoff`** (`float`, optional): Two-center interaction cutoff radius (in **Bohrs**) for an active atom. Can also be set globally in `control.cutoff`. See the [generated YAML key reference](reference.md) for defaults.
+
+**Equivalence rule:** An equivalent atom (`equivalent_to`) inherits its reference atom's treatment on every axis (kind, state, position, participation).
 
 ### Symmetry Relations
 
@@ -239,13 +252,7 @@ Calculation decks are validated on load by `phatpsy.schema.CalculationDeck`:
 
 ## Format Conversion
 
-You can convert legacy `.stdin` punch-card files to modern YAML using `phatpsy convert`:
-
-```bash
-python -m phatpsy convert legacy_deck.stdin -o deck.yaml
-```
-
-You can also convert between YAML and JSON:
+Convert calculation decks between YAML and JSON with `phatpsy convert`:
 
 ```bash
 python -m phatpsy convert n2.yaml -o n2.json

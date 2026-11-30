@@ -1,6 +1,8 @@
-# Model Potentials: Theory and Constrained Fitting
+# Model Potentials: Theory and Constrained Fitting (Heritage & Non-Bonded Environment)
 
-> **Status:** DRAFT (Pending User / Author Review)  
+!!! note "Heritage & Non-Bonded Environment Role"
+    In PHATPSY 2.0's Localized Valence-Bond (LVB) architecture, bonded interactions use exact one-, two-, and multi-center STO integrals ([Localized Valence-Bond Methodology](methodology_overview.md)). Single-center spherical model potentials documented here survive strictly for optional far-field non-bonded spectator environments (`environment_embedding: model_potential`) and the heritage `method: phatpsy_scf` engine — see [Heritage Overview](heritage/index.md) and Section 10 below for the Stage 3 non-variational finding.
+
 > **Source:** Jack A. Smith, *A Projected Hamiltonian Approach to Polyatomic Systems* (1978), Chapter 4: *A Model Approximation to the Effective One-Electron Interatomic Coulomb Potential*.  
 > **Implementation:** [`src/analys.f90`](https://github.com/JackS9/phatpsy2/blob/master/src/analys.f90) (Modern LAPACK `dgels`) | Legacy: `src/analys.f`
 
@@ -183,7 +185,7 @@ Exact determinant energy diagnostics (`phatpsy/vb_correction.py::interatomic_dec
 Consequently, **Phase 17** (`ROADMAP.md`, `Phase 17`) establishes a strict architectural boundary for the fitted spherical model potential and `pk_scale` regularization:
 
 1. **Bonded Active Region (`control.method: localized_vb` / `masked_vb`, `AtomConfig.active=True`):** Uses exact two- and multi-center STO integrals (`phatpsy/two_center_integrals.py`, `phatpsy/multicenter_integrals.py`), variational `LocalizedVBModel` / `MaskedVB` optimization (`phatpsy/localized_vb.py`), and parameter-free (`pk_scale = 1.0`) joint-metric $(S_{\mathcal{B}\mathcal{B}})^{-1}$ Huzinaga/PK embedding (`phatpsy/embedding.py`).
-2. **Non-Bonded Spectator Environment & Legacy Compatibility Only:** The fitted single-center model potential and regularized PK pseudopotential are relegated strictly to far-field / non-bonded frozen spectator atoms (`control.environment_embedding: model_potential`, `AtomConfig.active=False`) and backward-compatible single-center SCF runs (`control.method: phatpsy_scf`, the historical default preserved in `phatpsy/schema.py`).
+2. **Non-Bonded Spectator Environment & Heritage Engine Only:** The fitted single-center model potential and regularized PK pseudopotential are relegated strictly to far-field / non-bonded fixed-state spectator atoms (`control.environment_embedding: model_potential`, `AtomConfig.active=False`) and the heritage single-center SCF engine (`control.method: phatpsy_scf`).
 
 
 

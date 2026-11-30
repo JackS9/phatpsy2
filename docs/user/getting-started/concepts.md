@@ -1,83 +1,75 @@
 # Core Concepts
 
-This chapter introduces the fundamental scientific and computational concepts employed by PHATPSY 2.0. For complete mathematical formulations, consult the [`Science & Methodology`](https://github.com/JackS9/phatpsy2/blob/master/science/methodology_overview.md) documentation.
+This chapter introduces the core scientific concepts and settled deck vocabulary of PHATPSY 2.0. For mathematical derivations, see [Localized Valence-Bond Methodology](https://jacks9.github.io/phatpsy2/science/methodology_overview/).
 
 ---
 
-## 1. Projected Hamiltonian SCF
+## 1. Localized Valence-Bond (LVB) Wavefunctions & Declared Domains
 
-Traditional *ab initio* Hartree-Fock calculations compute four-center two-electron repulsion integrals whose evaluation scales as $\mathcal{O}(N^4)$. The **Projected Hamiltonian Approach** (developed by Dr. Jack A. Smith) replaces four-center integrals with projection-operator representations of atomic and molecular charge distributions:
+In one line, PHATPSY 2.0 is **LASSCF's structure with VBSCF's wavefunction, embedded.**
 
-$$\hat{F} = \hat{h} + \sum_i \hat{J}_i - \sum_i \hat{K}_i + \hat{V}_{\text{proj}}$$
+Rather than forcing orbitals to delocalize over an entire molecule or slab, PHATPSY 2.0 partitions every chemical system into two regions:
 
-Where:
+* **Active Bonded Region ($\mathcal{A}$):** Evaluated with exact one-, two-, and multi-center Slater-Type Orbital (STO) integrals (`phatpsy/two_center_integrals.py`, `phatpsy/multicenter_integrals.py`). Each orbital is variationally optimized inside a declared atomic-orbital domain (`strict_1c`, `bond_local`, `blyholder`, or `delocalized`) via `LocalizedVBDriver` (`method: localized_vb` / `masked_vb`, `phatpsy/vb_driver.py`).
+* **Frozen Core & Non-Bonded Environment ($\mathcal{B}$):** Inner atomic shells and fixed-state spectator atoms are projected out through the exact joint environment projector built from $(\mathbf{S}_{\mathcal{BB}})^{-1}$ (`phatpsy/embedding.py`), with `pk_scale = 1.0` identically and a strictly positive-definite valence pseudometric $\tilde{\mathbf{S}}_{\text{eff}}$.
 
-* $\hat{h}$ is the one-electron core Hamiltonian (kinetic energy and electron-nuclear attraction).
-* $\hat{J}_i$ and $\hat{K}_i$ are the Coulomb and Exchange operators, represented via optimized model density fittings.
-* $\hat{V}_{\text{proj}}$ is a non-local projection operator that enforces orthogonality to core or substrate states without requiring explicit core basis functions.
-
-This formulation allows fast self-consistent field (SCF) calculations on large polyatomic clusters, transition metal complexes, and chemisorption slabs.
+Its nearest literature relatives are **VBSCF/BOVB** (XMVB), sitting inside the comparison triangle of **BLW**, **LASSCF**, and **projection-based embedding**. Current limits: PHATPSY 2.0 has **no dynamic correlation yet** and **no BOVB orbital breathing**.
 
 ---
 
-## 2. Slater-Type Orbitals (STOs)
+## 2. Explicit Spin & `valence_config`
 
-Unlike standard quantum chemistry programs that use Gaussian-Type Orbitals (GTOs), PHATPSY 2.0 uses **Slater-Type Orbitals (STOs)**:
+Every atom in a PHATPSY 2.0 YAML deck declares its spin orientation (`spin: up` or `down`) and, for bonded systems, its explicit orbital-level electronic structure via `valence_config`:
+
+* Each `valence_config` entry specifies `orbital_type` (`sigma`, `pi`, `delta`, or `lone_pair`), `occupation` (`0`, `1`, or `2`), `spin` (`up`, `down`, or `none`), and optional `connect_to` target atom IDs.
+* **Alternating-spin pairing** (opposite spins on bonded partners) constructs closed-shell covalent bonds (e.g., $\text{N}_2$ triple bond, $\text{CO}$ zero-formal-charge dative-$\pi$ bond).
+* **Ferromagnetic and spin-frustrated configurations** (such as ferromagnetic $\text{Ni}(100)$ plaquettes coupled to paramagnetic $\text{NO}$) are first-class inputs — the engine treats the configuration you declare without silently reassigning spins.
+
+---
+
+## 3. Slater-Type Orbitals (STOs)
+
+PHATPSY 2.0 expands orbitals in **Slater-Type Orbitals (STOs)**:
 
 $$\chi_{nlm}(\mathbf{r}) = N_n r^{n-1} e^{-\zeta r} Y_{lm}(\theta, \phi)$$
 
-STOs possess two critical physical properties that GTOs lack:
-
-1. **Nuclear Cusp Condition:** The electron density has a correct finite derivative cusp at the nucleus ($\lim_{r \to 0} \frac{d\psi}{dr} = -Z\psi(0)$).
-2. **Proper Asymptotic Decay:** Orbitals decay exponentially as $e^{-\zeta r}$ at long range, ensuring accurate long-range overlap and tail interactions.
+STOs satisfy both the exact **nuclear cusp condition** at $r \to 0$ and **exponential asymptotic decay** ($e^{-\zeta r}$) at long range.
 
 ### Built-in Basis Libraries
 
-PHATPSY 2.0 includes compiled basis sets derived from Clementi & Roetti and Thakkar:
+* **SZ / DZ (Clementi & Roetti):** Minimal and double-zeta STO sets ($Z=2$--$54$).
+* **SZP / DZP:** Polarized STO sets ($Z=1$--$54$; literature ADF polarization exponents on $Z=1$--$18$).
+* **THAKKAR:** Extended even-tempered STO sets ($Z=1$--$103$).
+* **ADF-DZ / ADF-TZP / ADF-TZ2P / ADF-QZ4P:** Systematic all-electron ZORA STO hierarchy ($Z=1$--$118$).
 
-* **SZ (Single-Zeta):** Minimal basis (one STO per occupied subshell). Fast exploratory calculations.
-* **DZ (Double-Zeta):** Two STOs per valence subshell. Standard for quantitative molecular and cluster studies.
-* **THAKKAR:** Extended basis sets with polarized valence functions.
-
-You can inspect all available elements and orbital exponents using `phatpsy elements -b DZ`.
-
----
-
-## 3. Embedded Atoms & Chemisorption
-
-A core capability of PHATPSY is modeling surface adsorption (e.g., carbon monoxide on a nickel surface). In such systems, treating an entire metal bulk *ab initio* is computationally prohibitive.
-
-PHATPSY models substrate atoms using **embedded states**:
-
-* **Substrate Projectors:** Deep or bulk substrate atoms can be designated with `embedded_state: 1`. Their atomic projectors are pre-computed in their bulk coordination state and frozen during the chemisorption cycle.
-* **Active Valence Region:** Only the adsorbate and immediate surface atoms undergo active SCF relaxation.
+Inspect all available elements and exponents with `python -m phatpsy elements -b DZ`.
 
 ---
 
-## 4. Local Valence Bond (LVB) Alternating Spin
+## 4. Embedded Atoms & Active-Site Surfaces
 
-Standard Unrestricted Hartree-Fock (UHF) calculations often converge to closed-shell symmetry-adapted solutions even when bond breaking or biradical character is present.
-
-PHATPSY utilizes the **Local Valence Bond (LVB)** initial spin assignment:
-
-* Adjacent bonded atoms are seeded with opposite spin orientations (`spin: up` and `spin: down`).
-* This breaks artificial spin symmetry in the initial density matrix, guiding the SCF optimizer toward the true open-shell, antiferromagnetic, or dissociation ground states.
-* You can automate this across any molecule using `CalculationDeck.assign_alternating_spin()` or `phatpsy build -s`.
+For extended clusters and metal surfaces (such as $\text{CO}$ or $\text{NO}$ on $\text{Ni}(100)$), atoms retain explicit chemical identities — bulk, surface, subsurface, or adsorbate — as transferable `EmbeddedAtomState` records. Only the adsorbate and immediate active metal plaquette undergo variational relaxation, while surrounding substrate atoms provide the exact joint-projector embedding environment.
 
 ---
 
-## 5. Fixed and Virtual Centers
+## 5. Settled Deck Vocabulary
 
-Atoms in the `geometry:` block can be assigned special physical roles:
+PHATPSY 2.0 separates atomic roles along four independent axes:
 
-* **`fixed: true`:** Freezes the atom in two senses — the optimizer will not move it during geometry optimization, MD, or potential energy scans, *and* its electronic state is frozen during SCF (`QFIXED=T`: orbitals and model potential computed once, never iterated). Ideal for anchoring bottom layers of a crystal slab.
-* **`virtual: true`:** Virtual (ghost) atoms carry projector potentials and basis functions to eliminate boundary edge effects or model Madelung potentials, but do not contribute active nuclear charges or electrons to the system.
+| Axis | Settled Terms | Meaning |
+| :--- | :--- | :--- |
+| **Kind** | **physical** / **virtual** (`virtual: true`) | Every atom is physical (nucleus + electrons) or **virtual** (coordination-completion / external potential site without nuclear charge or electrons; never BSSE counterpoise). The legacy term *"real"* is retired. |
+| **Electronic state** | **variational** / **fixed state** (`fixed_state`) / **frozen core** | **Fixed-state** atoms have prescribed orbitals and occupations (not variationally updated). **Frozen core** refers to inner atomic shells held invariant during valence relaxation. |
+| **Position** | **free** / **clamped** (`clamped`) | **Clamped** atoms have their nuclear positions held during geometry optimization, MD, and vibrational Hessians. *(Schema note: in the current code, clamping is still written `fixed: true` pending a separate schema-rename PR; avoid the unqualified word "fixed" in prose.)* |
+| **Participation** | **active** region ($\mathcal{A}$) / **environment** ($\mathcal{B}$) | **Active** is reserved strictly for orbitals/the active space (CAS sense) and the active embedding region. |
+
+**Equivalence rule:** An equivalent atom (`equivalent_to`) inherits its reference atom's treatment on every axis (kind, state, position, participation).
 
 ---
 
 ## 6. Symmetry Reduction
 
-PHATPSY 2.0 can exploit molecular point symmetry to eliminate redundant integral computations. In the `geometry:` list, equivalent atoms can reference a master atom:
+Point symmetry eliminates redundant calculations by declaring equivalent centers referencing a generator atom:
 
 ```yaml
 geometry:
@@ -94,17 +86,10 @@ geometry:
     spin: down
 ```
 
-Here, `N2` is generated from `N1` via inversion through the origin
-(`symmetry_op: -2`; `symmetry_axis: 1` selects the $z$ axis, unused by inversion).
+Here `N2` is generated from `N1` by inversion through the origin (`symmetry_op: -2`; `symmetry_axis: 1` selects the $z$ axis, unused by inversion).
 
 ---
 
-## 7. Exact-Integral Localized Valence Bond & Active-Site Embedding
+## 7. Heritage `phatpsy_scf` Engine
 
-To eliminate non-variational single-center model-potential errors in strongly covalent bonds (`ROADMAP.md` Open Model Items & Phase 17), PHATPSY 2.0 provides an exact-integral Localized Valence Bond engine (`method: localized_vb` or `masked_vb`, orchestrated by `phatpsy/vb_driver.py`):
-
-* **Active Region ($\mathcal{A}$):** Evaluated with exact two-center (`phatpsy/two_center_integrals.py`) and multi-center (`phatpsy/multicenter_integrals.py`) STO integrals inside explicit per-orbital AO domains (`strict_1c`, `bond_local`, `blyholder`, `delocalized`).
-* **Frozen Cores & Non-Bonded Spectators ($\mathcal{B}$):** Inner atomic cores and atoms marked `fixed: true` or `active: false` are represented by Phillips-Kleinman / Huzinaga frozen-environment states (`phatpsy/embedding.py`) using the joint environment overlap inverse $(S_{\mathcal{B}\mathcal{B}})^{-1}$, while fitted single-center model potentials can optionally be relegated to distant spectators (`environment_embedding: model_potential`).
-
-See [YAML Overview](../yaml/overview.md) and [Python Setup & Execution](../python/setup-and-run.md) for deck configuration details.
-
+PHATPSY 2.0 also retains the heritage single-center Projected Hamiltonian SCF engine (`method: phatpsy_scf`, `PhatpsyDriver`) in two scoped roles: optional fast far-field non-bonded spectator environments (`environment_embedding: model_potential`) and historical/dissertation cross-checks. For the 1978 formulation and the Stage 3 non-variational finding that motivated the turn to exact-integral LVB, see [Heritage (1978 PHATPSY)](https://jacks9.github.io/phatpsy2/science/heritage/).

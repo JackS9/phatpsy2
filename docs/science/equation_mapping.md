@@ -1,6 +1,8 @@
-# Equation & Routine Mapping: Dissertation to Code
+# Equation & Routine Mapping: Dissertation to Code (Heritage)
 
-> **Status:** DRAFT (Pending User / Author Review)  
+!!! note "Heritage Documentation (1978 PHATPSY)"
+    This page maps equations from Jack A. Smith's 1978 Ph.D. dissertation to the original FORTRAN routines and the heritage `method: phatpsy_scf` engine (`src/*.f90`). For PHATPSY 2.0's primary Localized Valence-Bond (LVB) methodology, see [Localized Valence-Bond Methodology](methodology_overview.md) and [Heritage Overview](heritage/index.md).
+
 > **Source:** Jack A. Smith, *A Projected Hamiltonian Approach to Polyatomic Systems* (1978).  
 > **Primary LaTeX Reference:** [`PhD_Thesis/PHATPSY.tex`](https://github.com/JackS9/phatpsy2/blob/master/PhD_Thesis/PHATPSY.tex)
 
@@ -98,7 +100,7 @@ This document provides a line-of-sight mapping connecting key mathematical deriv
 
 ---
 
-## 9. EOM Polarizability & Spectroscopic Properties (Phase 6)
+## 9. EOM Polarizability & Spectroscopic Properties
 
 | Operational Concept | Mathematical Expression | Legacy Routine | Modernized Code | Description |
 | :--- | :--- | :--- | :--- | :--- |
@@ -110,7 +112,7 @@ This document provides a line-of-sight mapping connecting key mathematical deriv
 
 ---
 
-## 10. Analytical Gradients, Vibrations & BOMD (Phase 7)
+## 10. Nuclear Gradients, Vibrations & BOMD
 
 | Operational Concept | Mathematical Expression | Legacy Routine | Modernized Code | Description |
 | :--- | :--- | :--- | :--- | :--- |
@@ -124,7 +126,7 @@ This document provides a line-of-sight mapping connecting key mathematical deriv
 
 ---
 
-## 11. Reaction Pathways, Saddle Points & IRC (Phase 8)
+## 11. Reaction Pathways, Saddle Points & IRC
 
 | Operational Concept | Mathematical Expression | Legacy Routine | Modernized Code | Description |
 | :--- | :--- | :--- | :--- | :--- |
