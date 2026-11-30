@@ -6,6 +6,7 @@
 !
 module lowdin
   use iso_fortran_env, only: real64, int32
+  use linalg,          only: aligned_dspev
   implicit none
   private
   public :: run_lowdin
@@ -20,18 +21,17 @@ contains
     logical(kind=1), intent(out)   :: qindef
 
     real(real64), parameter :: ZERO = 0.0d0, ONE = 1.0d0, TOLER = 1.0d-10
-    real(real64), allocatable :: w(:), work(:)
+    real(real64), allocatable :: w(:)
     integer(int32) :: info, i, j, k, kk, nn
     real(real64)   :: sum_val, diag
 
     qindef = .false.
     ontran = ZERO
 
-    allocate(w(nbas), work(3 * nbas))
+    allocate(w(nbas))
 
-    ! Diagonalize packed symmetric overlap matrix S with LAPACK DSPEV
-    call DSPEV('V', 'U', nbas, ovrlap, w, scrat1, nbas, work, info)
-    deallocate(work)
+    ! Diagonalize packed symmetric overlap matrix S with 64-byte-aligned LAPACK DSPEV
+    call aligned_dspev('V', 'U', nbas, ovrlap, w, scrat1, nbas, info)
 
     if (info /= 0) then
       write(6, *) '*** ERROR: DSPEV FAILED IN LOWDIN, INFO=', info
