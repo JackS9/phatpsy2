@@ -1,6 +1,7 @@
 module scf
   use iso_fortran_env, only: real64, int32
   use state
+  use linalg, only: aligned_dspev
   use lowdin, only: run_lowdin
   use symmetry, only: symop
   use modelpot, only: regularize_pk_projector
@@ -22,29 +23,16 @@ contains
     real(real64),   intent(in)    :: tranx_in(msto, msto)
     real(real64),   intent(out)   :: eval_all(msto), onevec(msto, norb)
 
-    real(real64),   allocatable :: a_full(:,:), work(:), pol_wt(:), eval_keep(:), vec_sto(:)
+    real(real64),   allocatable :: a_full(:,:), pol_wt(:), eval_keep(:), vec_sto(:)
     integer(int32), allocatable :: idx_pol(:)
-    integer(int32)              :: i, j, k, lwork, npol_orb, nrem, itmp
+    integer(int32)              :: i, j, npol_orb, nrem, itmp
     real(real64)                :: rtmp
 
     allocate(a_full(msto, msto))
-    lwork = max(1, 3 * msto)
-    allocate(work(lwork))
 
-    ! Unpack packed upper triangular matrix onfock into full symmetric a_full
-    k = 0
-    do j = 1, msto
-      do i = 1, j
-        k = k + 1
-        a_full(i, j) = onfock(k)
-        a_full(j, i) = onfock(k)
-      end do
-    end do
-
-    call DSYEV('V', 'U', msto, a_full, msto, eval_all, work, lwork, ierr)
-    if (ierr /= 0) then
-      call DSPEV('V', 'U', msto, onfock, eval_all, a_full, msto, work, ierr)
-    end if
+    ! Use 64-byte-aligned packed symmetric eigensolver DSPEV directly on onfock
+    ! for bit-reproducible degenerate-subspace eigenvectors on macOS Accelerate.
+    call aligned_dspev('V', 'U', msto, onfock, eval_all, a_full, msto, ierr)
 
     if (nact_orb > 0 .and. nact_orb < norb .and. nact_sto < msto) then
       onevec(:, 1:nact_orb) = a_full(:, 1:nact_orb)
@@ -82,7 +70,7 @@ contains
       onevec(:, 1:norb) = a_full(:, 1:norb)
     end if
 
-    deallocate(a_full, work)
+    deallocate(a_full)
   end subroutine solve_orthonormal_fock
 
   !---------------------------------------------------------------------

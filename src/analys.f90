@@ -15,8 +15,9 @@ contains
 
   !---------------------------------------------------------------------
   ! NNLS_SMALL: Lawson-Hanson non-negative least squares, min ||A x - b||,
-  ! x >= 0, for small n (<= ~20). Passive-set sub-problems are solved with
-  ! the normal equations (DSYSV).
+  ! x >= 0, for small n (<= ~20). Passive-set sub-problems are solved via
+  ! QR least squares (LAPACK DGELS) directly on A(:, passive) rather than
+  ! normal equations, avoiding squaring cond(A) when penalty rows are present.
   !---------------------------------------------------------------------
   subroutine nnls_small(a, m, n, b, x, ok)
     integer(int32), intent(in)  :: m, n
@@ -24,21 +25,33 @@ contains
     real(real64),   intent(out) :: x(n)
     logical,        intent(out) :: ok
 
-    real(real64)   :: w(n), z(n), ata(n, n), atb(n), sub(n, n), rhs(n), wk(max(1, 4 * n))
+    real(real64)   :: w(n), z(n), r(m), wk_query(1)
     real(real64)   :: alpha, wmax, tol, tmp
-    integer(int32) :: iter, jmax, ip, jp, np, info, i, j, ipiv(n), inner
+    real(real64), allocatable :: a_sub(:,:), b_sub(:), work(:)
+    integer(int32) :: iter, jmax, ip, np, info, i, j, inner, ldb, lwork
     logical        :: passive(n)
     integer(int32) :: idx(n)
 
     ok = .true.
     x = 0.0d0
     passive = .false.
-    ata = matmul(transpose(a), a)
-    atb = matmul(transpose(a), b)
-    tol = 1.0d-12 * max(1.0d0, maxval(abs(atb)))
+    tol = 1.0d-12 * max(1.0d0, maxval(abs(matmul(transpose(a), b))))
+
+    ldb = max(1, max(m, n))
+    allocate(a_sub(m, n), b_sub(ldb))
+
+    ! Query optimal DGELS workspace for the maximum passive-set width n
+    call DGELS('N', m, n, 1, a_sub, m, b_sub, ldb, wk_query, -1, info)
+    if (info == 0) then
+      lwork = max(1, int(wk_query(1), int32))
+    else
+      lwork = max(1, min(m, n) + max(min(m, n), 1) * 64)
+    end if
+    allocate(work(lwork))
 
     do iter = 1, 5 * n + 10
-      w = atb - matmul(ata, x)
+      r = b - matmul(a, x)
+      w = matmul(transpose(a), r)
       jmax = 0
       wmax = tol
       do j = 1, n
@@ -58,22 +71,21 @@ contains
             idx(np) = j
           end if
         end do
-        sub = 0.0d0
-        rhs = 0.0d0
+        if (np == 0) exit
         do ip = 1, np
-          rhs(ip) = atb(idx(ip))
-          do jp = 1, np
-            sub(ip, jp) = ata(idx(ip), idx(jp))
-          end do
+          a_sub(1:m, ip) = a(1:m, idx(ip))
         end do
-        call DSYSV('U', np, 1, sub, n, ipiv, rhs, n, wk, size(wk), info)
+        b_sub(1:m) = b(1:m)
+        if (ldb > m) b_sub(m + 1:ldb) = 0.0d0
+        call DGELS('N', m, np, 1, a_sub, m, b_sub, ldb, work, lwork, info)
         if (info /= 0) then
           ok = .false.
+          deallocate(a_sub, b_sub, work)
           return
         end if
         z = 0.0d0
         do ip = 1, np
-          z(idx(ip)) = rhs(ip)
+          z(idx(ip)) = b_sub(ip)
         end do
         if (all(z(idx(1:np)) > 0.0d0)) then
           x = z
@@ -97,6 +109,8 @@ contains
         end do
       end do
     end do
+
+    deallocate(a_sub, b_sub, work)
   end subroutine nnls_small
 
   !---------------------------------------------------------------------

@@ -14,7 +14,9 @@ module linalg
             erase, derase, ierase, qerase, dcopy, flip,  &
             trisq, tritri, uthu, invert, matinv, schmid, &
             normlz, round, maxovl, hesbrg, norhes, heseig, hesvec, &
-            cdct, ctsc, csct, pcct, dmpab, dmpatb, insert, insrtd
+            cdct, ctsc, csct, pcct, dmpab, dmpatb, insert, insrtd, &
+            aligned_dspev
+  !f2py private :: aligned_dspev
 
 contains
 
@@ -1108,6 +1110,70 @@ contains
       ij = ij + i - 1
     end do
   end subroutine insrtd
+
+  !---------------------------------------------------------------------
+  ! ALIGN64_OFFSET: Element offset into a real(real64) array so that
+  ! arr(1 + off) starts on a 64-byte boundary.
+  !---------------------------------------------------------------------
+  integer(int32) function align64_offset(arr) result(off)
+    use iso_c_binding, only: c_loc, c_intptr_t
+    real(real64), target, intent(in) :: arr(:)
+    integer(c_intptr_t) :: addr, rem
+    addr = transfer(c_loc(arr(1)), 0_c_intptr_t)
+    rem  = mod(addr, 64_c_intptr_t)
+    if (rem < 0_c_intptr_t) rem = rem + 64_c_intptr_t
+    if (rem == 0_c_intptr_t) then
+      off = 0
+    else
+      off = int((64_c_intptr_t - rem) / 8_c_intptr_t, int32)
+    end if
+  end function align64_offset
+
+  !---------------------------------------------------------------------
+  ! ALIGNED_DSPEV: Bit-reproducible wrapper around LAPACK DSPEV.
+  ! On macOS Apple Silicon (Accelerate.framework), DSYEV and DSPEV depend
+  ! on heap pointer alignment mod 64 in degenerate eigenspaces (SIMD loop
+  ! peeling in DSYTRD/DSPTRD). Copying into 64-byte-aligned buffers with
+  ! 64-byte-aligned column stride makes DSPEV 100% bit-reproducible across
+  ! ASLR-shifted process invocations while preserving standard LAPACK.
+  !---------------------------------------------------------------------
+  subroutine aligned_dspev(jobz, uplo, n, ap, w, z, ldz, info)
+    character(len=1), intent(in)    :: jobz, uplo
+    integer(int32),   intent(in)    :: n, ldz
+    real(real64),     intent(inout) :: ap((n * (n + 1)) / 2)
+    real(real64),     intent(out)   :: w(n)
+    real(real64),     intent(out)   :: z(ldz, n)
+    integer(int32),   intent(out)   :: info
+
+    integer(int32) :: nap, ldz_pad, lwork, off_ap, off_w, off_z, off_wk, j
+    real(real64), allocatable, target :: ap_raw(:), w_raw(:), z_raw(:), wk_raw(:)
+
+    nap     = (n * (n + 1)) / 2
+    ldz_pad = max(8, ((n + 7) / 8) * 8)
+    lwork   = max(1, 3 * n)
+
+    allocate(ap_raw(nap + 8), w_raw(n + 8), z_raw(ldz_pad * n + 8), wk_raw(lwork + 8))
+    off_ap = align64_offset(ap_raw)
+    off_w  = align64_offset(w_raw)
+    off_z  = align64_offset(z_raw)
+    off_wk = align64_offset(wk_raw)
+
+    ap_raw(1 + off_ap : nap + off_ap) = ap(1:nap)
+
+    call DSPEV(jobz, uplo, n, &
+               ap_raw(1 + off_ap), &
+               w_raw(1 + off_w), &
+               z_raw(1 + off_z), ldz_pad, &
+               wk_raw(1 + off_wk), info)
+
+    ap(1:nap) = ap_raw(1 + off_ap : nap + off_ap)
+    w(1:n)    = w_raw(1 + off_w : n + off_w)
+    do j = 1, n
+      z(1:n, j) = z_raw(1 + off_z + (j - 1) * ldz_pad : n + off_z + (j - 1) * ldz_pad)
+    end do
+
+    deallocate(ap_raw, w_raw, z_raw, wk_raw)
+  end subroutine aligned_dspev
 
 end module linalg
 

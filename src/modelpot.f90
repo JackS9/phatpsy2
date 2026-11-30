@@ -12,6 +12,7 @@
 !=======================================================================
 module modelpot
   use iso_fortran_env, only: real64, int32
+  use linalg,          only: aligned_dspev
   use state,           only: MSTO, NORB, M2STO, ISPIN, NATOM, mol_ws, QDYNEX
   implicit none
 
@@ -356,17 +357,16 @@ contains
     ! Quick check: if norm of P is negligible, exit immediately
     if (maxval(abs(pkpot_p(1:m2sto))) < tol) return
 
-    allocate(ovl_copy(m2sto), w_s(msto), work(3 * msto))
+    allocate(ovl_copy(m2sto), w_s(msto))
     allocate(s_mat(msto, msto), s_half(msto, msto), s_mhalf(msto, msto))
     allocate(p_mat(msto, msto), b_mat(msto, msto))
     allocate(p_lowdin(msto, msto), b_lowdin(msto, msto))
     allocate(v_p(msto, msto), lam_p(msto), s_modes(msto))
     allocate(tmp1(msto, msto))
 
-    ! 1. Diagonalize atomic overlap S_A via DSPEV
+    ! 1. Diagonalize atomic overlap S_A via 64-byte-aligned DSPEV
     ovl_copy(1:m2sto) = stovl_packed(1:m2sto)
-    call DSPEV('V', 'U', msto, ovl_copy, w_s, s_mat, msto, work, info)
-    deallocate(ovl_copy, work)
+    call aligned_dspev('V', 'U', msto, ovl_copy, w_s, s_mat, msto, info)
     if (info /= 0) goto 999
 
     ! Form S^(1/2) and S^(-1/2)
@@ -404,12 +404,15 @@ contains
     tmp1 = matmul(b_mat, s_mhalf)
     b_lowdin = matmul(s_mhalf, tmp1)
 
-    ! 4. Diagonalize P_lowdin via DSYEV
-    lwork = max(1, 3 * msto - 1)
-    allocate(work(lwork))
-    v_p = p_lowdin
-    call DSYEV('V', 'U', msto, v_p, msto, lam_p, work, lwork, info)
-    deallocate(work)
+    ! 4. Diagonalize P_lowdin via 64-byte-aligned DSPEV
+    ij = 0
+    do j = 1, msto
+      do i = 1, j
+        ij = ij + 1
+        ovl_copy(ij) = 0.5d0 * (p_lowdin(i, j) + p_lowdin(j, i))
+      end do
+    end do
+    call aligned_dspev('V', 'U', msto, ovl_copy, lam_p, v_p, msto, info)
     if (info /= 0) goto 999
 
     ! 5. Check if any eigenvalue exceeds smooth regularization onset (cap - w_cap)
