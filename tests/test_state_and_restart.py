@@ -180,14 +180,8 @@ def test_warm_restart_on_modified_geometry():
     """
     driver = PhatpsyDriver()
 
-    # 1. Equilibrium calculation (z = +/- 1.0372 Bohr)
-    deck_eq = build_molecule(
-        [("N", [0.0, 0.0, 1.0372]), ("N", [0.0, 0.0, -1.0372])],
-        basis="SZ",
-        units="bohr",
-        spins="up",
-        net_spin=2,
-    )
+    # 1. Equilibrium calculation (z = +/- 1.0372 Bohr) using canonical sp-hybridized N2 deck
+    deck_eq = CalculationDeck.from_yaml(EXAMPLE_N2)
     state_eq = driver.run_deck(deck_eq)
     assert state_eq.converged is True
 
