@@ -362,6 +362,303 @@ def run_sweep(
     }
 
 
+def _compute_ablation_e_spectrum(
+    energies: Sequence[float],
+    trace: np.ndarray,
+    start_cycle: int = 100,
+    end_cycle: int = 300,
+) -> Dict[str, Any]:
+    """Compute late-cycle (cycles 100-300) mode spectrum and relative amplitudes/phases."""
+    n_en = len(energies)
+    n_tr = trace.shape[1]
+    n_avail = min(n_en, n_tr)
+    lo = min(max(start_cycle - 1, 0), max(n_avail - 2, 0))
+    hi = min(end_cycle, n_avail)
+    if hi - lo < 4:
+        return {
+            "window": [lo + 1, hi],
+            "available_cycles": int(n_avail),
+            "dominant_period_cycles": None,
+            "empirical_contraction_mu": None,
+            "channels": {},
+        }
+
+    e_win = np.asarray(energies[lo:hi], dtype=np.float64)
+    de_win = np.abs(np.diff(e_win))
+    e_centered = e_win - float(np.mean(e_win))
+    fft_mag = np.abs(np.fft.rfft(e_centered))
+    fft_freqs = np.fft.rfftfreq(len(e_centered), d=1.0)
+    dom_period: Optional[float] = None
+    if len(fft_mag) > 1:
+        k_max = int(np.argmax(fft_mag[1:])) + 1
+        if fft_mag[k_max] > 1e-14 and fft_freqs[k_max] > 0.0:
+            dom_period = float(1.0 / fft_freqs[k_max])
+
+    ratios = [
+        float(de_win[i] / de_win[i - 1])
+        for i in range(1, len(de_win))
+        if de_win[i - 1] > 1e-14 and de_win[i] > 1e-14
+    ]
+    emp_mu = float(math.exp(math.fsum(math.log(r) for r in ratios) / len(ratios))) if ratios else None
+
+    names = ("dP2_frob", "dP1_frob", "docc_l2", "dvcoef_l2", "lambda_max_p1")
+    channels: Dict[str, Any] = {}
+    ref_sig = np.abs(np.diff(e_win))
+    ref_c = ref_sig - float(np.mean(ref_sig))
+    ref_norm = math.sqrt(math.fsum(float(x) * float(x) for x in ref_c))
+    for row_idx, name in enumerate(names):
+        sig = np.asarray(trace[row_idx, lo:hi], dtype=np.float64)
+        rms = math.sqrt(math.fsum(float(x) * float(x) for x in sig) / len(sig))
+        peak = float(np.max(sig))
+        mean_val = float(math.fsum(float(x) for x in sig) / len(sig))
+        # Align length with diff(e_win) for phase/lag cross-correlation (cycles lo+1..hi-1)
+        sig_d = sig[1:]
+        sc = sig_d - float(np.mean(sig_d))
+        sn = math.sqrt(math.fsum(float(x) * float(x) for x in sc))
+        corr0: Optional[float] = None
+        best_lag: Optional[int] = None
+        best_corr: Optional[float] = None
+        if ref_norm > 1e-15 and sn > 1e-15:
+            corr0 = float(math.fsum(float(a) * float(b) for a, b in zip(ref_c, sc)) / (ref_norm * sn))
+            max_lag = min(5, len(sc) // 4)
+            best_val = -2.0
+            for lag in range(-max_lag, max_lag + 1):
+                if lag >= 0:
+                    a_s, b_s = ref_c[lag:], sc[: len(sc) - lag]
+                else:
+                    a_s, b_s = ref_c[: len(ref_c) + lag], sc[-lag:]
+                na = math.sqrt(math.fsum(float(x) * float(x) for x in a_s))
+                nb = math.sqrt(math.fsum(float(x) * float(x) for x in b_s))
+                if na > 1e-15 and nb > 1e-15:
+                    c_val = float(math.fsum(float(a) * float(b) for a, b in zip(a_s, b_s)) / (na * nb))
+                    if c_val > best_val:
+                        best_val = c_val
+                        best_lag = lag
+                        best_corr = c_val
+        channels[name] = {
+            "mean": mean_val,
+            "rms": rms,
+            "max": peak,
+            "final": float(sig[-1]),
+            "corr_with_abs_de_lag0": corr0,
+            "peak_corr_lag_cycles": best_lag,
+            "peak_corr": best_corr,
+        }
+
+    return {
+        "window": [lo + 1, hi],
+        "available_cycles": int(n_avail),
+        "window_energy_spread_ha": float(np.max(e_win) - np.min(e_win)),
+        "dominant_period_cycles": dom_period,
+        "empirical_contraction_mu": emp_mu,
+        "channels": channels,
+    }
+
+
+def _run_ablation_case(
+    ablation_id: str,
+    basis: str,
+    convergence: float,
+    *,
+    max_cycles: int = 1000,
+    seeding: str = "unseeded",
+    vdamp: Optional[float] = None,
+    cdamp: Optional[float] = None,
+    adaptive_damping: bool = False,
+    pk5_occ_weight: bool = False,
+    freeze_pk2_cycle: int = 0,
+    vdamp_pk2: float = -1.0,
+    reg_delta: float = -1.0,
+    partitioned_ortho: bool = False,
+    record_spectrum: bool = False,
+) -> Dict[str, Any]:
+    """Execute one controlled Stage 1 ablation case on antiparallel N2."""
+    deck = build_diagnostic_deck(
+        "N2",
+        basis,
+        seeding,
+        "auto",
+        max_cycles=max_cycles,
+        convergence=convergence,
+    )
+    if vdamp is not None:
+        deck.control.extra_namelist["VDAMP"] = float(vdamp)
+    if cdamp is not None:
+        deck.control.extra_namelist["CDAMP"] = float(cdamp)
+
+    policy = ScfExtensionPolicy(enabled=bool(adaptive_damping))
+    driver = PhatpsyDriver(quiet=True, scf_policy=policy)
+
+    _phatpsy_core.state.reset_diag_ablations()
+    try:
+        _phatpsy_core.state.diag_pk5_occ_weight = bool(pk5_occ_weight)
+        _phatpsy_core.state.diag_freeze_pk2_cycle = int(freeze_pk2_cycle)
+        _phatpsy_core.state.diag_vdamp_pk2 = float(vdamp_pk2)
+        _phatpsy_core.state.diag_reg_delta = float(reg_delta)
+        _phatpsy_core.state.diag_use_partitioned_ortho = bool(partitioned_ortho)
+        _phatpsy_core.state.diag_record_trace = True
+        _phatpsy_core.state.reset_diag_trace()
+
+        res = driver.run_deck(deck)
+        proj_metrics = _extract_projector_metrics(res)
+        n_tr, trace_arr = _phatpsy_core.state.get_diag_trace(max_cycles + 16)
+        trace = np.asarray(trace_arr[:, : int(n_tr)], dtype=np.float64).copy()
+    finally:
+        _phatpsy_core.state.reset_diag_ablations()
+
+    energies = [float(c["total_energy"]) for c in res.get("cycle_history", [])]
+    osc = compute_oscillation_diagnostics(energies, window=20)
+    dip = res.get("dipole_debye")
+    if isinstance(dip, (list, tuple, np.ndarray)):
+        dipole_debye = float(math.sqrt(math.fsum(float(x) * float(x) for x in dip)))
+    elif dip is not None:
+        dipole_debye = float(abs(dip))
+    else:
+        dipole_debye = 0.0
+
+    lam_trace = trace[4, :] if trace.shape[1] > 0 else np.zeros(0)
+    out: Dict[str, Any] = {
+        "ablation_id": ablation_id,
+        "basis": basis,
+        "seeding": seeding,
+        "convergence_tol": float(convergence),
+        "max_cycles": int(max_cycles),
+        "converged": bool(res["converged"]),
+        "stop_reason": str(res["stop_reason"]),
+        "cycles": int(res["cycles"]),
+        "total_energy_ha": float(res["total_energy"]),
+        "virial_ratio": float(res["virial_ratio"]),
+        "virial_error": float(abs(float(res["virial_ratio"]) - 2.0)),
+        "dipole_debye": dipole_debye,
+        "oscillation": osc,
+        "lambda_max_p1_final": float(max((m["lambda_max_p1"] for m in proj_metrics), default=0.0)),
+        "lambda_max_p1_trace_max": float(np.max(lam_trace)) if len(lam_trace) else 0.0,
+        "p2_frobenius_final": float(max((m["p2_frobenius_max"] for m in proj_metrics), default=0.0)),
+    }
+    if record_spectrum:
+        out["late_cycle_spectrum_100_300"] = _compute_ablation_e_spectrum(
+            energies, trace, start_cycle=100, end_cycle=300
+        )
+    return out
+
+
+def run_n2_ablation_matrix(
+    bases: Sequence[str] = ("DZ", "DZP"),
+    *,
+    max_cycles: int = 1000,
+    convergence_tols: Sequence[float] = (1.0e-6, 1.0e-8),
+) -> Dict[str, Any]:
+    """Run the Stage 1 five-ablation causal diagnosis matrix on unseeded antiparallel N2."""
+    rows: List[Dict[str, Any]] = []
+    for basis in bases:
+        # Baseline + Ablation E spectrum (1e-6 and 1e-8)
+        for tol in convergence_tols:
+            rows.append(
+                _run_ablation_case(
+                    "baseline_unseeded",
+                    basis,
+                    tol,
+                    max_cycles=max_cycles,
+                    record_spectrum=(tol == convergence_tols[0]),
+                )
+            )
+        # Seeded reference (QNWVEC=T) for comparison
+        for tol in convergence_tols:
+            rows.append(
+                _run_ablation_case(
+                    "ref_seeded_sp",
+                    basis,
+                    tol,
+                    max_cycles=max_cycles,
+                    seeding="sp",
+                )
+            )
+        # Ablation A1: w_pk5 = occ * eval
+        for tol in convergence_tols:
+            rows.append(
+                _run_ablation_case("A1_pk5_occ_eval", basis, tol, max_cycles=max_cycles, pk5_occ_weight=True)
+            )
+        # Ablation A2: freeze pkpot(:,2) after cycle 20
+        for tol in convergence_tols:
+            rows.append(
+                _run_ablation_case("A2_freeze_pk2_k20", basis, tol, max_cycles=max_cycles, freeze_pk2_cycle=20)
+            )
+        # Ablation A3: independent VDAMP_PK2 vs uniform VDAMP vs AdaptiveDamping (at 1e-6; plus 1e-8 if converged)
+        for val in (0.5, 0.8, 0.9, 0.95):
+            r = _run_ablation_case(
+                f"A3_vdamp_pk2_{val}", basis, 1.0e-6, max_cycles=max_cycles, vdamp_pk2=val
+            )
+            rows.append(r)
+            if r["converged"] and 1.0e-8 in convergence_tols:
+                rows.append(
+                    _run_ablation_case(
+                        f"A3_vdamp_pk2_{val}", basis, 1.0e-8, max_cycles=max_cycles, vdamp_pk2=val
+                    )
+                )
+        for val in (0.5, 0.8, 0.9, 0.95):
+            r = _run_ablation_case(
+                f"A3_uniform_vdamp_{val}", basis, 1.0e-6, max_cycles=max_cycles, vdamp=val
+            )
+            rows.append(r)
+            if r["converged"] and 1.0e-8 in convergence_tols:
+                rows.append(
+                    _run_ablation_case(
+                        f"A3_uniform_vdamp_{val}", basis, 1.0e-8, max_cycles=max_cycles, vdamp=val
+                    )
+                )
+        r_ad = _run_ablation_case(
+            "A3_adaptive_damping", basis, 1.0e-6, max_cycles=max_cycles, adaptive_damping=True
+        )
+        rows.append(r_ad)
+        if r_ad["converged"] and 1.0e-8 in convergence_tols:
+            rows.append(
+                _run_ablation_case(
+                    "A3_adaptive_damping", basis, 1.0e-8, max_cycles=max_cycles, adaptive_damping=True
+                )
+            )
+        # Ablation B: pseudometric regularization cap delta_reg in {1e-3, 0.10, 0.25, 0.42}
+        for delta in (1.0e-3, 0.10, 0.25, 0.42):
+            r = _run_ablation_case(
+                f"B_reg_delta_{delta:g}", basis, 1.0e-6, max_cycles=max_cycles, reg_delta=delta
+            )
+            rows.append(r)
+            if r["converged"] and 1.0e-8 in convergence_tols:
+                rows.append(
+                    _run_ablation_case(
+                        f"B_reg_delta_{delta:g}", basis, 1.0e-8, max_cycles=max_cycles, reg_delta=delta
+                    )
+                )
+        # Ablation C: BLOOP CDAMP in {0.5, 0.8, 1.0}
+        for cd in (0.5, 0.8, 1.0):
+            r = _run_ablation_case(
+                f"C_cdamp_{cd:g}", basis, 1.0e-6, max_cycles=max_cycles, cdamp=cd
+            )
+            rows.append(r)
+            if r["converged"] and 1.0e-8 in convergence_tols:
+                rows.append(
+                    _run_ablation_case(
+                        f"C_cdamp_{cd:g}", basis, 1.0e-8, max_cycles=max_cycles, cdamp=cd
+                    )
+                )
+        # Ablation D: partitioned back-projection orthonormalization
+        for tol in convergence_tols:
+            rows.append(
+                _run_ablation_case(
+                    "D_partitioned_ortho", basis, tol, max_cycles=max_cycles, partitioned_ortho=True
+                )
+            )
+
+    return {
+        "tool": "diagnose_scf_diatomics",
+        "mode": "ablation_n2",
+        "system": "N2",
+        "bond_length_bohr": float(SYSTEM_SPECS["N2"][2]),
+        "max_cycles": int(max_cycles),
+        "convergence_tols": [float(t) for t in convergence_tols],
+        "rows": rows,
+    }
+
+
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Run controlled legacy phatpsy_scf diagnostic sweeps on N2 and CO."
@@ -382,12 +679,37 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         action="store_true",
         help="Run a fast 2-case seeded/smearing reproducibility subset (N2 DZ sp auto, CO DZ sp smear_1e-3)",
     )
+    parser.add_argument(
+        "--ablation-n2",
+        action="store_true",
+        help="Run the Stage 1 five-ablation causal diagnosis matrix on unseeded antiparallel N2 (DZ and DZP)",
+    )
     parser.add_argument("-o", "--output", type=Path, default=None, help="Output JSON file path")
     return parser.parse_args(argv)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
+    if args.ablation_n2:
+        max_cyc = args.max_cycles if args.max_cycles != 200 else 1000
+        report = run_n2_ablation_matrix(
+            bases=tuple(args.bases),
+            max_cycles=max_cyc,
+            convergence_tols=(1.0e-6, 1.0e-8),
+        )
+        serialized = json.dumps(report, indent=2, sort_keys=True) + "\n"
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(serialized, encoding="utf-8")
+        for r in report["rows"]:
+            osc = r["oscillation"]
+            print(
+                f"{r['basis']:3s} | {r['ablation_id']:24s} | tol={r['convergence_tol']:.0e} | "
+                f"conv={str(r['converged']):5s} | cyc={r['cycles']:4d} | E={r['total_energy_ha']:12.6f} | "
+                f"-V/T={r['virial_ratio']:.4f} | spread20={osc['last_window_spread_ha']:.2e} | "
+                f"lamP1={r['lambda_max_p1_final']:.4f}"
+            )
+        return 0
     if args.quick:
         report = {
             "tool": "diagnose_scf_diatomics",

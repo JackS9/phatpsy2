@@ -187,5 +187,26 @@ Consequently, **Phase 17** (`ROADMAP.md`, `Phase 17`) establishes a strict archi
 1. **Bonded Active Region (`control.method: localized_vb` / `masked_vb`, `AtomConfig.active=True`):** Uses exact two- and multi-center STO integrals (`phatpsy/two_center_integrals.py`, `phatpsy/multicenter_integrals.py`), variational `LocalizedVBModel` / `MaskedVB` optimization (`phatpsy/localized_vb.py`), and parameter-free (`pk_scale = 1.0`) joint-metric $(S_{\mathcal{B}\mathcal{B}})^{-1}$ Huzinaga/PK embedding (`phatpsy/embedding.py`).
 2. **Non-Bonded Spectator Environment & Heritage Engine Only:** The fitted single-center model potential and regularized PK pseudopotential are relegated strictly to far-field / non-bonded fixed-state spectator atoms (`control.environment_embedding: model_potential`, `AtomConfig.active=False`) and the heritage single-center SCF engine (`control.method: phatpsy_scf`).
 
+---
+
+## 11. Causal Diagnosis of Unseeded $\text{N}_2$ Residual Oscillation (SCF Convergence Plan Stage 1)
+
+Stage 1 of the [SCF Convergence Robustness Plan](../development/scf-convergence-plan.md) tested the hypothesis that residual SCF oscillation on unseeded (`QNWVEC=F`) antiparallel $\text{N}_2$ ($R = 2.0744\text{ Bohr}$, `DZ` and `DZP`, `use_grid_fit=True`, `ScfExtensionPolicy(enabled=False)`, `max_cycles=1000`) was driven by feedback through the energy-weighted Phillips-Kleinman projector (`pkpot(:,5)` $\to$ `pkpot(:,2)`). Five controlled ablations were executed via `tools/diagnose_scf_diatomics.py --ablation-n2` and committed in `data/diagnostics/n2_oscillation_ablation.json` (63 rows, all preserving $\mu = 0.000\text{ D}$):
+
+| Mechanism / Ablation | `DZ` (`1e-6` / `1e-8`) | `DZ` $-V/T$ | `DZP` (`1e-6` / `1e-8`) | `DZP` $-V/T$ | Verdict |
+| :--- | :--- | :---: | :--- | :---: | :--- |
+| Baseline unseeded (`CDAMP=0.5`, `VDAMP=0.5`) | `False` / `False` (`spread20 = 1.59e-3 Ha`) | `1.9476` | `True (970)` / `False` (`2.11e-5 Ha`) | `1.9368` | Fails `1e-8` and virial bound |
+| Seeded reference (`hybridization="sp"`, `QNWVEC=T`) | `True (73)` / `True (91)` (`E = -109.3873 Ha`) | `1.9775` | `True (51)` / `True (71)` (`E = -109.5277 Ha`) | `1.9688` | Honest convergence + virial compliant |
+| **A1:** `w_pk5 = occ * eval` | `False` / `False` (`1.57e-3 Ha`) | `1.9480` | `False` / `False` (`2.06e-3 Ha`) | `1.9339` | **Falsified** (worsens `DZP` 100×) |
+| **A2:** Freeze `pkpot(:,2)` after cycle 20 | `False` / `False` (`1.06e-3 Ha`) | `1.9512` | `False` / `False` (`3.88e-3 Ha`) | `1.9418` | **Falsified** (oscillation persists without `P2` updates) |
+| **A3:** Independent `VDAMP_PK2`, uniform `VDAMP`, `AdaptiveDamping` | All `False` at `1e-8` | `1.9439`–`1.9476` | All `False` at `1e-8` | `1.9366`–`1.9385` | **Falsified** (no `1e-8` convergence) |
+| **B:** Pseudometric cap $\delta_{\text{reg}} \in \{10^{-3}, 0.10, 0.25, 0.42\}$ | All `False` at `1e-6` and `1e-8` | `1.9474`–`1.9476` | All `False` at `1e-8` | `1.9368`–`1.9517` | **Falsified** (capping $\lambda_{\max}(P_1) \le 0.58$ insufficient) |
+| **C:** BLOOP occupation damping `CDAMP = 1.0` | **`True (314)` / `True (448)`** (`E = -109.8518 Ha`) | **`1.9605`** | **`True (666)` / `True (973)`** (`E = -109.3208 Ha`) | **`1.9547`** | **Causal driver isolated** (honest `1e-6` + `1e-8` + virial compliant) |
+| **D:** Partitioned back-projection orthonormalization | `True (678)` / `False` (`3.44e-4 Ha`) | `1.9537` | `False` / `False` (`2.17e-1 Ha`) | `1.9518` | **Falsified** (destabilizes `DZP`) |
+
+!!! note "Causal Attribution (Ablation E, cycles 100–300)"
+    The late-cycle spectrum (`data/diagnostics/n2_oscillation_ablation.json`) shows a slow, weakly damped mode on baseline unseeded $\text{N}_2$ (`emp_mu = 0.9933` on `DZ`, `0.9704` on `DZP`; window energy spread `3.54e-2 Ha` on `DZ`, `2.36e-1 Ha` on `DZP`) in which the EWMO-to-atomic occupation update (`src/scf.f90:442-449`, `||Δocc||_2` RMS `6.78e-4` on `DZ`, `2.20e-3` on `DZP`, correlation `0.72` / `0.91` with `|ΔE|`) continuously perturbs atomic occupations on every cycle, driving `||ΔP1||_F`, `||ΔP2||_F`, and `||Δvcoef||_2` downstream. Freezing `pkpot(:,2)` alone (Ablation A2) leaves the `occ -> Fock -> EWMO popul -> CDAMP occ` feedback loop intact, whereas setting `CDAMP = 1.0` (Ablation C, matching `QNWVEC=T`'s exemption at `src/scf.f90:442`) breaks the unstable loop and is the **only** single ablation achieving honest convergence at both `1e-6` and `1e-8` with `|-V/T - 2.0| <= 0.05` on both `DZ` and `DZP`.
+
+
 
 

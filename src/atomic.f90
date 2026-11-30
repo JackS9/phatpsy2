@@ -370,7 +370,8 @@ contains
             !   response consistency (phatpsy/cphf.py).
             call DENMAT(pkpot(1,5,isp), stevec(1,1,isp), &
                         merge(occ(1:NORB,isp) * eval(1:NORB,isp), eval(1:NORB,isp), &
-                              logical(QNWVEC) .or. (znuc > 18.0d0 .and. logical(QGRDFT))), MSTO, M2STO, NORB)
+                              logical(QNWVEC) .or. (znuc > 18.0d0 .and. logical(QGRDFT)) .or. DIAG_PK5_OCC_WEIGHT), &
+                        MSTO, M2STO, NORB)
             ! PHATPSY 2.0 implementation rule (motivated by the PK construction in Thesis Ch. III):
             ! Unseeded H (Z <= 1.5, .not. QNWVEC) has no inner core shell and emits no PK projector;
             ! seeded H (QNWVEC) emits pkpot(:,4:5) solely for homonuclear H-H Pauli repulsion in
@@ -528,7 +529,8 @@ contains
                 call DENMAT(pkpot(1,4,isp), stevec(1,1,isp), occ(1,isp), MSTO, M2STO, NORB)
                 call DENMAT(pkpot(1,5,isp), stevec(1,1,isp), &
                             merge(occ(1:NORB,isp) * eval(1:NORB,isp), eval(1:NORB,isp), &
-                                  logical(QNWVEC) .or. (znuc > 18.0d0 .and. logical(QGRDFT))), MSTO, M2STO, NORB)
+                                  logical(QNWVEC) .or. (znuc > 18.0d0 .and. logical(QGRDFT)) .or. DIAG_PK5_OCC_WEIGHT), &
+                            MSTO, M2STO, NORB)
                 if (znuc <= 1.5d0 .and. .not. QNWVEC) then
                   pkpot(:, 4, isp) = 0.0d0
                   pkpot(:, 5, isp) = 0.0d0

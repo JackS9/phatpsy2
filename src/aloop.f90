@@ -33,7 +33,7 @@ contains
 
     integer(int32)  :: isp, korbta, iorba, kstota, jstoa, istoa, llap1, imla, mla
     integer(int32)  :: nv, nva, incr, nelemb, korb_abs, i, j
-    real(real64)    :: vnorm, vdamp_save
+    real(real64)    :: vnorm, vdamp_save, vd2
     logical(kind=1) :: qskip
 
     if (.not. QVIRTL) then
@@ -130,8 +130,27 @@ contains
     cpot2a = VDAMP * cpot2a
     zpot2a = VDAMP * zpot2a
     vfit2a = VDAMP * vfit2a
-    pkpota(:, 1:3, 1) = VDAMP * pkpota(:, 1:3, 1)
-    if (QOPEN) pkpota(:, 1:3, 2) = VDAMP * pkpota(:, 1:3, 2)
+    if (DIAG_FREEZE_PK2_CYCLE > 0 .and. NCYCL > DIAG_FREEZE_PK2_CYCLE) then
+      pkpota(:, 1, 1) = VDAMP * pkpota(:, 1, 1)
+      pkpota(:, 3, 1) = VDAMP * pkpota(:, 3, 1)
+      if (QOPEN) then
+        pkpota(:, 1, 2) = VDAMP * pkpota(:, 1, 2)
+        pkpota(:, 3, 2) = VDAMP * pkpota(:, 3, 2)
+      end if
+    else if (DIAG_VDAMP_PK2 >= 0.0d0) then
+      vd2 = merge(0.0d0, DIAG_VDAMP_PK2, VDAMP <= 0.0d0)
+      pkpota(:, 1, 1) = VDAMP * pkpota(:, 1, 1)
+      pkpota(:, 2, 1) = vd2   * pkpota(:, 2, 1)
+      pkpota(:, 3, 1) = VDAMP * pkpota(:, 3, 1)
+      if (QOPEN) then
+        pkpota(:, 1, 2) = VDAMP * pkpota(:, 1, 2)
+        pkpota(:, 2, 2) = vd2   * pkpota(:, 2, 2)
+        pkpota(:, 3, 2) = VDAMP * pkpota(:, 3, 2)
+      end if
+    else
+      pkpota(:, 1:3, 1) = VDAMP * pkpota(:, 1:3, 1)
+      if (QOPEN) pkpota(:, 1:3, 2) = VDAMP * pkpota(:, 1:3, 2)
+    end if
     zzrepa = VDAMP * zzrepa
 
     if (.not. QVIRTL) then
