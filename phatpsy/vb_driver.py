@@ -1200,6 +1200,9 @@ def build_surface_reaction_vb_specs(
       - ``"no_dissociation"``: ``NO* -> N* + O*`` (``CAS(2k+1, 2k+2)``; promotes the two ``N-O``
         pi-bonding inactive orbitals from ``[N1, O1]`` to ``[N1, O1] + ni_ids`` so covalent
         ``Ni-N`` and ``Ni-O`` bonds form smoothly upon scission).
+      - ``"no_dissociation_cas11_11"``: ``NO* -> N* + O*`` enlarged to ``CAS(2k+3, 2k+3)``
+        (``CAS(11e, 11o)`` on ``Ni4``, promoting the third ``dom_rxn`` orbital from inactive
+        to active to eliminate the ``R(N-O) <= 3.06 Bohr`` inactive/active rotation).
       - ``"nn_recombination"``: ``N* + N* -> N2(g) + 2*`` (``CAS(2k, 2k+2)``).
       - ``"n2o_pathway"``: ``NO* + N* -> N2O* -> N2(g) + O*`` (``CAS(2k, 2k+2)``).
       - ``"no_dissociation_o_poisoned"``: ``NO* + O* -> N* + 2O*`` (``CAS(2k+1, 2k+2)``,
@@ -1226,7 +1229,13 @@ def build_surface_reaction_vb_specs(
     o_ids = [aids[i] for i, e in enumerate(elems) if e == "O"]
 
     rtype = str(reaction_type or "no_dissociation").strip().lower()
-    if rtype not in ("no_dissociation", "nn_recombination", "n2o_pathway", "no_dissociation_o_poisoned"):
+    if rtype not in (
+        "no_dissociation",
+        "no_dissociation_cas11_11",
+        "nn_recombination",
+        "n2o_pathway",
+        "no_dissociation_o_poisoned",
+    ):
         raise ValueError(f"Unsupported reaction_type={reaction_type!r}.")
 
     specs: List[Dict[str, Any]] = []
@@ -1236,7 +1245,7 @@ def build_surface_reaction_vb_specs(
             for _ in range(nc):
                 specs.append({"role": "inactive", "atoms": [aid]})
 
-    if rtype == "no_dissociation":
+    if rtype in ("no_dissociation", "no_dissociation_cas11_11"):
         n_id = "N1" if "N1" in n_ids else n_ids[0]
         o_id = "O1" if "O1" in o_ids else o_ids[0]
         ads_ids = [n_id, o_id]
@@ -1248,9 +1257,10 @@ def build_surface_reaction_vb_specs(
         specs.append({"role": "inactive", "atoms": [n_id]})
         specs.append({"role": "inactive", "atoms": [o_id]})
         dom_rxn = ads_ids + ni_ids
-        for _ in range(3):
+        n_inact_dom, n_act_dom = (2, 3) if rtype == "no_dissociation_cas11_11" else (3, 2)
+        for _ in range(n_inact_dom):
             specs.append({"role": "inactive", "atoms": dom_rxn})
-        for _ in range(2):
+        for _ in range(n_act_dom):
             specs.append({"role": "active", "atoms": dom_rxn})
     elif rtype == "no_dissociation_o_poisoned":
         n_id = "N1" if "N1" in n_ids else n_ids[0]

@@ -584,6 +584,167 @@ def test_neb_lbfgs_climbs_steep_inflection_barrier():
     assert abs(y_ts - 0.30 * (1.0 - 0.20 ** 2)) < 0.03
 
 
+def test_neb_sheet_guard_triggers_rollback_and_stops_on_repeated_snap():
+    """Verify NEB sheet guard detects inactive-sigma & reverse-sheet snaps, rolls back to QuickMin, and stops at 3 hits."""
+    from dataclasses import dataclass as _dc
+
+    @_dc
+    class _State:
+        total_energy: float
+        converged: bool = True
+
+        def get(self, *_args, **_kwargs):
+            return None
+
+    class _BarrierDriver:
+        @staticmethod
+        def _eval(x: float, y: float):
+            e = 0.05 * ((x * x - 1.0) ** 2) + 1.5 * (y ** 2)
+            gx = 0.20 * x * (x * x - 1.0)
+            gy = 3.0 * y
+            return float(e), np.array([gx, gy, 0.0], dtype=float)
+
+        def run_deck(self, deck, **_kwargs):
+            x, y, _ = deck.geometry[0].xyz
+            e, _ = self._eval(x, y)
+            return _State(total_energy=e)
+
+        def gradient(self, deck, **_kwargs):
+            x, y, _ = deck.geometry[0].xyz
+            _, g = self._eval(x, y)
+            return g.reshape(1, 3)
+
+    dk_r = build_molecule([("H", [-1.0, 0.0, 0.0])], basis="SZ", title="R_sg", spins="up", net_spin=1)
+    dk_p = build_molecule([("H", [1.0, 0.0, 0.0])], basis="SZ", title="P_sg", spins="up", net_spin=1)
+
+    # 1) Secondary near-degeneracy (0.023 eV below forward) must NOT false-trigger (< 0.05 eV margin)
+    res_near = neb_search(
+        initial_deck=dk_r,
+        final_deck=dk_p,
+        driver=_BarrierDriver(),
+        num_images=5,
+        k_spring=0.20,
+        max_iterations=25,
+        force_tol=1e-3,
+        step_limit=0.20,
+        climb=True,
+        warm_restart=False,
+        quiet=True,
+        optimizer="lbfgs",
+        seed_mode="forward",
+        sheet_guard={
+            "enabled": True,
+            "in_sig_threshold": 0.50,
+            "rev_energy_margin_ev": 0.05,
+            "in_sig_fn": lambda _st, _dk: 0.14,
+            "rev_eval_fn": lambda _idx, x, _dk: _BarrierDriver._eval(float(x[0]), float(x[1]))[0] - (0.023 / 27.211386245988),
+        },
+    )
+    assert res_near.converged is True
+    assert res_near.sheet_guard_report is not None
+    assert res_near.sheet_guard_report["triggers"] == []
+    assert res_near.sheet_guard_report["stopped_by_guard"] is False
+
+    # 2) Primary in_sig >= 0.50 on reverse-seeded middle image triggers rollback + damped QuickMin, then stops at 3 hits
+    init_rev = interpolate_images(dk_r, dk_p, num_images=5)
+    # Place image 2 slightly off-center with y=0.25 so it moves on iter 1, while in_sig stays >= 0.50 on image 2
+    init_rev[2].geometry[0].xyz = [0.05, 0.25, 0.0]
+    seen_coords_on_iter: List[Tuple[int, float]] = []
+
+    def _in_sig_snap(_st, dk):
+        x0 = float(dk.geometry[0].xyz[0])
+        return 0.78 if abs(x0) < 0.30 else 0.12
+
+    res_stop = neb_search(
+        initial_deck=dk_r,
+        final_deck=dk_p,
+        driver=_BarrierDriver(),
+        num_images=5,
+        k_spring=0.20,
+        max_iterations=20,
+        force_tol=1e-3,
+        step_limit=0.15,
+        climb=True,
+        warm_restart=False,
+        quiet=True,
+        initial_images=init_rev,
+        optimizer="lbfgs",
+        callback=lambda it, _es, _mf: seen_coords_on_iter.append((it, len(_es))),
+        sheet_guard={
+            "enabled": True,
+            "in_sig_threshold": 0.50,
+            "rev_energy_margin_ev": 0.05,
+            "max_consecutive_triggers": 3,
+            "damped_qm_dt": 0.35,
+            "in_sig_fn": _in_sig_snap,
+            "rev_eval_fn": lambda _idx, x, _dk: _BarrierDriver._eval(float(x[0]), float(x[1]))[0],
+        },
+    )
+    assert res_stop.converged is False
+    assert res_stop.sheet_guard_report is not None
+    assert res_stop.sheet_guard_report["stopped_by_guard"] is True
+    assert res_stop.num_iterations == 3
+    trigs = res_stop.sheet_guard_report["triggers"]
+    assert len(trigs) == 3
+    assert [t["consecutive_count"] for t in trigs] == [1, 2, 3]
+    assert all(t["image"] == 2 and t["reason"] == "in_sig" for t in trigs)
+
+    # 3) Single secondary rev_energy > 0.05 eV snap after clean iter 1 rolls back and recovers
+    snap_state = {"tripped_once": False}
+
+    def _rev_eval_transient(idx, x, _dk):
+        e_fwd = _BarrierDriver._eval(float(x[0]), float(x[1]))[0]
+        if idx == 2 and not snap_state["tripped_once"] and float(x[1]) < -1e-6 or (idx == 2 and not snap_state["tripped_once"] and abs(float(x[0])) > 0.02 and len(trigs_seen) >= 1):
+            return e_fwd - (0.12 / 27.211386245988)
+        return e_fwd + 0.01
+
+    trigs_seen: List[int] = []
+    # Simpler deterministic rollback check: iter 1 clean (y=0.2 -> L-BFGS moves y toward 0),
+    # reverse sheet drops below by 0.12 eV ONLY while x_2 is at the L-BFGS trial coordinate, then rollback + QM settles
+    init_rb = interpolate_images(dk_r, dk_p, num_images=5)
+    init_rb[2].geometry[0].xyz = [0.25, 0.0, 0.0]
+
+    def _rev_one_shot(idx, x, _dk):
+        e_fwd = _BarrierDriver._eval(float(x[0]), float(x[1]))[0]
+        # Clean at initial x=0.25; on first step when x[0] < 0.24 trigger once, then mark tripped_once
+        if idx == 2 and not snap_state["tripped_once"] and float(x[0]) < 0.245:
+            snap_state["tripped_once"] = True
+            return e_fwd - (0.12 / 27.211386245988)
+        return e_fwd + 0.005
+
+    res_rb = neb_search(
+        initial_deck=dk_r,
+        final_deck=dk_p,
+        driver=_BarrierDriver(),
+        num_images=5,
+        k_spring=0.20,
+        max_iterations=30,
+        force_tol=1e-3,
+        step_limit=0.15,
+        climb=True,
+        warm_restart=False,
+        quiet=True,
+        initial_images=init_rb,
+        optimizer="lbfgs",
+        sheet_guard={
+            "enabled": True,
+            "in_sig_threshold": 0.50,
+            "rev_energy_margin_ev": 0.05,
+            "max_consecutive_triggers": 3,
+            "damped_qm_dt": 0.35,
+            "in_sig_fn": lambda _st, _dk: 0.10,
+            "rev_eval_fn": _rev_one_shot,
+        },
+    )
+    assert res_rb.converged is True
+    assert res_rb.sheet_guard_report is not None
+    assert len(res_rb.sheet_guard_report["triggers"]) == 1
+    assert res_rb.sheet_guard_report["triggers"][0]["reason"] == "rev_energy"
+    assert res_rb.sheet_guard_report["triggers"][0]["image"] == 2
+    assert res_rb.sheet_guard_report["stopped_by_guard"] is False
+
+
+
 
 
 
