@@ -1,6 +1,6 @@
 # User Manual
 
-Welcome to the PHATPSY 2.0 User Manual. This manual provides comprehensive documentation for preparing calculation decks in modern YAML format, running calculations and generating volumetric grids via the command line, and performing interactive quantum chemistry workflows using the Python API in Jupyter notebooks.
+Welcome to the PHATPSY 2.0 User Manual. PHATPSY 2.0 is a **localized valence-bond (LVB)** quantum chemistry package (**LASSCF's structure with VBSCF's wavefunction, embedded**). Every calculation is specified as a schema-validated **YAML calculation deck**, runnable equivalently from the `phatpsy` command-line suite or the typed Python API.
 
 ---
 
@@ -11,30 +11,27 @@ To ensure physical consistency across all calculations, PHATPSY 2.0 strictly adh
 ### Units of Measurement
 
 * **Energy:** All energies (total energy, kinetic energy, potential energy, orbital eigenvalues) are reported in **atomic units** (Hartrees, $E_h$). $1\text{ Hartree} \approx 27.211386\text{ eV} \approx 627.509\text{ kcal/mol}$.
-* **Lengths & Coordinates:** 
-    * The internal computational core and Cartesian matrices operate strictly in **Bohrs** ($a_0$). $1\text{ Bohr} = 0.529177210903\text{ \AA}$.
-    * In YAML calculation decks, coordinates are assumed to be in **Bohrs** by default unless explicitly converted.
-    * When using Python builders such as `build_molecule()`, `build_diatomic()`, or `build_slab()`, you can specify `units="angstrom"` or `units="bohr"`.
+* **Lengths & Coordinates:**
+  * The internal computational core and Cartesian matrices operate strictly in **Bohrs** ($a_0$). $1\text{ Bohr} = 0.529177210903\text{ \AA}$.
+  * In YAML calculation decks, coordinates are in **Bohrs**.
+  * When using Python builders such as `build_molecule()`, `build_diatomic()`, or `build_slab()`, you can specify `units="angstrom"` or `units="bohr"`.
 * **Virial Ratio:** For stable, bound molecular systems at equilibrium, the virial ratio satisfies:
   $$\eta = -\frac{V}{T} \approx 2.0$$
-  PHATPSY 2.0 outputs this metric in all calculation summaries.
+  PHATPSY 2.0 reports this invariant in calculation summaries.
 
 ### Indexing Conventions
 
 * **Command-Line Interface (CLI):**
-    * `--mo <index>`: **1-based index** (e.g., `--mo 1` refers to the lowest-energy molecular orbital).
-    * `--ao <index>`: **1-based index** corresponding to the atomic basis function order.
+  * `--mo <index>`, `--ao <index>`, `--vb-orbital <index>`: **1-based index**.
 * **Python API:**
-    * NumPy arrays (`res["mo_coefficients"]`, `res["eigenvalues"]`) follow standard Python **0-based indexing**.
-    * Potential energy scan atom indices (e.g., `coord=("bond", 0, 1)`) are **0-based** indices into the atom list.
+  * NumPy arrays (`res["mo_coefficients"]`, `res["eigenvalues"]`) use standard Python **0-based indexing**.
+  * Potential energy scan atom indices (e.g., `coord=("bond", 0, 1)`) are **0-based** indices into the atom list.
 
-### Spin Conventions
+### Spin & Orbital Conventions
 
-PHATPSY 2.0 uses spin-unrestricted Extended Wheeler/Hartree-Fock formulations (UHF / GCHF):
-
-* Spin states per atom can be assigned as `up` ($\alpha$) or `down` ($\beta$).
-* The YAML parser accepts `up`, `down`, `alpha`, `beta`, `+1`, and `-1`.
-* Alternating local valence bond (LVB) spin configurations can be automatically assigned via `CalculationDeck.assign_alternating_spin()` or CLI flags.
+* Spin is declared explicitly per atom (`spin: up` or `down`) and per orbital (`valence_config`).
+* Alternating-spin ($\alpha$/$\beta$) pairing is the standard closed-shell valence-bond construction; ferromagnetic and spin-frustrated configurations (e.g., ferromagnetic $\text{Ni}(100)$ plaquettes) are first-class inputs.
+* The deck `net_spin` defaults to the atom-label balance $(n_\uparrow - n_\downarrow)$; where physical $2S$ differs from the atom-label balance, both are reported.
 
 ---
 
@@ -43,12 +40,13 @@ PHATPSY 2.0 uses spin-unrestricted Extended Wheeler/Hartree-Fock formulations (U
 | Task | Recommended Starting Point | Key Tools |
 | :--- | :--- | :--- |
 | **Install and test PHATPSY 2.0** | [Installation & Setup](getting-started/install.md) | `./make_build_test.sh`, `pytest` |
-| **Run a quick test calculation** | [Five-Minute Tour](getting-started/tour.md) | `python -m phatpsy`, `build_diatomic()` |
-| **Understand the core concepts** | [Concepts You Need](getting-started/concepts.md) | Basis sets, LVB spin, embedded atoms |
-| **Write a YAML calculation deck** | [YAML Input Overview](yaml/overview.md) | `control:`, `geometry:`, `elements:` |
-| **Inspect all YAML keys & defaults** | [YAML Reference](yaml/reference.md) | `schema.py` dataclass reference |
-| **Convert legacy `.stdin` or XYZ to YAML** | [Format Conversion](cli/index.md#3-phatpsy-convert) | `phatpsy convert`, `phatpsy build` |
-| **Run batch jobs via the CLI** | [Command Line Overview](cli/index.md) | `phatpsy input.yaml -o results.json` |
+| **Run a first localized VB calculation** | [Five-Minute Tour](getting-started/tour.md) | `phatpsy vb`, `LocalizedVBDriver` |
+| **Understand LVB, domains & deck vocabulary** | [Core Concepts](getting-started/concepts.md) | `valence_config`, domains, embedding |
+| **Write a YAML calculation deck** | [YAML Input Overview](yaml/overview.md) | `geometry:`, `valence_config`, `elements:` |
+| **Inspect all YAML keys & defaults** | [YAML Reference](yaml/reference.md) | Generated `schema.py` reference |
+| **Build a YAML deck from XYZ coordinates** | [Command Line Overview](cli/index.md) | `phatpsy build`, `phatpsy assemble` |
+| **Assemble localized hybrid molecules** | [Molecular Assembler](python/assembler.md) | `MolecularAssembler`, `phatpsy assemble` |
+| **Run batch jobs via the CLI** | [Command Line Overview](cli/index.md) | `phatpsy vb input.yaml -o results.json` |
 | **Construct a crystal slab or surface** | [Periodic Systems](python/periodic-systems.md) | `phatpsy supercell`, `build_slab()` |
 | **Calculate & visualize 3D orbitals or density** | [3D Volumetric Fields](python/volumetric.md) | `phatpsy cube`, `compute_grid()`, `show_grid()` |
 | **Optimize molecular geometry** | [Geometry Optimization](python/restarts-scans-optimization.md#geometry-optimization-optimize_geometry) | `phatpsy opt`, `optimize_geometry()` |
@@ -58,8 +56,5 @@ PHATPSY 2.0 uses spin-unrestricted Extended Wheeler/Hartree-Fock formulations (U
 | **Calculate vibrational frequencies & thermochemistry** | [Vibrations & Thermochemistry](python/restarts-scans-optimization.md#harmonic-vibrational-frequency-analysis-thermochemistry) | `phatpsy freq`, `compute_vibrations()` |
 | **Calculate EOM properties (dipole, polarizability, UV-Vis, susceptibility)** | [EOM Properties](python/restarts-scans-optimization.md#electronic-optical-magnetic-eom-properties) | `phatpsy eom`, `compute_eom()` |
 | **Run Born-Oppenheimer Molecular Dynamics (BOMD)** | [Molecular Dynamics](python/restarts-scans-optimization.md#born-oppenheimer-molecular-dynamics-bomd) | `phatpsy md`, `run_md()` |
-| **Interactive work in Jupyter Notebooks** | [Python Notebook Setup](python/setup-and-run.md) | `PhatpsyDriver`, `CalculationDeck` |
-| **Diagnose SCF convergence failures** | [Troubleshooting Guide](guide/troubleshooting.md) | Damping, `separate_atoms_first_cycle` |
-
-
-
+| **Interactive work in Jupyter Notebooks** | [Python Notebook Setup](python/setup-and-run.md) | `LocalizedVBDriver`, `CalculationDeck` |
+| **Diagnose convergence issues** | [Troubleshooting Guide](guide/troubleshooting.md) | Diagnostics, basis & domain checks |

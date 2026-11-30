@@ -1,16 +1,22 @@
 # PHATPSY 2.0
 
-**PHATPSY 2.0** (*Projected Hamiltonian Approach to Polyatomic Systems*) modernizes the 1970s quantum chemistry package developed by Dr. Jack A. Smith (Ph.D. Dissertation, University of Florida, 1978) into a modern, high-performance computational platform.
+**PHATPSY 2.0** is a **localized valence-bond (LVB)** quantum chemistry package built on exact one- and two-center Slater-Type Orbital (STO) integrals, explicit per-orbital spin and occupation declarations (`valence_config`), and exact-integral active-site embedding via the joint environment projector.
 
-**New:** the [PHATPSY 2.0 project dashboard](dashboard/) — architecture, roadmap status, and recent development activity.
+In one line: **LASSCF's structure with VBSCF's wavefunction, embedded.**
 
-The system combines:
+Its nearest relatives in the literature are **VBSCF/BOVB** (XMVB), positioned within the comparison triangle of **BLW** (block-localized wavefunctions), **LASSCF** (localized active-space SCF), and **projection-based embedding**. Current scope and honest limits: PHATPSY 2.0 targets localized multi-reference / spin-coupled electronic structure and surface-catalysis active sites, with **no dynamic correlation yet** and **no BOVB orbital breathing**.
 
-* **Fortran 2018 computational core** powered by standard LAPACK linear algebra and dynamic in-memory state management.
-* **Modern YAML & JSON calculation decks**, replacing punch-card Namelist inputs with human-readable, schema-validated inputs.
-* **Comprehensive Python API**, designed from the ground up for interactive research, automated potential energy scans, cluster/slab generation, and Jupyter notebook workflows.
-* **Command-line suite (`phatpsy`)** for high-throughput batch execution, format conversion, supercell construction, and volumetric field generation.
-* **Interactive 3D visualization** utilizing Three.js and marching-tetrahedra isosurfaces in browser windows and embedded notebook cells.
+**Project Dashboard:** view the [PHATPSY 2.0 project dashboard](dashboard/) for architecture, roadmap status, and recent development activity.
+
+## What PHATPSY 2.0 Provides
+
+* **Localized Valence-Bond Wavefunctions & Declared Domains:** Variational localized orbitals optimized in declared atomic-orbital domains (`strict_1c`, `bond_local`, `blyholder`, `delocalized`), seeded by explicit `valence_config` spin and bonding assignments.
+* **Exact-Integral Active-Site Embedding:** Exact two-center and multi-center STO integrals in the active bonded region, embedded in frozen cores and fixed-state spectators through the exact joint projector built from $(\mathbf{S}_{\mathcal{BB}})^{-1}$ (`pk_scale = 1.0` identically).
+* **YAML-First Calculation Decks & Typed Python API:** Every calculation is defined as a schema-validated YAML `CalculationDeck`, accessible equivalently from the `phatpsy` CLI and Python API for Jupyter workflows, geometry optimization, CI-NEB/P-RFO/IRC reaction paths, vibrational thermochemistry, and Three.js 3D visualization.
+* **Fortran 2018 / LAPACK Computational Core:** High-performance two-center STO integral kernels and in-memory state management exposed to Python via an `f2py` extension.
+* **Worked Model & Flagship Systems:** Validated against external experimental and independent computational oracles across the baseline canon ($\text{N}_2$, $\text{CO}$, $\text{NO}$, $\text{EO} \to \text{AA}$, bulk $\text{Ni}$, $\text{Ni}(100)$ slab) and spin-catalysis flagships such as $\text{NO}/\text{Ni}(100)$.
+
+*(For the 1978 PHATPSY dissertation origins, the borrowed concepts retained by PHATPSY 2.0, and the heritage `method: phatpsy_scf` engine, see [Heritage (1978 PHATPSY)](science/heritage/index.md).)*
 
 ---
 
@@ -22,49 +28,51 @@ The system combines:
 
     ---
 
-    Overview, conventions, Getting Started guide, and direct task-oriented recipes.
+    Conventions, settled deck vocabulary, Getting Started tour, and task-oriented recipes.
 
 -   :material-code-json:{ .lg .middle } **[YAML Input Format](user/yaml/overview.md)**
 
     ---
 
-    Structured input reference, geometry configuration, symmetry, basis sets, and annotated examples.
+    Declarative calculation decks: `geometry:`, `valence_config`, `elements:`, basis tiers, and annotated examples.
 
 -   :material-console:{ .lg .middle } **[Command Line](user/cli/index.md)**
 
     ---
 
-    Complete CLI command guide: execution, slab building, volumetric cube extraction, and geometry optimization.
+    CLI workflows: localized VB runs (`phatpsy vb`), slab building, volumetric cubes, optimization, and reaction paths.
 
 -   :material-language-python:{ .lg .middle } **[Python API](user/python/setup-and-run.md)**
 
     ---
 
-    Driver execution, results inspection, PES scans, internal coordinates, slabs, and 3D volumetric fields.
+    `LocalizedVBDriver`, `CalculationDeck`, molecular assembler, PES scans, CI-NEB/IRC, and interactive 3D grids.
 
--   :material-atom:{ .lg .middle } **[Science & Theory](science/methodology_overview.md)**
-
-    ---
-
-    Theoretical foundation: projected Hamiltonians, effective core potentials, exchange approximations, and equation mappings.
-
--   :material-tools:{ .lg .middle } **[System Architecture](development/architecture.md)**
+-   :material-atom:{ .lg .middle } **[Localized VB Methodology](science/methodology_overview.md)**
 
     ---
 
-    Fortran 2018 module structure, Python C-extension boundary, validation standards, and continuous integration.
+    Localized orbitals and declared domains, exact-integral embedding, analytical gradients, and core-hole spectroscopy.
+
+-   :material-history:{ .lg .middle } **[Heritage (1978 PHATPSY)](science/heritage/index.md)**
+
+    ---
+
+    1978 dissertation origins, borrowed concepts, the Stage 3 non-variational finding, and the `phatpsy_scf` engine.
 
 </div>
 
 ---
 
-## Quick Example: Diatomic Nitrogen ($N_2$)
+## Quick Example: Diatomic Nitrogen ($\text{N}_2$)
+
+The canonical `examples/n2.yaml` deck declares the alternating-spin $sp$-hybridized triple bond explicitly via `valence_config`:
 
 === "Command Line"
 
     ```bash
-    # Run from a modern YAML deck
-    python -m phatpsy examples/n2.yaml -o n2_results.json
+    # Run the localized valence-bond calculation from the canonical YAML deck
+    python -m phatpsy vb examples/n2.yaml -o n2_vb_results.json
 
     # Generate a 3D total electron density grid and export to Gaussian Cube
     python -m phatpsy cube examples/n2.yaml --density -o n2_density.cube
@@ -76,47 +84,78 @@ The system combines:
 === "Python API"
 
     ```python
-    from phatpsy import PhatpsyDriver, build_diatomic, compute_grid, show_grid
+    from phatpsy import CalculationDeck, LocalizedVBDriver
 
-    # Build an N2 molecule with Double-Zeta (DZ) basis
-    deck = build_diatomic("N", "N", bond_length=2.0744, units="bohr", basis="DZ")
+    # Load the canonical N2 YAML deck (with explicit valence_config)
+    deck = CalculationDeck.from_yaml("examples/n2.yaml")
 
-    # Run SCF calculation
-    driver = PhatpsyDriver()
+    # Run the exact-integral localized valence-bond calculation
+    driver = LocalizedVBDriver()
     res = driver.run_deck(deck)
 
     print(f"Total Energy: {res['total_energy']:.6f} Hartrees")
-    print(f"Virial Ratio: {res['virial_ratio']:.4f}")
-
-    # Compute and visualize total electron density isosurface
-    grid = compute_grid(res, grid_type="density", spacing=0.2, padding=3.0)
-    show_grid(grid, isovalue=0.05, title="N2 Total Density")
+    print(f"Converged   : {res['converged']}")
     ```
 
-=== "YAML Deck"
+=== "YAML Deck (`examples/n2.yaml`)"
 
     ```yaml
-    title: "Nitrogen Molecule (N2) - Double-Zeta Basis"
-    control:
-      spin_unrestricted: true
-      max_cycles: 200
-      convergence: 1.0e-6
-      separate_atoms_first_cycle: true
-
+    title: '... N-N, R=2.0744, N(4S) + N(4S) ... (Exp: -109.15)'
+    net_spin: 0
     geometry:
-      - element: N
-        id: N1
-        xyz: [0.0, 0.0, 1.0372]
+    - element: N
+      xyz:
+      - 0.0
+      - 0.0
+      - 1.0372
+      id: N1
+      spin: up
+      hybridization: sp
+      valence_config:
+      - orbital_type: sigma
+        occupation: 1
         spin: up
-      - element: N
-        id: N2
-        xyz: [0.0, 0.0, -1.0372]
+        connect_to: N2
+      - orbital_type: pi
+        occupation: 1
+        spin: up
+        connect_to: N2
+      - orbital_type: pi
+        occupation: 1
+        spin: up
+        connect_to: N2
+      - orbital_type: lone_pair
+        occupation: 2
+    - element: N
+      xyz:
+      - 0.0
+      - 0.0
+      - -1.0372
+      id: N2
+      equivalent_to: N1
+      symmetry_op: -1
+      symmetry_axis: 1
+      spin: down
+      hybridization: sp
+      valence_config:
+      - orbital_type: sigma
+        occupation: 1
         spin: down
-
+        connect_to: N1
+      - orbital_type: pi
+        occupation: 1
+        spin: down
+        connect_to: N1
+      - orbital_type: pi
+        occupation: 1
+        spin: down
+        connect_to: N1
+      - orbital_type: lone_pair
+        occupation: 2
     elements:
       N:
         symbol: N
-        basis: DZ
+        atomic_number: 7
     ```
 
 ---

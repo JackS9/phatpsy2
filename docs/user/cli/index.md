@@ -66,14 +66,14 @@ python -m phatpsy build molecule.xyz -b DZ -s -o deck.yaml
 
 ### 3. `phatpsy convert`
 
-Converts between legacy `.stdin` punch-card files, modern YAML decks, and JSON formats:
+Converts calculation decks between YAML and JSON formats:
 
 ```bash
-python -m phatpsy convert legacy.stdin -o modern.yaml
+python -m phatpsy convert deck.yaml -o deck.json
 ```
 
 * **Options:**
-  * `input`: Input file path (`.stdin`, `.yaml`, `.yml`, or `.json`).
+  * `input`: Input file path (`.yaml`, `.yml`, or `.json`).
   * `-o`, `--output`: Output file path. Format is auto-detected from file extension.
 
 ---
