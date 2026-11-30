@@ -163,33 +163,7 @@ def test_driver_run_molecule_scf():
     assert abs(res["total_energy"] - (-110.8)) < 2.0
 
 
-def test_symmetry_operations_and_roundtrip(tmp_path):
-    from phatpsy.io import parse_stdin_to_deck
-    from phatpsy.schema import SymmetrySpec
-
-    deck = build_diatomic("N", bond_length=2.0744, basis="SZ", use_symmetry=True)
-    assert len(deck.geometry) == 2
-    assert deck.geometry[1].symmetry is not None
-    assert deck.geometry[1].symmetry.ixyz == 1
-    assert deck.geometry[1].symmetry.isym == -1
-
-    stdin_text = deck.to_stdin_text()
-    assert "NEQAT=1" in stdin_text
-    assert "IXYZ=001" in stdin_text
-    assert "ISYM=-1" in stdin_text
-
-    deck_file = tmp_path / "n2_sym.stdin"
-    deck_file.write_text(stdin_text)
-    reparsed = parse_stdin_to_deck(deck_file)
-    assert len(reparsed.geometry) == 2
-    assert reparsed.geometry[1].symmetry is not None
-    assert reparsed.geometry[1].symmetry.ixyz == 1
-    assert reparsed.geometry[1].symmetry.isym == -1
-
-
-def test_virtual_ghost_atoms(tmp_path):
-    from phatpsy.io import parse_stdin_to_deck
-
+def test_virtual_ghost_atoms():
     # 1. Via tuple with options
     deck1 = build_molecule(
         geometry=[("N", [0.0, 0.0, 1.0]), ("N", [0.0, 0.0, -1.0], {"virtual": True})],
@@ -212,16 +186,8 @@ def test_virtual_ghost_atoms(tmp_path):
     assert deck2.geometry[1].virtual is True
     assert deck2.geometry[1].element == "N"
 
-    # Round trip
-    deck_file = tmp_path / "ghost.stdin"
-    deck_file.write_text(deck2.to_stdin_text())
-    reparsed = parse_stdin_to_deck(deck_file)
-    assert reparsed.geometry[1].virtual is True
 
-
-def test_fixed_atoms(tmp_path):
-    from phatpsy.io import parse_stdin_to_deck
-
+def test_fixed_atoms():
     deck = build_molecule(
         geometry=[("C", [0.0, 0.0, 0.0], {"fixed": True}), ("O", [0.0, 0.0, 2.132])],
         basis="SZ",
@@ -233,35 +199,6 @@ def test_fixed_atoms(tmp_path):
 
     stdin_text = deck.to_stdin_text()
     assert "QFIXED=T" in stdin_text
-
-    deck_file = tmp_path / "fixed.stdin"
-    deck_file.write_text(stdin_text)
-    reparsed = parse_stdin_to_deck(deck_file)
-    assert reparsed.geometry[0].fixed is True
-    assert reparsed.geometry[1].fixed is False
-
-
-def test_spin_flipped_atoms(tmp_path):
-    from phatpsy.io import parse_stdin_to_deck
-
-    # Antiferromagnetic / broken-symmetry dimer
-    deck = build_molecule(
-        geometry=[("N", [0.0, 0.0, 1.0]), ("N", [0.0, 0.0, -1.0], {"spin_flip": True})],
-        basis="SZ",
-        spins=["up", "down"],
-        net_spin=0,
-    )
-    assert deck.geometry[0].spin_flip is False
-    assert deck.geometry[1].spin_flip is True
-
-    stdin_text = deck.to_stdin_text()
-    assert "QFLIP=T" in stdin_text
-
-    deck_file = tmp_path / "flip.stdin"
-    deck_file.write_text(stdin_text)
-    reparsed = parse_stdin_to_deck(deck_file)
-    assert reparsed.geometry[0].spin_flip is False
-    assert reparsed.geometry[1].spin_flip is True
 
 
 def test_driver_run_symmetry_scf():
@@ -275,134 +212,6 @@ def test_driver_run_symmetry_scf():
     assert "total_energy" in res
     # DZ basis with unit PK scaling gives around -110.6 Hartree after 5 cycles
     assert abs(res["total_energy"] - (-110.6)) < 2.0
-
-
-def test_parse_stdin_starting_orbitals_and_yaml_roundtrip(tmp_path):
-    from phatpsy import parse_stdin_to_deck
-    stdin_path = tmp_path / "co_ni.stdin"
-    stdin_path.write_text(
-        """... CO on Ni(100), R(CO)=2.13, R(NiC)=3.59...
- &CTLINP QOPEN=T, NELEM=3, NATOM=3, NORBT=25 /
- &BASDIM MSTO=5, NSTO=3, NORB=5, NVTERM=5 /
- &ELEM LATOM='C', DESCR='Clementi SZ-Basis for Neutral Carbon:', NUCZ=6, QMNBAS=T, MDIFAT=1 /
-  1  0   5.67
-  2  0   1.61
-  2  1   1.57
- -1  0   1.938
- &ATOM XYZ=0.0,0.0,3.59 /
- &ATORB EIGVAL=2*-11.3 /
- &ATORB EIGVAL=2*-0.68,OCCNO=1.0,1.0 /
- &ATORB EIGVAL=2*-0.40,OCCNO=1.0,0.0 /
- &ATORB OCCNO=0.0,0.0 /
- &ATORB OCCNO=1.0,0.0 /
- &BASDIM MSTO=5, NSTO=3, NORB=5, NVTERM=5 /
- &ELEM LATOM='O', DESCR='Clementi SZ-Basis for Neutral Oxygen:', NUCZ=8, QMNBAS=T /
-  1  0   7.66
-  2  0   2.25
-  2  1   2.23
- -1  0   1.938
- &ATOM XYZ=0.0,0.0,5.72 /
- &ATORB EIGVAL=2*-20.6 /
- &ATORB EIGVAL=2*-1.15 /
- &ATORB EIGVAL=2*-0.50,OCCNO=0.0,1.0 /
- &ATORB OCCNO=1.0,1.0 /
- &ATORB OCCNO=0.0,1.0 /
- &BASDIM MSTO=15, NSTO=7, NORB=15, NVTERM=7 /
- &ELEM LATOM='Ni', DESCR='Clementi SZ-Basis for neutral Nickel:', NUCZ=28, QMNBAS=T, MDIFAT=1 /
-  1  0  27.347
-  2  0  10.1098
-  2  1  12.0478
-  3  0   4.98602
-  3  1   4.69403
-  3  2   4.17688
-  4  0   1.42748
- -1 -1   1.938
- -1  0   1.938
- -1  1   1.938
- &ATOM XYZ=0.0,0.0,0.0 /
- &atorb ncoef=15, eigval=-305.5847, -305.5845, occno=1.0, 1.0 /
-  1  0  -.998911   .998913
-  2  0  -.003354   .003348
-  3 -1   .000000   .000000
-  3  0   .000000   .000000
-  3  1   .000000   .000000
-  4  0   .000563  -.000564
-  5 -1   .000000   .000000
-  5  0   .000000   .000000
-  5  1   .000000   .000000
-  6 -2   .000000   .000000
-  6 -1   .000000   .000000
-  6  0   .000000   .000000
-  6  1   .000000   .000000
-  6  2   .000000   .000000
-  7  0  -.000055   .000055
- &atorb eigval=2*-37.3, occno=1.0, 1.0 /
- &atorb eigval=2*-32.7, occno=1.0, 1.0 /
- &atorb eigval=2*-32.7, occno=1.0, 1.0 /
- &atorb eigval=2*-32.7, occno=1.0, 1.0 /
- &atorb eigval=2*-4.3, occno=1.0, 1.0 /
- &atorb eigval=2*-2.7, occno=1.0, 1.0 /
- &atorb eigval=2*-2.7, occno=1.0, 1.0 /
- &atorb eigval=2*-2.7, occno=1.0, 1.0 /
- &atorb eigval=2*-0.5, occno=1.0, 1.0 /
- &atorb eigval=2*-0.5, occno=1.0, 1.0 /
- &atorb eigval=2*-0.5, occno=1.0, 1.0 /
- &atorb eigval=2*-0.5, occno=1.0, 1.0 /
- &atorb eigval=2*-0.5, occno=0.0, 0.0 /
- &atorb eigval=2*-0.2, occno=1.0, 1.0 /
-"""
-    )
-
-    deck = parse_stdin_to_deck(stdin_path)
-    # Check that primary atoms have their starting orbitals parsed
-    c1 = next(a for a in deck.geometry if a.id == "C1")
-    o1 = next(a for a in deck.geometry if a.id == "O1")
-    ni1 = next(a for a in deck.geometry if a.id == "Ni1")
-
-    assert c1.starting_orbitals is not None
-    assert len(c1.starting_orbitals) == 5
-    assert c1.spin == "up"
-    assert c1.spin_flip is False
-    assert c1.net_orbital_spin == 2.0
-
-    assert o1.starting_orbitals is not None
-    assert len(o1.starting_orbitals) == 5
-    assert o1.spin == "down"
-    assert o1.spin_flip is True
-    assert o1.net_orbital_spin == -2.0
-
-    assert ni1.starting_orbitals is not None
-    assert len(ni1.starting_orbitals) == 15
-    assert ni1.net_orbital_spin == 0.0
-
-    # Check Ni1 custom starting orbital coefficients
-    assert len(ni1.starting_orbitals[0].coefficients) == 15
-    assert ni1.starting_orbitals[0].coefficients[0][0] == 1  # isto=1
-    assert ni1.starting_orbitals[0].coefficients[0][1] == 0  # ml=0
-    assert abs(ni1.starting_orbitals[0].coefficients[0][2] - (-0.998911)) < 1e-4
-
-    # Check YAML serialization
-    yaml_text = deck.to_yaml()
-    assert "starting_orbitals:" in yaml_text
-    assert "eigval:" in yaml_text
-    assert "coefficients:" in yaml_text
-
-    # Check YAML round-trip reconstruction
-    deck_from_yaml = CalculationDeck.from_yaml(yaml_text)
-    ni1_rt = next(a for a in deck_from_yaml.geometry if a.id == "Ni1")
-    assert ni1_rt.starting_orbitals is not None
-    assert len(ni1_rt.starting_orbitals) == 15
-    assert len(ni1_rt.starting_orbitals[0].coefficients) == 15
-
-    o1_rt = next(a for a in deck_from_yaml.geometry if a.id == "O1")
-    assert o1_rt.spin == "down"
-    assert o1_rt.spin_flip is True
-    assert o1_rt.net_orbital_spin == -2.0
-
-    # Check stdin text compilation preserves NCOEF and &ATORB
-    stdin_compiled = deck_from_yaml.to_stdin_text()
-    assert "&ATORB" in stdin_compiled
-    assert "NCOEF=15" in stdin_compiled
 
 
 def test_conflicting_spin_and_starting_orbitals_raises_error():

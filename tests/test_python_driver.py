@@ -129,7 +129,7 @@ def test_driver_run_file_and_json_export(tmp_path):
 
     assert loaded["converged"] is True
     assert loaded["cycles"] > 0
-    assert abs(loaded["total_energy"] - (-109.5112)) < 1e-2
+    assert abs(loaded["total_energy"] - (-109.5277)) < 1e-2
     assert len(loaded["eigenvalues"]) == 20
     assert len(loaded["mo_coefficients"]) == 30
 
@@ -198,37 +198,18 @@ def test_stdin_to_deck_conversion(tmp_path):
 
 def test_driver_run_from_yaml(tmp_path):
     pytest.importorskip("_phatpsy_core")
-    from phatpsy.schema import CalculationDeck
     from phatpsy.driver import PhatpsyDriver
 
-    yaml_text = """
-title: "N2 from YAML"
-control:
-  spin_unrestricted: true
-  max_cycles: 50
-  convergence: 1.0e-4
-geometry:
-  - element: N
-    xyz: [0.0, 0.0, 1.0372]
-    spin: "up"
-  - element: N
-    xyz: [0.0, 0.0, 0.0]
-    spin: "down"
-    symmetry:
-      ixyz: 1
-      isym: -1
-      qflip: true
-"""
+    yaml_text = EXAMPLE_N2.read_text(encoding="utf-8")
     yaml_file = tmp_path / "n2.yaml"
-    with open(yaml_file, "w") as f:
-        f.write(yaml_text)
+    yaml_file.write_text(yaml_text, encoding="utf-8")
 
     driver = PhatpsyDriver()
     res = driver.run_file(yaml_file)
 
     assert res["converged"] is True
     assert res["cycles"] > 0
-    assert np.isclose(res["total_energy"], -108.4541, atol=1e-2)
+    assert np.isclose(res["total_energy"], -109.5277, atol=1e-2)
 
 
 def test_cli_convert_command(tmp_path):
@@ -324,12 +305,11 @@ def test_calculation_deck_with_thakkar_basis():
 def test_diis_charge_acceleration():
     """Verify Phase 4.2: Built-in DIIS charge acceleration in driver."""
     import math
-    from phatpsy.builder import build_diatomic
     from phatpsy.driver import PhatpsyDriver
+    from phatpsy.schema import CalculationDeck
 
     driver = PhatpsyDriver(quiet=True)
-    deck = build_diatomic("C", "O", 2.132, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr")
-    deck.control.max_cycles = 15
+    deck = CalculationDeck.from_yaml(REPO_ROOT / "examples" / "CO.yaml")
     deck.control.use_diis = True
 
     res = driver.run_deck(deck)

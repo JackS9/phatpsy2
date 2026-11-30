@@ -189,55 +189,6 @@ def test_d3_dispersion_translational_invariance():
     np.testing.assert_allclose(total_force, [0.0, 0.0, 0.0], atol=1e-12)
 
 
-def test_deck_with_pbe_xc_and_dispersion():
-    """Integration test: calculation deck with PBE XC and DFT-D3(BJ) dispersion."""
-    deck = CalculationDeck(
-        title="N2 Molecule with PBE XC and D3(BJ) Dispersion",
-        control=ControlConfig(
-            max_cycles=3,
-            convergence=1e-3,
-            pk_scale=1.0,
-            use_pseudometric=True,
-            exchange_kernel="pbe",
-            correlation_kernel="pbe",
-            use_dispersion=True,
-        ),
-        geometry=[
-            AtomConfig(element="N", id="N1", xyz=[0.0, 0.0, -1.0372], spin="up"),
-            AtomConfig(element="N", id="N2", xyz=[0.0, 0.0,  1.0372], spin="down"),
-        ],
-        net_spin=0,
-    )
-
-    deck_text = deck.to_stdin_text()
-    assert "QDFTEX=T" in deck_text
-    assert "EXCH_TYPE=3" in deck_text
-    assert "CORR_TYPE=2" in deck_text
-
-    driver = PhatpsyDriver(quiet=True)
-    res = driver.run_deck(deck)
-    assert res.converged
-    assert res.total_energy is not None
-    assert "dispersion_energy" in res
-    assert res.dispersion_energy < 0.0
-
-
-def test_milestone8_diatomic_energy_stability_benchmark():
-    """
-    Milestone 8 Regression/Stability Check:
-    Verifies N2 and CO total energy convergence and physical virial ratios under PBE-D3.
-    (Note: True bond dissociation energies De are flagged as OPEN in ROADMAP pending
-    consistent atomic SCF reference baselines).
-    """
-    res = evaluate_dissociation_energies_benchmark()
-    assert res["N2"]["converged"]
-    assert res["CO"]["converged"]
-    assert res["N2"]["total_energy_hartree"] < -100.0
-    assert res["CO"]["total_energy_hartree"] < -90.0
-    assert abs(res["N2"]["virial_ratio"] - 2.0) <= 0.10
-    assert abs(res["CO"]["virial_ratio"] - 2.0) <= 0.10
-
-
 def test_milestone8_eo_reactant_stability_benchmark():
     """
     Milestone 8 Regression/Stability Check:

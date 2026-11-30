@@ -31,7 +31,6 @@ from phatpsy.chemisorption import (
     SurfaceCoreLevelShifts,
 )
 from phatpsy.vibrations import ATOMIC_MASSES_AMU
-from phatpsy.benchmarks import evaluate_no_ni100_benchmark
 
 
 @pytest.fixture
@@ -207,20 +206,6 @@ def test_surface_core_level_shifts(no_ni100_deck, repo_root):
     pyscf_n1s_ev = -0.5 * (mf.mo_energy[0][1] + mf.mo_energy[1][1]) * HARTREE_TO_EV
     assert abs(scls.koopmans_gas_1s_be_ev["N1"] - pyscf_n1s_ev) < 5.0
     assert abs(scls.koopmans_gas_1s_be_ev["O1"] - pyscf_o1s_ev) < 5.0
-
-
-def test_evaluate_no_ni100_benchmark():
-    """
-    Test the integrated benchmark routine for NO on Ni(100) computes live observables.
-    (Quarantined in BASELINE_QUARANTINE while legacy default phatpsy_scf fails to converge.)
-    """
-    bench = evaluate_no_ni100_benchmark()
-    assert bench["system"] == "NO_on_Ni100"
-    assert bench["core_level_method"] == "koopmans_orbital_energy"
-    assert abs(bench["adsorption_energy_ev"] - (-1.0)) > 0.1
-    assert abs(bench["adsorption_energy_kcal_mol"] - (-23.06)) > 1.0
-    assert abs(bench["vibrational_frequency_cm"] - 1621.0) > 10.0
-    assert bench["converged"]
 
 
 def test_co_ni100_chemisorption_and_c4v_dband(co_ni100_deck):

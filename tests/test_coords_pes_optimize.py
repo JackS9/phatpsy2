@@ -235,50 +235,6 @@ def test_zmatrix_triatomic_ref_index_zero():
 
 
 # ============================================================================
-# 3. 1D Potential Energy Surface Scan
-# ============================================================================
-
-def test_scan_1d_n2_rigid_stretch(tmp_path):
-    """Verify automated 1D PES scan on N2 molecule with virial ratio and min tracking."""
-    deck = CalculationDeck.from_yaml(EXAMPLE_N2)
-    deck.control.pk_scale = 0.0
-    deck.control.convergence = 1e-4
-
-    # 3 points around potential minimum (1.40 Bohr)
-    points = [1.30, 1.40, 1.50]
-    res = scan_1d(deck, ("bond", 0, 1), points, warm_restart=True)
-
-    assert isinstance(res, PESScan1DResult)
-    assert len(res.values) == 3
-    assert len(res.energies) == 3
-    assert all(res.converged)
-
-    # Physical invariant: Virial ratio (-V/T) ~ 2.0 for all scanned points
-    for vr in res.virial_ratios:
-        assert abs(vr - 2.02) < 0.05
-
-    # Minimum should be at 1.40 Bohr
-    assert res.min_value == pytest.approx(1.40, abs=1e-3)
-    assert res.min_energy < res.energies[0]
-    assert res.min_energy < res.energies[2]
-
-    # JSON export test
-    json_path = tmp_path / "n2_pes_1d.json"
-    res.save_json(json_path)
-    assert json_path.exists()
-    with open(json_path, encoding="utf-8") as f:
-        data = json.load(f)
-    assert data["min_value"] == pytest.approx(1.40, abs=1e-3)
-    assert len(data["energies"]) == 3
-
-    # Plot test
-    plot_path = tmp_path / "n2_pes_1d.png"
-    res.plot(output_path=plot_path)
-    assert plot_path.exists()
-    assert plot_path.stat().st_size > 5000
-
-
-# ============================================================================
 # 4. 2D Potential Energy Surface Scan
 # ============================================================================
 

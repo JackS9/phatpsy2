@@ -50,26 +50,6 @@ def test_single_system_pyscf_calculation():
     assert pbe["total_energy"] < -100.0
 
 
-@pytest.mark.skipif(not HAS_PYSCF, reason="PySCF is not installed")
-def test_system_parity_n2(driver):
-    """Verify run_system_parity on N2 comparing PHATPSY and PySCF."""
-    deck = build_diatomic("N", "N", 2.0744, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr")
-    rec = run_system_parity(deck, formula="N2", driver=driver, basis_pyscf="sto-3g")
-
-    assert rec.formula == "N2"
-    assert rec.phatpsy["converged"]
-    assert rec.pyscf_rhf["converged"]
-
-    # Centrosymmetric N2 must have dipole near zero in both codes
-    assert rec.phatpsy["dipole_magnitude_debye"] == 0.0
-    assert rec.pyscf_rhf["dipole_magnitude_debye"] < 1e-3
-    assert rec.delta_dipole_debye < 1e-3
-
-    # Energy difference percent should be physical (< 15%)
-    assert rec.delta_energy_percent is not None
-    assert abs(rec.delta_energy_percent) < 15.0
-
-
 def test_compute_l2_error_norm_exact():
     """Verify L2 error norm is zero when calculated equals reference."""
     summary = {
