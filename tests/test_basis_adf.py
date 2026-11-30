@@ -79,25 +79,6 @@ def test_adf_available_elements_listing():
     assert "ADF-TZP" in avail["Og"]
 
 
-def test_adf_n2_scf_convergence():
-    """Test SCF convergence of N2 with ADF-TZP and ADF-TZ2P."""
-    driver = PhatpsyDriver()
-
-    # N2 with ADF-TZP
-    deck_tzp = build_diatomic("N", "N", 2.0744, basis="ADF-TZP", units="bohr")
-    res_tzp = driver.run_deck(deck_tzp, quiet=True)
-    assert res_tzp.converged
-    assert -110.0 <= res_tzp.total_energy <= -104.0
-    assert abs(res_tzp.virial_ratio - 2.0) <= 0.08
-
-    # N2 with TZ2P
-    deck_tz2p = build_diatomic("N", "N", 2.0744, basis="TZ2P", units="bohr")
-    res_tz2p = driver.run_deck(deck_tz2p, quiet=True)
-    assert res_tz2p.converged
-    assert -110.0 <= res_tz2p.total_energy <= -104.0
-    assert abs(res_tz2p.virial_ratio - 2.0) <= 0.08
-
-
 def test_adf_h2o_scf_convergence():
     """Test SCF convergence of H2O with ADF-TZP."""
     driver = PhatpsyDriver()

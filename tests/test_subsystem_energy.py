@@ -53,9 +53,9 @@ def test_subsystem_energy_conservation_pure_cluster(driver):
     Verify exact subsystem energy decomposition on a pure active cluster (N2).
     E_total = E_cluster + E_env + E_embed, with E_env = 0.
     """
-    deck = build_diatomic("N", "N", 2.0744, basis="SZ", spins=["up", "down"], units="bohr")
-    deck.control.max_cycles = 15
-    deck.control.convergence = 1e-5
+    from pathlib import Path
+    repo_root = Path(__file__).resolve().parent.parent
+    deck = CalculationDeck.from_yaml(repo_root / "examples" / "n2.yaml")
 
     res = driver.run_deck(deck)
     assert res.converged
@@ -170,9 +170,9 @@ def test_cycle_history_and_diagnostics(driver):
     - Projection energy penalty dE_PK
     - Charge transfer delta q
     """
-    deck = build_diatomic("C", "O", 2.132, basis="SZ", spins=["up", "up"], units="bohr")
-    deck.control.max_cycles = 10
-    deck.control.convergence = 1e-5
+    from pathlib import Path
+    repo_root = Path(__file__).resolve().parent.parent
+    deck = CalculationDeck.from_yaml(repo_root / "examples" / "CO.yaml")
 
     res = driver.run_deck(deck)
     assert res.converged

@@ -49,13 +49,14 @@ def evaluate_n2_benchmark(
     """
     Evaluates N2 benchmark against NIST CCCBDB:
     R_expt = 2.0744 Bohr (1.0977 Angstrom), omega_e = 2358.57 cm^-1, mu = 0.0 Debye.
+    Uses the sp-hybridized valence configuration (examples/n2.yaml).
     """
     d = driver or PhatpsyDriver(quiet=True)
-    ctrl = control or ControlConfig()
+    repo_root = Path(__file__).resolve().parent.parent
+    deck = CalculationDeck.from_yaml(repo_root / "examples" / "n2.yaml")
+    if control is not None:
+        deck.control = control
     r_expt = 2.0744
-
-    deck = build_diatomic("N", "N", r_expt, basis="DZ", spins=["up", "down"], units="bohr")
-    deck.control = ctrl
     res = d.run_deck(deck)
 
     # Compute vibration at experimental geometry

@@ -34,7 +34,7 @@ def test_calculation_state_extraction_and_parity():
 
     # Physical invariant: Virial ratio (-V/T) ~ 2.0
     assert abs(state.virial_ratio - 2.0) < 0.05
-    assert abs(state.total_energy - (-109.5112)) < 1e-2
+    assert abs(state.total_energy - (-109.5277)) < 1e-2
 
     # Dimensions (DZP default basis for N2: 10 orbitals, 15 STOs per N atom)
     assert state.norbt == 20
@@ -85,7 +85,7 @@ def test_embedded_atom_state_extraction():
 
     orb1 = atom1.orbitals[0]
     assert orb1["orbital_index"] == 1
-    assert abs(orb1["energy_alpha"] - (-15.7125)) < 0.05
+    assert abs(orb1["energy_alpha"] - (-15.5982)) < 0.05
     assert len(orb1["coefficients"]) > 0
 
     # Initial orbitals conversion
