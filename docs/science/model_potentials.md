@@ -100,15 +100,15 @@ The exponents $\{\zeta_k\}$ are unchanged (the element's existing table, scaled 
 
 ### 5.3 What was and was not verified
 
-- Verified by `tests/test_grid_fit.py`: weights in $[0,1]$, $\sum w_k = 1$ and $\sum_k c_k = -c_1$ to $10^{-10}$, electron-count conservation, honest convergence, and bit-for-bit reproducibility, for $\text{CO}$ with `atomic_smearing = 1.0e-3`.
-- Observed but not asserted: with both options on, $\text{CO}$ converged to two different states ($\approx -112.50$ and $\approx -112.61\text{ Ha}$) depending on the damping history, and $\text{N}_2$ still shows a slow residual oscillation (see `ROADMAP.md`).
+- Verified by `tests/test_grid_fit.py`: weights in $[0,1]$, $\sum w_k = 1$ and $\sum_k c_k = -c_1$ to $10^{-10}$, electron-count conservation, honest convergence, and bit-for-bit reproducibility, for closed-shell $\text{HF}$ (`_co_deck`, name kept for history) with `atomic_smearing = 1.0e-3`.
+- Observed but not asserted: with both options on, $\text{CO}$ converged to two different states ($\approx -112.50$ and $\approx -112.61\text{ Ha}$, later invalidated as high-spin starts) depending on the damping history, and unseeded $\text{N}_2$ still shows a slow residual oscillation (see `ROADMAP.md`).
 
 ---
 
-## 6. Opt-in Smeared Atomic Occupations (`atomic_smearing`)
+## 6. Smeared & Annealed Atomic Occupations (`atomic_smearing`)
 
 !!! note "Status"
-    Off by default (`atomic_smearing: 0`). Implemented in `smear_atomic_occupations` in `src/scf.f90`.
+    Default `atomic_smearing: 0.0`. Implemented in `smear_atomic_occupations` and `effective_atomic_smearing` in `src/scf.f90`. At `0.0`, unseeded UHF atoms (`QNWVEC=F, QOPEN=T, QGFERM=F`) use automatic early-cycle annealing, a HOMO–LUMO gap floor, and a cycle-5 integer snap, while seeded (`QNWVEC=T`) and RHF decks use pure `MAXOVL` overlap-tracking; final default semantics are pending Decision 3 in `docs/development/scf-convergence-plan.md`.
 
 In the default atomic SCF, occupation numbers belong to orbital slots and are re-assigned after every iteration by maximum-overlap matching of the new eigenvectors with the previous ones (`MAXOVL`/`NEWORD` in `src/scf.f90` and `src/linalg.f90`). When orbitals are nearly degenerate or cross during the iteration, this assignment flips on eigensolver noise of order $10^{-14}$, and identical inputs then give different SCF trajectories from the second cycle onward.
 

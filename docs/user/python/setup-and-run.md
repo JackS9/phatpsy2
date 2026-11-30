@@ -238,7 +238,7 @@ policy = ScfExtensionPolicy(max_extension_cycles=100, adaptive_damping=True)
 driver = PhatpsyDriver(scf_policy=policy)
 ```
 
-For systems whose SCF does not settle (some heteronuclear diatomics), `control.use_grid_fit` is enabled by default (`True`), and `control.atomic_smearing` (off by default, e.g. `1.0e-3`) can be enabled to smooth near-degenerate atomic orbital occupations (see the YAML key reference).
+For systems whose SCF does not settle (some heteronuclear diatomics), `control.use_grid_fit` is enabled by default (`True`), and `control.atomic_smearing` (default `0.0` enables automatic early-cycle annealing on unseeded UHF atoms; positive values such as `1.0e-3` set a fixed Fermi-Dirac width) controls atomic orbital occupation smoothing (see the YAML key reference).
 
 ---
 
