@@ -1248,6 +1248,35 @@ def _rxn_deck(
     return dk
 
 
+def _seed_cas11_11_deck(
+    drv: LocalizedVBDriver,
+    title: str,
+    ads_atoms: Sequence[AtomConfig],
+    *,
+    net_spin: int = 3,
+    basis: str = "SZ",
+) -> CalculationDeck:
+    """Build a CAS(11e,11o) deck warm-seeded from CAS(9e,10o) with the last dom_rxn inactive orbital promoted."""
+    dk_910 = _rxn_deck(f"{title} (9,10 seed)", ads_atoms, "no_dissociation", net_spin=net_spin, basis=basis)
+    st_910 = drv.run_deck(dk_910)
+    orbs_910 = st_910.get("localized_orbitals_embedded", st_910.get("localized_orbitals"))
+    dk_1111 = _rxn_deck(title, ads_atoms, "no_dissociation_cas11_11", net_spin=net_spin, basis=basis)
+    if orbs_910 is not None:
+        ni_ids = [a.id for a in dk_910.geometry if a.element == "Ni" and a.is_active]
+        ads_ids = [a.id for a in dk_910.geometry if a.element != "Ni" and a.is_active]
+        dom_rxn = set(ads_ids + ni_ids)
+        specs_910 = list(dk_910.control.vb_orbital_specs or [])
+        idx_prom = max(
+            i for i, s in enumerate(specs_910)
+            if s.get("role") == "inactive" and set(s.get("atoms", [])) == dom_rxn
+        )
+        orb_list = [np.asarray(v, dtype=float).copy() for v in orbs_910]
+        if idx_prom < len(orb_list):
+            orb_list.append(orb_list.pop(idx_prom))
+        dk_1111._vb_restart_orbitals = np.array(orb_list, copy=True)
+    return dk_1111
+
+
 def _write_clean_reaction_yaml(yaml_name: str, deck: CalculationDeck) -> None:
     p = EXAMPLES_DIR / yaml_name
     d = copy.deepcopy(deck)
@@ -1831,6 +1860,8 @@ def _run_idpp_neb_prfo_irc(
     irc_grad_tol: float = 5.0e-4,
     e_rel_ref_ha: Optional[float] = None,
     summary_tag: str = "[Stage]",
+    seed_mode: str = "auto",
+    sheet_guard: Optional[Dict[str, Any]] = None,
 ) -> None:
     """Run IDPP-seeded L-BFGS CI-NEB -> P-RFO -> Gate check -> YAML -> LQA IRC."""
     irc_target = irc_parent.get(irc_key, {})
@@ -1846,6 +1877,26 @@ def _run_idpp_neb_prfo_irc(
         free_react = np.concatenate([np.asarray(a.xyz, dtype=float) for a in dk_react.geometry if not a.fixed and not a.virtual])
         free_prod = np.concatenate([np.asarray(a.xyz, dtype=float) for a in dk_prod.geometry if not a.fixed and not a.virtual])
         target_disp_vec = free_prod - free_react
+
+    def _record_ts_failure(reason: str, neb_obj: Any = None, extra: Optional[Dict[str, Any]] = None) -> None:
+        fails = data.setdefault("failed_attempts", {})
+        rec_fail: Dict[str, Any] = {
+            "label": label,
+            "reason": reason,
+        }
+        if neb_obj is not None:
+            rec_fail["neb_converged"] = bool(getattr(neb_obj, "converged", False))
+            rec_fail["neb_num_iterations"] = int(getattr(neb_obj, "num_iterations", 0))
+            f_fin = getattr(neb_obj, "final_max_force", None)
+            rec_fail["neb_final_max_force"] = round(float(f_fin), 6) if f_fin is not None else None
+            rec_fail["neb_energies_ha"] = [round(float(e), 8) for e in getattr(neb_obj, "energies", [])]
+            sg_rep = getattr(neb_obj, "sheet_guard_report", None)
+            if sg_rep is not None:
+                rec_fail["sheet_guard_report"] = sg_rep
+        if extra:
+            rec_fail.update(extra)
+        fails[ts_key] = rec_fail
+        _save_json(out_path, data)
 
     if ts_key not in sp_dict:
         t0 = time.perf_counter()
@@ -1880,14 +1931,22 @@ def _run_idpp_neb_prfo_irc(
             initial_images=init_imgs,
             optimizer="lbfgs",
             climb_activation_tol=0.12,
+            seed_mode=seed_mode,
+            sheet_guard=sheet_guard,
         )
         if not bool(neb.converged):
             f_fin = getattr(neb, "final_max_force", None)
             f_str = f"{float(f_fin):.5f}" if f_fin is not None else "n/a"
-            raise RuntimeError(
+            sg_rep = getattr(neb, "sheet_guard_report", None)
+            sg_stop = sg_rep.get("stop_reason") if isinstance(sg_rep, dict) else None
+            msg = (
                 f"TS Gate FAILED for {label}: CI-NEB did not converge in {neb.num_iterations} iters "
-                f"(max_force={f_str} > {neb_force_tol}, energies={[round(float(e), 8) for e in neb.energies]})."
+                f"(max_force={f_str} > {neb_force_tol}, energies={[round(float(e), 8) for e in neb.energies]}"
+                + (f", sheet_guard={sg_stop}" if sg_stop else "")
+                + ")."
             )
+            _record_ts_failure(msg, neb_obj=neb)
+            raise RuntimeError(msg)
 
         ts_idx = int(neb.transition_state_index)
         dk_ts_guess = copy.deepcopy(neb.images[ts_idx])
@@ -1909,23 +1968,31 @@ def _run_idpp_neb_prfo_irc(
             f"R({reactive_pair[0]}-{reactive_pair[1]})={r_ab_diag:.4f} | freqs={vib_freqs_diag}",
             flush=True,
         )
-        proj, oriented_mode_ts = _validate_ts_gate(
-            label,
-            neb,
-            dk_ts,
-            res_ts,
-            vib_ts,
-            gn_ts,
-            e_react,
-            e_prod,
-            force_tol=prfo_force_tol,
-            reactive_pair=reactive_pair,
-            mode_kind=mode_kind,
-            product_sign=product_sign,
-            target_disp_vec=target_disp_vec,
-            min_elongated_dist=min_elongated_dist,
-            max_mayer_bo=max_mayer_bo,
-        )
+        try:
+            proj, oriented_mode_ts = _validate_ts_gate(
+                label,
+                neb,
+                dk_ts,
+                res_ts,
+                vib_ts,
+                gn_ts,
+                e_react,
+                e_prod,
+                force_tol=prfo_force_tol,
+                reactive_pair=reactive_pair,
+                mode_kind=mode_kind,
+                product_sign=product_sign,
+                target_disp_vec=target_disp_vec,
+                min_elongated_dist=min_elongated_dist,
+                max_mayer_bo=max_mayer_bo,
+            )
+        except Exception as exc:
+            _record_ts_failure(
+                str(exc),
+                neb_obj=neb,
+                extra={"prfo_record": _extract_rxn_state_record(res_ts, dk_ts, vib=vib_ts, grad_norm=gn_ts)},
+            )
+            raise
         imag_freq_ts = float(vib_ts.imaginary_modes[0].frequency_cm)
 
         # Gate passed — export YAML and record stationary point
@@ -1938,6 +2005,8 @@ def _run_idpp_neb_prfo_irc(
         rec_ts["imag_mode_reactive_projection"] = round(float(proj), 4)
         rec_ts["idpp_seeded"] = True
         rec_ts["neb_optimizer"] = "lbfgs"
+        if getattr(neb, "sheet_guard_report", None) is not None:
+            rec_ts["sheet_guard_report"] = neb.sheet_guard_report
         if e_rel_ref_ha is not None:
             rec_ts["e_rel_vs_reactant_ev"] = round((rec_ts["total_energy_ha"] - float(e_rel_ref_ha)) * HARTREE_TO_EV, 4)
             rec_ts["e_rel_vs_reactant_kcal_mol"] = round((rec_ts["total_energy_ha"] - float(e_rel_ref_ha)) * HARTREE_TO_KCAL_MOL, 3)
@@ -2059,15 +2128,30 @@ def run_stage3_dissociation(
     cores_s2: Mapping[str, Any],
     *,
     force: bool = False,
+    cas11_11: bool = False,
+    minima_only: bool = False,
 ) -> Dict[str, Any]:
-    out_path = OUT_DIR / "stage3_no_dissociation.json"
+    rxn_type = "no_dissociation_cas11_11" if cas11_11 else "no_dissociation"
+    out_path = OUT_DIR / ("stage3_no_dissociation_cas11_11.json" if cas11_11 else "stage3_no_dissociation.json")
+    s3_ref_910 = _load_json(OUT_DIR / "stage3_no_dissociation.json") if cas11_11 else {}
+    sp_ref_910 = s3_ref_910.get("stationary_points", {})
+
     data = _load_json(out_path) if not force else {}
     data.setdefault("metadata", {
-        "stage": "Stage 3: NO* -> N* + O* Elementary Dissociation on Ferromagnetic Ni4/Ni9(100)",
+        "stage": (
+            "Stage 3 Restart: NO* -> N* + O* Elementary Dissociation on Ferromagnetic Ni4/Ni9(100) [CAS(11e, 11o)]"
+            if cas11_11
+            else "Stage 3: NO* -> N* + O* Elementary Dissociation on Ferromagnetic Ni4/Ni9(100)"
+        ),
         "dissertation_year": 1978,
         "lattice_constant_bohr": 4.71,
-        "active_space": "CAS(9e, 10o) reaction-invariant (no_dissociation)",
-        "reactive_spin_sector": "net_spin = 3 (6 alpha, 3 beta; S = 3/2)",
+        "active_space": (
+            "CAS(11e, 11o) reaction-invariant (no_dissociation_cas11_11)"
+            if cas11_11
+            else "CAS(9e, 10o) reaction-invariant (no_dissociation)"
+        ),
+        "partition": "38 core + 20 inactive + 11 active + 1 virtual (nao=70)" if cas11_11 else "38 core + 21 inactive + 10 active + 1 virtual (nao=70)",
+        "reactive_spin_sector": "net_spin = 3 (7 alpha, 4 beta; S = 3/2)" if cas11_11 else "net_spin = 3 (6 alpha, 3 beta; S = 3/2)",
         "experimental_report_only": {
             "clean_ni100_ea_ev": "0.4-0.9 (modern DFT/UHV)",
             "nitride_n1s_xps_ev": "~397.2",
@@ -2084,76 +2168,99 @@ def run_stage3_dissociation(
 
     drv = LocalizedVBDriver(quiet=True)
 
+    def _build_initial_rxn_deck(title: str, ads_atoms: Sequence[AtomConfig], ns: int = 3) -> CalculationDeck:
+        if cas11_11:
+            return _seed_cas11_11_deck(drv, title, ads_atoms, net_spin=ns)
+        return _rxn_deck(title, ads_atoms, rxn_type, net_spin=ns)
+
     # 1. Stationary endpoints: tilted hollow reactant + primary N_hollow+O_bridge + separated N_bridge+O_hollow
     if "NO_mol_tilted_S3" not in data["stationary_points"]:
         t0 = time.perf_counter()
-        gm_t = stage2["sites"]["Ni4_Ni9_hollow_Ndown_tilted_test"]["geometry_metrics"]
-        dk_r0 = _rxn_deck(
-            "Stage 3 Tilted Hollow NO* Reactant (CAS(9e,10o), net_spin=3)",
+        if cas11_11 and "NO_mol_tilted_S3" in sp_ref_910:
+            xyz0 = sp_ref_910["NO_mol_tilted_S3"]["adsorbate_xyz_bohr"]
+            n_start, o_start = list(xyz0["N1"]), list(xyz0["O1"])
+        else:
+            gm_t = stage2["sites"]["Ni4_Ni9_hollow_Ndown_tilted_test"]["geometry_metrics"]
+            n_start, o_start = list(gm_t["n_xyz_bohr"]), list(gm_t["o_xyz_bohr"])
+        dk_r0 = _build_initial_rxn_deck(
+            "Stage 3 Tilted Hollow NO* Reactant",
             [
-                AtomConfig(id="N1", element="N", xyz=list(gm_t["n_xyz_bohr"]), active=True, fixed=False, basis="SZ"),
-                AtomConfig(id="O1", element="O", xyz=list(gm_t["o_xyz_bohr"]), active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="N1", element="N", xyz=n_start, active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=o_start, active=True, fixed=False, basis="SZ"),
             ],
-            "no_dissociation",
-            net_spin=3,
+            ns=3,
         )
         dk_r, res_r, (vib_r, gn_r) = _optimize_and_verify_min(drv, dk_r0, grad_tol=1.0e-4)
         rec_r = _extract_rxn_state_record(res_r, dk_r, vib=vib_r, grad_norm=gn_r)
         rec_r["e_rel_vs_reactant_ev"] = 0.0
         rec_r["e_rel_vs_reactant_kcal_mol"] = 0.0
         data["stationary_points"]["NO_mol_tilted_S3"] = rec_r
-        print(f"[Stage 3] NO_mol_tilted_S3: E={rec_r['total_energy_ha']:.8f} Ha | n_imag={vib_r.num_imaginary} | nu_max={max(rec_r['vibrations']['frequencies_cm']):.1f} cm^-1 ({time.perf_counter()-t0:.1f}s)", flush=True)
+        print(f"[Stage 3{' (11,11)' if cas11_11 else ''}] NO_mol_tilted_S3: E={rec_r['total_energy_ha']:.8f} Ha | n_imag={vib_r.num_imaginary} | nu_max={max(rec_r['vibrations']['frequencies_cm']):.1f} cm^-1 ({time.perf_counter()-t0:.1f}s)", flush=True)
         _save_json(out_path, data)
 
     if "NO_mol_C4v_S3" not in data["stationary_points"]:
-        gm_c = stage2["sites"]["Ni4_Ni9_hollow_Ndown"]["geometry_metrics"]
-        dk_c0 = _rxn_deck(
-            "Stage 3 Upright C4v Hollow NO* Reference (net_spin=3)",
+        if cas11_11 and "NO_mol_C4v_S3" in sp_ref_910:
+            xyz_c = sp_ref_910["NO_mol_C4v_S3"]["adsorbate_xyz_bohr"]
+            n_c, o_c = list(xyz_c["N1"]), list(xyz_c["O1"])
+        else:
+            gm_c = stage2["sites"]["Ni4_Ni9_hollow_Ndown"]["geometry_metrics"]
+            n_c, o_c = list(gm_c["n_xyz_bohr"]), list(gm_c["o_xyz_bohr"])
+        dk_c0 = _build_initial_rxn_deck(
+            "Stage 3 Upright C4v Hollow NO* Reference",
             [
-                AtomConfig(id="N1", element="N", xyz=list(gm_c["n_xyz_bohr"]), active=True, fixed=False, basis="SZ"),
-                AtomConfig(id="O1", element="O", xyz=list(gm_c["o_xyz_bohr"]), active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="N1", element="N", xyz=n_c, active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=o_c, active=True, fixed=False, basis="SZ"),
             ],
-            "no_dissociation",
-            net_spin=3,
+            ns=3,
         )
-        res_c = drv.run_deck(dk_c0)
+        res_c = drv.run_deck(dk_c0, warm_orbitals=getattr(dk_c0, "_vb_restart_orbitals", None))
         rec_c = _extract_rxn_state_record(res_c, dk_c0)
         e_ref = float(data["stationary_points"]["NO_mol_tilted_S3"]["total_energy_ha"])
         rec_c["e_rel_vs_reactant_ev"] = round((rec_c["total_energy_ha"] - e_ref) * HARTREE_TO_EV, 4)
         data["stationary_points"]["NO_mol_C4v_S3"] = rec_c
+        print(f"[Stage 3{' (11,11)' if cas11_11 else ''}] NO_mol_C4v_S3: E={rec_c['total_energy_ha']:.8f} Ha (dE={rec_c['e_rel_vs_reactant_ev']:+.4f} eV)", flush=True)
         _save_json(out_path, data)
 
     if "N_hollow_O_bridge" not in data["stationary_points"]:
         t0 = time.perf_counter()
-        dk_p0 = _rxn_deck(
+        if cas11_11 and "N_hollow_O_bridge" in sp_ref_910:
+            xyz_p = sp_ref_910["N_hollow_O_bridge"]["adsorbate_xyz_bohr"]
+            n_p, o_p = list(xyz_p["N1"]), list(xyz_p["O1"])
+        else:
+            n_p, o_p = [-0.582, 0.04, 0.371], [2.711, -0.04, 1.633]
+        dk_p0 = _build_initial_rxn_deck(
             "Stage 3 Dissociated N*(hollow) + O*(bridge) on Ferromagnetic Ni4/Ni9",
             [
-                AtomConfig(id="N1", element="N", xyz=[-0.582, 0.04, 0.371], active=True, fixed=False, basis="SZ"),
-                AtomConfig(id="O1", element="O", xyz=[2.711, -0.04, 1.633], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="N1", element="N", xyz=n_p, active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=o_p, active=True, fixed=False, basis="SZ"),
             ],
-            "no_dissociation",
-            net_spin=3,
+            ns=3,
         )
         dk_p, res_p, (vib_p, gn_p) = _optimize_and_verify_min(drv, dk_p0, grad_tol=1.0e-4)
-        _write_clean_reaction_yaml("NO_Ni100_dissociated_N_O.yaml", dk_p)
+        if not cas11_11:
+            _write_clean_reaction_yaml("NO_Ni100_dissociated_N_O.yaml", dk_p)
         rec_p = _extract_rxn_state_record(res_p, dk_p, vib=vib_p, grad_norm=gn_p)
         e_ref = float(data["stationary_points"]["NO_mol_tilted_S3"]["total_energy_ha"])
         rec_p["e_rel_vs_reactant_ev"] = round((rec_p["total_energy_ha"] - e_ref) * HARTREE_TO_EV, 4)
         rec_p["e_rel_vs_reactant_kcal_mol"] = round((rec_p["total_energy_ha"] - e_ref) * HARTREE_TO_KCAL_MOL, 3)
         data["stationary_points"]["N_hollow_O_bridge"] = rec_p
-        print(f"[Stage 3] N_hollow_O_bridge: E={rec_p['total_energy_ha']:.8f} Ha (dE={rec_p['e_rel_vs_reactant_ev']:+.3f} eV) | n_imag={vib_p.num_imaginary} ({time.perf_counter()-t0:.1f}s)", flush=True)
+        print(f"[Stage 3{' (11,11)' if cas11_11 else ''}] N_hollow_O_bridge: E={rec_p['total_energy_ha']:.8f} Ha (dE={rec_p['e_rel_vs_reactant_ev']:+.4f} eV) | n_imag={vib_p.num_imaginary} ({time.perf_counter()-t0:.1f}s)", flush=True)
         _save_json(out_path, data)
 
     if "N_bridge_O_hollow" not in data["stationary_points"]:
         t0 = time.perf_counter()
-        dk_p2_0 = _rxn_deck(
+        if cas11_11 and "N_bridge_O_hollow" in sp_ref_910:
+            xyz_p2 = sp_ref_910["N_bridge_O_hollow"]["adsorbate_xyz_bohr"]
+            n_p2, o_p2 = list(xyz_p2["N1"]), list(xyz_p2["O1"])
+        else:
+            n_p2, o_p2 = [-2.730, 0.03, 1.768], [1.137, 0.02, 1.167]
+        dk_p2_0 = _build_initial_rxn_deck(
             "Stage 3 Separated Dissociated N*(bridge) + O*(hollow) on Ferromagnetic Ni4/Ni9",
             [
-                AtomConfig(id="N1", element="N", xyz=[-2.730, 0.03, 1.768], active=True, fixed=False, basis="SZ"),
-                AtomConfig(id="O1", element="O", xyz=[1.137, 0.02, 1.167], active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="N1", element="N", xyz=n_p2, active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=o_p2, active=True, fixed=False, basis="SZ"),
             ],
-            "no_dissociation",
-            net_spin=3,
+            ns=3,
         )
         dk_p2, res_p2, (vib_p2, gn_p2) = _optimize_and_verify_min(drv, dk_p2_0, grad_tol=1.0e-4)
         rec_p2 = _extract_rxn_state_record(res_p2, dk_p2, vib=vib_p2, grad_norm=gn_p2)
@@ -2161,56 +2268,106 @@ def run_stage3_dissociation(
         rec_p2["e_rel_vs_reactant_ev"] = round((rec_p2["total_energy_ha"] - e_ref) * HARTREE_TO_EV, 4)
         rec_p2["e_rel_vs_reactant_kcal_mol"] = round((rec_p2["total_energy_ha"] - e_ref) * HARTREE_TO_KCAL_MOL, 3)
         data["stationary_points"]["N_bridge_O_hollow"] = rec_p2
-        print(f"[Stage 3] N_bridge_O_hollow: E={rec_p2['total_energy_ha']:.8f} Ha (dE={rec_p2['e_rel_vs_reactant_ev']:+.3f} eV) | n_imag={vib_p2.num_imaginary} ({time.perf_counter()-t0:.1f}s)", flush=True)
+        print(f"[Stage 3{' (11,11)' if cas11_11 else ''}] N_bridge_O_hollow: E={rec_p2['total_energy_ha']:.8f} Ha (dE={rec_p2['e_rel_vs_reactant_ev']:+.4f} eV) | n_imag={vib_p2.num_imaginary} ({time.perf_counter()-t0:.1f}s)", flush=True)
         _save_json(out_path, data)
 
     # Rebuild deck helper
     def _deck_from_rec(title: str, rec: Mapping[str, Any], ns: int = 3) -> CalculationDeck:
         xyz = rec["adsorbate_xyz_bohr"]
-        return _rxn_deck(
+        return _build_initial_rxn_deck(
             title,
             [
                 AtomConfig(id="N1", element="N", xyz=list(xyz["N1"]), active=True, fixed=False, basis="SZ"),
                 AtomConfig(id="O1", element="O", xyz=list(xyz["O1"]), active=True, fixed=False, basis="SZ"),
             ],
-            "no_dissociation",
-            net_spin=ns,
+            ns=ns,
         )
 
     dk_react = _deck_from_rec("Stage 3 Reactant NO_mol_tilted_S3", data["stationary_points"]["NO_mol_tilted_S3"])
     dk_prod = _deck_from_rec("Stage 3 Product N_hollow_O_bridge", data["stationary_points"]["N_hollow_O_bridge"])
 
-    # Side-on eta2-NO* precursor minimum between NO_mol_tilted_S3 and N_hollow_O_bridge (warm-seeded on ground sheet)
+    # Side-on eta2-NO* precursor minimum between NO_mol_tilted_S3 and N_hollow_O_bridge
     if "NO_eta2_precursor" not in data["stationary_points"]:
         t0 = time.perf_counter()
-        _warm_deck(drv, dk_react)
-        dk_eta0 = _rxn_deck(
-            "Stage 3 Side-On eta2-NO* Precursor on Ferromagnetic Ni4/Ni9",
-            [
-                AtomConfig(id="N1", element="N", xyz=[0.0069, 0.6436, 0.3965], active=True, fixed=False, basis="SZ"),
-                AtomConfig(id="O1", element="O", xyz=[1.2563, -0.8735, 2.3692], active=True, fixed=False, basis="SZ"),
-            ],
-            "no_dissociation",
-            net_spin=3,
-        )
-        st_eta0 = drv.run_deck(dk_eta0, warm_orbitals=getattr(dk_react, "_vb_restart_orbitals", None))
-        dk_eta0._vb_restart_orbitals = st_eta0.get("localized_orbitals_embedded", st_eta0.get("localized_orbitals"))
+        if cas11_11 and "NO_eta2_precursor" in sp_ref_910:
+            xyz_eta = sp_ref_910["NO_eta2_precursor"]["adsorbate_xyz_bohr"]
+            n_eta, o_eta = list(xyz_eta["N1"]), list(xyz_eta["O1"])
+            dk_eta0 = _build_initial_rxn_deck(
+                "Stage 3 Side-On eta2-NO* Precursor on Ferromagnetic Ni4/Ni9",
+                [
+                    AtomConfig(id="N1", element="N", xyz=n_eta, active=True, fixed=False, basis="SZ"),
+                    AtomConfig(id="O1", element="O", xyz=o_eta, active=True, fixed=False, basis="SZ"),
+                ],
+                ns=3,
+            )
+        else:
+            _warm_deck(drv, dk_react)
+            dk_eta0 = _rxn_deck(
+                "Stage 3 Side-On eta2-NO* Precursor on Ferromagnetic Ni4/Ni9",
+                [
+                    AtomConfig(id="N1", element="N", xyz=[0.0069, 0.6436, 0.3965], active=True, fixed=False, basis="SZ"),
+                    AtomConfig(id="O1", element="O", xyz=[1.2563, -0.8735, 2.3692], active=True, fixed=False, basis="SZ"),
+                ],
+                rxn_type,
+                net_spin=3,
+            )
+            st_eta0 = drv.run_deck(dk_eta0, warm_orbitals=getattr(dk_react, "_vb_restart_orbitals", None))
+            dk_eta0._vb_restart_orbitals = st_eta0.get("localized_orbitals_embedded", st_eta0.get("localized_orbitals"))
         dk_eta, res_eta, (vib_eta, gn_eta) = _optimize_and_verify_min(drv, dk_eta0, grad_tol=1.0e-4)
-        _write_clean_reaction_yaml("NO_Ni100_eta2_precursor.yaml", dk_eta)
+        if not cas11_11:
+            _write_clean_reaction_yaml("NO_Ni100_eta2_precursor.yaml", dk_eta)
         rec_eta = _extract_rxn_state_record(res_eta, dk_eta, vib=vib_eta, grad_norm=gn_eta)
         e_ref = float(data["stationary_points"]["NO_mol_tilted_S3"]["total_energy_ha"])
         rec_eta["e_rel_vs_reactant_ev"] = round((rec_eta["total_energy_ha"] - e_ref) * HARTREE_TO_EV, 4)
         rec_eta["e_rel_vs_reactant_kcal_mol"] = round((rec_eta["total_energy_ha"] - e_ref) * HARTREE_TO_KCAL_MOL, 3)
         data["stationary_points"]["NO_eta2_precursor"] = rec_eta
         print(
-            f"[Stage 3] NO_eta2_precursor: E={rec_eta['total_energy_ha']:.8f} Ha "
-            f"(dE={rec_eta['e_rel_vs_reactant_ev']:+.3f} eV) | n_imag={vib_eta.num_imaginary} "
+            f"[Stage 3{' (11,11)' if cas11_11 else ''}] NO_eta2_precursor: E={rec_eta['total_energy_ha']:.8f} Ha "
+            f"(dE={rec_eta['e_rel_vs_reactant_ev']:+.4f} eV) | n_imag={vib_eta.num_imaginary} "
             f"| nu_max={max(rec_eta['vibrations']['frequencies_cm']):.1f} cm^-1 ({time.perf_counter()-t0:.1f}s)",
             flush=True,
         )
         _save_json(out_path, data)
 
+    if minima_only:
+        return data
+
     dk_eta2 = _deck_from_rec("Stage 3 NO_eta2_precursor", data["stationary_points"]["NO_eta2_precursor"])
+
+    sg_ts_diss: Optional[Dict[str, Any]] = None
+    sg_ts_tilt: Optional[Dict[str, Any]] = None
+    ts_diss_wp = (
+        {"N1": [-0.440125, -0.018817, 0.313255], "O1": [2.110875, 0.080327, 2.000315]}
+        if cas11_11
+        else {"N1": [-0.5025, 0.0, 0.375], "O1": [2.200, 0.0, 2.000]}
+    )
+    if cas11_11:
+        st_eta2_w = drv.run_deck(dk_eta2, warm_orbitals=getattr(dk_eta2, "_vb_restart_orbitals", None))
+        orb_eta2 = st_eta2_w.get("localized_orbitals_embedded", st_eta2_w.get("localized_orbitals"))
+        if orb_eta2 is not None:
+            dk_eta2._vb_restart_orbitals = orb_eta2
+        st_prod_w = drv.run_deck(dk_prod, warm_orbitals=getattr(dk_prod, "_vb_restart_orbitals", None))
+        orb_prod = st_prod_w.get("localized_orbitals_embedded", st_prod_w.get("localized_orbitals"))
+        if orb_prod is not None:
+            dk_prod._vb_restart_orbitals = orb_prod
+        sg_ts_diss = {
+            "enabled": True,
+            "pair": ("N1", "O1"),
+            "in_sig_threshold": 0.50,
+            "rev_seed_state": st_prod_w,
+            "rev_energy_margin_ev": 0.05,
+            "max_consecutive_triggers": 3,
+            "damped_qm_dt": 0.35,
+        }
+        sg_ts_tilt = {
+            "enabled": True,
+            "pair": ("N1", "O1"),
+            "in_sig_threshold": 0.50,
+            "rev_seed_state": st_eta2_w,
+            "rev_energy_margin_ev": 0.05,
+            "max_consecutive_triggers": 3,
+            "damped_qm_dt": 0.35,
+        }
 
     # 2a. Elementary N-O Bond Scission TS_diss FIRST (NO_eta2_precursor -> TS_diss -> N_hollow_O_bridge)
     e_s3_ref = float(data["stationary_points"]["NO_mol_tilted_S3"]["total_energy_ha"])
@@ -2222,10 +2379,10 @@ def run_stage3_dissociation(
         "TS_diss",
         data,
         "irc",
-        label="Stage 3 TS_diss",
+        label=f"Stage 3{' (11,11)' if cas11_11 else ''} TS_diss",
         dk_react=dk_eta2,
         dk_prod=dk_prod,
-        waypoint_coords={"N1": [-0.5025, 0.0, 0.375], "O1": [2.200, 0.0, 2.000]},
+        waypoint_coords=ts_diss_wp,
         num_images=5,
         k_spring=0.10,
         max_neb_iters=55,
@@ -2236,14 +2393,16 @@ def run_stage3_dissociation(
         reactive_pair=("N1", "O1"),
         mode_kind="stretch",
         product_sign=1,
-        min_elongated_dist=3.00,
-        max_mayer_bo=0.78,
+        min_elongated_dist=3.10 if cas11_11 else 3.00,
+        max_mayer_bo=0.75 if cas11_11 else 0.78,
         yaml_name="NO_Ni100_TS_dissoc.yaml",
         irc_step_size=0.24,
         irc_max_steps=32,
         irc_grad_tol=5.0e-4,
         e_rel_ref_ha=e_s3_ref,
-        summary_tag="[Stage 3]",
+        summary_tag="[Stage 3 (11,11)]" if cas11_11 else "[Stage 3]",
+        seed_mode="forward" if cas11_11 else "auto",
+        sheet_guard=sg_ts_diss,
     )
 
     # 2b. Molecular Tilt TS_tilt SECOND (NO_mol_tilted_S3 -> TS_tilt -> NO_eta2_precursor)
@@ -2255,7 +2414,7 @@ def run_stage3_dissociation(
         "TS_tilt",
         data,
         "irc_tilt",
-        label="Stage 3 TS_tilt",
+        label=f"Stage 3{' (11,11)' if cas11_11 else ''} TS_tilt",
         dk_react=dk_react,
         dk_prod=dk_eta2,
         waypoint_coords={"N1": [0.45, 0.25, 0.72], "O1": [1.35, -0.30, 3.25]},
@@ -2276,7 +2435,9 @@ def run_stage3_dissociation(
         irc_max_steps=32,
         irc_grad_tol=5.0e-4,
         e_rel_ref_ha=e_s3_ref,
-        summary_tag="[Stage 3]",
+        summary_tag="[Stage 3 (11,11)]" if cas11_11 else "[Stage 3]",
+        seed_mode="forward" if cas11_11 else "auto",
+        sheet_guard=sg_ts_tilt,
     )
 
     dk_ts = _deck_from_rec("Stage 3 TS_diss", data["stationary_points"]["TS_diss"])
@@ -2347,7 +2508,7 @@ def run_stage3_dissociation(
                 "TS_diss": (dk_ts, res_ts_sz),
                 "N_hollow_O_bridge": (dk_prod, res_p_sz),
             },
-            "no_dissociation",
+            rxn_type,
         )
         for btier, ents in sp_all.items():
             er = ents["NO_mol_tilted_S3"]["total_energy_ha"]
@@ -2368,7 +2529,7 @@ def run_stage3_dissociation(
         ni2_mol_dk = CalculationDeck.from_yaml(EXAMPLES_DIR / "NO_Ni2_bridge_Ndown.yaml")
         ni2_mol_dk.net_spin = 1
         ni2_mol_dk.control.target_spin = 1
-        ni2_mol_dk.control.vb_orbital_specs = build_surface_reaction_vb_specs(ni2_mol_dk, "no_dissociation")
+        ni2_mol_dk.control.vb_orbital_specs = build_surface_reaction_vb_specs(ni2_mol_dk, rxn_type)
         ni2_prod_dk = copy.deepcopy(ni2_mol_dk)
         for a in ni2_prod_dk.geometry:
             if a.id == "N1":
@@ -2389,7 +2550,7 @@ def run_stage3_dissociation(
         ni2_mol_dzp.control.max_cycles = 1500
         for a in ni2_mol_dzp.geometry:
             a.basis = "DZP"
-        ni2_mol_dzp.control.vb_orbital_specs = build_surface_reaction_vb_specs(ni2_mol_dzp, "no_dissociation")
+        ni2_mol_dzp.control.vb_orbital_specs = build_surface_reaction_vb_specs(ni2_mol_dzp, rxn_type)
         ni2_prod_dzp = copy.deepcopy(ni2_mol_dzp)
         for a in ni2_prod_dzp.geometry:
             if a.id == "N1":
@@ -2941,9 +3102,10 @@ def run_stage4_n2_network(
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run NO on Ni(100) Stages 1-4 computational study.")
-    parser.add_argument("--stage", choices=("all", "1", "2", "3", "4"), default="all")
+    parser.add_argument("--stage", choices=("all", "1", "2", "3", "3-cas11-11", "4"), default="all")
     parser.add_argument("--force", action="store_true", help="Recompute existing cached JSON entries.")
     parser.add_argument("--skip-dzp-slab", action="store_true", help="Skip DZP Ni4/Ni9 single-point refinements.")
+    parser.add_argument("--minima-only", action="store_true", help="For --stage 3-cas11-11, run only the 5 stationary minima/reference checks.")
     args = parser.parse_args()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -2958,6 +3120,16 @@ def main() -> int:
         stage2 = _load_json(OUT_DIR / "stage2_adsorption_sites.json")
         cores_s2 = _load_json(OUT_DIR / "stage2_core_level_shifts.json")
 
+    if args.stage == "3-cas11-11":
+        run_stage3_dissociation(
+            stage1,
+            stage2,
+            cores_s2,
+            force=args.force,
+            cas11_11=True,
+            minima_only=args.minima_only,
+        )
+        return 0
     if args.stage in ("all", "3"):
         stage3 = run_stage3_dissociation(stage1, stage2, cores_s2, force=args.force)
     else:

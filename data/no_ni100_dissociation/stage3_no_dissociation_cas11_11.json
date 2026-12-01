@@ -1,0 +1,653 @@
+{
+  "metadata": {
+    "stage": "Stage 3 Restart: NO* -> N* + O* Elementary Dissociation on Ferromagnetic Ni4/Ni9(100) [CAS(11e, 11o)]",
+    "dissertation_year": 1978,
+    "lattice_constant_bohr": 4.71,
+    "active_space": "CAS(11e, 11o) reaction-invariant (no_dissociation_cas11_11)",
+    "partition": "38 core + 20 inactive + 11 active + 1 virtual (nao=70)",
+    "reactive_spin_sector": "net_spin = 3 (7 alpha, 4 beta; S = 3/2)",
+    "experimental_report_only": {
+      "clean_ni100_ea_ev": "0.4-0.9 (modern DFT/UHV)",
+      "nitride_n1s_xps_ev": "~397.2"
+    }
+  },
+  "stationary_points": {
+    "NO_mol_tilted_S3": {
+      "converged": true,
+      "total_energy_ha": -19627.72966324,
+      "net_spin": 3,
+      "adsorbate_xyz_bohr": {
+        "N1": [
+          0.76978,
+          0.000859,
+          0.9612
+        ],
+        "O1": [
+          0.578827,
+          -0.027851,
+          3.739243
+        ]
+      },
+      "inter_adsorbate_distances_bohr": {
+        "N1-O1": 2.78475
+      },
+      "mayer_bond_orders": {
+        "sum_Ni_N1": 0.8407,
+        "sum_Ni_O1": 0.0287,
+        "N1-O1": 0.936
+      },
+      "active_natural_occupations": [
+        1.9774,
+        1.9435,
+        1.0537,
+        1.0035,
+        1.0,
+        1.0,
+        1.0,
+        0.9964,
+        0.949,
+        0.0567,
+        0.0197
+      ],
+      "net_charges_adsorbates": {
+        "N1": -1.401,
+        "O1": -0.079
+      },
+      "active_ni_spin": {
+        "per_active_ni_spin": {
+          "Ni1": 1.0002,
+          "Ni2": -1.9666,
+          "Ni3": 1.9916,
+          "Ni4": 1.0408
+        },
+        "total_active_ni_spin": 2.066
+      },
+      "koopmans_1s_be_ev": {},
+      "koopmans_method": "koopmans_orbital_energy",
+      "expected_koopmans_offset_ev": 15.0,
+      "max_grad_norm_ha_bohr": 0.000139,
+      "vibrations": {
+        "num_modes": 6,
+        "num_vibrational_modes": 6,
+        "num_imaginary": 0,
+        "frequencies_cm": [
+          184.05,
+          255.57,
+          353.22,
+          852.35,
+          1281.64,
+          1370.63
+        ],
+        "zpve_kcal_mol": 6.1435
+      },
+      "thermochemistry": {
+        "300K": {
+          "temperature_k": 300.0,
+          "pressure_atm": 1.0,
+          "electronic_energy": -19627.72966324,
+          "zero_point_energy_kcal": 6.1435,
+          "zero_point_energy_au": 0.00979033,
+          "thermal_energy_kcal": 7.1007,
+          "thermal_enthalpy_kcal": 7.1007,
+          "thermal_energy_components": {
+            "trans": 0.0,
+            "rot": 0.0,
+            "vib": 7.1007,
+            "zpve": 6.1435,
+            "total": 7.1007
+          },
+          "entropy_cal_mol_k": {
+            "translation": 0.0,
+            "rotation": 0.0,
+            "vibration": 5.386,
+            "electronic": 2.755,
+            "total": 8.141
+          },
+          "heat_capacity_cal_mol_k": {
+            "cv_trans": 0.0,
+            "cv_rot": 0.0,
+            "cv_vib": 6.05,
+            "cv_total": 6.05
+          },
+          "total_energy_u0": -19627.71987291,
+          "total_energy_u_t": -19627.7183475,
+          "total_enthalpy_h_t": -19627.7183475,
+          "total_gibbs_free_energy_g_t": -19627.72223966,
+          "is_adsorbate": true,
+          "quasi_rrho_floor_cm": 50.0
+        },
+        "700K": {
+          "temperature_k": 700.0,
+          "pressure_atm": 1.0,
+          "electronic_energy": -19627.72966324,
+          "zero_point_energy_kcal": 6.1435,
+          "zero_point_energy_au": 0.00979033,
+          "thermal_energy_kcal": 10.336,
+          "thermal_enthalpy_kcal": 10.336,
+          "thermal_energy_components": {
+            "trans": 0.0,
+            "rot": 0.0,
+            "vib": 10.336,
+            "zpve": 6.1435,
+            "total": 10.336
+          },
+          "entropy_cal_mol_k": {
+            "translation": 0.0,
+            "rotation": 0.0,
+            "vibration": 12.027,
+            "electronic": 2.755,
+            "total": 14.782
+          },
+          "heat_capacity_cal_mol_k": {
+            "cv_trans": 0.0,
+            "cv_rot": 0.0,
+            "cv_vib": 9.571,
+            "cv_total": 9.571
+          },
+          "total_energy_u0": -19627.71987291,
+          "total_energy_u_t": -19627.71319174,
+          "total_enthalpy_h_t": -19627.71319174,
+          "total_gibbs_free_energy_g_t": -19627.7296809,
+          "is_adsorbate": true,
+          "quasi_rrho_floor_cm": 50.0
+        }
+      },
+      "e_rel_vs_reactant_ev": 0.0,
+      "e_rel_vs_reactant_kcal_mol": 0.0
+    },
+    "NO_mol_C4v_S3": {
+      "converged": true,
+      "total_energy_ha": -19627.65002517,
+      "net_spin": 3,
+      "adsorbate_xyz_bohr": {
+        "N1": [
+          0.011789,
+          0.011789,
+          0.680486
+        ],
+        "O1": [
+          -0.005406,
+          -0.005406,
+          3.421859
+        ]
+      },
+      "inter_adsorbate_distances_bohr": {
+        "N1-O1": 2.74148
+      },
+      "mayer_bond_orders": {
+        "sum_Ni_N1": 0.9917,
+        "sum_Ni_O1": 0.1009,
+        "N1-O1": 0.9203
+      },
+      "active_natural_occupations": [
+        1.9986,
+        1.9083,
+        1.9027,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        0.9714,
+        0.09,
+        0.0846,
+        0.0443
+      ],
+      "net_charges_adsorbates": {
+        "N1": -1.4836,
+        "O1": -0.5869
+      },
+      "active_ni_spin": {
+        "per_active_ni_spin": {
+          "Ni1": 0.79,
+          "Ni2": 0.7885,
+          "Ni3": 0.8174,
+          "Ni4": 0.7878
+        },
+        "total_active_ni_spin": 3.1837
+      },
+      "koopmans_1s_be_ev": {
+        "N1_1s": 412.2935,
+        "O1_1s": 548.479
+      },
+      "koopmans_method": "koopmans_orbital_energy",
+      "expected_koopmans_offset_ev": 15.0,
+      "e_rel_vs_reactant_ev": 2.1671
+    },
+    "N_hollow_O_bridge": {
+      "converged": true,
+      "total_energy_ha": -19627.79858573,
+      "net_spin": 3,
+      "adsorbate_xyz_bohr": {
+        "N1": [
+          -0.604802,
+          -0.001598,
+          0.367915
+        ],
+        "O1": [
+          2.711231,
+          -0.000209,
+          1.631641
+        ]
+      },
+      "inter_adsorbate_distances_bohr": {
+        "N1-O1": 3.54867
+      },
+      "mayer_bond_orders": {
+        "sum_Ni_N1": 1.0574,
+        "sum_Ni_O1": 0.9994,
+        "N1-O1": 0.2448
+      },
+      "active_natural_occupations": [
+        1.9788,
+        1.9688,
+        1.9579,
+        1.2994,
+        1.0006,
+        1.0,
+        0.9958,
+        0.7026,
+        0.0378,
+        0.0305,
+        0.0277
+      ],
+      "net_charges_adsorbates": {
+        "N1": -1.7736,
+        "O1": -0.9174
+      },
+      "active_ni_spin": {
+        "per_active_ni_spin": {
+          "Ni1": 0.556,
+          "Ni2": 1.0443,
+          "Ni3": 0.9891,
+          "Ni4": 0.6984
+        },
+        "total_active_ni_spin": 3.2878
+      },
+      "koopmans_1s_be_ev": {},
+      "koopmans_method": "koopmans_orbital_energy",
+      "expected_koopmans_offset_ev": 15.0,
+      "max_grad_norm_ha_bohr": 9.1e-05,
+      "vibrations": {
+        "num_modes": 6,
+        "num_vibrational_modes": 6,
+        "num_imaginary": 0,
+        "frequencies_cm": [
+          378.58,
+          736.12,
+          924.87,
+          1319.84,
+          1355.79,
+          1372.86
+        ],
+        "zpve_kcal_mol": 8.7033
+      },
+      "thermochemistry": {
+        "300K": {
+          "temperature_k": 300.0,
+          "pressure_atm": 1.0,
+          "electronic_energy": -19627.79858573,
+          "zero_point_energy_kcal": 8.7033,
+          "zero_point_energy_au": 0.01386962,
+          "thermal_energy_kcal": 9.0269,
+          "thermal_enthalpy_kcal": 9.0269,
+          "thermal_energy_components": {
+            "trans": 0.0,
+            "rot": 0.0,
+            "vib": 9.0269,
+            "zpve": 8.7033,
+            "total": 9.0269
+          },
+          "entropy_cal_mol_k": {
+            "translation": 0.0,
+            "rotation": 0.0,
+            "vibration": 1.524,
+            "electronic": 2.755,
+            "total": 4.279
+          },
+          "heat_capacity_cal_mol_k": {
+            "cv_trans": 0.0,
+            "cv_rot": 0.0,
+            "cv_vib": 3.153,
+            "cv_total": 3.153
+          },
+          "total_energy_u0": -19627.78471611,
+          "total_energy_u_t": -19627.78420042,
+          "total_enthalpy_h_t": -19627.78420042,
+          "total_gibbs_free_energy_g_t": -19627.7862459,
+          "is_adsorbate": true,
+          "quasi_rrho_floor_cm": 50.0
+        },
+        "700K": {
+          "temperature_k": 700.0,
+          "pressure_atm": 1.0,
+          "electronic_energy": -19627.79858573,
+          "zero_point_energy_kcal": 8.7033,
+          "zero_point_energy_au": 0.01386962,
+          "thermal_energy_kcal": 11.4527,
+          "thermal_enthalpy_kcal": 11.4527,
+          "thermal_energy_components": {
+            "trans": 0.0,
+            "rot": 0.0,
+            "vib": 11.4527,
+            "zpve": 8.7033,
+            "total": 11.4527
+          },
+          "entropy_cal_mol_k": {
+            "translation": 0.0,
+            "rotation": 0.0,
+            "vibration": 6.35,
+            "electronic": 2.755,
+            "total": 9.105
+          },
+          "heat_capacity_cal_mol_k": {
+            "cv_trans": 0.0,
+            "cv_rot": 0.0,
+            "cv_vib": 8.278,
+            "cv_total": 8.278
+          },
+          "total_energy_u0": -19627.78471611,
+          "total_energy_u_t": -19627.78033464,
+          "total_enthalpy_h_t": -19627.78033464,
+          "total_gibbs_free_energy_g_t": -19627.79049155,
+          "is_adsorbate": true,
+          "quasi_rrho_floor_cm": 50.0
+        }
+      },
+      "e_rel_vs_reactant_ev": -1.8755,
+      "e_rel_vs_reactant_kcal_mol": -43.25
+    },
+    "N_bridge_O_hollow": {
+      "converged": true,
+      "total_energy_ha": -19627.79771207,
+      "net_spin": 3,
+      "adsorbate_xyz_bohr": {
+        "N1": [
+          -2.764032,
+          -0.001238,
+          1.842804
+        ],
+        "O1": [
+          0.843263,
+          0.004149,
+          0.261588
+        ]
+      },
+      "inter_adsorbate_distances_bohr": {
+        "N1-O1": 3.93864
+      },
+      "mayer_bond_orders": {
+        "sum_Ni_N1": 1.1653,
+        "sum_Ni_O1": 0.9668,
+        "N1-O1": 0.0353
+      },
+      "active_natural_occupations": [
+        1.9789,
+        1.9535,
+        1.9197,
+        1.1366,
+        1.0006,
+        1.0,
+        0.9985,
+        0.8637,
+        0.0733,
+        0.0536,
+        0.0215
+      ],
+      "net_charges_adsorbates": {
+        "N1": -1.1381,
+        "O1": -1.3638
+      },
+      "active_ni_spin": {
+        "per_active_ni_spin": {
+          "Ni1": 1.0349,
+          "Ni2": 0.6788,
+          "Ni3": 0.7266,
+          "Ni4": 0.9998
+        },
+        "total_active_ni_spin": 3.4401
+      },
+      "koopmans_1s_be_ev": {},
+      "koopmans_method": "koopmans_orbital_energy",
+      "expected_koopmans_offset_ev": 15.0,
+      "max_grad_norm_ha_bohr": 2.3e-05,
+      "vibrations": {
+        "num_modes": 6,
+        "num_vibrational_modes": 6,
+        "num_imaginary": 0,
+        "frequencies_cm": [
+          330.21,
+          591.37,
+          937.92,
+          1115.07,
+          1269.24,
+          1559.61
+        ],
+        "zpve_kcal_mol": 8.2964
+      },
+      "thermochemistry": {
+        "300K": {
+          "temperature_k": 300.0,
+          "pressure_atm": 1.0,
+          "electronic_energy": -19627.79771207,
+          "zero_point_energy_kcal": 8.2964,
+          "zero_point_energy_au": 0.01322116,
+          "thermal_energy_kcal": 8.7017,
+          "thermal_enthalpy_kcal": 8.7017,
+          "thermal_energy_components": {
+            "trans": 0.0,
+            "rot": 0.0,
+            "vib": 8.7017,
+            "zpve": 8.2964,
+            "total": 8.7017
+          },
+          "entropy_cal_mol_k": {
+            "translation": 0.0,
+            "rotation": 0.0,
+            "vibration": 1.965,
+            "electronic": 2.755,
+            "total": 4.72
+          },
+          "heat_capacity_cal_mol_k": {
+            "cv_trans": 0.0,
+            "cv_rot": 0.0,
+            "cv_vib": 3.639,
+            "cv_total": 3.639
+          },
+          "total_energy_u0": -19627.7844909,
+          "total_energy_u_t": -19627.78384496,
+          "total_enthalpy_h_t": -19627.78384496,
+          "total_gibbs_free_energy_g_t": -19627.78610144,
+          "is_adsorbate": true,
+          "quasi_rrho_floor_cm": 50.0
+        },
+        "700K": {
+          "temperature_k": 700.0,
+          "pressure_atm": 1.0,
+          "electronic_energy": -19627.79771207,
+          "zero_point_energy_kcal": 8.2964,
+          "zero_point_energy_au": 0.01322116,
+          "thermal_energy_kcal": 11.273,
+          "thermal_enthalpy_kcal": 11.273,
+          "thermal_energy_components": {
+            "trans": 0.0,
+            "rot": 0.0,
+            "vib": 11.273,
+            "zpve": 8.2964,
+            "total": 11.273
+          },
+          "entropy_cal_mol_k": {
+            "translation": 0.0,
+            "rotation": 0.0,
+            "vibration": 7.116,
+            "electronic": 2.755,
+            "total": 9.871
+          },
+          "heat_capacity_cal_mol_k": {
+            "cv_trans": 0.0,
+            "cv_rot": 0.0,
+            "cv_vib": 8.509,
+            "cv_total": 8.509
+          },
+          "total_energy_u0": -19627.7844909,
+          "total_energy_u_t": -19627.77974744,
+          "total_enthalpy_h_t": -19627.77974744,
+          "total_gibbs_free_energy_g_t": -19627.79075876,
+          "is_adsorbate": true,
+          "quasi_rrho_floor_cm": 50.0
+        }
+      },
+      "e_rel_vs_reactant_ev": -1.8517,
+      "e_rel_vs_reactant_kcal_mol": -42.701
+    },
+    "NO_eta2_precursor": {
+      "converged": true,
+      "total_energy_ha": -19627.81597707,
+      "net_spin": 3,
+      "adsorbate_xyz_bohr": {
+        "N1": [
+          0.029631,
+          0.607518,
+          0.451162
+        ],
+        "O1": [
+          0.990761,
+          -1.179893,
+          2.350912
+        ]
+      },
+      "inter_adsorbate_distances_bohr": {
+        "N1-O1": 2.77987
+      },
+      "mayer_bond_orders": {
+        "sum_Ni_N1": 0.8832,
+        "sum_Ni_O1": 0.5232,
+        "N1-O1": 0.8856
+      },
+      "active_natural_occupations": [
+        1.9817,
+        1.9673,
+        1.9476,
+        1.0018,
+        1.0,
+        0.9999,
+        0.9998,
+        0.998,
+        0.0527,
+        0.0328,
+        0.0184
+      ],
+      "net_charges_adsorbates": {
+        "N1": -1.5134,
+        "O1": -0.6085
+      },
+      "active_ni_spin": {
+        "per_active_ni_spin": {
+          "Ni1": -0.8073,
+          "Ni2": 0.995,
+          "Ni3": 1.8449,
+          "Ni4": 1.0386
+        },
+        "total_active_ni_spin": 3.0712
+      },
+      "koopmans_1s_be_ev": {},
+      "koopmans_method": "koopmans_orbital_energy",
+      "expected_koopmans_offset_ev": 15.0,
+      "max_grad_norm_ha_bohr": 0.000128,
+      "vibrations": {
+        "num_modes": 6,
+        "num_vibrational_modes": 6,
+        "num_imaginary": 0,
+        "frequencies_cm": [
+          221.86,
+          518.84,
+          769.3,
+          1067.32,
+          1409.26,
+          1543.46
+        ],
+        "zpve_kcal_mol": 7.9056
+      },
+      "thermochemistry": {
+        "300K": {
+          "temperature_k": 300.0,
+          "pressure_atm": 1.0,
+          "electronic_energy": -19627.81597707,
+          "zero_point_energy_kcal": 7.9056,
+          "zero_point_energy_au": 0.01259837,
+          "thermal_energy_kcal": 8.4563,
+          "thermal_enthalpy_kcal": 8.4563,
+          "thermal_energy_components": {
+            "trans": 0.0,
+            "rot": 0.0,
+            "vib": 8.4563,
+            "zpve": 7.9056,
+            "total": 8.4563
+          },
+          "entropy_cal_mol_k": {
+            "translation": 0.0,
+            "rotation": 0.0,
+            "vibration": 2.915,
+            "electronic": 2.755,
+            "total": 5.669
+          },
+          "heat_capacity_cal_mol_k": {
+            "cv_trans": 0.0,
+            "cv_rot": 0.0,
+            "cv_vib": 4.224,
+            "cv_total": 4.224
+          },
+          "total_energy_u0": -19627.8033787,
+          "total_energy_u_t": -19627.80250115,
+          "total_enthalpy_h_t": -19627.80250115,
+          "total_gibbs_free_energy_g_t": -19627.8052116,
+          "is_adsorbate": true,
+          "quasi_rrho_floor_cm": 50.0
+        },
+        "700K": {
+          "temperature_k": 700.0,
+          "pressure_atm": 1.0,
+          "electronic_energy": -19627.81597707,
+          "zero_point_energy_kcal": 7.9056,
+          "zero_point_energy_au": 0.01259837,
+          "thermal_energy_kcal": 11.1633,
+          "thermal_enthalpy_kcal": 11.1633,
+          "thermal_energy_components": {
+            "trans": 0.0,
+            "rot": 0.0,
+            "vib": 11.1633,
+            "zpve": 7.9056,
+            "total": 11.1633
+          },
+          "entropy_cal_mol_k": {
+            "translation": 0.0,
+            "rotation": 0.0,
+            "vibration": 8.379,
+            "electronic": 2.755,
+            "total": 11.134
+          },
+          "heat_capacity_cal_mol_k": {
+            "cv_trans": 0.0,
+            "cv_rot": 0.0,
+            "cv_vib": 8.677,
+            "cv_total": 8.677
+          },
+          "total_energy_u0": -19627.8033787,
+          "total_energy_u_t": -19627.79818719,
+          "total_enthalpy_h_t": -19627.79818719,
+          "total_gibbs_free_energy_g_t": -19627.81060753,
+          "is_adsorbate": true,
+          "quasi_rrho_floor_cm": 50.0
+        }
+      },
+      "e_rel_vs_reactant_ev": -2.3487,
+      "e_rel_vs_reactant_kcal_mol": -54.163
+    }
+  },
+  "superseded_attempts": {},
+  "spin_quenching": {},
+  "irc": {},
+  "irc_tilt": {},
+  "core_1s_cvs": {},
+  "basis_refinements": {},
+  "ni2_basis_check": {}
+}
