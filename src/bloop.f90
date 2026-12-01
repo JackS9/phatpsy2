@@ -326,7 +326,10 @@ contains
                 ! (znucb > 1.5) to the active core+valence STO subspace (1..nact_stoa) so
                 ! virtual polarization shells (3d on C/N/O, 2p on H) do not collapse onto
                 ! a heavy Neighbor B's core cusp.
-                nsto_es = merge(nact_stoa, MSTO, QNWVEC .and. znucb > 1.5d0)
+                nsto_es = merge(nact_stoa, MSTO, &
+                                (logical(QNWVEC) .or. (NELEM == 1 .and. NATOM > 1 .and. logical(QOPEN) .and. logical(QGRDFT) &
+                                                       .and. .not. logical(QGFERM) .and. MSTO > NORB .and. znuca > 1.5d0)) &
+                                .and. znucb > 1.5d0)
                 do istoa = 1, nsto_es
                   indxi = mol_ws%index_arr(istoa)
                   do jstoa = 1, istoa

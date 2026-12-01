@@ -370,7 +370,10 @@ contains
             !   response consistency (phatpsy/cphf.py).
             call DENMAT(pkpot(1,5,isp), stevec(1,1,isp), &
                         merge(occ(1:NORB,isp) * eval(1:NORB,isp), eval(1:NORB,isp), &
-                              logical(QNWVEC) .or. (znuc > 18.0d0 .and. logical(QGRDFT)) .or. DIAG_PK5_OCC_WEIGHT), &
+                              logical(QNWVEC) .or. (znuc > 18.0d0 .and. logical(QGRDFT)) &
+                              .or. (NELEM == 1 .and. NATOM > 1 .and. logical(QOPEN) .and. logical(QGRDFT) &
+                                    .and. .not. logical(QGFERM) .and. MSTO > NORB .and. znuc > 1.5d0) &
+                              .or. DIAG_PK5_OCC_WEIGHT), &
                         MSTO, M2STO, NORB)
             ! PHATPSY 2.0 implementation rule (motivated by the PK construction in Thesis Ch. III):
             ! Unseeded H (Z <= 1.5, .not. QNWVEC) has no inner core shell and emits no PK projector;
@@ -519,7 +522,9 @@ contains
               call FLIP(gamma,  1, 2, gamma,  2, 2, NORB)
               call FLIP(pkpot,  1, ISPIN, pkpot, ISPIN, ISPIN, 6 * M2STO)
             end if
-            if ((QNWVEC .or. (znuc > 18.0d0 .and. QGRDFT)) .and. .not. QRSTRT) then
+            if ((QNWVEC .or. (znuc > 18.0d0 .and. QGRDFT) &
+                 .or. (NELEM == 1 .and. NATOM > 1 .and. QOPEN .and. QGRDFT &
+                       .and. .not. QGFERM .and. MSTO > NORB .and. znuc > 1.5d0)) .and. .not. QRSTRT) then
               ! Symmetry-equivalent atom initialization (ieqat = 1..neqat):
               ! Recompute pkpot(:,4:5,isp) from the symmetry-rotated / spin-flipped stevec
               ! using the same (znuc <= 1.5d0 .and. .not. QNWVEC) Hydrogen exemption rule
@@ -529,7 +534,10 @@ contains
                 call DENMAT(pkpot(1,4,isp), stevec(1,1,isp), occ(1,isp), MSTO, M2STO, NORB)
                 call DENMAT(pkpot(1,5,isp), stevec(1,1,isp), &
                             merge(occ(1:NORB,isp) * eval(1:NORB,isp), eval(1:NORB,isp), &
-                                  logical(QNWVEC) .or. (znuc > 18.0d0 .and. logical(QGRDFT)) .or. DIAG_PK5_OCC_WEIGHT), &
+                                  logical(QNWVEC) .or. (znuc > 18.0d0 .and. logical(QGRDFT)) &
+                                  .or. (NELEM == 1 .and. NATOM > 1 .and. logical(QOPEN) .and. logical(QGRDFT) &
+                                        .and. .not. logical(QGFERM) .and. MSTO > NORB .and. znuc > 1.5d0) &
+                                  .or. DIAG_PK5_OCC_WEIGHT), &
                             MSTO, M2STO, NORB)
                 if (znuc <= 1.5d0 .and. .not. QNWVEC) then
                   pkpot(:, 4, isp) = 0.0d0

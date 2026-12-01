@@ -1,0 +1,2053 @@
+{
+  "bond_length_bohr": 2.132,
+  "convergence_tol": 1e-06,
+  "max_cycles": 300,
+  "mode": "co_attractor_survey",
+  "rows": [
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.218249335643302,
+          "n_beta": 2.7622120633700806,
+          "net_charge": 0.019538600986617638
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.7817506643567,
+          "n_beta": 4.237787936629914,
+          "net_charge": -0.019538600986614085
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_auto_vdamp_0.5",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.5",
+      "dipole_debye": 1.6617294824523576,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 1.6617294824523576,
+      "last_window_spread_ha": 0.005147991262433038,
+      "max_occ_frac_dev": 0.40415765954355387,
+      "min_occ": 0.0039049004629273278,
+      "occ_mode": "auto",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -112.37514776727745,
+      "virial_error": 0.026436006657040823,
+      "virial_ratio": 1.9735639933429592
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.4648971692652606,
+          "n_beta": 2.6307782616996005,
+          "net_charge": -0.09567543096486109
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.5351028307347416,
+          "n_beta": 4.369221738300401,
+          "net_charge": 0.09567543096485842
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_auto_vdamp_0.7",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.7",
+      "dipole_debye": 3.7118704301609835,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.7118704301609835,
+      "last_window_spread_ha": 0.002281229160843168,
+      "max_occ_frac_dev": 0.46915751671416905,
+      "min_occ": 0.0037213342421161264,
+      "occ_mode": "auto",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -112.12608918303445,
+      "virial_error": 0.021690751951171094,
+      "virial_ratio": 1.978309248048829
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.2216492172482254,
+          "n_beta": 2.7617654896458235,
+          "net_charge": 0.016585293105951138
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.778350782751776,
+          "n_beta": 4.2382345103541725,
+          "net_charge": -0.016585293105947585
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_auto_vdamp_0.85",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.85",
+      "dipole_debye": 1.6757149717695785,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 1.6757149717695785,
+      "last_window_spread_ha": 0.005064210652761858,
+      "max_occ_frac_dev": 0.40560519192170585,
+      "min_occ": 0.003906314434540143,
+      "occ_mode": "auto",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -112.37583883205033,
+      "virial_error": 0.026554059822236686,
+      "virial_ratio": 1.9734459401777633
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.187064995225479,
+          "n_beta": 2.782341047677333,
+          "net_charge": 0.030593957097188706
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.812935004774523,
+          "n_beta": 4.217658952322663,
+          "net_charge": -0.030593957097185154
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_auto_vdamp_0.92",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.92",
+      "dipole_debye": 1.3888444591880478,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 1.3888444591880478,
+      "last_window_spread_ha": 0.0028785941283899774,
+      "max_occ_frac_dev": 0.4726456225104656,
+      "min_occ": 0.003938778519494984,
+      "occ_mode": "auto",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -112.39992068100642,
+      "virial_error": 0.027449417163999845,
+      "virial_ratio": 1.9725505828360002
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.218249335643302,
+          "n_beta": 2.7622120633700806,
+          "net_charge": 0.019538600986617638
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.7817506643567,
+          "n_beta": 4.237787936629914,
+          "net_charge": -0.019538600986614085
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_auto_adaptive",
+      "converged": false,
+      "cycles": 300,
+      "damping": "adaptive",
+      "dipole_debye": 1.6617294824523576,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 1.6617294824523576,
+      "last_window_spread_ha": 0.005147991262433038,
+      "max_occ_frac_dev": 0.40415765954355387,
+      "min_occ": 0.0039049004629273278,
+      "occ_mode": "auto",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: converging too slowly",
+      "total_energy_ha": -112.37514776727745,
+      "virial_error": 0.026436006657040823,
+      "virial_ratio": 1.9735639933429592
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.116816884807314,
+          "n_beta": 3.038256027975085,
+          "net_charge": -0.15507291278239954
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.8831831152154987,
+          "n_beta": 3.9617439720355563,
+          "net_charge": 0.1550729127489454
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_smear_1e-3_vdamp_0.5",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.5",
+      "dipole_debye": 1.2933425441115718,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 1.2933425441115718,
+      "last_window_spread_ha": 0.3612873231004272,
+      "max_occ_frac_dev": 0.11681688480731292,
+      "min_occ": 1.3838965267367376e-87,
+      "occ_mode": "smear_1e-3",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -113.30250579374805,
+      "virial_error": 0.026164163955959552,
+      "virial_ratio": 1.9738358360440404
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.1221036485937663,
+          "n_beta": 3.0337200062465306,
+          "net_charge": -0.15582365484029737
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.877896351429059,
+          "n_beta": 3.966279993765791,
+          "net_charge": 0.15582365480515037
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_smear_1e-3_vdamp_0.7",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.7",
+      "dipole_debye": 0.582287027140093,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 0.582287027140093,
+      "last_window_spread_ha": 0.20590417829075136,
+      "max_occ_frac_dev": 0.12210364859376618,
+      "min_occ": 1.3838965267367376e-87,
+      "occ_mode": "smear_1e-3",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -113.3399670580938,
+      "virial_error": 0.035123766717140015,
+      "virial_ratio": 1.96487623328286
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.1079223740012303,
+          "n_beta": 3.039817396355755,
+          "net_charge": -0.14773977035698493
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.8920776260185654,
+          "n_beta": 3.960182603656292,
+          "net_charge": 0.14773977032514196
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_smear_1e-3_vdamp_0.85",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.85",
+      "dipole_debye": 1.1351076244590426,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 1.1351076244590426,
+      "last_window_spread_ha": 0.16076198353547966,
+      "max_occ_frac_dev": 0.10792237400123024,
+      "min_occ": 1.3838965267367376e-87,
+      "occ_mode": "smear_1e-3",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -113.18384684731438,
+      "virial_error": 0.029317303686815066,
+      "virial_ratio": 1.970682696313185
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.0660263733421527,
+          "n_beta": 3.1182126872802782,
+          "net_charge": -0.18423906062243134
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.9339736266790757,
+          "n_beta": 3.8817873127412312,
+          "net_charge": 0.18423906057969308
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_smear_1e-3_vdamp_0.92",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.92",
+      "dipole_debye": 3.271701084642864,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.271691283600134,
+      "last_window_spread_ha": 0.1639927620339705,
+      "max_occ_frac_dev": 0.11821268728027833,
+      "min_occ": 1.3838965267367376e-87,
+      "occ_mode": "smear_1e-3",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -112.97851858750654,
+      "virial_error": 0.028638420739015347,
+      "virial_ratio": 1.9713615792609847
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.116816884807314,
+          "n_beta": 3.038256027975085,
+          "net_charge": -0.15507291278239954
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.8831831152154987,
+          "n_beta": 3.9617439720355563,
+          "net_charge": 0.1550729127489454
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_smear_1e-3_adaptive",
+      "converged": false,
+      "cycles": 300,
+      "damping": "adaptive",
+      "dipole_debye": 1.2933425441115718,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 1.2933425441115718,
+      "last_window_spread_ha": 0.3612873231004272,
+      "max_occ_frac_dev": 0.11681688480731292,
+      "min_occ": 1.3838965267367376e-87,
+      "occ_mode": "smear_1e-3",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: periodic limit cycle (energy range 3.31e-01 Ha not shrinking)",
+      "total_energy_ha": -113.30250579374805,
+      "virial_error": 0.026164163955959552,
+      "virial_ratio": 1.9738358360440404
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.218249335643302,
+          "n_beta": 2.7622120633700806,
+          "net_charge": 0.019538600986617638
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.7817506643567,
+          "n_beta": 4.237787936629914,
+          "net_charge": -0.019538600986614085
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_pure_maxovl_vdamp_0.5",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.5",
+      "dipole_debye": 1.6617294824523576,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 1.6617294824523576,
+      "last_window_spread_ha": 0.005147991262433038,
+      "max_occ_frac_dev": 0.40415765954355387,
+      "min_occ": 0.0039049004629273278,
+      "occ_mode": "pure_maxovl",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -112.37514776727745,
+      "virial_error": 0.026436006657040823,
+      "virial_ratio": 1.9735639933429592
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.4648971692652606,
+          "n_beta": 2.6307782616996005,
+          "net_charge": -0.09567543096486109
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.5351028307347416,
+          "n_beta": 4.369221738300401,
+          "net_charge": 0.09567543096485842
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_pure_maxovl_vdamp_0.7",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.7",
+      "dipole_debye": 3.7118704301609835,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.7118704301609835,
+      "last_window_spread_ha": 0.002281229160843168,
+      "max_occ_frac_dev": 0.46915751671416905,
+      "min_occ": 0.0037213342421161264,
+      "occ_mode": "pure_maxovl",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -112.12608918303445,
+      "virial_error": 0.021690751951171094,
+      "virial_ratio": 1.978309248048829
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.2216492172482254,
+          "n_beta": 2.7617654896458235,
+          "net_charge": 0.016585293105951138
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.778350782751776,
+          "n_beta": 4.2382345103541725,
+          "net_charge": -0.016585293105947585
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_pure_maxovl_vdamp_0.85",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.85",
+      "dipole_debye": 1.6757149717695785,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 1.6757149717695785,
+      "last_window_spread_ha": 0.005064210652761858,
+      "max_occ_frac_dev": 0.40560519192170585,
+      "min_occ": 0.003906314434540143,
+      "occ_mode": "pure_maxovl",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -112.37583883205033,
+      "virial_error": 0.026554059822236686,
+      "virial_ratio": 1.9734459401777633
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.187064995225479,
+          "n_beta": 2.782341047677333,
+          "net_charge": 0.030593957097188706
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.812935004774523,
+          "n_beta": 4.217658952322663,
+          "net_charge": -0.030593957097185154
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_pure_maxovl_vdamp_0.92",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.92",
+      "dipole_debye": 1.3888444591880478,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 1.3888444591880478,
+      "last_window_spread_ha": 0.0028785941283899774,
+      "max_occ_frac_dev": 0.4726456225104656,
+      "min_occ": 0.003938778519494984,
+      "occ_mode": "pure_maxovl",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -112.39992068100642,
+      "virial_error": 0.027449417163999845,
+      "virial_ratio": 1.9725505828360002
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.218249335643302,
+          "n_beta": 2.7622120633700806,
+          "net_charge": 0.019538600986617638
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.7817506643567,
+          "n_beta": 4.237787936629914,
+          "net_charge": -0.019538600986614085
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_unseeded_pure_maxovl_adaptive",
+      "converged": false,
+      "cycles": 300,
+      "damping": "adaptive",
+      "dipole_debye": 1.6617294824523576,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 1.6617294824523576,
+      "last_window_spread_ha": 0.005147991262433038,
+      "max_occ_frac_dev": 0.40415765954355387,
+      "min_occ": 0.0039049004629273278,
+      "occ_mode": "pure_maxovl",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: converging too slowly",
+      "total_energy_ha": -112.37514776727745,
+      "virial_error": 0.026436006657040823,
+      "virial_ratio": 1.9735639933429592
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_auto_vdamp_0.5",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 5.1583265658905475e-08,
+      "cycles": 72,
+      "damping": "vdamp_0.5",
+      "dipole_debye": 3.593396655955336,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.593396655955336,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 0.0002129747745129862,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "auto",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.70366490215284,
+      "virial_error": 0.012597821865622416,
+      "virial_ratio": 1.9874021781343776
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_auto_vdamp_0.7",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 5.1583265658905475e-08,
+      "cycles": 115,
+      "damping": "vdamp_0.7",
+      "dipole_debye": 3.5933762316728997,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.5933762316728997,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 5.00137195018624e-05,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "auto",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.70366837322733,
+      "virial_error": 0.01259792685952843,
+      "virial_ratio": 1.9874020731404716
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_auto_vdamp_0.85",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 5.1583265658905475e-08,
+      "cycles": 195,
+      "damping": "vdamp_0.85",
+      "dipole_debye": 3.5933428015542734,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.5933428015542734,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 3.067307658000118e-05,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "auto",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.70367290574207,
+      "virial_error": 0.012598132434562315,
+      "virial_ratio": 1.9874018675654377
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_auto_vdamp_0.92",
+      "converged": true,
+      "cphf_max_err_ha_bohr": null,
+      "cycles": 263,
+      "damping": "vdamp_0.92",
+      "dipole_debye": 3.592926851278298,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.592926851278298,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 6.365908826921896e-05,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "auto",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.70382632675204,
+      "virial_error": 0.012597650977646202,
+      "virial_ratio": 1.9874023490223538
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_auto_adaptive",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 5.1583265658905475e-08,
+      "cycles": 72,
+      "damping": "adaptive",
+      "dipole_debye": 3.593396655955336,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.593396655955336,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 0.0002129747745129862,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "auto",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.70366490215284,
+      "virial_error": 0.012597821865622416,
+      "virial_ratio": 1.9874021781343776
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.000000000000127,
+          "n_beta": 2.0000000000001887,
+          "net_charge": -3.1530333899354446e-13
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0000000000000173,
+          "n_beta": 5.0,
+          "net_charge": -1.7763568394002505e-14
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_smear_1e-3_vdamp_0.5",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 1.4190423569537813e-07,
+      "cycles": 101,
+      "damping": "vdamp_0.5",
+      "dipole_debye": 2.4791458696353326,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 2.4791458696353326,
+      "e_det_ha": -111.67651466404155,
+      "last_window_spread_ha": 6.681358044602348e-05,
+      "max_occ_frac_dev": 1.2745360322696762e-13,
+      "min_occ": 3.865830320147259e-41,
+      "non_variational_gap_ha": -1.1620900934871798,
+      "occ_mode": "smear_1e-3",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.83860475752873,
+      "virial_error": 0.011824774479288536,
+      "virial_ratio": 1.9881752255207115
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.000000000000193,
+          "n_beta": 2.0000000000002713,
+          "net_charge": -4.645173135031655e-13
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0000000000000173,
+          "n_beta": 5.0,
+          "net_charge": -1.7763568394002505e-14
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_smear_1e-3_vdamp_0.7",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 1.4190423569537813e-07,
+      "cycles": 144,
+      "damping": "vdamp_0.7",
+      "dipole_debye": 2.478992740490595,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 2.478992740490595,
+      "e_det_ha": -111.67651466404155,
+      "last_window_spread_ha": 0.00014296395563917486,
+      "max_occ_frac_dev": 1.9317880628477598e-13,
+      "min_occ": 5.476676477642323e-41,
+      "non_variational_gap_ha": -1.1620900934871798,
+      "occ_mode": "smear_1e-3",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.83863929510198,
+      "virial_error": 0.011825563934634298,
+      "virial_ratio": 1.9881744360653657
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.000000000000412,
+          "n_beta": 2.0000000000004508,
+          "net_charge": -8.633094239485217e-13
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.00000000000002,
+          "n_beta": 5.0,
+          "net_charge": -1.9539925233402755e-14
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_smear_1e-3_vdamp_0.85",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 1.4190423569537813e-07,
+      "cycles": 283,
+      "damping": "vdamp_0.85",
+      "dipole_debye": 2.479060862120707,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 2.479060862120707,
+      "e_det_ha": -111.67651466404155,
+      "last_window_spread_ha": 3.922036316339472e-05,
+      "max_occ_frac_dev": 4.1255887595070565e-13,
+      "min_occ": 9.069023550948532e-41,
+      "non_variational_gap_ha": -1.1620900934871798,
+      "occ_mode": "smear_1e-3",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.83862840132674,
+      "virial_error": 0.01182526597538458,
+      "virial_ratio": 1.9881747340246154
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.000000000000722,
+          "n_beta": 2.0000000000005733,
+          "net_charge": -1.2949641359227826e-12
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0000000000000218,
+          "n_beta": 5.0,
+          "net_charge": -2.1316282072803006e-14
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_smear_1e-3_vdamp_0.92",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.92",
+      "dipole_debye": 2.4895498185044285,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 2.4895498185044285,
+      "last_window_spread_ha": 0.0038922594220593965,
+      "max_occ_frac_dev": 7.22533144426049e-13,
+      "min_occ": 1.2585895711026841e-41,
+      "occ_mode": "smear_1e-3",
+      "seeding": "sp",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -112.8376923260297,
+      "virial_error": 0.011784100174306422,
+      "virial_ratio": 1.9882158998256936
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.000000000000127,
+          "n_beta": 2.0000000000001887,
+          "net_charge": -3.1530333899354446e-13
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0000000000000173,
+          "n_beta": 5.0,
+          "net_charge": -1.7763568394002505e-14
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_smear_1e-3_adaptive",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 1.4190423569537813e-07,
+      "cycles": 101,
+      "damping": "adaptive",
+      "dipole_debye": 2.4791458696353326,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 2.4791458696353326,
+      "e_det_ha": -111.67651466404155,
+      "last_window_spread_ha": 6.681358044602348e-05,
+      "max_occ_frac_dev": 1.2745360322696762e-13,
+      "min_occ": 3.865830320147259e-41,
+      "non_variational_gap_ha": -1.1620900934871798,
+      "occ_mode": "smear_1e-3",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.83860475752873,
+      "virial_error": 0.011824774479288536,
+      "virial_ratio": 1.9881752255207115
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_pure_maxovl_vdamp_0.5",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 5.1583265658905475e-08,
+      "cycles": 72,
+      "damping": "vdamp_0.5",
+      "dipole_debye": 3.593396655955336,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.593396655955336,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 0.0002129747745129862,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "pure_maxovl",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.70366490215284,
+      "virial_error": 0.012597821865622416,
+      "virial_ratio": 1.9874021781343776
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_pure_maxovl_vdamp_0.7",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 5.1583265658905475e-08,
+      "cycles": 115,
+      "damping": "vdamp_0.7",
+      "dipole_debye": 3.5933762316728997,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.5933762316728997,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 5.00137195018624e-05,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "pure_maxovl",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.70366837322733,
+      "virial_error": 0.01259792685952843,
+      "virial_ratio": 1.9874020731404716
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_pure_maxovl_vdamp_0.85",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 5.1583265658905475e-08,
+      "cycles": 195,
+      "damping": "vdamp_0.85",
+      "dipole_debye": 3.5933428015542734,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.5933428015542734,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 3.067307658000118e-05,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "pure_maxovl",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.70367290574207,
+      "virial_error": 0.012598132434562315,
+      "virial_ratio": 1.9874018675654377
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_pure_maxovl_vdamp_0.92",
+      "converged": true,
+      "cphf_max_err_ha_bohr": null,
+      "cycles": 263,
+      "damping": "vdamp_0.92",
+      "dipole_debye": 3.592926851278298,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.592926851278298,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 6.365908826921896e-05,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "pure_maxovl",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.70382632675204,
+      "virial_error": 0.012597650977646202,
+      "virial_ratio": 1.9874023490223538
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZ",
+      "case_id": "CO_DZ_sp_pure_maxovl_adaptive",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 5.1583265658905475e-08,
+      "cycles": 72,
+      "damping": "adaptive",
+      "dipole_debye": 3.593396655955336,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 3.593396655955336,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 0.0002129747745129862,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "pure_maxovl",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.70366490215284,
+      "virial_error": 0.012597821865622416,
+      "virial_ratio": 1.9874021781343776
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.039708125401292,
+          "n_beta": 3.044438878937768,
+          "net_charge": -0.08414700433905864
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.960291874598713,
+          "n_beta": 3.9555611210622317,
+          "net_charge": 0.08414700433905686
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_auto_vdamp_0.5",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.5",
+      "dipole_debye": 0.6832023513202665,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 0.4599389531009012,
+      "last_window_spread_ha": 0.07199266317095976,
+      "max_occ_frac_dev": 0.46044176269433723,
+      "min_occ": 0.02174022655555451,
+      "occ_mode": "auto",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -111.18720472407946,
+      "virial_error": 0.03145466932826957,
+      "virial_ratio": 1.9685453306717304
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.053436520321392,
+          "n_beta": 3.029057958547983,
+          "net_charge": -0.08249447886937489
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.946563479678608,
+          "n_beta": 3.9709420414520133,
+          "net_charge": 0.08249447886937755
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_auto_vdamp_0.7",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.7",
+      "dipole_debye": 0.3401638836089221,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 0.33027390714969984,
+      "last_window_spread_ha": 0.034063033794367925,
+      "max_occ_frac_dev": 0.4830966961525992,
+      "min_occ": 0.011414543363487083,
+      "occ_mode": "auto",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -111.23066258864095,
+      "virial_error": 0.03046329450649421,
+      "virial_ratio": 1.9695367054935058
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.0477150644375084,
+          "n_beta": 3.030973955965092,
+          "net_charge": -0.07868902040260028
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.95228493556249,
+          "n_beta": 3.9690260440349054,
+          "net_charge": 0.07868902040260473
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_auto_vdamp_0.85",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.85",
+      "dipole_debye": 0.3105572429299937,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 0.22784708081721353,
+      "last_window_spread_ha": 0.02020786167243216,
+      "max_occ_frac_dev": 0.4848275726897866,
+      "min_occ": 0.010886836903611414,
+      "occ_mode": "auto",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -111.24121130969775,
+      "virial_error": 0.030268809836169863,
+      "virial_ratio": 1.9697311901638301
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.0547515135341015,
+          "n_beta": 3.0137587701600346,
+          "net_charge": -0.06851028369413648
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.9452484864658994,
+          "n_beta": 3.9862412298399654,
+          "net_charge": 0.0685102836941347
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_auto_vdamp_0.92",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.92",
+      "dipole_debye": 0.329091783793348,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 0.10962779012257691,
+      "last_window_spread_ha": 0.008351631491635203,
+      "max_occ_frac_dev": 0.484693416988612,
+      "min_occ": 0.014222158840712039,
+      "occ_mode": "auto",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -111.1853590883929,
+      "virial_error": 0.03047904405840507,
+      "virial_ratio": 1.969520955941595
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.039708125401292,
+          "n_beta": 3.044438878937768,
+          "net_charge": -0.08414700433905864
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.960291874598713,
+          "n_beta": 3.9555611210622317,
+          "net_charge": 0.08414700433905686
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_auto_adaptive",
+      "converged": false,
+      "cycles": 300,
+      "damping": "adaptive",
+      "dipole_debye": 0.6832023513202665,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 0.4599389531009012,
+      "last_window_spread_ha": 0.07199266317095976,
+      "max_occ_frac_dev": 0.46044176269433723,
+      "min_occ": 0.02174022655555451,
+      "occ_mode": "auto",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: energy changes not decreasing (diverging or stagnating)",
+      "total_energy_ha": -111.18720472407946,
+      "virial_error": 0.03145466932826957,
+      "virial_ratio": 1.9685453306717304
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.0194004240561974,
+          "n_beta": 3.0269052162289065,
+          "net_charge": -0.04630564028510342
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.980599575974596,
+          "n_beta": 3.9730947837913275,
+          "net_charge": 0.046305640234076684
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_smear_1e-3_vdamp_0.5",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.5",
+      "dipole_debye": 0.6385414809579313,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.4298200110211068,
+      "last_window_spread_ha": 0.42723625845768254,
+      "max_occ_frac_dev": 0.026905216228906376,
+      "min_occ": 1.3838965267367376e-87,
+      "occ_mode": "smear_1e-3",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -113.96604113788842,
+      "virial_error": 0.013721168984152543,
+      "virial_ratio": 1.9862788310158475
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.031031311297143,
+          "n_beta": 3.0382077224979613,
+          "net_charge": -0.06923903379510499
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.9689686887356213,
+          "n_beta": 3.9617922775238497,
+          "net_charge": 0.06923903374052909
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_smear_1e-3_vdamp_0.7",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.7",
+      "dipole_debye": 0.41406729290586636,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.09817642348272848,
+      "last_window_spread_ha": 0.3395620350113404,
+      "max_occ_frac_dev": 0.03820772249796127,
+      "min_occ": 1.3838965267367376e-87,
+      "occ_mode": "smear_1e-3",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -113.85149597477336,
+      "virial_error": 0.01239852746972292,
+      "virial_ratio": 1.987601472530277
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.0545156944294756,
+          "n_beta": 3.04377710722386,
+          "net_charge": -0.09829280165333554
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.945484305608453,
+          "n_beta": 3.9562228928013647,
+          "net_charge": 0.0982928015901825
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_smear_1e-3_vdamp_0.85",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.85",
+      "dipole_debye": 0.45547848373359917,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 0.13816362383861894,
+      "last_window_spread_ha": 0.18483648790555662,
+      "max_occ_frac_dev": 0.05451569442947575,
+      "min_occ": 1.3838965267367376e-87,
+      "occ_mode": "smear_1e-3",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -113.63581346671583,
+      "virial_error": 0.014653059309177818,
+      "virial_ratio": 1.9853469406908222
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.0473143768411783,
+          "n_beta": 3.0670564245150755,
+          "net_charge": -0.11437080135625344
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.9526856231898204,
+          "n_beta": 3.9329435755086246,
+          "net_charge": 0.11437080130155497
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_smear_1e-3_vdamp_0.92",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.92",
+      "dipole_debye": 0.37268943275023575,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.21428308076098038,
+      "last_window_spread_ha": 0.02595619465664356,
+      "max_occ_frac_dev": 0.06705642451507539,
+      "min_occ": 1.3838965267367376e-87,
+      "occ_mode": "smear_1e-3",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -113.28577557441554,
+      "virial_error": 0.014814107989429948,
+      "virial_ratio": 1.98518589201057
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.0194004240561974,
+          "n_beta": 3.0269052162289065,
+          "net_charge": -0.04630564028510342
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.980599575974596,
+          "n_beta": 3.9730947837913275,
+          "net_charge": 0.046305640234076684
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_smear_1e-3_adaptive",
+      "converged": false,
+      "cycles": 300,
+      "damping": "adaptive",
+      "dipole_debye": 0.6385414809579313,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.4298200110211068,
+      "last_window_spread_ha": 0.42723625845768254,
+      "max_occ_frac_dev": 0.026905216228906376,
+      "min_occ": 1.3838965267367376e-87,
+      "occ_mode": "smear_1e-3",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: periodic limit cycle (energy range 4.27e-01 Ha not shrinking)",
+      "total_energy_ha": -113.96604113788842,
+      "virial_error": 0.013721168984152543,
+      "virial_ratio": 1.9862788310158475
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.039708125401292,
+          "n_beta": 3.044438878937768,
+          "net_charge": -0.08414700433905864
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.960291874598713,
+          "n_beta": 3.9555611210622317,
+          "net_charge": 0.08414700433905686
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_pure_maxovl_vdamp_0.5",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.5",
+      "dipole_debye": 0.6832023513202665,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 0.4599389531009012,
+      "last_window_spread_ha": 0.07199266317095976,
+      "max_occ_frac_dev": 0.46044176269433723,
+      "min_occ": 0.02174022655555451,
+      "occ_mode": "pure_maxovl",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -111.18720472407946,
+      "virial_error": 0.03145466932826957,
+      "virial_ratio": 1.9685453306717304
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.053436520321392,
+          "n_beta": 3.029057958547983,
+          "net_charge": -0.08249447886937489
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.946563479678608,
+          "n_beta": 3.9709420414520133,
+          "net_charge": 0.08249447886937755
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_pure_maxovl_vdamp_0.7",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.7",
+      "dipole_debye": 0.3401638836089221,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 0.33027390714969984,
+      "last_window_spread_ha": 0.034063033794367925,
+      "max_occ_frac_dev": 0.4830966961525992,
+      "min_occ": 0.011414543363487083,
+      "occ_mode": "pure_maxovl",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -111.23066258864095,
+      "virial_error": 0.03046329450649421,
+      "virial_ratio": 1.9695367054935058
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.0477150644375084,
+          "n_beta": 3.030973955965092,
+          "net_charge": -0.07868902040260028
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.95228493556249,
+          "n_beta": 3.9690260440349054,
+          "net_charge": 0.07868902040260473
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_pure_maxovl_vdamp_0.85",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.85",
+      "dipole_debye": 0.3105572429299937,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 0.22784708081721353,
+      "last_window_spread_ha": 0.02020786167243216,
+      "max_occ_frac_dev": 0.4848275726897866,
+      "min_occ": 0.010886836903611414,
+      "occ_mode": "pure_maxovl",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -111.24121130969775,
+      "virial_error": 0.030268809836169863,
+      "virial_ratio": 1.9697311901638301
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.0547515135341015,
+          "n_beta": 3.0137587701600346,
+          "net_charge": -0.06851028369413648
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.9452484864658994,
+          "n_beta": 3.9862412298399654,
+          "net_charge": 0.0685102836941347
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_pure_maxovl_vdamp_0.92",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.92",
+      "dipole_debye": 0.329091783793348,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 0.10962779012257691,
+      "last_window_spread_ha": 0.008351631491635203,
+      "max_occ_frac_dev": 0.484693416988612,
+      "min_occ": 0.014222158840712039,
+      "occ_mode": "pure_maxovl",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -111.1853590883929,
+      "virial_error": 0.03047904405840507,
+      "virial_ratio": 1.969520955941595
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 3.039708125401292,
+          "n_beta": 3.044438878937768,
+          "net_charge": -0.08414700433905864
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.960291874598713,
+          "n_beta": 3.9555611210622317,
+          "net_charge": 0.08414700433905686
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_unseeded_pure_maxovl_adaptive",
+      "converged": false,
+      "cycles": 300,
+      "damping": "adaptive",
+      "dipole_debye": 0.6832023513202665,
+      "dipole_polarity": "C-O+",
+      "dipole_z_debye": 0.4599389531009012,
+      "last_window_spread_ha": 0.07199266317095976,
+      "max_occ_frac_dev": 0.46044176269433723,
+      "min_occ": 0.02174022655555451,
+      "occ_mode": "pure_maxovl",
+      "seeding": "unseeded",
+      "stop_reason": "not_converged: energy changes not decreasing (diverging or stagnating)",
+      "total_energy_ha": -111.18720472407946,
+      "virial_error": 0.03145466932826957,
+      "virial_ratio": 1.9685453306717304
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_auto_vdamp_0.5",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 1.4232599543362312e-09,
+      "cycles": 60,
+      "damping": "vdamp_0.5",
+      "dipole_debye": 0.3182379838700324,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.2971126796501828,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 0.00010549452272812232,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "auto",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.57631598494336,
+      "virial_error": 0.02251476073618508,
+      "virial_ratio": 1.977485239263815
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_auto_vdamp_0.7",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 1.4232599543362312e-09,
+      "cycles": 95,
+      "damping": "vdamp_0.7",
+      "dipole_debye": 0.3182506858167733,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.29712670887397863,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 4.743567072296173e-05,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "auto",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.576319313576,
+      "virial_error": 0.02251482358002277,
+      "virial_ratio": 1.9774851764199772
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_auto_vdamp_0.85",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 1.4232599543362312e-09,
+      "cycles": 177,
+      "damping": "vdamp_0.85",
+      "dipole_debye": 0.31828172590049164,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.2971609836818616,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 2.766505603801761e-05,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "auto",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.57632753238849,
+      "virial_error": 0.022514977110961176,
+      "virial_ratio": 1.9774850228890388
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_auto_vdamp_0.92",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.92",
+      "dipole_debye": 0.3183813923778381,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.2972709999584496,
+      "last_window_spread_ha": 3.1818531937233274e-05,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "auto",
+      "seeding": "sp",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -112.5763539421304,
+      "virial_error": 0.022515471627601702,
+      "virial_ratio": 1.9774845283723983
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_auto_adaptive",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 1.4232599543362312e-09,
+      "cycles": 60,
+      "damping": "adaptive",
+      "dipole_debye": 0.3182379838700324,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.2971126796501828,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 0.00010549452272812232,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "auto",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.57631598494336,
+      "virial_error": 0.02251476073618508,
+      "virial_ratio": 1.977485239263815
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.000000000000266,
+          "n_beta": 2.0000000000000173,
+          "net_charge": -2.824407374646398e-13
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0000000000000075,
+          "n_beta": 5.000000000000134,
+          "net_charge": -1.4210854715202004e-13
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_smear_1e-3_vdamp_0.5",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 2.585329728077568e-10,
+      "cycles": 57,
+      "damping": "vdamp_0.5",
+      "dipole_debye": 1.5885161825792653,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -1.5778272947823084,
+      "e_det_ha": -111.05815557930416,
+      "last_window_spread_ha": 0.00011585045879769496,
+      "max_occ_frac_dev": 2.660094367001871e-13,
+      "min_occ": 1.3838965267367376e-87,
+      "non_variational_gap_ha": -1.6859621630373454,
+      "occ_mode": "smear_1e-3",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.7441177423415,
+      "virial_error": 0.02159483240816984,
+      "virial_ratio": 1.9784051675918302
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.000000000000423,
+          "n_beta": 2.000000000000023,
+          "net_charge": -4.4586556668946287e-13
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0000000000000075,
+          "n_beta": 5.000000000000209,
+          "net_charge": -2.1671553440683056e-13
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_smear_1e-3_vdamp_0.7",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 2.585329728077568e-10,
+      "cycles": 90,
+      "damping": "vdamp_0.7",
+      "dipole_debye": 1.5885255015516273,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -1.5778366047763075,
+      "e_det_ha": -111.05815557930416,
+      "last_window_spread_ha": 4.5258334864684e-05,
+      "max_occ_frac_dev": 4.232170169871078e-13,
+      "min_occ": 1.3838965267367376e-87,
+      "non_variational_gap_ha": -1.6859621630373454,
+      "occ_mode": "smear_1e-3",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.74412051920206,
+      "virial_error": 0.02159486450902648,
+      "virial_ratio": 1.9784051354909735
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.00000000000081,
+          "n_beta": 2.0000000000000537,
+          "net_charge": -8.633094239485217e-13
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.00000000000001,
+          "n_beta": 5.0000000000004095,
+          "net_charge": -4.192202140984591e-13
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_smear_1e-3_vdamp_0.85",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 2.585329728077568e-10,
+      "cycles": 166,
+      "damping": "vdamp_0.85",
+      "dipole_debye": 1.588552240186028,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -1.577863306680352,
+      "e_det_ha": -111.05815557930416,
+      "last_window_spread_ha": 2.7154169927712246e-05,
+      "max_occ_frac_dev": 8.104628079763618e-13,
+      "min_occ": 1.3838965267367376e-87,
+      "non_variational_gap_ha": -1.6859621630373454,
+      "occ_mode": "smear_1e-3",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.74412868152065,
+      "virial_error": 0.021594955347765676,
+      "virial_ratio": 1.9784050446522343
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.00000000000135,
+          "n_beta": 2.000000000000092,
+          "net_charge": -1.4424017535930034e-12
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.000000000000019,
+          "n_beta": 5.000000000000651,
+          "net_charge": -6.714628852932947e-13
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_smear_1e-3_vdamp_0.92",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 2.585329728077568e-10,
+      "cycles": 288,
+      "damping": "vdamp_0.92",
+      "dipole_debye": 1.5886016891579553,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -1.5779126797555911,
+      "e_det_ha": -111.05815557930416,
+      "last_window_spread_ha": 2.302023644062956e-05,
+      "max_occ_frac_dev": 1.350475287154039e-12,
+      "min_occ": 1.3838965267367376e-87,
+      "non_variational_gap_ha": -1.6859621630373454,
+      "occ_mode": "smear_1e-3",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.74414408418114,
+      "virial_error": 0.021595120165834647,
+      "virial_ratio": 1.9784048798341654
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.000000000000266,
+          "n_beta": 2.0000000000000173,
+          "net_charge": -2.824407374646398e-13
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0000000000000075,
+          "n_beta": 5.000000000000134,
+          "net_charge": -1.4210854715202004e-13
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_smear_1e-3_adaptive",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 2.585329728077568e-10,
+      "cycles": 57,
+      "damping": "adaptive",
+      "dipole_debye": 1.5885161825792653,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -1.5778272947823084,
+      "e_det_ha": -111.05815557930416,
+      "last_window_spread_ha": 0.00011585045879769496,
+      "max_occ_frac_dev": 2.660094367001871e-13,
+      "min_occ": 1.3838965267367376e-87,
+      "non_variational_gap_ha": -1.6859621630373454,
+      "occ_mode": "smear_1e-3",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.7441177423415,
+      "virial_error": 0.02159483240816984,
+      "virial_ratio": 1.9784051675918302
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_pure_maxovl_vdamp_0.5",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 1.4232599543362312e-09,
+      "cycles": 60,
+      "damping": "vdamp_0.5",
+      "dipole_debye": 0.3182379838700324,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.2971126796501828,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 0.00010549452272812232,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "pure_maxovl",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.57631598494336,
+      "virial_error": 0.02251476073618508,
+      "virial_ratio": 1.977485239263815
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_pure_maxovl_vdamp_0.7",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 1.4232599543362312e-09,
+      "cycles": 95,
+      "damping": "vdamp_0.7",
+      "dipole_debye": 0.3182506858167733,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.29712670887397863,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 4.743567072296173e-05,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "pure_maxovl",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.576319313576,
+      "virial_error": 0.02251482358002277,
+      "virial_ratio": 1.9774851764199772
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_pure_maxovl_vdamp_0.85",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 1.4232599543362312e-09,
+      "cycles": 177,
+      "damping": "vdamp_0.85",
+      "dipole_debye": 0.31828172590049164,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.2971609836818616,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 2.766505603801761e-05,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "pure_maxovl",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.57632753238849,
+      "virial_error": 0.022514977110961176,
+      "virial_ratio": 1.9774850228890388
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_pure_maxovl_vdamp_0.92",
+      "converged": false,
+      "cycles": 300,
+      "damping": "vdamp_0.92",
+      "dipole_debye": 0.3183813923778381,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.2972709999584496,
+      "last_window_spread_ha": 3.1818531937233274e-05,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "pure_maxovl",
+      "seeding": "sp",
+      "stop_reason": "not_converged: cycle limit reached (extension disabled)",
+      "total_energy_ha": -112.5763539421304,
+      "virial_error": 0.022515471627601702,
+      "virial_ratio": 1.9774845283723983
+    },
+    {
+      "atoms": [
+        {
+          "element": "C",
+          "n_alpha": 4.0,
+          "n_beta": 2.0,
+          "net_charge": 0.0
+        },
+        {
+          "element": "O",
+          "n_alpha": 3.0,
+          "n_beta": 5.0,
+          "net_charge": 0.0
+        }
+      ],
+      "basis": "DZP",
+      "case_id": "CO_DZP_sp_pure_maxovl_adaptive",
+      "converged": true,
+      "cphf_max_err_ha_bohr": 1.4232599543362312e-09,
+      "cycles": 60,
+      "damping": "adaptive",
+      "dipole_debye": 0.3182379838700324,
+      "dipole_polarity": "C+O-",
+      "dipole_z_debye": -0.2971126796501828,
+      "e_det_error": "ValueError: fractional occupation 0.5 on atom 2 spin 0",
+      "last_window_spread_ha": 0.00010549452272812232,
+      "max_occ_frac_dev": 0.5,
+      "min_occ": 0.0,
+      "occ_mode": "pure_maxovl",
+      "seeding": "sp",
+      "stop_reason": "converged",
+      "total_energy_ha": -112.57631598494336,
+      "virial_error": 0.02251476073618508,
+      "virial_ratio": 1.977485239263815
+    }
+  ],
+  "system": "CO",
+  "tool": "diagnose_scf_diatomics"
+}
