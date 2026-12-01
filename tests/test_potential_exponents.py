@@ -130,3 +130,72 @@ def test_absolute_scale_reaches_the_core_unscaled():
     res = PhatpsyDriver(quiet=True).run_deck(deck)
     assert _vexp(res, "C1") == pytest.approx([0.0, 1.5, 6.0, 12.0], rel=1e-5)
 
+
+def test_screening_residual_calculator_analytic_hydrogen_and_monotonicity():
+    """Non-circular invariant test for the Stage 4 screening residual calculator.
+
+    For an exact hydrogen 1s(zeta=1.0) density, Poisson's equation gives the
+    analytic screening function S_exact(r) = (1 + r) * exp(-2*r). Verify that:
+      1. The radial-grid Poisson integrator reproduces the analytic S_exact(r)
+         and unit integrated charge Q(R_max) = 1.0.
+      2. Convex simplex weights satisfy w_k in [0, 1] and sum(w_k) = 1.
+      3. Free 2-exponential fitting is strictly deterministic and strictly
+         lowers weighted S(r) RMS relative to the built-in Thomas-Fermi default.
+    """
+    from tools.diagnose_screening_fit import compute_exact_screening_and_fit
+    from tools.run_exponent_study import (
+        _exact_atomic_density_on_log_grid,
+        fit_free_exponents,
+        rscale_for_z,
+    )
+
+    na = np.array([1], dtype=np.int32)
+    la = np.array([0], dtype=np.int32)
+    etaa = np.array([1.0], dtype=np.float64)
+    P_tot = np.array([[1.0]], dtype=np.float64)
+    sumocc = 1.0
+
+    rg, _h, s_exact, wt = _exact_atomic_density_on_log_grid(na, la, etaa, P_tot, sumocc)
+    s_analytic = (1.0 + rg) * np.exp(-2.0 * rg)
+    # 400-point logarithmic trapezoidal rule (h ~ 0.0323) has O(h^2) error ~ 6e-5
+    assert np.max(np.abs(s_exact - s_analytic)) < 1.0e-4
+
+    # Default TF exponents for H (TFEXP * rscale(1) + 0.150 * rscale(1))
+    rscale_h = rscale_for_z(1)
+    vexp_tf = np.array([0.0, 0.4835, 1.2423, 3.5200, 0.1500], dtype=np.float64) * rscale_h
+    fit_tf = compute_exact_screening_and_fit(na, la, etaa, P_tot, sumocc, vexp_tf)
+    assert fit_tf["charge_norm_error"] < 1.0e-6
+    w_tf = np.asarray(fit_tf["weights_python"])
+    assert np.all(w_tf >= -1.0e-12) and np.sum(w_tf) == pytest.approx(1.0, abs=1.0e-10)
+
+    # Free 2-exponential fit must be deterministic, valid, and strictly lower RMS
+    z1 = fit_free_exponents(rg, s_exact, wt, 2, z=1)
+    z2 = fit_free_exponents(rg, s_exact, wt, 2, z=1)
+    assert z1 == z2
+    assert len(z1) == 2 and 0.0 < z1[0] < z1[1]
+    fit_free = compute_exact_screening_and_fit(
+        na, la, etaa, P_tot, sumocc, np.array([0.0] + z1, dtype=np.float64)
+    )
+    assert fit_free["weighted_rms"] < fit_tf["weighted_rms"]
+
+
+def test_committed_stage4_exponent_study_artifact_schema():
+    """Verify the committed Stage 4 exponent study artifact covers all required systems."""
+    import json
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parent.parent / "data" / "diagnostics" / "exponent_study.json"
+    assert path.exists(), "Stage 4 exponent_study.json artifact missing"
+    data = json.loads(path.read_text(encoding="utf-8"))
+    assert data["elements"] == ["H", "C", "N", "O", "F"]
+    expected_cands = {"default_tf", "et_beta_1.8", "et_beta_2.0", "et_beta_2.2", "free_2exp", "free_3exp"}
+    assert set(data["candidates"].keys()) == expected_cands
+    assert set(data["coulomb_summary"].keys()) == expected_cands
+    mols = {row["molecule"] for row in data["molecular_scf"]}
+    assert mols == {"H2", "HF", "H2O", "N2", "CO", "NO"}
+    # Every candidate's non-bonded Coulomb error must be finite and non-negative
+    for cs in data["coulomb_summary"].values():
+        assert cs["max_nonbonded_abs_err_ha"] >= 0.0
+        assert cs["max_atomic_s_rms"] >= 0.0
+
+
