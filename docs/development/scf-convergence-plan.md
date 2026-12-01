@@ -191,8 +191,9 @@ Each stage is self-contained, carries a fixed acceptance gate defined in advance
 
 ---
 
-### Stage 4 — Reproducible Model-Potential Exponent Study (Measurement Only — No Default Change)
+### Stage 4 — Reproducible Model-Potential Exponent Study (Measurement Only — No Default Change) **[COMPLETED — EVIDENCE COMMITTED]**
 
+- **Status (2026-12-01):** Complete (`tools/run_exponent_study.py`, `data/diagnostics/exponent_study.json`, `max_numeric_diff = 0.000e+00` across consecutive `THREADS=1` runs; defaults untouched). Full summary in [Model Potentials §8.1](../science/model_potentials.md). Stop condition **not triggered**: `et_beta_2.0` and `free_2exp` cut non-bonded ($R \ge 4\text{ Bohr}$) exact two-center Coulomb error by $5\times$–$18\times$ with zero SCF convergence degradation (`20/24` total, `6/8` on `CO`/`N2` across all 6 candidate sets) and strong positive correlation between $S(r)$ RMS and $|E_{\text{PHATPSY}} - E_{\text{det}}|$ ($r = +0.9915$ on $\text{N}_2$, $+0.9649$ on seeded $\text{HF}$). **Decision 2** remains open for Jack's ruling before Stage 5.
 - **Goal:** Reproduce, extend, and place under version control the model-potential exponent study summarized in `ROADMAP.md:94-100`, explicitly testing (a) Hydrogen, (b) exact two-center Coulomb accuracy across both bonded and non-bonded distances ($R = 4\text{--}8\text{ Bohr}$), and (c) correlation between $S(r)$ residual and $|E_{\text{PHATPSY}} - E_{\text{det}}|$, providing complete evidence for **Decision 2**.
 - **Preconditions:** Stage 0 merged (Stage 2 preferred so $\text{N}_2$/$\text{CO}$ convergence behavior is evaluated on the stabilized SCF).
 - **Expected files touched:**

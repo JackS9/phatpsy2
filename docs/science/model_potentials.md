@@ -124,7 +124,26 @@ Section 2 lists a Poisson total-charge condition weighted by `WGT1`. In the code
 
 ## 8. Selecting the Exponent Set
 
-The exponents $\{\zeta_k\}$ of Section 1 are a per-element input. By default each element uses the built-in set (`TFEXP` in `src/state.f90`, scaled by $1.12956\,Z^{1/3}$, plus one extra exponential read from the deck). A deck can replace it with `elements.<symbol>.potential_exponents`, optionally with `potential_exponent_scale` (see `docs/user/yaml/overview.md`). The deck writer then emits `QTFPOT=F` and all model-potential terms for that element, and `RSCALE` when a scale is given (`phatpsy/schema.py`, `src/atomic.f90`). How to *choose* a set is not settled; the comparison criterion used so far (residual of the screening function against the Poisson potential of the atomic density) and its findings are recorded under the SCF convergence item in `ROADMAP.md`.
+The exponents $\{\zeta_k\}$ of Section 1 are a per-element input. By default each element uses the built-in set (`TFEXP` in `src/state.f90`, scaled by $1.12956\,Z^{1/3}$, plus one extra exponential read from the deck). A deck can replace it with `elements.<symbol>.potential_exponents`, optionally with `potential_exponent_scale` (see `docs/user/yaml/overview.md`). The deck writer then emits `QTFPOT=F` and all model-potential terms for that element, and `RSCALE` when a scale is given (`phatpsy/schema.py`, `src/atomic.f90`).
+
+### 8.1 Reproducible Stage 4 Exponent Study (Measurement Only — Defaults Unchanged)
+
+Stage 4 of the [SCF Convergence Robustness Plan](../development/scf-convergence-plan.md) placed the exponent comparison under version control in `tools/run_exponent_study.py` and `data/diagnostics/exponent_study.json` (bit-reproducible across consecutive `THREADS=1` runs, `max_numeric_diff = 0.000e+00`). Across elements **H, C, N, O, F** (`DZ`) and molecules **$\text{H}_2$, $\text{HF}$, $\text{H}_2\text{O}$, $\text{N}_2$, $\text{CO}$, $\text{NO}$** (`DZ` and `DZP`, unseeded and seeded, `use_grid_fit=True`, `convergence=1e-6`, `max_cycles=300`, no extension):
+
+| Candidate Set | `H` $S(r)$ RMS | Max Heavy $S(r)$ RMS | Max Bonded $|J_{\text{model}} - J_{\text{exact}}|$ (Ha) | Max Non-Bonded $R \ge 4\text{ Bohr}$ $|J_{\text{model}} - J_{\text{exact}}|$ (Ha) | Converged (`all` / `CO,N2`) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `default_tf` (`TFEXP` + `0.150`) | `0.03785` | `0.02501` (`O`) | `1.0657` (`NO`) | `2.299e-1` (`NO` $R=4$) | `20/24` / `6/8` |
+| `et_beta_1.8` ($0.45\,\text{rscale}\cdot 1.8^k$) | `0.01443` | `0.00628` (`C`) | `0.1614` | `3.437e-2` | `20/24` / `6/8` |
+| `et_beta_2.0` ($0.45\,\text{rscale}\cdot 2.0^k$) | `0.01582` | `0.00692` (`C`) | `0.1859` | `4.311e-2` | `20/24` / `6/8` |
+| `et_beta_2.2` ($0.45\,\text{rscale}\cdot 2.2^k$) | `0.01488` | `0.00795` (`C`) | `0.2415` | `5.668e-2` | `20/24` / `6/8` |
+| `free_2exp` (internal isolated-atom fit) | `0.01021` | `0.00421` (`C`) | `0.1276` | `1.796e-2` | `20/24` / `6/8` |
+| `free_3exp` (internal isolated-atom fit) | `0.01021` | `0.00422` (`C`) | `0.1276` | `1.744e-2` | `20/24` / `6/8` |
+
+Key findings informing **Decision 2** (defaults remain **unchanged** pending author ruling):
+
+1. **Core + valence structure:** Free 3-exponential fits collapse onto the 2-exponential solution (`free_2exp` optimal exponents in units of $\text{rscale}$: `C` `[0.69, 6.28]`, `N` `[0.78, 8.15]`, `O` `[0.85, 10.12]`, `F` `[0.92, 12.70]`; `H` collapses to a single exponential $\zeta \approx 1.30\text{ Bohr}^{-1}$), confirming that the default `TFEXP` ceiling ($3.52\,\text{rscale}$) misses the sharp $1s$ core of C–F.
+2. **Non-bonded spectator Coulomb accuracy ($R = 4, 6, 8\text{ Bohr}$):** On `N2`/`CO`/`NO`, `default_tf` incurs `0.222–0.230 Ha` error at $R = 4\text{ Bohr}$ and `0.035–0.037 Ha` at $R = 6\text{ Bohr}$; `et_beta_2.0` reduces these by $5\times$–$8\times$ (`0.031–0.043 Ha` at $R=4$, `0.0045–0.0062 Ha` at $R=6$), and `free_2exp` reduces them by $12\times$–$18\times$ (`0.013–0.018 Ha` at $R=4$, `0.0018–0.0021 Ha` at $R=6$). On $\text{H}_2$ at $R = 8\text{ Bohr}$, error drops from `1.14e-3 Ha` (`default_tf`) to `3.96e-5 Ha` (`et_beta_2.0`) and `9.37e-6 Ha` (`free_2exp`).
+3. **SCF convergence & non-variational gap:** With Stage 2's `qhom_open` fix in place, all 6 candidate sets achieve identical convergence (`20/24` total, `6/8` on `CO`/`N2`; only unseeded `CO` and `NO` fail across all sets). Across converged `DZ` diatomics, atomic $S(r)$ RMS correlates strongly with $|E_{\text{PHATPSY}} - E_{\text{det}}|$ on heavy-atom systems (Pearson $r = +0.9915$ on $\text{N}_2$, where the gap drops from `1.628 Ha` under `default_tf` to `1.002 Ha` under `et_beta_2.0` and `0.965 Ha` under `free_2exp`; $r = +0.9649$ on seeded $\text{HF}$), while shifting total energies by $+0.07$ to $+0.62\text{ Ha}$ relative to `default_tf`.
 
 ---
 
