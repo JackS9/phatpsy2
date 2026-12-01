@@ -82,8 +82,10 @@ def test_grid_fit_is_a_convex_screening_mixture(co_grid_fit_result):
     assert len(atoms) == 2
     for idx, atom in enumerate(atoms):
         if electrons[idx] <= 1.0 + 1.0e-6:
-            # Hydrogen's potential is not a convex mixture with the grid fit on
-            # (open item in ROADMAP); the invariant is asserted for the other atoms.
+            # Stage 3 Explicit Deferral (src/scf.f90:680-689, docs/science/model_potentials.md §13):
+            # Unseeded (.not. QNWVEC) heteronuclear H (NELEM > 1, all bases SZ/DZ/DZP/ADF-DZ)
+            # zeroes stevec in the legacy SCF engine and falls back to solve_model_potential_fit
+            # (seeded QNWVEC=T, homonuclear H2, and localized_vb are unaffected).
             continue
         vcoef = np.array(atom.model_potential["vcoef"])
         weights = -vcoef[1:] / vcoef[0]
