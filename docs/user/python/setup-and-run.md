@@ -238,7 +238,7 @@ policy = ScfExtensionPolicy(max_extension_cycles=100, adaptive_damping=True)
 driver = PhatpsyDriver(scf_policy=policy)
 ```
 
-For systems whose SCF does not settle (some heteronuclear diatomics), `control.use_grid_fit` is enabled by default (`True`), and `control.atomic_smearing` (default `0.0` enables automatic early-cycle annealing on unseeded UHF atoms; positive values such as `1.0e-3` set a fixed Fermi-Dirac width) controls atomic orbital occupation smoothing (see the YAML key reference).
+For heteronuclear multiple bonds in the heritage `phatpsy_scf` engine (such as `CO` and `NO`), directed valence seeding (`hybridization="sp"` or `valence_config`) is the canonical workflow. `control.use_grid_fit` is enabled by default (`True`), and `control.atomic_smearing` controls atomic orbital occupation smoothing: `0.0` (default) runs automatic early-cycle annealing + integer snap on unseeded UHF atoms (pure `MAXOVL` on seeded/RHF), `"off"` / `"maxovl"` explicitly opts out to pure `MAXOVL` everywhere, and positive values such as `1.0e-3` set a fixed Fermi-Dirac width (see the YAML key reference).
 
 ---
 

@@ -52,7 +52,7 @@ The `control:` section configures the SCF convergence criteria, numerical dampin
 | `max_cycles` | `int` | `200` | Maximum number of SCF iterations before aborting. |
 | `convergence` | `float` | `1.0e-6` | Convergence threshold on root-mean-square energy change ($\Delta E_h$). |
 | `use_grid_fit` | `bool` | `true` | Fits each atom's Coulomb potential on a radial grid as a convex mixture of screening exponentials (weights in $[0,1]$ summing to 1), so charge conservation and the nuclear cusp hold exactly and the fitted coefficients cannot cancel. See `docs/science/model_potentials.md`, Section 5. |
-| `atomic_smearing` | `float` | `0.0` | Fermi-Dirac width in Hartree for the atomic orbital occupations. `0` enables automatic early-cycle annealing and gap-floor smearing on unseeded atoms; a positive value sets a fixed width. |
+| `atomic_smearing` | `float \| str` | `0.0` | Fermi-Dirac width in Hartree for the atomic orbital occupations. `0.0` (or `"auto"`) enables automatic early-cycle annealing + gap-floor + integer snap on unseeded UHF atoms (pure `MAXOVL` on seeded/RHF); a positive value sets a fixed width; `"off"` or `"maxovl"` explicitly opts out to pure `MAXOVL` everywhere (`SMEARW=-1.0`). |
 | `use_global_fermi` | `bool` | `false` | Enables finite-temperature Fermi-Dirac orbital occupation smearing for metallic clusters. |
 | `fermi_temperature` | `float` | `null` | Electron temperature (Kelvin) for Fermi smearing when enabled. |
 | `exchange_kernel` | `str` | `"hartree-fock"` | Exchange-correlation kernel (`hartree-fock`, `slater`, `becke88`/`b88`, `pbe`). |
@@ -205,7 +205,7 @@ elements:
 
 ### Selecting the Model-Potential Exponents
 
-Each atom's spherically averaged Coulomb potential is represented as a $1/r$ term plus a sum of screening exponentials (see `docs/science/model_potentials.md`). By default every element uses the built-in exponent set. To choose a different set for an element, list the exponentials in `potential_exponents`:
+Each atom's spherically averaged Coulomb potential is represented as a $1/r$ term plus a sum of screening exponentials (see `docs/science/model_potentials.md`). By default, heavy first-row atoms (`C`, `N`, `O`, `F`) use element-specific 2-exponential sets fitted to each isolated atom's Hartree-Fock density (`data/diagnostics/exponent_study.json`), while Hydrogen and other elements use the built-in `TFEXP` set. For heteronuclear multiple bonds in the heritage `phatpsy_scf` engine (e.g. `CO`, `NO`), directed seeding via `hybridization: sp` or `valence_config` is the canonical workflow. To choose a different exponent set for an element, list the exponentials in `potential_exponents`:
 
 ```yaml
 elements:

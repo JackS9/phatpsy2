@@ -34,7 +34,9 @@ def test_calculation_state_extraction_and_parity():
 
     # Physical invariant: Virial ratio (-V/T) ~ 2.0
     assert abs(state.virial_ratio - 2.0) < 0.05
-    assert abs(state.total_energy - (-109.5277)) < 1e-2
+    # Stage 5 (2026-12-01, Decision 2C / D3 heavy-atom free_2exp): N2 DZP shifted
+    # from -109.5277 Ha (OLD TFEXP) to -108.8586 Ha (+0.6691 Ha).
+    assert abs(state.total_energy - (-108.8586)) < 1e-2
 
     # Dimensions (DZP default basis for N2: 10 orbitals, 15 STOs per N atom)
     assert state.norbt == 20
@@ -85,7 +87,9 @@ def test_embedded_atom_state_extraction():
 
     orb1 = atom1.orbitals[0]
     assert orb1["orbital_index"] == 1
-    assert abs(orb1["energy_alpha"] - (-15.5982)) < 0.05
+    # Stage 5 (2026-12-01, Decision 2C / D3 heavy-atom free_2exp): N2 1s eigenvalue
+    # shifted from -15.5982 Ha (OLD TFEXP) to -15.5416 Ha (+0.0566 Ha).
+    assert abs(orb1["energy_alpha"] - (-15.5416)) < 0.05
     assert len(orb1["coefficients"]) > 0
 
     # Initial orbitals conversion
@@ -180,13 +184,17 @@ def test_warm_restart_on_modified_geometry():
     """
     driver = PhatpsyDriver()
 
-    # 1. Equilibrium calculation (z = +/- 1.0372 Bohr) using canonical sp-hybridized N2 deck
+    # 1. Equilibrium calculation at the Stage 5 Decision 2C (D3) N2 DZP minimum
+    # (R_e ~= 2.35 Bohr, z = +/- 1.175 Bohr, E = -108.9287 Ha; removing TFEXP
+    # over-binding lengthens N2 DZP R_e from ~2.11 to ~2.35 Bohr; 2026-12-01 sign-off).
     deck_eq = CalculationDeck.from_yaml(EXAMPLE_N2)
+    deck_eq.geometry[0].xyz = [0.0, 0.0, 1.175]
+    deck_eq.geometry[1].xyz = [0.0, 0.0, -1.175]
     state_eq = driver.run_deck(deck_eq)
     assert state_eq.converged is True
 
-    # 2. Warm restart at stretched bond (z = +/- 1.150 Bohr) using driver.restart()
-    stretched_geom = [("N", [0.0, 0.0, 1.150]), ("N", [0.0, 0.0, -1.150])]
+    # 2. Warm restart at stretched bond beyond the new minimum (R = 2.55 Bohr, z = +/- 1.275 Bohr)
+    stretched_geom = [("N", [0.0, 0.0, 1.275]), ("N", [0.0, 0.0, -1.275])]
     state_stretched = driver.restart(
         state_eq,
         new_geometry=stretched_geom,

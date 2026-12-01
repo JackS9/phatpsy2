@@ -122,8 +122,10 @@ def test_automatic_annealing_and_gap_floor_on_unseeded_and_seeded_atoms():
     assert res_hf_1["total_energy"] == pytest.approx(res_hf_2["total_energy"], abs=1.0e-8)
     assert res_hf_1["cycles"] == res_hf_2["cycles"]
 
-    # 2. Unseeded H2O DZP with default atomic_smearing=0.0 reaches the -76.0389 Ha ground state
+    # 2. Unseeded H2O DZP with default atomic_smearing=0.0 reaches the ground state
     # and snaps back to exact integer occupations once the HOMO-LUMO gap opens.
+    # Stage 5 (2026-12-01, Decision 2C amended by Option D3: O=free_2exp, H=TFEXP):
+    # shifted from -76.038907 Ha (OLD TFEXP) to -76.023642 Ha (+0.0153 Ha).
     h2o_dzp = build_molecule(
         [("O", [0.0, 0.0, 0.0], "up"), ("H", [0.0, 1.43, 1.10], "down"), ("H", [0.0, -1.43, 1.10], "down")],
         basis="DZP",
@@ -132,7 +134,7 @@ def test_automatic_annealing_and_gap_floor_on_unseeded_and_seeded_atoms():
     assert h2o_dzp.control.atomic_smearing == 0.0
     res_auto = driver.run_deck(h2o_dzp)
     assert res_auto.converged is True
-    assert res_auto.total_energy == pytest.approx(-76.038907, abs=1.0e-4)
+    assert res_auto.total_energy == pytest.approx(-76.023642, abs=1.0e-4)
     assert abs(res_auto.virial_ratio - 2.0) <= 0.02
 
     # Final occupations on O1, H1, H2 are snapped to exact integers (0 or 1),
@@ -152,6 +154,29 @@ def test_automatic_annealing_and_gap_floor_on_unseeded_and_seeded_atoms():
     res_n2 = driver.run_deck(n2_seeded)
     assert res_n2.converged is True
     assert abs(res_n2.virial_ratio - 2.0) <= 0.03
+
+
+def test_decision_3a_explicit_pure_maxovl_opt_out():
+    """Verify Decision 3 Option 3A (2026-11-30): atomic_smearing='off'/'maxovl'
+    round-trips through dict/YAML and emits SMEARW=-1.000000 to disable automatic
+    annealing everywhere."""
+    from phatpsy.schema import CalculationDeck
+
+    for token in ("off", "maxovl", "OFF", "MAXOVL"):
+        ctrl = ControlConfig(atomic_smearing=token)
+        assert ctrl.atomic_smearing == "off"
+        reloaded = ControlConfig.from_dict(ctrl.to_dict())
+        assert reloaded.atomic_smearing == "off"
+
+    assert ControlConfig(atomic_smearing="auto").atomic_smearing == 0.0
+
+    deck = _co_deck(use_grid_fit=True, atomic_smearing="off")
+    reloaded_deck = CalculationDeck.from_yaml(deck.to_yaml())
+    assert reloaded_deck.control.atomic_smearing == "off"
+    assert "SMEARW=-1.000000" in reloaded_deck.to_stdin_text()
+
+    with pytest.raises(ValueError, match="atomic_smearing"):
+        ControlConfig(atomic_smearing="invalid_mode")
 
 
 

@@ -5,6 +5,7 @@ Provides two-way conversion between high-level Python/YAML/JSON representations
 and legacy Fortran stdin decks.
 """
 from dataclasses import dataclass, field, asdict, replace
+from functools import lru_cache
 from typing import List, Dict, Tuple, Optional, Any, Union, Sequence
 from pathlib import Path
 import yaml
@@ -14,6 +15,52 @@ import math
 from phatpsy.basis import get_element_basis, BasisFunction, ElementData
 
 BOHR_PER_ANGSTROM: float = 1.8897261246257702
+
+_EXPONENT_STUDY_PATH: Path = (
+    Path(__file__).resolve().parent.parent / "data" / "diagnostics" / "exponent_study.json"
+)
+
+
+@lru_cache(maxsize=1)
+def load_default_potential_exponents() -> Dict[str, Tuple[float, ...]]:
+    """Load heavy-atom element-specific default screening exponents (Decision 2 Option 2C,
+    amended by Option D3, Dec 1, 2026).
+
+    Single source of truth: reads ``candidates.free_2exp.per_element`` and
+    ``atomic_fits.free_2exp.<sym>.weights_python`` directly from the committed
+    Stage 4 generator artifact ``data/diagnostics/exponent_study.json``
+    (produced by ``tools/run_exponent_study.py`` from each isolated atom's own
+    Hartree-Fock density; zero experimental calibration).
+
+    Option D3 amendment (Dec 1, 2026): applies ``free_2exp`` defaults to heavy
+    atoms ``{C, N, O, F}`` only; Hydrogen (``"H"``) remains on its built-in
+    ``TFEXP`` fallback (``QTFPOT=T``, ``NVTERM=5``) as the default so unrelaxed
+    ``H2O`` analytical gradients remain well-conditioned alongside 7/7 CPHF
+    parity. Zero-weight exponents (``w <= 1e-10``) are collapsed by the loader
+    when reading any table entry (single-exponential H ``1.298163`` remains
+    available via explicit ``elements.H.potential_exponents`` overrides).
+    Elements absent from the heavy-atom table (e.g. H, Li, Ni) retain the
+    engine's built-in ``TFEXP`` fallback.
+    """
+    if not _EXPONENT_STUDY_PATH.exists():
+        return {}
+    data = json.loads(_EXPONENT_STUDY_PATH.read_text(encoding="utf-8"))
+    per_elem = data.get("candidates", {}).get("free_2exp", {}).get("per_element", {})
+    atomic_fits = data.get("atomic_fits", {}).get("free_2exp", {})
+    out: Dict[str, Tuple[float, ...]] = {}
+    for sym, exps in per_elem.items():
+        sym_cap = str(sym).strip().capitalize()
+        if sym_cap == "H":
+            # Option D3: Hydrogen stays on built-in TFEXP default (QTFPOT=T, NVTERM=5).
+            continue
+        weights = atomic_fits.get(sym_cap, {}).get("weights_python")
+        if weights is not None and len(weights) == len(exps):
+            active = tuple(float(e) for e, w in zip(exps, weights) if float(w) > 1.0e-10)
+            if active:
+                out[sym_cap] = active
+                continue
+        out[sym_cap] = tuple(float(x) for x in exps)
+    return out
 
 
 def normalize_symmetry_axis(axis: Union[int, str, None]) -> Optional[int]:
@@ -207,7 +254,7 @@ class ControlConfig:
     pk_energy: float = 0.0
     use_constrained_fit: bool = False
     use_grid_fit: bool = True  # Fit each atom's Coulomb potential on a radial grid as a convex mixture of screening exponentials (see model_potentials).
-    atomic_smearing: float = 0.0  # Fermi-Dirac width in Hartree for atomic orbital occupations; 0 disables smearing.
+    atomic_smearing: Union[float, str] = 0.0  # 0.0 (or 'auto') = automatic early-cycle annealing + integer snap on unseeded UHF (pure MAXOVL on seeded/RHF); >0 = fixed Fermi-Dirac width (Ha); 'off'/'maxovl' = explicit pure-MAXOVL opt-out everywhere.
     use_diis: bool = False
     use_global_fermi: bool = False
     fermi_temperature: Optional[float] = None
@@ -225,11 +272,28 @@ class ControlConfig:
     extra_namelist: Dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self):
-        if self.atomic_smearing < 0.0:
-            raise ValueError(
-                f"atomic_smearing must be >= 0 (Fermi-Dirac width in Hartree; 0 disables), "
-                f"got {self.atomic_smearing!r}"
-            )
+        if isinstance(self.atomic_smearing, str):
+            sm_str = self.atomic_smearing.strip().lower()
+            if sm_str in ("off", "maxovl", "disabled"):
+                self.atomic_smearing = "off"
+            elif sm_str == "auto":
+                self.atomic_smearing = 0.0
+            else:
+                raise ValueError(
+                    f"atomic_smearing string must be 'off'/'maxovl' (pure MAXOVL opt-out) or 'auto', "
+                    f"got {self.atomic_smearing!r}"
+                )
+        elif self.atomic_smearing is None:
+            self.atomic_smearing = 0.0
+        else:
+            sm_val = float(self.atomic_smearing)
+            if not math.isfinite(sm_val) or sm_val < 0.0:
+                raise ValueError(
+                    f"atomic_smearing must be >= 0 (0.0 = automatic annealing on unseeded UHF, "
+                    f">0 = fixed Fermi-Dirac width in Hartree) or 'off'/'maxovl' (pure MAXOVL opt-out), "
+                    f"got {self.atomic_smearing!r}"
+                )
+            self.atomic_smearing = sm_val
         self.method = str(self.method).strip().lower()
         if self.method not in VALID_METHODS:
             raise ValueError(
@@ -1765,10 +1829,14 @@ class CalculationDeck:
                 else:
                     resolved[ekey] = lib_elem
 
-        # User-selected model-potential exponents (per element). Always applied to a copy so
-        # shared library ElementData objects are never mutated.
+        # Element-specific default model-potential exponents (Decision 2 Option 2C,
+        # loaded from the committed Stage 4 generator artifact data/diagnostics/exponent_study.json)
+        # and user-selected per-element overrides. Always applied to a copy so shared
+        # library ElementData objects are never mutated.
+        default_free_2exp = load_default_potential_exponents()
         for ekey, ed in list(resolved.items()):
-            user_elem = self.elements.get(ed.symbol.strip().capitalize())
+            sym_cap = ed.symbol.strip().capitalize()
+            user_elem = self.elements.get(sym_cap)
             if user_elem and user_elem.potential_exponents:
                 k = len(user_elem.potential_exponents)
                 # Term 1 is the 1/r point-charge term; the fit refits every coefficient from
@@ -1779,6 +1847,16 @@ class CalculationDeck:
                     nvterm=k + 1,
                     model_potential_terms=terms,
                     potential_exponent_scale=user_elem.potential_exponent_scale,
+                )
+            elif sym_cap in default_free_2exp:
+                exps = default_free_2exp[sym_cap]
+                k = len(exps)
+                terms = [(0, 0, 0.0, 1.0)] + [(0, 0, float(e), -1.0 / k) for e in exps]
+                resolved[ekey] = replace(
+                    ed,
+                    nvterm=k + 1,
+                    model_potential_terms=terms,
+                    potential_exponent_scale=1.0,
                 )
 
         return resolved
@@ -1936,7 +2014,8 @@ class CalculationDeck:
         lines.append(f"  QPSMET={'T' if ctrl.use_pseudometric else 'F'}, PKE={ctrl.pk_energy:.4f},")
 
         lines.append(f"  QCSTFT={'T' if ctrl.use_constrained_fit else 'F'},")
-        lines.append(f"  QGRDFT={'T' if ctrl.use_grid_fit else 'F'}, SMEARW={ctrl.atomic_smearing:.6f},")
+        smearw_emit = -1.0 if ctrl.atomic_smearing == "off" else float(ctrl.atomic_smearing)
+        lines.append(f"  QGRDFT={'T' if ctrl.use_grid_fit else 'F'}, SMEARW={smearw_emit:.6f},")
         lines.append(f"  QGFERM={'T' if ctrl.use_global_fermi else 'F'},")
 
         if ctrl.fermi_temperature is not None:

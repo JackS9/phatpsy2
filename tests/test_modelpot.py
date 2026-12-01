@@ -115,8 +115,14 @@ def test_constrained_model_potential_fit():
 
     driver = PhatpsyDriver(quiet=True)
 
+    # Stage 5 (2026-12-01, Decision 2C / D3 sign-off condition #2): pin explicit TFEXP
+    # on this legacy non-grid-fit (use_grid_fit=False) path rather than loosening the
+    # virial bound (free_2exp has only 2 exponentials, insufficient for the legacy fit).
+    tf_exps = [3.519, 1.938, 0.357, 0.150]
+
     # 1. Standard N2 calculation with legacy penalty fit
     deck_leg = build_diatomic("N", "N", 2.0744, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr")
+    deck_leg.elements["N"].potential_exponents = list(tf_exps)
     deck_leg.control.use_grid_fit = False
     deck_leg.control.use_constrained_fit = False
     deck_leg.control.pk_scale = 0.0
@@ -125,6 +131,7 @@ def test_constrained_model_potential_fit():
 
     # 2. Modern N2 calculation with exact equality-constrained fit (QCSTFT=T)
     deck_cst = build_diatomic("N", "N", 2.0744, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr")
+    deck_cst.elements["N"].potential_exponents = list(tf_exps)
     deck_cst.control.use_grid_fit = False
     deck_cst.control.use_constrained_fit = True
     deck_cst.control.pk_scale = 0.0

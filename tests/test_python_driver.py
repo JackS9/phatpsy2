@@ -129,7 +129,9 @@ def test_driver_run_file_and_json_export(tmp_path):
 
     assert loaded["converged"] is True
     assert loaded["cycles"] > 0
-    assert abs(loaded["total_energy"] - (-109.5277)) < 1e-2
+    # Stage 5 (2026-12-01, Decision 2C / D3 heavy-atom free_2exp): N2 DZP shifted
+    # from -109.5277 Ha (OLD TFEXP) to -108.8586 Ha (+0.6691 Ha).
+    assert abs(loaded["total_energy"] - (-108.8586)) < 1e-2
     assert len(loaded["eigenvalues"]) == 20
     assert len(loaded["mo_coefficients"]) == 30
 
@@ -209,7 +211,9 @@ def test_driver_run_from_yaml(tmp_path):
 
     assert res["converged"] is True
     assert res["cycles"] > 0
-    assert np.isclose(res["total_energy"], -109.5277, atol=1e-2)
+    # Stage 5 (2026-12-01, Decision 2C / D3 heavy-atom free_2exp): N2 DZP shifted
+    # from -109.5277 Ha (OLD TFEXP) to -108.8586 Ha (+0.6691 Ha).
+    assert np.isclose(res["total_energy"], -108.8586, atol=1e-2)
 
 
 def test_cli_convert_command(tmp_path):
@@ -336,7 +340,7 @@ def test_global_fermi_equilibration():
 
     res = driver.run_deck(deck)
     assert res.converged is True
-    # Note (approved 2026-11-09): With use_grid_fit=True as default, N2/SZ global-Fermi
-    # total energy converges to -109.89 Ha (vs -108.87 Ha under the legacy fit).
-    assert math.isclose(res.total_energy, -109.89, abs_tol=0.2)
+    # Stage 5 (2026-12-01, Decision 2C / D3 heavy-atom free_2exp): N2/SZ global-Fermi
+    # total energy shifted from -109.89 Ha (OLD TFEXP) to -109.0828 Ha (+0.8072 Ha).
+    assert math.isclose(res.total_energy, -109.0828, abs_tol=0.2)
     assert math.isclose(res.virial_ratio, 2.0, abs_tol=0.05)
