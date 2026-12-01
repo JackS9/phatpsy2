@@ -649,5 +649,164 @@
   "irc_tilt": {},
   "core_1s_cvs": {},
   "basis_refinements": {},
-  "ni2_basis_check": {}
+  "ni2_basis_check": {},
+  "failed_attempts": {
+    "TS_diss": {
+      "label": "Stage 3 (11,11) TS_diss",
+      "reason": "TS Gate FAILED for Stage 3 (11,11) TS_diss: CI-NEB did not converge in 3 iters (max_force=0.22386 > 0.003, energies=[-19627.81597708, -19627.79032484, -19627.72641292, -19627.74969905, -19627.7985805], sheet_guard=Stopped after 3 consecutive sheet-guard triggers at image 1.).",
+      "neb_converged": false,
+      "neb_num_iterations": 3,
+      "neb_final_max_force": 0.223859,
+      "neb_energies_ha": [
+        -19627.81597708,
+        -19627.79032484,
+        -19627.72641292,
+        -19627.74969905,
+        -19627.7985805
+      ],
+      "sheet_guard_report": {
+        "enabled": true,
+        "seed_mode": "forward",
+        "pair": [
+          "N1",
+          "O1"
+        ],
+        "in_sig_threshold": 0.5,
+        "rev_energy_margin_ev": 0.05,
+        "max_consecutive_triggers": 3,
+        "iterations": [
+          {
+            "iteration": 1,
+            "in_sig": {
+              "1": 0.0819,
+              "2": 0.1438,
+              "3": 0.5167
+            },
+            "rev_delta_ev": {
+              "3": 0.1432,
+              "2": -0.9205,
+              "1": -0.1902
+            },
+            "triggered": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "iteration": 2,
+            "in_sig": {
+              "1": 0.0812,
+              "2": 0.1446,
+              "3": 0.5243
+            },
+            "rev_delta_ev": {
+              "3": 0.1398,
+              "2": -0.8145,
+              "1": -0.1854
+            },
+            "triggered": [
+              1,
+              2,
+              3
+            ]
+          },
+          {
+            "iteration": 3,
+            "in_sig": {
+              "1": 0.081,
+              "2": 0.1447,
+              "3": 0.5261
+            },
+            "rev_delta_ev": {
+              "3": 0.139,
+              "2": -0.7899,
+              "1": -0.1843
+            },
+            "triggered": [
+              1,
+              2,
+              3
+            ]
+          }
+        ],
+        "triggers": [
+          {
+            "iteration": 1,
+            "image": 1,
+            "reason": "rev_energy",
+            "in_sig": 0.0819,
+            "rev_delta_ev": -0.1902,
+            "consecutive_count": 1
+          },
+          {
+            "iteration": 1,
+            "image": 2,
+            "reason": "rev_energy",
+            "in_sig": 0.1438,
+            "rev_delta_ev": -0.9205,
+            "consecutive_count": 1
+          },
+          {
+            "iteration": 1,
+            "image": 3,
+            "reason": "in_sig",
+            "in_sig": 0.5167,
+            "rev_delta_ev": 0.1432,
+            "consecutive_count": 1
+          },
+          {
+            "iteration": 2,
+            "image": 1,
+            "reason": "rev_energy",
+            "in_sig": 0.0812,
+            "rev_delta_ev": -0.1854,
+            "consecutive_count": 2
+          },
+          {
+            "iteration": 2,
+            "image": 2,
+            "reason": "rev_energy",
+            "in_sig": 0.1446,
+            "rev_delta_ev": -0.8145,
+            "consecutive_count": 2
+          },
+          {
+            "iteration": 2,
+            "image": 3,
+            "reason": "in_sig",
+            "in_sig": 0.5243,
+            "rev_delta_ev": 0.1398,
+            "consecutive_count": 2
+          },
+          {
+            "iteration": 3,
+            "image": 1,
+            "reason": "rev_energy",
+            "in_sig": 0.081,
+            "rev_delta_ev": -0.1843,
+            "consecutive_count": 3
+          },
+          {
+            "iteration": 3,
+            "image": 2,
+            "reason": "rev_energy",
+            "in_sig": 0.1447,
+            "rev_delta_ev": -0.7899,
+            "consecutive_count": 3
+          },
+          {
+            "iteration": 3,
+            "image": 3,
+            "reason": "in_sig",
+            "in_sig": 0.5261,
+            "rev_delta_ev": 0.139,
+            "consecutive_count": 3
+          }
+        ],
+        "stopped_by_guard": true,
+        "stop_reason": "Stopped after 3 consecutive sheet-guard triggers at image 1."
+      }
+    }
+  }
 }
