@@ -13,7 +13,8 @@
 module modelpot
   use iso_fortran_env, only: real64, int32
   use linalg,          only: aligned_dspev
-  use state,           only: MSTO, NORB, M2STO, ISPIN, NATOM, mol_ws, QDYNEX
+  use state,           only: MSTO, NORB, M2STO, ISPIN, NATOM, mol_ws, QDYNEX, &
+                             DIAG_RECORD_TRACE, DIAG_LAST_LAM_MAX
   implicit none
 
   private
@@ -423,6 +424,7 @@ contains
       w_cap = 0.0d0
     end if
     max_lam = maxval(lam_p)
+    if (DIAG_RECORD_TRACE) DIAG_LAST_LAM_MAX = max(DIAG_LAST_LAM_MAX, max_lam)
     needs_reg = (max_lam > (cap - w_cap))
 
     if (needs_reg) then

@@ -146,6 +146,21 @@ python module _phatpsy_core
                 integer intent(in) :: iatom
                 integer intent(out) :: out_norb
             end subroutine get_atom_elem_norb
+            logical :: diag_pk5_occ_weight
+            integer(kind=int32) :: diag_freeze_pk2_cycle
+            real(kind=real64) :: diag_vdamp_pk2
+            real(kind=real64) :: diag_reg_delta
+            logical :: diag_use_partitioned_ortho
+            logical :: diag_record_trace
+            subroutine reset_diag_ablations
+            end subroutine reset_diag_ablations
+            subroutine reset_diag_trace
+            end subroutine reset_diag_trace
+            subroutine get_diag_trace(max_len, n_out, out_trace)
+                integer(kind=int32) intent(in) :: max_len
+                integer(kind=int32) intent(out) :: n_out
+                real(kind=real64) intent(out), dimension(5, max_len), depend(max_len) :: out_trace
+            end subroutine get_diag_trace
         end module state
 
         module contrl

@@ -443,6 +443,7 @@ contains
         end if
 
         ! Construct pseudometric and Löwdin transformation matrix TRANX
+        if (DIAG_RECORD_TRACE .and. IELEM == 1 .and. jdifat == 1) DIAG_LAST_LAM_MAX = 0.0d0
         do isp = 1, ISPIN
           stovl = stovl_bak
           pkpot_bak(:, 1:2, isp) = pkpot(:, 1:2, isp)
@@ -454,7 +455,9 @@ contains
           ! heteronuclear H-X PK transfer so O-H / C-H / N-H bonds remain exempt). Flagged for Ch. III adjudication.
           if (QPSMET .and. (nucz > 1.5d0 .or. QNWVEC)) then
             call regularize_pk_projector(stovl_bak, pkpot(1,1,isp), pkpot(1,2,isp), MSTO, M2STO, &
-                                         merge(0.42d0, 1.0d-3, logical(QNWVEC) .or. (nucz > 18.0d0 .and. logical(QGRDFT))))
+                                         merge(DIAG_REG_DELTA, &
+                                               merge(0.42d0, 1.0d-3, logical(QNWVEC) .or. (nucz > 18.0d0 .and. logical(QGRDFT))), &
+                                               DIAG_REG_DELTA > 0.0d0))
             stovl = stovl_bak - pkpot(:, 1, isp)
             call TRISQ(MSTO, stovl, ontran, projec(1,1,isp))
           end if
@@ -643,14 +646,25 @@ contains
                   call DMPATB(projec(1,1,isp), MSTO, MSTO, MSTO, MSTO,         &
                               stevec(1,1,isp), MSTO, NORB, MSTO, NORB,         &
                               onevec, MSTO, NORB)
-                  call CTSC(onevec, stovl, scrat1, stovl, MSTO, NORB)
-                  call run_lowdin(stovl, ontran, scrat1, NORB, NORB, 2, qindef)
-                  if (.not. qindef) then
-                    call DMPAB(onevec, MSTO, NORB, MSTO, NORB, ontran,         &
-                               NORB, NORB, NORB, NORB, stevec(1,1,isp),        &
-                               MSTO, NORB)
+                  if (DIAG_USE_PARTITIONED_ORTHO) then
+                    call orthonormalize_projected_orbitals(onevec, stevec(1,1,isp), &
+                                                           stovl_bak, occ(1,isp),   &
+                                                           MSTO, M2STO, nact_orb, qindef)
+                    if (nact_orb < NORB) then
+                      stevec(:, nact_orb + 1:NORB, isp) = onevec(:, nact_orb + 1:NORB)
+                    end if
                     stovl  = stovl_bak
                     ontran = ontran_bak
+                  else
+                    call CTSC(onevec, stovl, scrat1, stovl, MSTO, NORB)
+                    call run_lowdin(stovl, ontran, scrat1, NORB, NORB, 2, qindef)
+                    if (.not. qindef) then
+                      call DMPAB(onevec, MSTO, NORB, MSTO, NORB, ontran,         &
+                                 NORB, NORB, NORB, NORB, stevec(1,1,isp),        &
+                                 MSTO, NORB)
+                      stovl  = stovl_bak
+                      ontran = ontran_bak
+                    end if
                   end if
                 else if (NELEM > 1) then
                   stevec(:, 1:NORB, isp) = 0.0d0
@@ -713,7 +727,7 @@ contains
           ! - Unseeded default orbitals (.not. QNWVEC) preserve the canonical eval(1:NORB,isp)
           !   weight across all NORB stored orbitals, maintaining exact SZ/DZ parity and CPHF
           !   response consistency (phatpsy/cphf.py).
-          if (QNWVEC .or. (nucz > 18.0d0 .and. QGRDFT)) then
+          if (QNWVEC .or. (nucz > 18.0d0 .and. QGRDFT) .or. DIAG_PK5_OCC_WEIGHT) then
             w_pk5(1:NORB) = occ(1:NORB, isp) * eval(1:NORB, isp)
           else
             w_pk5(1:NORB) = eval(1:NORB, isp)
@@ -779,6 +793,10 @@ contains
         mol_ws%popul(IORBT+1:IORBT+NORB, 1) = occ(1:NORB, 1)
         if (QOPEN) mol_ws%popul(IORBT+1:IORBT+NORB, 2) = occ(1:NORB, 2)
         IORBT = IORBT + NORB
+        if (DIAG_RECORD_TRACE .and. IELEM == 1 .and. jdifat == 1) then
+          call record_diag_trace_step(pkpot(:, 1, 1:ISPIN), pkpot(:, 2, 1:ISPIN), &
+                                      occ(1:NORB, 1:ISPIN), vcoef(1:NVTERM), DIAG_LAST_LAM_MAX)
+        end if
       else if (QFIRST) then
         ! Initialize external projection, pseudopotential, and 2-center exchange/Coulomb
         ! residual matrices pkpot(:, 4:6, isp) for virtual primary atoms (e.g. fixed bulk layer)
@@ -797,7 +815,7 @@ contains
           call DENMAT(pkpot(1,4,isp), stevec(1,1,isp), occ(1,isp), MSTO, M2STO, NORB)
           ! Energy-weighted PK projector pkpot(:,5,isp): occ*eval for QNWVEC or heavy QGRDFT,
           ! plain eval(1:NORB,isp) for unseeded default orbitals (preserving SZ/DZ/CPHF parity).
-          if (QNWVEC .or. (nucz > 18.0d0 .and. QGRDFT)) then
+          if (QNWVEC .or. (nucz > 18.0d0 .and. QGRDFT) .or. DIAG_PK5_OCC_WEIGHT) then
             w_pk5(1:NORB) = occ(1:NORB, isp) * eval(1:NORB, isp)
           else
             w_pk5(1:NORB) = eval(1:NORB, isp)
@@ -912,7 +930,7 @@ contains
               call DENMAT(pkpot(1,4,isp), stevec(1,1,isp), occ(1,isp), MSTO, M2STO, NORB)
               ! Energy-weighted PK projector pkpot(:,5,isp): occ*eval for QNWVEC or heavy QGRDFT,
               ! plain eval(1:NORB,isp) for unseeded default orbitals (preserving SZ/DZ/CPHF parity).
-              if (QNWVEC .or. (nucz > 18.0d0 .and. QGRDFT)) then
+              if (QNWVEC .or. (nucz > 18.0d0 .and. QGRDFT) .or. DIAG_PK5_OCC_WEIGHT) then
                 w_pk5(1:NORB) = occ(1:NORB, isp) * eval(1:NORB, isp)
               else
                 w_pk5(1:NORB) = eval(1:NORB, isp)

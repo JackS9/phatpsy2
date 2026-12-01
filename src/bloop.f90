@@ -43,7 +43,7 @@ contains
     integer(int32) :: ijatom, jrec, nva, lv_val, nv_val, mv_val, lmv, nvb
     integer(int32) :: ia, jb, isp, nv, jstob, matomb, istob, llbp1, imlb, mlb
     integer(int32) :: iorbb, istoa, indxi, jstoa, ijstoa, iorba, isymb, ixyzb
-    real(real64)   :: fractn, occmx, znuca, znucb, xb, yb, zb, totenb, zzrepb
+    real(real64)   :: fractn, fractn_nv, occmx, znuca, znucb, xb, yb, zb, totenb, zzrepb
     real(real64)   :: rmaxb, rab, rabmax, alphd, betad, vsuma, phi, phifac, va
     real(real64)   :: vsumb, vabeff, cibka, cibkb, zpotij, cpotij, popsum
     real(real64)   :: ediff, esum, fermia, fermib, ct, plm(66)
@@ -308,10 +308,15 @@ contains
                     ! in H2O at R_HH ~ 2.87 Bohr, S_HH ~ 0.25) over-projects the O-H bonding
                     ! tails; scaling the H-H PK transfer by w_HH = 0.40 is empirically calibrated
                     ! to balance non-bonded H..H Pauli repulsion in H2O and H2.
+                    if (nv == 2 .and. DIAG_FREEZE_PK2_CYCLE > 0 .and. NCYCL > DIAG_FREEZE_PK2_CYCLE) cycle
+                    fractn_nv = fractn
+                    if (nv == 2 .and. DIAG_VDAMP_PK2 >= 0.0d0 .and. VDAMP > 0.0d0) then
+                      fractn_nv = 1.0d0 - DIAG_VDAMP_PK2
+                    end if
                     if (nv <= 2 .and. znuca <= 1.5d0 .and. znucb <= 1.5d0) then
-                      pkpota(:, nv, isp) = pkpota(:, nv, isp) + 0.40d0 * fractn * scrat1(1:M2STO)
+                      pkpota(:, nv, isp) = pkpota(:, nv, isp) + 0.40d0 * fractn_nv * scrat1(1:M2STO)
                     else
-                      pkpota(:, nv, isp) = pkpota(:, nv, isp) + fractn * scrat1(1:M2STO)
+                      pkpota(:, nv, isp) = pkpota(:, nv, isp) + fractn_nv * scrat1(1:M2STO)
                     end if
                   end do
                 end do

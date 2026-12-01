@@ -108,6 +108,21 @@ module state
   logical(kind=1) :: QGRDFT = .true.
   real(real64)    :: SMEARW = 0.0d0
 
+  ! Strictly opt-in diagnostic ablation toggles (SCF Convergence Plan Stage 1).
+  ! All default to off so standard calculations are bit-identical to baseline.
+  logical,        save :: DIAG_PK5_OCC_WEIGHT        = .false.
+  integer(int32), save :: DIAG_FREEZE_PK2_CYCLE      = 0
+  real(real64),   save :: DIAG_VDAMP_PK2             = -1.0d0
+  real(real64),   save :: DIAG_REG_DELTA             = -1.0d0
+  logical,        save :: DIAG_USE_PARTITIONED_ORTHO = .false.
+  logical,        save :: DIAG_RECORD_TRACE          = .false.
+  real(real64),   save :: DIAG_LAST_LAM_MAX          = 0.0d0
+  integer(int32), parameter :: DIAG_TRACE_CAP        = 1024
+  integer(int32), save :: DIAG_TRACE_LEN             = 0
+  real(real64),   save :: DIAG_TRACE(5, DIAG_TRACE_CAP) = 0.0d0
+  real(real64),   allocatable, save :: diag_prev_p1(:,:), diag_prev_p2(:,:)
+  real(real64),   allocatable, save :: diag_prev_occ(:,:), diag_prev_vcoef(:)
+
   !---------------------------------------------------------------------
   ! 2. Secondary COMMON Blocks (BPARMS, IODATA, DAUNIT, STATE, ENERGY,
   !    CHARGS, MODPOT, PUNCHK, TIMES, NDXTEI, TABLES, DYNAMC, FIXED)
@@ -1360,5 +1375,102 @@ contains
     sthmat = mol_ws%elem_stream(ielem)%sthmat
     ontran = mol_ws%elem_stream(ielem)%ontran
   end subroutine read_elem_core_matrices
+
+  subroutine reset_diag_ablations()
+    DIAG_PK5_OCC_WEIGHT        = .false.
+    DIAG_FREEZE_PK2_CYCLE      = 0
+    DIAG_VDAMP_PK2             = -1.0d0
+    DIAG_REG_DELTA             = -1.0d0
+    DIAG_USE_PARTITIONED_ORTHO = .false.
+    DIAG_RECORD_TRACE          = .false.
+    call reset_diag_trace()
+  end subroutine reset_diag_ablations
+
+  subroutine reset_diag_trace()
+    DIAG_TRACE_LEN    = 0
+    DIAG_TRACE        = 0.0d0
+    DIAG_LAST_LAM_MAX = 0.0d0
+    if (allocated(diag_prev_p1))    deallocate(diag_prev_p1)
+    if (allocated(diag_prev_p2))    deallocate(diag_prev_p2)
+    if (allocated(diag_prev_occ))   deallocate(diag_prev_occ)
+    if (allocated(diag_prev_vcoef)) deallocate(diag_prev_vcoef)
+  end subroutine reset_diag_trace
+
+  subroutine record_diag_trace_step(pk1, pk2, occ_in, vcoef_in, lam_max)
+    real(real64), intent(in) :: pk1(:,:), pk2(:,:), occ_in(:,:), vcoef_in(:), lam_max
+    integer(int32) :: idx, m2, nsp, i, j, k, dim_n
+    real(real64)   :: dp1, dp2, docc, dv, diff_val, wt
+
+    if (.not. DIAG_RECORD_TRACE) return
+    if (DIAG_TRACE_LEN >= DIAG_TRACE_CAP) return
+
+    DIAG_TRACE_LEN = DIAG_TRACE_LEN + 1
+    idx = DIAG_TRACE_LEN
+    m2  = size(pk1, 1)
+    nsp = size(pk1, 2)
+
+    if (.not. allocated(diag_prev_p1)) then
+      allocate(diag_prev_p1(m2, nsp), diag_prev_p2(m2, nsp))
+      allocate(diag_prev_occ(size(occ_in, 1), size(occ_in, 2)))
+      allocate(diag_prev_vcoef(size(vcoef_in)))
+      diag_prev_p1    = pk1
+      diag_prev_p2    = pk2
+      diag_prev_occ   = occ_in
+      diag_prev_vcoef = vcoef_in
+      DIAG_TRACE(1:4, idx) = 0.0d0
+      DIAG_TRACE(5, idx)   = lam_max
+      return
+    end if
+
+    if (size(diag_prev_p1, 1) /= m2 .or. size(diag_prev_p1, 2) /= nsp .or. &
+        size(diag_prev_occ, 1) /= size(occ_in, 1) .or. size(diag_prev_vcoef) /= size(vcoef_in)) then
+      DIAG_TRACE(1:4, idx) = 0.0d0
+      DIAG_TRACE(5, idx)   = lam_max
+      return
+    end if
+
+    ! Packed symmetric Frobenius norm: diagonal elements weight 1, off-diagonals weight 2
+    dim_n = int((sqrt(1.0d0 + 8.0d0 * real(m2, real64)) - 1.0d0) / 2.0d0 + 0.5d0, int32)
+    dp1 = 0.0d0
+    dp2 = 0.0d0
+    do j = 1, nsp
+      k = 0
+      do i = 1, dim_n
+        do idx = 1, i
+          k = k + 1
+          wt = merge(1.0d0, 2.0d0, idx == i)
+          diff_val = pk1(k, j) - diag_prev_p1(k, j)
+          dp1 = dp1 + wt * diff_val * diff_val
+          diff_val = pk2(k, j) - diag_prev_p2(k, j)
+          dp2 = dp2 + wt * diff_val * diff_val
+        end do
+      end do
+    end do
+    docc = sum((occ_in - diag_prev_occ)**2)
+    dv   = sum((vcoef_in - diag_prev_vcoef)**2)
+
+    idx = DIAG_TRACE_LEN
+    DIAG_TRACE(1, idx) = sqrt(dp2)
+    DIAG_TRACE(2, idx) = sqrt(dp1)
+    DIAG_TRACE(3, idx) = sqrt(docc)
+    DIAG_TRACE(4, idx) = sqrt(dv)
+    DIAG_TRACE(5, idx) = lam_max
+
+    diag_prev_p1    = pk1
+    diag_prev_p2    = pk2
+    diag_prev_occ   = occ_in
+    diag_prev_vcoef = vcoef_in
+  end subroutine record_diag_trace_step
+
+  subroutine get_diag_trace(max_len, n_out, out_trace)
+    integer(int32), intent(in)  :: max_len
+    integer(int32), intent(out) :: n_out
+    real(real64),   intent(out) :: out_trace(5, max_len)
+    n_out = min(DIAG_TRACE_LEN, max_len)
+    out_trace = 0.0d0
+    if (n_out > 0) then
+      out_trace(1:5, 1:n_out) = DIAG_TRACE(1:5, 1:n_out)
+    end if
+  end subroutine get_diag_trace
 
 end module state

@@ -122,3 +122,54 @@ def test_diagnose_scf_diatomics_quick_schema_and_reproducibility(tmp_path: Path)
         for pm in case["projector_metrics"]:
             assert pm["lambda_max_p1"] >= 0.0
             assert pm["p2_frobenius_max"] >= 0.0
+
+
+def test_stage1_ablation_toggles_default_off_and_dataset_valid() -> None:
+    """Stage 1 opt-in Fortran toggles default to off and committed ablation table is complete."""
+    import _phatpsy_core
+
+    assert not bool(_phatpsy_core.state.diag_pk5_occ_weight)
+    assert int(_phatpsy_core.state.diag_freeze_pk2_cycle) == 0
+    assert float(_phatpsy_core.state.diag_vdamp_pk2) < 0.0
+    assert float(_phatpsy_core.state.diag_reg_delta) < 0.0
+    assert not bool(_phatpsy_core.state.diag_use_partitioned_ortho)
+    assert not bool(_phatpsy_core.state.diag_record_trace)
+
+    dataset_path = REPO_ROOT / "data" / "diagnostics" / "n2_oscillation_ablation.json"
+    assert dataset_path.exists(), f"Missing Stage 1 ablation dataset: {dataset_path}"
+    data = json.loads(dataset_path.read_text(encoding="utf-8"))
+    assert data["mode"] == "ablation_n2"
+    assert data["system"] == "N2"
+
+    rows = data["rows"]
+    assert len(rows) >= 50
+    ids_by_basis = {b: {r["ablation_id"] for r in rows if r["basis"] == b} for b in ("DZ", "DZP")}
+    for basis in ("DZ", "DZP"):
+        for required_id in (
+            "baseline_unseeded",
+            "ref_seeded_sp",
+            "A1_pk5_occ_eval",
+            "A2_freeze_pk2_k20",
+            "A3_vdamp_pk2_0.9",
+            "A3_uniform_vdamp_0.9",
+            "A3_adaptive_damping",
+            "B_reg_delta_0.42",
+            "C_cdamp_1",
+            "D_partitioned_ortho",
+        ):
+            assert required_id in ids_by_basis[basis], f"Missing {required_id} for {basis}"
+
+    # Verify Ablation E spectrum is recorded for both DZ and DZP baselines
+    spectra = [r for r in rows if "late_cycle_spectrum_100_300" in r]
+    assert {r["basis"] for r in spectra} == {"DZ", "DZP"}
+
+    # Verify symmetry and C_cdamp_1 honest convergence + virial compliance on both DZ and DZP
+    for r in rows:
+        assert r["dipole_debye"] < 1.0e-10
+    cdamp1_rows = [r for r in rows if r["ablation_id"] == "C_cdamp_1"]
+    assert len(cdamp1_rows) == 4  # DZ/DZP x 1e-6/1e-8
+    for r in cdamp1_rows:
+        assert r["converged"] is True
+        assert r["stop_reason"] == "converged"
+        assert r["virial_error"] <= 0.05
+
