@@ -330,6 +330,7 @@ contains
     real(real64)     :: oldiff, tcoul0, zzrep0, w_eff
     real(real64), allocatable :: w_pk5(:)
     logical(kind=1)  :: qx2inc, qnrmlz, qtrunc, qindef, qdivrg, qdone, qnword, qdummy
+    logical          :: qhom_open
 
     real(real64), external :: AVERAG
 
@@ -414,7 +415,15 @@ contains
       !   populated orbitals across 1..NORB (and recomputed after solve_orthonormal_fock),
       !   while CDAMP updates all 1..NORB slots from EWMO populations (mol_ws%popul) so
       !   unseeded SZ/DZ/DZP calculations retain exact historical convergence and CPHF parity.
-      if (QNWVEC .or. (NELEM == 1 .and. nucz <= 1.5d0)) then
+      ! Homonuclear open-shell heavy-atom molecules (e.g. unseeded antiparallel N2):
+      ! Net interatomic charge transfer is identically zero by symmetry; blending EWMO
+      ! populations into atomic occ via CDAMP < 1 only injects fractional valence/virtual
+      ! noise (Stage 1 ablation finding). Treat them with the same occupied-weighted PK,
+      ! delta_reg=0.42 cap, partitioned back-projection, and active core+valence separation
+      ! as seeded (QNWVEC) decks.
+      qhom_open = (NELEM == 1 .and. NATOM > 1 .and. logical(QOPEN) .and. logical(QGRDFT) &
+                   .and. .not. logical(QGFERM) .and. MSTO > NORB .and. nucz > 1.5d0)
+      if (QNWVEC .or. qhom_open .or. (NELEM == 1 .and. nucz <= 1.5d0)) then
         nact_orb = NORB - (MSTO - nact_sto)
       else
         nact_orb = 0
@@ -427,7 +436,7 @@ contains
 
       if (.not. QVIRTL) then
 
-        if (.not. QFIRST .and. .not. QNWVEC .and. .not. (NELEM == 1 .and. nucz <= 1.5d0)) then
+        if (.not. QFIRST .and. .not. QNWVEC .and. .not. qhom_open .and. .not. (NELEM == 1 .and. nucz <= 1.5d0)) then
           do isp = 1, ISPIN
             do iorb = 1, NORB
               occ(iorb, isp) = CDAMP * occ(iorb, isp) &
@@ -456,7 +465,7 @@ contains
           if (QPSMET .and. (nucz > 1.5d0 .or. QNWVEC)) then
             call regularize_pk_projector(stovl_bak, pkpot(1,1,isp), pkpot(1,2,isp), MSTO, M2STO, &
                                          merge(DIAG_REG_DELTA, &
-                                               merge(0.42d0, 1.0d-3, logical(QNWVEC) .or. (nucz > 18.0d0 .and. logical(QGRDFT))), &
+                                               merge(0.42d0, 1.0d-3, logical(QNWVEC) .or. qhom_open .or. (nucz > 18.0d0 .and. logical(QGRDFT))), &
                                                DIAG_REG_DELTA > 0.0d0))
             stovl = stovl_bak - pkpot(:, 1, isp)
             call TRISQ(MSTO, stovl, ontran, projec(1,1,isp))
@@ -556,8 +565,8 @@ contains
             call UTHU(MSTO, stfock(1,isp), tranx(1,1,isp), scrat1, onfock)
             call solve_orthonormal_fock(onfock, tranx(1,1,isp), scrat1, onevec, &
                                         MSTO, M2STO, NORB, &
-                                        merge(nact_sto, MSTO, QNWVEC .or. (NELEM == 1 .and. nucz <= 1.5d0)), &
-                                        merge(nact_orb, NORB, QNWVEC .or. (NELEM == 1 .and. nucz <= 1.5d0)), ierr)
+                                        merge(nact_sto, MSTO, logical(QNWVEC) .or. qhom_open .or. (NELEM == 1 .and. nucz <= 1.5d0)), &
+                                        merge(nact_orb, NORB, logical(QNWVEC) .or. qhom_open .or. (NELEM == 1 .and. nucz <= 1.5d0)), ierr)
             if (ierr < 0) then
               call BOMB(17)
             else if (ierr > 0) then
@@ -568,7 +577,7 @@ contains
             ! For unseeded atoms (.not. QNWVEC), recompute nact_orb from the updated
             ! occupations (after CDAMP blending) before applying automatic atomic smearing
             ! so trailing unoccupied polarization orbitals remain excluded from smearing.
-            if (.not. QNWVEC .and. .not. (NELEM == 1 .and. nucz <= 1.5d0)) then
+            if (.not. QNWVEC .and. .not. qhom_open .and. .not. (NELEM == 1 .and. nucz <= 1.5d0)) then
               nact_orb = 0
               do iorb = 1, NORB
                 if (sum(occ(iorb, 1:ISPIN)) > 1.0d-6) nact_orb = iorb
@@ -581,8 +590,10 @@ contains
             ! Restrict automatic smearing to the active valence subspace (1..nact_orb)
             ! so virtual polarization shells remain strictly unoccupied.
             w_eff = effective_atomic_smearing(eval(1, isp), occ(1, isp), NORB, nact_orb, &
-                                              SMEARW, CDAMP, NCYCL, logical(QFIRST),     &
-                                              logical(QNWVEC), logical(QOPEN), logical(QGFERM))
+                                              SMEARW, merge(1.0d0, CDAMP, qhom_open),    &
+                                              NCYCL, logical(QFIRST),                    &
+                                              logical(QNWVEC) .or. qhom_open,            &
+                                              logical(QOPEN), logical(QGFERM))
             if (w_eff > 0.0d0) then
               if (SMEARW > 0.0d0) then
                 call smear_atomic_occupations(eval(1, isp), occ(1, isp), NORB, w_eff)
@@ -596,7 +607,7 @@ contains
             call DMPAB(tranx(1,1,isp), MSTO, MSTO, MSTO, MSTO, onevec, MSTO, &
                        NORB, MSTO, NORB, stevec(1,1,isp), MSTO, NORB)
 
-            if (QNWVEC .or. (nucz > 18.0d0 .and. QGRDFT)) then
+            if (QNWVEC .or. qhom_open .or. (nucz > 18.0d0 .and. QGRDFT)) then
               if (QPSMET .and. .not. qtrunc .and. (nucz > 1.5d0 .or. QNWVEC)) then
                 call DMPATB(projec(1,1,isp), MSTO, MSTO, MSTO, MSTO,           &
                             stevec(1,1,isp), MSTO, NORB, MSTO, NORB,           &
@@ -727,7 +738,7 @@ contains
           ! - Unseeded default orbitals (.not. QNWVEC) preserve the canonical eval(1:NORB,isp)
           !   weight across all NORB stored orbitals, maintaining exact SZ/DZ parity and CPHF
           !   response consistency (phatpsy/cphf.py).
-          if (QNWVEC .or. (nucz > 18.0d0 .and. QGRDFT) .or. DIAG_PK5_OCC_WEIGHT) then
+          if (QNWVEC .or. qhom_open .or. (nucz > 18.0d0 .and. QGRDFT) .or. DIAG_PK5_OCC_WEIGHT) then
             w_pk5(1:NORB) = occ(1:NORB, isp) * eval(1:NORB, isp)
           else
             w_pk5(1:NORB) = eval(1:NORB, isp)
@@ -760,7 +771,7 @@ contains
           end do
           if (QNWVEC .and. nucz <= 1.5d0) then
             onfock(1:M2STO) = 0.0d0
-          else if (QNWVEC .and. nact_sto < MSTO) then
+          else if ((QNWVEC .or. qhom_open) .and. nact_sto < MSTO) then
             do iorb = nact_sto + 1, MSTO
               ijorb = mol_ws%index_arr(iorb)
               do jorb = 1, iorb
@@ -815,7 +826,7 @@ contains
           call DENMAT(pkpot(1,4,isp), stevec(1,1,isp), occ(1,isp), MSTO, M2STO, NORB)
           ! Energy-weighted PK projector pkpot(:,5,isp): occ*eval for QNWVEC or heavy QGRDFT,
           ! plain eval(1:NORB,isp) for unseeded default orbitals (preserving SZ/DZ/CPHF parity).
-          if (QNWVEC .or. (nucz > 18.0d0 .and. QGRDFT) .or. DIAG_PK5_OCC_WEIGHT) then
+          if (QNWVEC .or. qhom_open .or. (nucz > 18.0d0 .and. QGRDFT) .or. DIAG_PK5_OCC_WEIGHT) then
             w_pk5(1:NORB) = occ(1:NORB, isp) * eval(1:NORB, isp)
           else
             w_pk5(1:NORB) = eval(1:NORB, isp)
@@ -841,7 +852,7 @@ contains
           end do
           if (QNWVEC .and. nucz <= 1.5d0) then
             onfock(1:M2STO) = 0.0d0
-          else if (QNWVEC .and. nact_sto < MSTO) then
+          else if ((QNWVEC .or. qhom_open) .and. nact_sto < MSTO) then
             do iorb = nact_sto + 1, MSTO
               ijorb = mol_ws%index_arr(iorb)
               do jorb = 1, iorb
@@ -930,7 +941,7 @@ contains
               call DENMAT(pkpot(1,4,isp), stevec(1,1,isp), occ(1,isp), MSTO, M2STO, NORB)
               ! Energy-weighted PK projector pkpot(:,5,isp): occ*eval for QNWVEC or heavy QGRDFT,
               ! plain eval(1:NORB,isp) for unseeded default orbitals (preserving SZ/DZ/CPHF parity).
-              if (QNWVEC .or. (nucz > 18.0d0 .and. QGRDFT) .or. DIAG_PK5_OCC_WEIGHT) then
+              if (QNWVEC .or. qhom_open .or. (nucz > 18.0d0 .and. QGRDFT) .or. DIAG_PK5_OCC_WEIGHT) then
                 w_pk5(1:NORB) = occ(1:NORB, isp) * eval(1:NORB, isp)
               else
                 w_pk5(1:NORB) = eval(1:NORB, isp)
@@ -961,7 +972,7 @@ contains
               end do
               if (QNWVEC .and. nucz <= 1.5d0) then
                 onfock(1:M2STO) = 0.0d0
-              else if (QNWVEC .and. nact_sto < MSTO) then
+              else if ((QNWVEC .or. qhom_open) .and. nact_sto < MSTO) then
                 do iorb = nact_sto + 1, MSTO
                   ijorb = mol_ws%index_arr(iorb)
                   do jorb = 1, iorb

@@ -659,6 +659,172 @@ def run_n2_ablation_matrix(
     }
 
 
+def run_co_attractor_survey(
+    bases: Sequence[str] = ("DZ", "DZP"),
+    seedings: Sequence[str] = ("unseeded", "sp"),
+    occ_modes: Sequence[str] = ("auto", "smear_1e-3", "pure_maxovl"),
+    *,
+    max_cycles: int = 300,
+    convergence: float = 1.0e-6,
+) -> Dict[str, Any]:
+    """Run the Stage 2 systematic antiparallel CO attractor survey (DZ/DZP)."""
+    from phatpsy.cphf import compute_polyatomic_relaxed_gradient
+    from phatpsy.gradients import compute_scf_finite_difference_gradient
+    from phatpsy.two_center_integrals import ProlateGrid
+    from phatpsy.vb_correction import interatomic_decomposition, occupied_spin_orbitals
+
+    damping_specs: Sequence[Tuple[str, Optional[float], bool]] = (
+        ("vdamp_0.5", 0.5, False),
+        ("vdamp_0.7", 0.7, False),
+        ("vdamp_0.85", 0.85, False),
+        ("vdamp_0.92", 0.92, False),
+        ("adaptive", None, True),
+    )
+
+    rows: List[Dict[str, Any]] = []
+    basin_cache: Dict[Tuple[str, str, int], Dict[str, Any]] = {}
+
+    for basis in bases:
+        for seeding in seedings:
+            for occ_mode in occ_modes:
+                for damp_label, vdamp_val, use_adaptive in damping_specs:
+                    deck = build_diagnostic_deck(
+                        "CO",
+                        basis,
+                        seeding,
+                        occ_mode,
+                        max_cycles=max_cycles,
+                        convergence=convergence,
+                    )
+                    if vdamp_val is not None:
+                        deck.control.extra_namelist["VDAMP"] = float(vdamp_val)
+                    driver = PhatpsyDriver(
+                        quiet=True,
+                        scf_policy=ScfExtensionPolicy(enabled=bool(use_adaptive)),
+                    )
+                    res = driver.run_deck(deck)
+
+                    energies = [float(c["total_energy"]) for c in res.get("cycle_history", [])]
+                    osc = compute_oscillation_diagnostics(energies, window=20)
+                    atoms = list(res["embedded_atoms"].values())
+
+                    atom_spins: List[Dict[str, Any]] = []
+                    max_frac_dev = 0.0
+                    min_occ = 1.0
+                    for a in atoms:
+                        na_el = math.fsum(float(o.get("occ_alpha", 0.0)) for o in a.orbitals)
+                        nb_el = math.fsum(float(o.get("occ_beta", 0.0)) for o in a.orbitals)
+                        for o in a.orbitals:
+                            for key in ("occ_alpha", "occ_beta"):
+                                val = float(o.get(key, 0.0))
+                                min_occ = min(min_occ, val)
+                                max_frac_dev = max(max_frac_dev, abs(val - round(val)))
+                        atom_spins.append(
+                            {
+                                "element": str(a.element),
+                                "n_alpha": float(na_el),
+                                "n_beta": float(nb_el),
+                                "net_charge": float(a.net_charge),
+                            }
+                        )
+
+                    # Total molecular dipole (a.u.): sum_A (q_A * R_A + mu_atom_A), converted to Debye
+                    coords = np.asarray(res["atom_coordinates"], dtype=np.float64)
+                    z_c = float(coords[2, 0])
+                    z_o = float(coords[2, 1])
+                    atom_dips = np.asarray(res.get("atom_dipoles", np.zeros((3, len(atoms)))), dtype=np.float64)
+                    dip_au = np.zeros(3, dtype=np.float64)
+                    for idx_a, a in enumerate(atoms):
+                        dip_au += float(a.net_charge) * coords[:, idx_a] + atom_dips[:, idx_a]
+                    AU_TO_DEBYE = 2.541746473
+                    dip_vec = dip_au * AU_TO_DEBYE
+                    dip_z = float(dip_vec[2])
+                    dip_mag = float(math.sqrt(math.fsum(float(x) * float(x) for x in dip_vec)))
+                    # Dipole vector points from negative to positive charge:
+                    # if z_o > z_c and dip_z > 0 -> C(delta-) O(delta+)
+                    if dip_mag < 1e-6:
+                        polarity = "neutral"
+                    elif (z_o - z_c) * dip_z > 0.0:
+                        polarity = "C-O+"
+                    else:
+                        polarity = "C+O-"
+
+                    e_phat = float(res["total_energy"])
+                    vt = float(res["virial_ratio"])
+                    row: Dict[str, Any] = {
+                        "case_id": f"CO_{basis}_{seeding}_{occ_mode}_{damp_label}",
+                        "basis": basis,
+                        "seeding": seeding,
+                        "occ_mode": occ_mode,
+                        "damping": damp_label,
+                        "converged": bool(res["converged"]),
+                        "stop_reason": str(res["stop_reason"]),
+                        "cycles": int(res["cycles"]),
+                        "total_energy_ha": e_phat,
+                        "virial_ratio": vt,
+                        "virial_error": float(abs(vt - 2.0)),
+                        "dipole_debye": dip_mag,
+                        "dipole_z_debye": dip_z,
+                        "dipole_polarity": polarity,
+                        "max_occ_frac_dev": float(max_frac_dev),
+                        "min_occ": float(min_occ),
+                        "atoms": atom_spins,
+                        "last_window_spread_ha": float(osc["last_window_spread_ha"]),
+                    }
+
+                    # For converged basins, compute exact E_det and CPHF parity (cached by unique basin)
+                    if bool(res["converged"]):
+                        bkey = (basis, seeding, int(round(e_phat * 1e4)))
+                        if bkey not in basin_cache:
+                            det_info: Dict[str, Any] = {}
+                            try:
+                                sos = occupied_spin_orbitals(res)
+                                z_arr = np.asarray(res["atom_charges"])[0]
+                                grid = ProlateGrid(coords[:, 0], coords[:, 1], zeta_min=0.6, n_eta=64)
+                                dec = interatomic_decomposition(grid, sos, float(z_arr[0]), float(z_arr[1]))
+                                e_det = float(dec["E_det"])
+                                det_info["e_det_ha"] = e_det
+                                det_info["non_variational_gap_ha"] = float(e_phat - e_det)
+                            except Exception as exc:
+                                det_info["e_det_error"] = f"{type(exc).__name__}: {exc}"
+
+                            # CPHF gradient parity at tight convergence=1e-10 on explicit 2-atom deck
+                            try:
+                                deck_g = build_diagnostic_deck(
+                                    "CO",
+                                    basis,
+                                    seeding,
+                                    occ_mode,
+                                    max_cycles=max_cycles,
+                                    convergence=1.0e-10,
+                                )
+                                if vdamp_val is not None:
+                                    deck_g.control.extra_namelist["VDAMP"] = float(vdamp_val)
+                                st_g = driver.run_deck(deck_g)
+                                if bool(st_g["converged"]):
+                                    g_rel = compute_polyatomic_relaxed_gradient(st_g, deck_g)
+                                    g_fd = compute_scf_finite_difference_gradient(driver, deck_g, step_size=1.0e-4)
+                                    det_info["cphf_max_err_ha_bohr"] = float(np.max(np.abs(g_rel - g_fd)))
+                                else:
+                                    det_info["cphf_max_err_ha_bohr"] = None
+                            except Exception as exc:
+                                det_info["cphf_error"] = f"{type(exc).__name__}: {exc}"
+                            basin_cache[bkey] = det_info
+                        row.update(basin_cache[bkey])
+
+                    rows.append(row)
+
+    return {
+        "tool": "diagnose_scf_diatomics",
+        "mode": "co_attractor_survey",
+        "system": "CO",
+        "bond_length_bohr": float(SYSTEM_SPECS["CO"][2]),
+        "max_cycles": int(max_cycles),
+        "convergence_tol": float(convergence),
+        "rows": rows,
+    }
+
+
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Run controlled legacy phatpsy_scf diagnostic sweeps on N2 and CO."
@@ -684,12 +850,39 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         action="store_true",
         help="Run the Stage 1 five-ablation causal diagnosis matrix on unseeded antiparallel N2 (DZ and DZP)",
     )
+    parser.add_argument(
+        "--co-survey",
+        action="store_true",
+        help="Run the Stage 2 systematic antiparallel CO attractor survey (DZ and DZP)",
+    )
     parser.add_argument("-o", "--output", type=Path, default=None, help="Output JSON file path")
     return parser.parse_args(argv)
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     args = parse_args(argv)
+    if args.co_survey:
+        max_cyc = args.max_cycles if args.max_cycles != 200 else 300
+        report = run_co_attractor_survey(
+            bases=tuple(args.bases),
+            seedings=tuple(args.seedings),
+            occ_modes=tuple(args.occ_modes),
+            max_cycles=max_cyc,
+            convergence=args.convergence,
+        )
+        serialized = json.dumps(report, indent=2, sort_keys=True) + "\n"
+        if args.output is not None:
+            args.output.parent.mkdir(parents=True, exist_ok=True)
+            args.output.write_text(serialized, encoding="utf-8")
+        for r in report["rows"]:
+            ed = f"{r['e_det_ha']:11.6f}" if "e_det_ha" in r else "        N/A"
+            cg = f"{r['cphf_max_err_ha_bohr']:.2e}" if r.get("cphf_max_err_ha_bohr") is not None else "     N/A"
+            print(
+                f"{r['case_id']:38s} | conv={str(r['converged']):5s} cyc={r['cycles']:3d} | "
+                f"E={r['total_energy_ha']:11.6f} | E_det={ed} | -V/T={r['virial_ratio']:.4f} | "
+                f"mu={r['dipole_debye']:.3f}D ({r['dipole_polarity']:4s}) | frac={r['max_occ_frac_dev']:.2e} | cphf={cg}"
+            )
+        return 0
     if args.ablation_n2:
         max_cyc = args.max_cycles if args.max_cycles != 200 else 1000
         report = run_n2_ablation_matrix(
