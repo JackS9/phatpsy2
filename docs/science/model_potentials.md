@@ -228,6 +228,47 @@ A 60-case sweep (`tools/diagnose_scf_diatomics.py --co-survey`, committed in `da
 - **Seeded `hybridization="sp"` antiparallel $\text{CO}$ (`DZ` & `DZP`):**
   - `auto` and `pure_maxovl` are identical on `QNWVEC=T` and converge uniquely across `VDAMP = 0.5, 0.7, 0.85`, and `AdaptiveDamping`: `DZ` $E = -112.703665\text{ Ha}$ (`72` cyc at `VDAMP=0.5`, $-V/T = 1.9874$, $\mu = 3.593\text{ D}$ `C-O+`, `frac = 0.50` dative-$\pi$, CPHF `5.16e-8 Ha/Bohr`); `DZP` $E = -112.576316\text{ Ha}$ (`60` cyc, $-V/T = 1.9775$, $\mu = 0.318\text{ D}$ `C+O-`, `frac = 0.50`, CPHF `1.42e-9 Ha/Bohr`).
   - `smear_1e-3` collapses dative-$\pi$ sharing onto integer occupations (`frac ~ 1e-13`), shifting energy by `-0.135 Ha` on `DZ` ($E = -112.838605\text{ Ha}$, $E_{\text{det}} = -111.676515\text{ Ha}$, gap `-1.162 Ha`, $\mu = 2.479\text{ D}$ `C-O+`, CPHF `1.42e-7 Ha/Bohr`) and `-0.168 Ha` on `DZP` ($E = -112.744118\text{ Ha}$, $E_{\text{det}} = -111.058156\text{ Ha}$, gap `-1.686 Ha`, $\mu = 1.589\text{ D}$ `C+O-`, CPHF `2.59e-10 Ha/Bohr`), providing direct evidence against **Decision 3 Option 3C**.
+- **Author Rulings (2026-11-30):** Approved **Decision 1 Option 1C** (seeded `hybridization="sp"` / `valence_config` is the canonical legacy-SCF path for heteronuclear multiple bonds) and **Decision 3 Option 3A** (ratify automatic early-cycle annealing + explicit `MAXOVL` opt-out). **Decision 1 Option 1B** (lowest exact $E_{\text{det}}$ selection rule) remains **open** for fractional-occupation states because `data/diagnostics/co_attractor_survey.json` confirms $E_{\text{det}}$ is undefined on the fractional dative-$\pi$ state (`ValueError: fractional occupation 0.5 on atom 2 spin 0` on every `auto`/`pure_maxovl` row). **Decision 2** (default exponent set) remains open for Stages 4–5.
+
+---
+
+## 13. Stage 3 Audit & Explicit Deferral of the Unseeded Heteronuclear Hydrogen `stevec = 0` Defect
+
+Stage 3 of the [SCF Convergence Robustness Plan](../development/scf-convergence-plan.md) audited the unseeded heteronuclear Hydrogen wipeout in `src/scf.f90` (re-derived line numbers at `master 518bcc7`):
+
+- **Wipeout:** `src/scf.f90:680-682` (`else if (NELEM > 1) then stevec(:, 1:NORB, isp) = 0.0d0`), paired with the `TRISQ` exemption at `src/scf.f90:465-472`.
+- **Related CPHF & test sites:** `phatpsy/cphf.py:77-198` (`_compute_grid_fit_dvcoef`), `phatpsy/cphf.py:534-539` (`atom_uses_grid_fit`), `tests/test_grid_fit.py:84-87` (one-electron convexity exemption) and `:133` (unseeded `H2O DZP` energy assertion), and `tests/test_basis_polarized.py:136-180` (`test_h2o_dzp_convergence_and_dipole`).
+- **True Scope:** Affects **all** unseeded (`QNWVEC=F`) heteronuclear hydrides (`NELEM > 1`, all bases `SZ`, `DZ`, `DZP`, `ADF-DZ`) in the legacy `phatpsy_scf` engine. **Unaffected:** seeded decks (`QNWVEC=T`), homonuclear $\text{H}_2$ (`NELEM == 1`), and `control.method: localized_vb`.
+
+### 13.1 Numerical-Deviation Report (OLD with Wipeout vs. NEW Wipeout Removed)
+
+Removing `src/scf.f90:680-682` restored convex H screening weights (`convex=True`) on all 11 tested unseeded hydrides, but **simultaneously triggered all four Stage 3 deferral stop conditions** (pinned `THREADS=1`):
+
+| System | OLD Conv (Cyc) | NEW Conv (Cyc) | OLD $E$ (Ha) | NEW $E$ (Ha) | OLD $-V/T$ | NEW $-V/T$ | OLD $\mu$ (D) | NEW $\mu$ (D) | OLD CPHF (Ha/Bohr) | NEW CPHF (Ha/Bohr) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `HF` `SZ` | `True` (25) | `True` (312) | `-99.574422` | `-100.291254` | `2.0064` | `2.0301` | `3.784` | `3.598` | `5.41e-8` | `2.02e-1` |
+| `HF` `DZ` | `True` (25) | `True` (172) | `-99.881064` | `-100.432547` | `1.9998` | `2.0171` | `3.563` | `3.119` | `9.52e-9` | `4.73e-2` |
+| `HF` `DZP` | `True` (25) | **`False`** (255) | `-100.227303` | **`-101.939138`** | `2.0040` | `2.0346` | `2.112` | `1.555` | `6.52e-1` | `9.98e-1` |
+| `LiH` `SZ` | `True` (22) | `True` (82) | `-7.583944` | `-7.813762` | `2.0206` | `1.9852` | `5.099` | **`1.303`** | `1.05e-8` | `9.71e-3` |
+| `LiH` `DZ` | `True` (21) | `True` (51) | `-7.602073` | `-7.830610` | `2.0138` | `1.9865` | `5.215` | **`1.241`** | `8.91e-8` | `9.66e-3` |
+| `H2O` `SZ` (ap) | `True` (26) | **`False`** (200) | `-75.724047` | `-76.939967` | `2.0170` | **`2.0560`** | `3.257` | `4.297` | `1.29e-10` | `1.63e-1` |
+| `H2O` `DZ` (ap) | `True` (25) | **`False`** (200) | `-75.677207` | `-76.732453` | `1.9987` | `2.0432` | `3.034` | `3.821` | `4.76e-8` | `1.66e-1` |
+| `H2O` `DZP` (ap) | `True` (25) | **`False`** (200) | `-76.038912` | **`-77.219664`** | `2.0038` | `2.0470` | `1.656` | **`0.799`** | `1.95e-1` | `6.17e-1` |
+| `H2O` `ADF-DZ` (ap) | `True` (24) | **`False`** (200) | `-75.583750` | `-76.592368` | `1.9937` | `2.0363` | `3.154` | `3.086` | `1.86e-1` | `1.46e-1` |
+| `H2O` `DZ` (fm) | `True` (25) | **`False`** (200) | `-75.742644` | `-77.140792` | `1.9996` | `2.0385` | `3.014` | `2.744` | `3.35e-8` | `2.92e-2` |
+| `H2O` `DZP` (fm) | `True` (25) | **`False`** (302) | `-76.054049` | **`-77.278332`** | `2.0041` | `2.0473` | `1.633` | **`0.873`** | `1.93e-1` | `1.75e-1` |
+
+Additionally, `pytest tests/test_cphf.py` regressed from all passing to **`3 failed, 4 passed`** (`test_cphf_hf_relaxed_gradient`, `test_cphf_lih_relaxed_gradient`, and `test_cphf_h2o_c2v_relaxed_gradient` all failed with `converged=False`).
+
+### 13.2 Explicit Deferral Decision
+
+Per the Stage 3 Stop Condition (`docs/development/scf-convergence-plan.md`), fixing unseeded heteronuclear H is **explicitly deferred** rather than introducing new empirical H–X workarounds into the heritage single-center engine:
+
+- `src/scf.f90:680-682` is retained functionally untouched with a clarifying scope comment.
+- `tests/test_grid_fit.py:84-87` retains its one-electron convexity exemption with a clarifying scope comment.
+- Legacy CPHF parity (`tests/test_cphf.py`), hydride convergence (`tests/test_grid_fit.py`, `tests/test_basis_polarized.py`), and Stage 2 $\text{N}_2$ convergence (`tests/test_scf_convergence.py`) remain completely unperturbed.
+- Users requiring variational, non-zeroed Hydrogen orbitals in heteronuclear hydrides should use seeded decks (`QNWVEC=T`, e.g., `seed_hybrids=True`) or the primary `control.method: localized_vb` engine (`ROADMAP.md`).
+
 
 
 

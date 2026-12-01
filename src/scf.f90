@@ -678,6 +678,12 @@ contains
                     end if
                   end if
                 else if (NELEM > 1) then
+                  ! Stage 3 Explicit Deferral (docs/science/model_potentials.md §13):
+                  ! Scope is all unseeded (.not. QNWVEC) heteronuclear hydrides (NELEM > 1,
+                  ! all bases SZ/DZ/DZP/ADF-DZ); seeded (QNWVEC=T), homonuclear H2 (NELEM=1),
+                  ! and localized_vb are unaffected. Removing this wipeout triggers loss of
+                  ! SCF convergence on HF DZP and all H2O bases, virial violation on H2O SZ,
+                  ! dipole/energy collapse, and 3/3 hydride failures in tests/test_cphf.py.
                   stevec(:, 1:NORB, isp) = 0.0d0
                 end if
               end if
