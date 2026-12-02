@@ -1761,6 +1761,7 @@ def _eval_masked_vb_casci_no_opt(model: MaskedVB, x0: np.ndarray):
     return OptimizeResult(
         x=x_norm,
         fun=float(e_seed),
+        seed_energy=float(e_seed),
         jac=g_flat,
         grad_norm_proj=float(grad_inf),
         success=True,
@@ -2450,8 +2451,10 @@ class LocalizedVBDriver:
                     x0 = model_lvb.pack([np.asarray(w, dtype=float) for w in warm])
                 else:
                     x0 = model_lvb.pack(x0_mapped)
+                seed_energy_lvb = float(model_lvb.energy(x0))
                 opt_res = optimize_localized_vb(model_lvb, x0, maxiter=min(maxiter, 500), gtol=gtol,
                                                 analytic=(lvb_method == "cas"))
+                opt_res.seed_energy = seed_energy_lvb
                 orbs_conv = model_lvb.orbitals(opt_res.x)
                 roles = ["inactive" if s.role == "inactive" else "active" for s in specs]
                 masks = [symmetry_mask(ints, s.atom, s.sym) for s in specs]
@@ -2907,6 +2910,9 @@ class LocalizedVBDriver:
         except Exception:
             koopmans_core = {}
 
+        seed_casci_energy = float(getattr(opt_res, "seed_energy", total_energy))
+        orbital_relaxation_lowering_ha = float(total_energy - seed_casci_energy)
+
         state_dict: Dict[str, Any] = {
             "converged": converged,
             "stop_reason": stop_reason,
@@ -2919,6 +2925,8 @@ class LocalizedVBDriver:
             "environment_embedding": env_mode if spectator_atoms else "none",
             "integral_backend": integral_backend,
             "total_energy": total_energy,
+            "seed_casci_energy": seed_casci_energy,
+            "orbital_relaxation_lowering_ha": orbital_relaxation_lowering_ha,
             "kinetic_energy": kinetic_energy,
             "potential_energy": potential_energy,
             "nuclear_repulsion": float(getattr(ints, "vnn", 0.0)),

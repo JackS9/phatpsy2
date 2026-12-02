@@ -4,7 +4,7 @@
 **Roadmap item:** `ROADMAP.md`, Part II — *Variational optimization of the VB orbitals within their declared domains (masked orbital optimization)* (`ROADMAP.md`, line 223)  
 **Audit baseline:** `master` at commit `891f64eac7a8b5b82baaf5fb54d620f303888550` (execution base `master b8a2008`)  
 **Target engine:** Primary exact-integral localized valence-bond architecture (`control.method: localized_vb` and `control.method: masked_vb`)  
-**Executing PRs:** Stage 1 (PR #26, merged `8d3667c`); Stage 2 (`feat/masked-orbital-opt-stage2`, in progress)
+**Executing PRs:** Stage 1 (PR #26, merged `8d3667c`); Stage 2 (PR #27, merged `dcd1520`); Stage 3 (`feat/masked-orbital-opt-stage3`, in progress)
 
 ---
 

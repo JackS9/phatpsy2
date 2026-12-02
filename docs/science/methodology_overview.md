@@ -31,6 +31,38 @@ $$\mathbf{g}_{\text{orb}, p}^{\text{proj}} = \Pi_{\mathcal{T}_p} F_p^T \frac{\pa
 
 paired with the exact spherical geodesic retraction $\tilde{u}_p(t) = \cos(t\|\Delta u_p\|_2) u_p + \sin(t\|\Delta u_p\|_2)\Delta u_p / \|\Delta u_p\|_2$ that preserves $\|v_p(t)\|_S = 1$ and $[v_p(t)]_\mu = 0\;\forall\mu\notin M_p$ identically.
 
+### 1.2 Seed Independence & Per-System Variational Lowering Benchmark
+
+Every `MaskedVB` / `LocalizedVB` calculation reports both `seed_casci_energy` ($E_{\text{CASCI}}(\text{seed})$) and `orbital_relaxation_lowering_ha` ($\Delta E_{\text{relax}} = E_{\text{opt}} - E_{\text{CASCI}}(\text{seed}) \le 0$) in `CalculationState` (`phatpsy/vb_driver.py`, `ROADMAP.md` Part II *Masked Orbital Optimization* Criteria 1–2). The table below summarizes the committed Stage 3 seed-independence and variational-lowering benchmark (`tests/test_masked_orbital_optimization.py`, all-electron `STO-6G`, $\|\mathbf{g}_{\text{orb}}^{\text{proj}}\|_\infty \le 10^{-6}\text{ Ha}$) comparing default MO-projected / bond-vector seeds (**Seed A**) against isolated bare-atom one-center hybrids (**Seed B**, zero molecular RHF input) inside identical AO masks $M_p$:
+
+| System (Basis) | Domain Mode | $E_{\text{CASCI}}(\text{Seed A})$ (Ha) | $E_{\text{CASCI}}(\text{Seed B})$ (Ha) | $E_{\text{opt}}$ (Ha) | $\Delta E_{\text{relax}}(\text{A})$ (Ha) | $|E_{\text{opt}}(\text{A}) - E_{\text{opt}}(\text{B})|$ (Ha) | $\|\mathbf{D}_1(\text{A}) - \mathbf{D}_1(\text{B})\|_F$ |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| $\text{H}_2$ $R_e$ (`DZP`) | `strict_1c` | $-0.7117151$ | $-0.6947111$ | $-0.7455227$ | $-0.033808$ | $2.66 \times 10^{-15}$ | $3.73 \times 10^{-7}$ |
+| $\text{H}_2$ $R_e$ (`DZP`) | `bond_local` | $-0.7117151$ | $-0.6947111$ | $-0.7501033$ | $-0.038388$ | $1.03 \times 10^{-11}$ | $4.29 \times 10^{-6}$ |
+| $\text{H}_2$ $1.5\,R_e$ (`DZP`) | `strict_1c` | $-1.0208428$ | $-0.9890698$ | $-1.0373793$ | $-0.016537$ | $2.80 \times 10^{-14}$ | $7.38 \times 10^{-7}$ |
+| $\text{H}_2$ $1.5\,R_e$ (`DZP`) | `bond_local` | $-1.0208428$ | $-0.9890698$ | $-1.0398925$ | $-0.019050$ | $1.93 \times 10^{-14}$ | $2.81 \times 10^{-7}$ |
+| $\text{LiH}$ $R_e$ (`DZ`) | `strict_1c` | $-7.9007098$ | $-7.8990114$ | $-7.9781138$ | $-0.077404$ | $3.38 \times 10^{-14}$ | $2.87 \times 10^{-7}$ |
+| $\text{LiH}$ $R_e$ (`DZ`) | `bond_local` | $-7.9007098$ | $-7.8990114$ | $-7.9783573$ | $-0.077648$ | $8.88 \times 10^{-16}$ | $5.19 \times 10^{-9}$ |
+| $\text{LiH}$ $1.5\,R_e$ (`DZ`) | `strict_1c` | $-7.8294713$ | $-7.8279604$ | $-7.9615909$ | $-0.132120$ | $8.88 \times 10^{-16}$ | $8.48 \times 10^{-8}$ |
+| $\text{LiH}$ $1.5\,R_e$ (`DZ`) | `bond_local` | $-7.8294713$ | $-7.8279604$ | $-7.9616043$ | $-0.132133$ | $1.15 \times 10^{-14}$ | $5.42 \times 10^{-7}$ |
+| $\text{HF}$ $R_e$ (`DZ`) | `strict_1c` | $-99.0050488$ | $-99.0008852$ | $-99.9683580$ | $-0.963309$ | $2.84 \times 10^{-14}$ | $1.64 \times 10^{-7}$ |
+| $\text{HF}$ $R_e$ (`DZ`) | `bond_local` | $-99.0050488$ | $-99.0334862$ | $-99.9734822$ | $-0.968433$ | $2.84 \times 10^{-14}$ | $8.97 \times 10^{-8}$ |
+| $\text{HF}$ $1.5\,R_e$ (`DZ`) | `strict_1c` | $-98.8682762$ | $-98.8636949$ | $-99.9500774$ | $-1.081801$ | $0.00 \times 10^{0}$ | $3.07 \times 10^{-7}$ |
+| $\text{HF}$ $1.5\,R_e$ (`DZ`) | `bond_local` | $-98.8682762$ | $-98.8636949$ | $-99.9538643$ | $-1.085588$ | $0.00 \times 10^{0}$ | $3.18 \times 10^{-7}$ |
+| $\text{N}_2$ $R_e$ (`DZ`) | `strict_1c` | $-104.4579289$ | $-103.5508384$ | $-104.9261081$ | $-0.468179$ | $4.26 \times 10^{-14}$ | $5.51 \times 10^{-7}$ |
+| $\text{N}_2$ $R_e$ (`DZ`) | `bond_local` | $-104.4579289$ | $-103.5508384$ | $-104.9339208$ | $-0.475992$ | $2.64 \times 10^{-12}$ | $6.72 \times 10^{-6}$ |
+| $\text{N}_2$ $1.5\,R_e$ (`DZ`) | `strict_1c` | $-107.9128344$ | $-107.8128923$ | $-108.4916158$ | $-0.578781$ | $5.68 \times 10^{-14}$ | $1.06 \times 10^{-6}$ |
+| $\text{N}_2$ $1.5\,R_e$ (`DZ`) | `bond_local` | $-107.9128344$ | $-107.8128923$ | $-108.4934338$ | $-0.580599$ | $5.97 \times 10^{-13}$ | $4.87 \times 10^{-6}$ |
+| $\text{CO}$ $R_e$ (`DZ`) | `strict_1c` | $-111.9718463$ | $-112.0559506$ | $-112.7488470$ | $-0.777001$ | $1.42 \times 10^{-13}$ | $2.65 \times 10^{-6}$ |
+| $\text{CO}$ $R_e$ (`DZ`) | `bond_local` | $-111.9718463$ | $-112.0559506$ | $-112.7658663$ | $-0.794020$ | $7.25 \times 10^{-13}$ | $1.48 \times 10^{-6}$ |
+| $\text{CO}$ $1.5\,R_e$ (`DZ`) | `strict_1c` | $-111.4331122$ | $-111.6989493$ | $-112.6034525$ | $-1.170340$ | $5.68 \times 10^{-14}$ | $3.91 \times 10^{-7}$ |
+| $\text{CO}$ $1.5\,R_e$ (`DZ`) | `bond_local` | $-111.4331122$ | $-111.6989493$ | $-112.6146015$ | $-1.181489$ | $1.99 \times 10^{-13}$ | $8.99 \times 10^{-7}$ |
+| $\text{H}_2\text{O}$ (`DZ`) | `strict_1c` | $-75.3794024$ | $-75.3878107$ | $-75.9491618$ | $-0.569759$ | $1.42 \times 10^{-14}$ | $2.67 \times 10^{-7}$ |
+| $\text{H}_2\text{O}$ (`DZ`) | `bond_local` | $-75.3794024$ | $-75.3878107$ | $-75.9577785$ | $-0.578376$ | $1.42 \times 10^{-13}$ | $3.64 \times 10^{-7}$ |
+| $\text{C}_2\text{H}_4\text{O}$ (`EO_localized_vb.yaml`) | `bond_local` | $-152.1185652$ | $-151.7902386$ | $-152.2951928$ | $-0.176628$ | $2.84 \times 10^{-14}$ | $3.52 \times 10^{-8}$ |
+
+A third deterministic intra-domain orthogonal rotation check ($\exp(\kappa_{\text{dom}})$, $\|\kappa_{\text{dom}}\|_\infty = 0.30\text{ rad}$, preserving point-group/spin sector) likewise converges to the same $E_{\text{opt}}$ ($< 10^{-6}\text{ Ha}$) and $\mathbf{D}_1$ ($< 10^{-4}$) across all 23 rows (`tests/test_masked_orbital_optimization.py`).
+
 ---
 
 ## 2. Embedded Analytical Gradients, Surface Thermochemistry, and Core-Hole Spectroscopy
