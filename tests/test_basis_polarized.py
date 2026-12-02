@@ -312,8 +312,20 @@ class TestPolarizedCalculations:
         from phatpsy.vibrations import compute_vibrations
         from phatpsy.schema import ValenceOrbital
 
+        # Stage 5 (2026-12-01, Option 2 ruling): pin explicit TFEXP on this heritage
+        # Phase 2/3 DZP PES benchmark (matching docs/science/model_potentials.md §9.2)
+        # so it continues testing the TFEXP-era bounds it was written for.
+        tf_exps = [3.519, 1.938, 0.357, 0.150]
+
+        def _pin_tfexp(d):
+            for sym, ecfg in d.elements.items():
+                if sym in ("C", "N", "O", "F"):
+                    ecfg.potential_exponents = list(tf_exps)
+                    ecfg.potential_exponent_scale = None
+            return d
+
         # 1. N2 (DZP) PES and BFGS optimization
-        deck_n2 = build_diatomic("N", "N", bond_length=2.0744, basis="DZP", hybridization="sp")
+        deck_n2 = _pin_tfexp(build_diatomic("N", "N", bond_length=2.0744, basis="DZP", hybridization="sp"))
         pes_n2 = scan_1d(deck_n2, ("bond", 0, 1), [1.95, 2.11, 2.30], driver=driver, warm_restart=True)
         assert all(pes_n2.converged)
         assert pes_n2.min_index == 1  # Strictly interior minimum near 2.11 Bohr
@@ -342,11 +354,11 @@ class TestPolarizedCalculations:
             ValenceOrbital(spin="none", occupation=2, orbital_type="lone_pair", connect_to="C1"),
             ValenceOrbital(spin="none", occupation=2, orbital_type="lone_pair"),
         ]
-        deck_co = build_diatomic(
+        deck_co = _pin_tfexp(build_diatomic(
             "C", "O", bond_length=2.132, basis="DZP", hybridization="sp",
             spins=["up", "down"], valence_configs=[c1_vc, o2_vc],
             net_spin=0, physical_net_spin=0,
-        )
+        ))
         opt_co = optimize_geometry(deck_co, driver=driver, max_steps=10, grad_tol=1e-3, warm_restart=True)
         assert opt_co.converged
         r_opt_co = float(np.linalg.norm(
@@ -362,14 +374,14 @@ class TestPolarizedCalculations:
             ("H", [0.0, float(r0 * np.sin(half_ang)), float(r0 * np.cos(half_ang))]),
             ("H", [0.0, float(-r0 * np.sin(half_ang)), float(r0 * np.cos(half_ang))]),
         ]
-        deck_h2o_dzp = build_molecule(
+        deck_h2o_dzp = _pin_tfexp(build_molecule(
             geometry=geom_h2o, basis="DZP", spins=["up", "down", "down"],
             net_spin=-1, seed_hybrids=True,
-        )
-        deck_h2o_dz = build_molecule(
+        ))
+        deck_h2o_dz = _pin_tfexp(build_molecule(
             geometry=geom_h2o, basis="DZ", spins=["up", "down", "down"],
             net_spin=-1, seed_hybrids=True,
-        )
+        ))
         pes_h2o_dzp = scan_1d(deck_h2o_dzp, ("bond", 0, 1), [1.55, 1.81, 2.00], driver=driver, warm_restart=True)
         pes_h2o_dz = scan_1d(deck_h2o_dz, ("bond", 0, 1), [1.55, 1.81, 2.00], driver=driver, warm_restart=True)
         assert all(pes_h2o_dzp.converged)
