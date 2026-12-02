@@ -21,37 +21,53 @@ _EXPONENT_STUDY_PATH: Path = (
 )
 
 
+DEFAULT_ET_BETA2_COEFFS: Tuple[float, ...] = (0.45, 0.9, 1.8, 3.6, 7.2)
+DEFAULT_RSCALE_PREFACTOR: float = 1.12956  # src/atomic.f90 length scale: 1.12956 * Z**(1/3)
+
+
+def et_beta_2_0_exponents(atomic_number: int) -> Tuple[float, ...]:
+    """Return absolute ``et_beta_2.0`` fallback screening exponents for atomic number ``Z``
+    (Decision 2 Option 2C amended by D4, Dec 1, 2026):
+    ``zeta_k = 0.45 * rscale(Z) * 2.0^k``, ``rscale(Z) = 1.12956 * Z^(1/3)``, ``K = 5``.
+    """
+    rscale = DEFAULT_RSCALE_PREFACTOR * (float(atomic_number) ** (1.0 / 3.0))
+    return tuple(round(c * rscale, 6) for c in DEFAULT_ET_BETA2_COEFFS)
+
+
 @lru_cache(maxsize=1)
 def load_default_potential_exponents() -> Dict[str, Tuple[float, ...]]:
-    """Load heavy-atom element-specific default screening exponents (Decision 2 Option 2C,
-    amended by Option D3, Dec 1, 2026).
+    """Load adopted element-specific default screening exponents (Decision 2 Option 2C,
+    amended by D3 and D4, Dec 1, 2026).
 
-    Single source of truth: reads ``candidates.free_2exp.per_element`` and
-    ``atomic_fits.free_2exp.<sym>.weights_python`` directly from the committed
-    Stage 4 generator artifact ``data/diagnostics/exponent_study.json``
-    (produced by ``tools/run_exponent_study.py`` from each isolated atom's own
-    Hartree-Fock density; zero experimental calibration).
+    Single source of truth: reads ``candidates.free_2exp.per_element``,
+    ``adopted_free_2exp_elements``, and ``atomic_fits.free_2exp.<sym>.weights_python``
+    directly from the committed generator artifact
+    ``data/diagnostics/exponent_study.json`` (produced by
+    ``tools/run_exponent_study.py`` from each isolated atom's own Hartree-Fock
+    density; zero experimental calibration).
 
-    Option D3 amendment (Dec 1, 2026): applies ``free_2exp`` defaults to heavy
-    atoms ``{C, N, O, F}`` only; Hydrogen (``"H"``) remains on its built-in
-    ``TFEXP`` fallback (``QTFPOT=T``, ``NVTERM=5``) as the default so unrelaxed
-    ``H2O`` analytical gradients remain well-conditioned alongside 7/7 CPHF
-    parity. Zero-weight exponents (``w <= 1e-10``) are collapsed by the loader
-    when reading any table entry (single-exponential H ``1.298163`` remains
-    available via explicit ``elements.H.potential_exponents`` overrides).
-    Elements absent from the heavy-atom table (e.g. H, Li, Ni) retain the
-    engine's built-in ``TFEXP`` fallback.
+    - D3 amendment: Hydrogen (``"H"``) stays on built-in ``TFEXP`` (``QTFPOT=T``,
+      ``NVTERM=5``).
+    - D4 amendment: only elements passing the adoption rule (currently ``{C, N, O, F}``)
+      use ``free_2exp``; all other non-H elements (including ``Li``, ``Ni``, ``Ag``,
+      ``Na``, ...) use the universal ``et_beta_2.0`` fallback (``NVTERM=6``,
+      ``QTFPOT=F``, ``RSCALE=1.000000``).
     """
     if not _EXPONENT_STUDY_PATH.exists():
         return {}
     data = json.loads(_EXPONENT_STUDY_PATH.read_text(encoding="utf-8"))
     per_elem = data.get("candidates", {}).get("free_2exp", {}).get("per_element", {})
     atomic_fits = data.get("atomic_fits", {}).get("free_2exp", {})
+    adopted_raw = data.get("adopted_free_2exp_elements")
+    adopted = {str(s).strip().capitalize() for s in adopted_raw} if adopted_raw is not None else None
     out: Dict[str, Tuple[float, ...]] = {}
     for sym, exps in per_elem.items():
         sym_cap = str(sym).strip().capitalize()
         if sym_cap == "H":
             # Option D3: Hydrogen stays on built-in TFEXP default (QTFPOT=T, NVTERM=5).
+            continue
+        if adopted is not None and sym_cap not in adopted:
+            # Option D4: non-adopted elements use the et_beta_2.0 fallback.
             continue
         weights = atomic_fits.get(sym_cap, {}).get("weights_python")
         if weights is not None and len(weights) == len(exps):
@@ -1850,6 +1866,20 @@ class CalculationDeck:
                 )
             elif sym_cap in default_free_2exp:
                 exps = default_free_2exp[sym_cap]
+                k = len(exps)
+                terms = [(0, 0, 0.0, 1.0)] + [(0, 0, float(e), -1.0 / k) for e in exps]
+                resolved[ekey] = replace(
+                    ed,
+                    nvterm=k + 1,
+                    model_potential_terms=terms,
+                    potential_exponent_scale=1.0,
+                )
+            elif sym_cap != "H":
+                # Decision 2 Option 2C amended by D4 (2026-12-01): elements with no
+                # adopted fitted entry (excluding H, which stays TFEXP per D3) use the
+                # universal Z-scaled even-tempered et_beta_2.0 fallback (NVTERM=6, QTFPOT=F,
+                # RSCALE=1.000000), taking Z directly from ElementData.atomic_number.
+                exps = et_beta_2_0_exponents(ed.atomic_number)
                 k = len(exps)
                 terms = [(0, 0, 0.0, 1.0)] + [(0, 0, float(e), -1.0 / k) for e in exps]
                 resolved[ekey] = replace(

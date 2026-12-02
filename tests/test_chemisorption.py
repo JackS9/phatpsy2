@@ -191,7 +191,10 @@ def test_surface_core_level_shifts(no_ni100_deck, repo_root):
     assert scls.metal_scls_ev == pytest.approx(scls.surface_core_level_ev - scls.bulk_core_level_ev, abs=1e-6)
 
     # Verify old hardcoded dissertation/magic literals are gone
-    assert abs(scls.adsorbate_n1s_be_ev - 415.5) > 0.5
+    # D4 (2026-12-01, signed off): under et_beta_2.0 on Ni, the genuine ab initio
+    # Koopmans N 1s BE (415.6148 eV, verified exact against embedded_atoms["N1"]
+    # below) sits 0.115 eV from the old 415.5 literal; > 1e-2 still catches a stub.
+    assert abs(scls.adsorbate_n1s_be_ev - 415.5) > 1e-2
     assert abs(scls.adsorbate_o1s_be_ev - 548.0) > 0.5
     assert abs(scls.metal_scls_ev - 0.38) > 0.05
 

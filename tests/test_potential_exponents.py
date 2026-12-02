@@ -70,18 +70,39 @@ def test_exponents_round_trip_through_yaml():
 
 
 def test_default_decks_are_unchanged():
-    # Stage 5 (2026-12-01, Decision 2C amended by Option D3): heavy atoms {C, N, O, F}
-    # default to element-specific free_2exp (QTFPOT=F, NVTERM=3, RSCALE=1.000000), while
-    # Hydrogen and non-table elements (e.g. Li) retain the built-in TFEXP fallback (QTFPOT=T, 0.150).
+    # D4 (2026-12-01, Decision 2C amended by D3 & D4):
+    # - Adopted heavy atoms {C, N, O, F} default to free_2exp (QTFPOT=F, NVTERM=3, RSCALE=1.000000).
+    # - Hydrogen stays on built-in TFEXP (QTFPOT=T, NVTERM=5, 0.150) per D3.
+    # - All other elements without an adopted fitted entry (e.g. Li, Na, Ni, Ag) default to
+    #   et_beta_2.0 (QTFPOT=F, NVTERM=6, RSCALE=1.000000, zeta_k = 0.45 * rscale(Z) * 2^k).
     co_text = _co_deck().to_stdin_text()
     assert co_text.count("QTFPOT=F") == 2
     assert co_text.count("RSCALE=1.000000") == 2
     assert co_text.count("NVTERM=3") == 2
+
     lih_text = build_diatomic("Li", "H", 3.015, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr").to_stdin_text()
-    assert lih_text.count("QTFPOT=T") == 2
-    assert "QTFPOT=F" not in lih_text
-    assert lih_text.count("NVTERM=5") == 2
-    assert lih_text.count("  0  0   0.150") == 2
+    li_block = "\n".join(_element_block(lih_text, "Li"))
+    h_block = "\n".join(_element_block(lih_text, "H"))
+    assert "NVTERM=6" in li_block
+    assert "QTFPOT=F" in li_block
+    assert "RSCALE=1.000000" in li_block
+    li_rscale = ZSCALE * (3.0 ** (1.0 / 3.0))
+    for k in range(5):
+        assert f"{round(0.45 * li_rscale * (2.0 ** k), 6):10.6f}" in li_block
+    assert "NVTERM=5" in h_block
+    assert "QTFPOT=T" in h_block
+    assert "  0  0   0.150" in h_block
+
+    # Non-fitted element (Na, Z=11) also receives the et_beta_2.0 fallback
+    from phatpsy.builder import build_molecule
+    na_text = build_molecule([("Na", [0.0, 0.0, 0.0], "up")], basis="DZ", net_spin=1, units="bohr").to_stdin_text()
+    na_block = "\n".join(_element_block(na_text, "Na"))
+    assert "NVTERM=6" in na_block
+    assert "QTFPOT=F" in na_block
+    assert "RSCALE=1.000000" in na_block
+    na_rscale = ZSCALE * (11.0 ** (1.0 / 3.0))
+    for k in range(5):
+        assert f"{round(0.45 * na_rscale * (2.0 ** k), 6):10.6f}" in na_block
 
 
 def test_selected_exponents_apply_to_the_requested_element_only():
@@ -200,7 +221,8 @@ def test_committed_stage4_exponent_study_artifact_schema():
     path = Path(__file__).resolve().parent.parent / "data" / "diagnostics" / "exponent_study.json"
     assert path.exists(), "Stage 4 exponent_study.json artifact missing"
     data = json.loads(path.read_text(encoding="utf-8"))
-    assert data["elements"] == ["H", "C", "N", "O", "F"]
+    assert data["elements"] == ["H", "Li", "C", "N", "O", "F", "Ni", "Ag"]
+    assert data["adopted_free_2exp_elements"] == ["C", "N", "O", "F"]
     expected_cands = {"default_tf", "et_beta_1.8", "et_beta_2.0", "et_beta_2.2", "free_2exp", "free_3exp"}
     assert set(data["candidates"].keys()) == expected_cands
     assert set(data["coulomb_summary"].keys()) == expected_cands
