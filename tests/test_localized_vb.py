@@ -436,3 +436,94 @@ def test_stage1_b1_wavefunction_not_implemented_guard(h2_ints):
     with pytest.raises(NotImplementedError, match="MaskedVB"):
         drv.run_deck(h2)
 
+
+# ---------------------------------------------------------------------------
+# Masked Orbital Optimization Stage 2 Acceptance Gate Tests
+# ---------------------------------------------------------------------------
+
+
+def test_stage2_delocalized_casscf_oracle():
+    """Stage 2 gate: in the delocalized all-electron limit, MaskedVB reproduces
+    independent PySCF mcscf.CASSCF to |E_MaskedVB - E_PySCF| < 1e-8 Ha and
+    ||g_orb^proj||_inf <= 1e-6 Ha across H2, LiH, HF, N2 (SZ/DZ), CO (SZ/DZ),
+    and bent H2O (SZ/DZ)."""
+    from pyscf import mcscf
+    from phatpsy.builder import build_diatomic, build_molecule
+    from phatpsy.localized_vb import MaskedVB, orthonormal_mo_guess, pyscf_mean_field
+    from phatpsy.vb_driver import _build_general_vb_setup
+
+    cases = [
+        ("H2_DZ", build_diatomic("H", "H", 1.401, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr"), "DZ"),
+        ("H2_DZP", build_diatomic("H", "H", 1.401, basis="DZP", spins=["up", "down"], net_spin=0, units="bohr"), "DZP"),
+        ("LiH_DZ", build_diatomic("Li", "H", 3.015, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr"), "DZ"),
+        ("HF_DZ", build_diatomic("H", "F", 1.7328, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr"), "DZ"),
+        ("N2_SZ", build_diatomic("N", "N", 2.0744, basis="SZ", spins=["up", "down"], net_spin=0, units="bohr"), "SZ"),
+        ("N2_DZ", build_diatomic("N", "N", 2.0744, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr"), "DZ"),
+        ("CO_SZ", build_diatomic("C", "O", 2.132, basis="SZ", spins=["up", "down"], net_spin=0, units="bohr"), "SZ"),
+        ("CO_DZ", build_diatomic("C", "O", 2.132, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr"), "DZ"),
+        (
+            "H2O_SZ",
+            build_molecule(
+                [("O", [0.0, 0.0, 0.0], "up"), ("H", [0.0, 1.43, 1.10], "down"), ("H", [0.0, -1.43, 1.10], "down")],
+                basis="SZ",
+                net_spin=-1,
+                units="bohr",
+            ),
+            "SZ",
+        ),
+        (
+            "H2O_DZ",
+            build_molecule(
+                [("O", [0.0, 0.0, 0.0], "up"), ("H", [0.0, 1.43, 1.10], "down"), ("H", [0.0, -1.43, 1.10], "down")],
+                basis="DZ",
+                net_spin=-1,
+                units="bohr",
+            ),
+            "DZ",
+        ),
+    ]
+
+    for name, deck, basis in cases:
+        atoms = list(deck.geometry)
+        ints = _build_sto6g_integrals(atoms, basis)
+        roles, masks, nelec_act, x0_orbs = _build_general_vb_setup(
+            atoms, ints, "delocalized", "all_electron", 0, 0, sto_ng_primitives=6
+        )
+        model = MaskedVB(ints, roles, masks, nelec_act)
+        x0 = model.pack(x0_orbs)
+        res = model.optimize(x0, maxiter=200, gtol=1.0e-6)
+
+        assert res.success is True, f"{name}: did not converge ({res.message})"
+        assert res.stop_reason == "converged"
+        assert res.grad_norm_proj <= 1.0e-6, f"{name}: ||g_proj||_inf={res.grad_norm_proj:.3e} > 1e-6"
+
+        # Independent PySCF mcscf.CASSCF oracle on the exact same AOIntegrals tensor
+        n_i = sum(1 for r in roles if r == "inactive")
+        n_a = sum(1 for r in roles if r == "active")
+        nelec_tot = (n_i + nelec_act[0], n_i + nelec_act[1])
+        mf = pyscf_mean_field(ints, nelec_tot, "RHF")
+
+        def _run_pyscf_casscf(x_vec: np.ndarray) -> float:
+            Xi_c, Xa_c = model.spaces(model.orbitals(x_vec))
+            mc = mcscf.CASSCF(mf, n_a, nelec_act)
+            mc.verbose = 0
+            mc.conv_tol = 1.0e-10
+            mc.conv_tol_grad = 1.0e-7
+            mc.kernel(mo_coeff=orthonormal_mo_guess(Xi_c, Xa_c, ints.S))
+            return float(mc.e_tot)
+
+        e_pyscf_x0 = _run_pyscf_casscf(x0)
+        if abs(res.fun - e_pyscf_x0) >= 1.0e-8:
+            # If MaskedVB escaped to a strictly lower CASSCF basin than PySCF from x0
+            # (e.g. LiH DZ), confirm PySCF from the same basin reproduces res.fun < 1e-8 Ha.
+            assert res.fun < e_pyscf_x0, (
+                f"{name}: MaskedVB ({res.fun:.10f}) higher than PySCF ({e_pyscf_x0:.10f})"
+            )
+            e_pyscf_opt = _run_pyscf_casscf(res.x)
+            assert abs(res.fun - e_pyscf_opt) < 1.0e-8, (
+                f"{name}: |E_MaskedVB - E_PySCF(same basin)| = {abs(res.fun - e_pyscf_opt):.3e} >= 1e-8"
+            )
+        else:
+            assert abs(res.fun - e_pyscf_x0) < 1.0e-8
+
+

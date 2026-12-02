@@ -256,3 +256,160 @@ def test_co_ni100_blyholder_benchmark_evaluator():
     assert coni_bm["pi_share"] > 0.5
     assert coni_bm["delta_e_pi_ev"] < coni_bm["delta_e_sigma_ev"]
 
+
+# ---------------------------------------------------------------------------
+# Masked Orbital Optimization Stage 2 Driver Gates (Decisions C2 & D1)
+# ---------------------------------------------------------------------------
+
+
+def test_stage2_honest_stationarity_and_schema_roundtrip():
+    """Stage 2 gate 2 (Decisions A2 & C2):
+    - converged is True iff ||g_proj||_inf <= gtol (no 5e-4 / 2e-3 false-convergence overrides);
+    - iteration-cap exit reports converged=False, stop_reason='max_cycles_reached',
+      cycles == max_cycles (1:1 mapping), and delta_energy == optimization_grad_norm;
+    - ControlConfig.optimize_orbitals & vb_orbital_grad_tol round-trip through YAML."""
+    from phatpsy.builder import build_molecule
+    from phatpsy.schema import CalculationDeck, ControlConfig
+    from phatpsy.vb_driver import LocalizedVBDriver
+
+    ctrl_conv = ControlConfig.localized_vb(
+        basis="DZ",
+        method="masked_vb",
+        domain_mode="bond_local",
+        core_embedding="all_electron",
+        integral_backend="sto_ng",
+        sto_ng_primitives=6,
+        max_cycles=200,
+        convergence=1.0e-6,
+        optimize_orbitals=True,
+        vb_orbital_grad_tol=1.0e-6,
+    )
+    deck = build_molecule(
+        [("O", 0.0, 0.0, 0.0), ("H", 0.0, 1.43, 1.10), ("H", 0.0, -1.43, 1.10)],
+        basis="DZ",
+        control=ctrl_conv,
+    )
+    # YAML round-trip check for Decision C2 fields
+    deck_rt = CalculationDeck.from_yaml(deck.to_yaml())
+    assert deck_rt.control.optimize_orbitals is True
+    assert deck_rt.control.vb_orbital_grad_tol == pytest.approx(1.0e-6)
+
+    drv = LocalizedVBDriver(quiet=True)
+    st_ok = drv.run_deck(deck_rt)
+    assert st_ok["converged"] is True
+    assert st_ok["stop_reason"] == "converged"
+    assert st_ok["delta_energy"] == pytest.approx(st_ok["optimization_grad_norm"], abs=0.0)
+    assert st_ok["delta_energy"] <= 1.0e-6
+
+    # Cap at 1 macro-iteration so ||g_proj||_inf > 1e-6 -> MUST report converged=False
+    deck_cap = CalculationDeck.from_yaml(deck.to_yaml())
+    deck_cap.control.max_cycles = 1
+    st_cap = drv.run_deck(deck_cap)
+    assert st_cap["cycles"] == 1
+    assert st_cap["converged"] is False
+    assert st_cap["stop_reason"] == "max_cycles_reached"
+    assert st_cap["delta_energy"] == pytest.approx(st_cap["optimization_grad_norm"], abs=0.0)
+    assert st_cap["delta_energy"] > 1.0e-6
+
+
+def test_stage2_zero_iteration_casci_parity_and_analytic_grad_guard():
+    """Stage 2 gate 3 (Decision D1):
+    - optimize_orbitals=False and max_cycles=0 execute 0 iterations (cycles == 0,
+      stop_reason == 'casci_no_opt'), preserve S-normalized seed orbitals, and match
+      MaskedVB.energy(x0) to < 1e-13 Ha;
+    - energy_and_gradient(..., method='analytical') raises ValueError in zero-iteration mode."""
+    from phatpsy.builder import build_molecule
+    from phatpsy.localized_vb import MaskedVB, atom_basis
+    from phatpsy.multicenter_integrals import sto_ng_ao_integrals
+    from phatpsy.schema import CalculationDeck, ControlConfig
+    from phatpsy.vb_driver import LocalizedVBDriver, _atomic_num, _build_general_vb_setup
+
+    drv = LocalizedVBDriver(quiet=True)
+    geoms = [
+        ("LiH", [("Li", 0.0, 0.0, 0.0), ("H", 0.0, 0.0, 3.015)], "SZ"),
+        ("HF", [("H", 0.0, 0.0, 0.0), ("F", 0.0, 0.0, 1.7328)], "SZ"),
+        ("H2O", [("O", 0.0, 0.0, 0.0), ("H", 0.0, 1.43, 1.10), ("H", 0.0, -1.43, 1.10)], "SZ"),
+    ]
+
+    for name, coords, basis in geoms:
+        ctrl = ControlConfig.localized_vb(
+            basis=basis,
+            method="masked_vb",
+            domain_mode="bond_local",
+            core_embedding="all_electron",
+            integral_backend="sto_ng",
+            sto_ng_primitives=6,
+            optimize_orbitals=False,
+        )
+        deck_off = build_molecule(coords, basis=basis, control=ctrl)
+        # YAML round-trip check for optimize_orbitals=False
+        deck_off = CalculationDeck.from_yaml(deck_off.to_yaml())
+        assert deck_off.control.optimize_orbitals is False
+
+        st_off = drv.run_deck(deck_off)
+        assert st_off["cycles"] == 0
+        assert st_off["stop_reason"] == "casci_no_opt"
+        assert st_off["converged"] is True
+
+        # Independent MaskedVB.energy(x0) reference on the exact same seeds
+        atoms = list(deck_off.geometry)
+        specs = [
+            (
+                float(_atomic_num(a)),
+                tuple(float(v) for v in a.xyz),
+                atom_basis(tuple(float(v) for v in a.xyz), a.element, basis),
+            )
+            for a in atoms
+        ]
+        ints = sto_ng_ao_integrals(specs, n_prim=6)
+        roles, masks, nelec_act, x0_orbs = _build_general_vb_setup(
+            atoms, ints, "bond_local", "all_electron", 0, 0, sto_ng_primitives=6
+        )
+        model = MaskedVB(ints, roles, masks, nelec_act)
+        x0_norm = model.unpack_u(model.pack_u(model.pack(x0_orbs), normalize=True))
+        e_ref = model.energy(x0_norm)
+        assert abs(float(st_off["total_energy"]) - e_ref) < 1.0e-13, (
+            f"{name}: |E_driver - E_CASCI(x0)| = {abs(float(st_off['total_energy']) - e_ref):.3e}"
+        )
+        expected_orbs = np.array(model.orbitals(x0_norm), dtype=float)
+        assert np.allclose(st_off["localized_orbitals_embedded"], expected_orbs, atol=1.0e-12)
+
+        # max_cycles == 0 alias must behave identically
+        deck_zero = build_molecule(
+            coords,
+            basis=basis,
+            control=ControlConfig.localized_vb(
+                basis=basis,
+                method="masked_vb",
+                domain_mode="bond_local",
+                core_embedding="all_electron",
+                integral_backend="sto_ng",
+                sto_ng_primitives=6,
+                optimize_orbitals=True,
+                max_cycles=0,
+            ),
+        )
+        st_zero = drv.run_deck(deck_zero)
+        assert st_zero["cycles"] == 0
+        assert st_zero["stop_reason"] == "casci_no_opt"
+        assert abs(float(st_zero["total_energy"]) - e_ref) < 1.0e-13
+
+    # Decision D1 guard: analytical nuclear gradient must raise ValueError in zero-iteration CASCI mode
+    deck_h2o_no_opt = build_molecule(
+        [("O", 0.0, 0.0, 0.0), ("H", 0.0, 1.43, 1.10), ("H", 0.0, -1.43, 1.10)],
+        basis="SZ",
+        control=ControlConfig.localized_vb(
+            basis="SZ",
+            method="masked_vb",
+            domain_mode="bond_local",
+            core_embedding="all_electron",
+            integral_backend="sto_ng",
+            sto_ng_primitives=6,
+            optimize_orbitals=False,
+        ),
+    )
+    assert drv.has_analytical_gradient(deck_h2o_no_opt) is False
+    with pytest.raises(ValueError, match="zero-iteration CASCI"):
+        drv.energy_and_gradient(deck_h2o_no_opt, method="analytical")
+
+
