@@ -70,14 +70,23 @@ def test_exponents_round_trip_through_yaml():
 
 
 def test_default_decks_are_unchanged():
-    text = _co_deck().to_stdin_text()
-    assert text.count("QTFPOT=T") == 2
-    assert "QTFPOT=F" not in text
-    assert "RSCALE" not in text
-    assert text.count("  0  0   0.150") == 2
+    # Stage 5 (2026-12-01, Decision 2C amended by Option D3): heavy atoms {C, N, O, F}
+    # default to element-specific free_2exp (QTFPOT=F, NVTERM=3, RSCALE=1.000000), while
+    # Hydrogen and non-table elements (e.g. Li) retain the built-in TFEXP fallback (QTFPOT=T, 0.150).
+    co_text = _co_deck().to_stdin_text()
+    assert co_text.count("QTFPOT=F") == 2
+    assert co_text.count("RSCALE=1.000000") == 2
+    assert co_text.count("NVTERM=3") == 2
+    lih_text = build_diatomic("Li", "H", 3.015, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr").to_stdin_text()
+    assert lih_text.count("QTFPOT=T") == 2
+    assert "QTFPOT=F" not in lih_text
+    assert lih_text.count("NVTERM=5") == 2
+    assert lih_text.count("  0  0   0.150") == 2
 
 
 def test_selected_exponents_apply_to_the_requested_element_only():
+    # Stage 5 (2026-12-01, Decision 2C / D3): C gets the user override (NVTERM=6, Z-scaled);
+    # untouched O keeps its heavy-atom free_2exp default (NVTERM=3, RSCALE=1.000000).
     text = _co_deck(C=ElementConfig(symbol="C", potential_exponents=EXPONENTS)).to_stdin_text()
     carbon = "\n".join(_element_block(text, "C"))
     oxygen = "\n".join(_element_block(text, "O"))
@@ -87,10 +96,10 @@ def test_selected_exponents_apply_to_the_requested_element_only():
     assert "0.150" not in carbon
     for e in EXPONENTS:
         assert f"{e:10.6f}" in carbon
-    # Oxygen keeps the built-in set
-    assert "NVTERM=5" in oxygen
-    assert "QTFPOT=T" in oxygen
-    assert "  0  0   0.150" in oxygen
+    # Oxygen keeps its Decision 2C free_2exp default (2 exponentials + 1/r => NVTERM=3)
+    assert "NVTERM=3" in oxygen
+    assert "QTFPOT=F" in oxygen
+    assert "RSCALE=1.000000" in oxygen
 
 
 def test_absolute_scale_is_written_as_rscale():
@@ -101,13 +110,15 @@ def test_absolute_scale_is_written_as_rscale():
 
 
 def test_shared_basis_library_is_not_mutated():
+    # Stage 5 (2026-12-01, Decision 2C / D3): overriding C exponents must never mutate the
+    # shared library ElementData; a fresh CO deck still emits C's default NVTERM=3 free_2exp.
     before = get_element_basis("C", "DZ")
     nvterm, terms = before.nvterm, list(before.model_potential_terms)
     _co_deck(C=ElementConfig(symbol="C", potential_exponents=EXPONENTS)).to_stdin_text()
     after = get_element_basis("C", "DZ")
     assert after.nvterm == nvterm
     assert list(after.model_potential_terms) == terms
-    assert "QTFPOT=F" not in _co_deck().to_stdin_text()
+    assert _co_deck().to_stdin_text().count("NVTERM=3") == 2
 
 
 def _vexp(result, atom_id):
@@ -115,14 +126,16 @@ def _vexp(result, atom_id):
 
 
 def test_selected_exponents_reach_the_core_with_the_default_z_scale():
+    # Stage 5 (2026-12-01, Decision 2C / D3): C receives the user Z-scaled set (len 6),
+    # while untouched O retains its 2-exponential free_2exp default (len 3).
     deck = _co_deck(C=ElementConfig(symbol="C", potential_exponents=EXPONENTS))
     res = PhatpsyDriver(quiet=True).run_deck(deck)
     vexp_c = _vexp(res, "C1")
     assert len(vexp_c) == len(EXPONENTS) + 1
     assert vexp_c[0] == 0.0  # the 1/r point-charge term
     assert vexp_c[1:] == pytest.approx(np.array(EXPONENTS) * ZSCALE * 6 ** (1.0 / 3.0), rel=1e-5)
-    # Oxygen is untouched: it still has the five built-in terms
-    assert len(_vexp(res, "O2")) == 5
+    # Oxygen is untouched: it keeps its 3-term free_2exp default [0.0, 1.920199, 22.860796]
+    assert len(_vexp(res, "O2")) == 3
 
 
 def test_absolute_scale_reaches_the_core_unscaled():
