@@ -205,7 +205,7 @@ elements:
 
 ### Selecting the Model-Potential Exponents
 
-Each atom's spherically averaged Coulomb potential is represented as a $1/r$ term plus a sum of screening exponentials (see `docs/science/model_potentials.md`). By default, heavy first-row atoms (`C`, `N`, `O`, `F`) use element-specific 2-exponential sets fitted to each isolated atom's Hartree-Fock density (`data/diagnostics/exponent_study.json`), while Hydrogen and other elements use the built-in `TFEXP` set. For heteronuclear multiple bonds in the heritage `phatpsy_scf` engine (e.g. `CO`, `NO`), directed seeding via `hybridization: sp` or `valence_config` is the canonical workflow. To choose a different exponent set for an element, list the exponentials in `potential_exponents`:
+Each atom's spherically averaged Coulomb potential is represented as a $1/r$ term plus a sum of screening exponentials (see `docs/science/model_potentials.md`). By default, adopted heavy first-row atoms (`C`, `N`, `O`, `F`) use element-specific 2-exponential sets fitted to each isolated atom's Hartree-Fock density (`data/diagnostics/exponent_study.json`), Hydrogen uses the built-in `TFEXP` set, and all other elements (`Li`, `Na`, `Ni`, `Ag`, ...) use the Z-scaled even-tempered `et_beta_2.0` fallback (`[0.45, 0.9, 1.8, 3.6, 7.2] * 1.12956 * Z**(1/3)`). For heteronuclear multiple bonds in the heritage `phatpsy_scf` engine (e.g. `CO`, `NO`), directed seeding via `hybridization: sp` or `valence_config` is the canonical workflow. To choose a different exponent set for an element, list the exponentials in `potential_exponents`:
 
 ```yaml
 elements:

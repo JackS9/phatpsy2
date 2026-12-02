@@ -62,13 +62,21 @@ from tools.diagnose_screening_fit import (
 )
 
 ZSCALE = 1.12956  # src/atomic.f90 default length scale: ZSCALE * Z**(1/3)
+TFEXP_PLUS_EXTRA: Tuple[float, ...] = (3.519, 1.938, 0.357, 0.150)  # historical TFEXP + 0.150
 ELEMENTS: Tuple[Tuple[str, int, int], ...] = (
     ("H", 1, 1),   # (symbol, Z, net_spin)
+    ("Li", 3, 1),
     ("C", 6, 2),
     ("N", 7, 3),
     ("O", 8, 2),
     ("F", 9, 1),
+    ("Ni", 28, 2),
+    ("Ag", 47, 1),
 )
+# Elements whose free_2exp fit passed the D3/D4 adoption criteria (beats et_beta_2.0
+# on both S(r) RMS and non-bonded Coulomb error with no convergence regression;
+# H stays TFEXP per D3; Li/Ni/Ag stay on et_beta_2.0 fallback per D4).
+ADOPTED_FREE_2EXP_ELEMENTS: Tuple[str, ...] = ("C", "N", "O", "F")
 PROBE_RADII: Tuple[float, ...] = (1.401, 1.7328, 1.810, 2.0744, 2.132, 2.175, 4.0, 6.0, 8.0)
 NONBONDED_DISTANCES: Tuple[float, ...] = (4.0, 6.0, 8.0)
 
@@ -80,6 +88,12 @@ PAIR_RE: Dict[str, Tuple[str, str, float]] = {
     "N2": ("N", "N", 2.0744),
     "CO": ("C", "O", 2.132),
     "NO": ("N", "O", 2.175),
+    "LiH": ("Li", "H", 3.015),
+    "Li2": ("Li", "Li", 5.051),
+    "NiH": ("Ni", "H", 2.78),
+    "Ni2": ("Ni", "Ni", 4.16),
+    "AgH": ("Ag", "H", 3.058),
+    "Ag2": ("Ag", "Ag", 4.78),
 }
 
 
@@ -213,7 +227,7 @@ def fit_free_exponents(
 
 
 def build_isolated_atoms() -> Dict[str, Dict[str, Any]]:
-    """Run isolated-atom DZ SCF for H, C, N, O, F and extract exact densities."""
+    """Run isolated-atom DZ SCF for all ELEMENTS and extract exact densities."""
     driver = PhatpsyDriver(quiet=True, scf_policy=ScfExtensionPolicy(enabled=False))
     atoms: Dict[str, Dict[str, Any]] = {}
     for sym, z, _nspin in ELEMENTS:
@@ -223,6 +237,9 @@ def build_isolated_atoms() -> Dict[str, Dict[str, Any]]:
             net_spin=1,
             units="bohr",
         )
+        # Explicitly pin historical TFEXP + 0.150 so default_tf stays invariant after Decision 2C/D4
+        deck.elements[sym].potential_exponents = list(TFEXP_PLUS_EXTRA)
+        deck.elements[sym].potential_exponent_scale = None
         deck.control.use_grid_fit = True
         deck.control.convergence = 1.0e-8
         deck.control.max_cycles = 200
@@ -317,10 +334,11 @@ def vexp_for_candidate(cand: Dict[str, Any], atom_info: Dict[str, Any]) -> np.nd
 def apply_candidate_to_deck(deck: CalculationDeck, cand: Dict[str, Any]) -> None:
     """Apply a candidate exponent set to all elements of a CalculationDeck."""
     mode = cand["mode"]
-    if mode == "default":
-        return
     for sym, ecfg in deck.elements.items():
-        if mode == "z_scaled":
+        if mode == "default":
+            ecfg.potential_exponents = list(TFEXP_PLUS_EXTRA)
+            ecfg.potential_exponent_scale = None
+        elif mode == "z_scaled":
             ecfg.potential_exponents = list(cand["exponents"])
             ecfg.potential_exponent_scale = None
         elif mode == "absolute_per_element":
@@ -680,9 +698,20 @@ def run_study() -> Dict[str, Any]:
         }
 
     return {
-        "schema_version": 1,
+        "schema_version": 2,
         "study": "stage4_model_potential_exponent_study",
         "elements": [el for el, _, _ in ELEMENTS],
+        "adopted_free_2exp_elements": list(ADOPTED_FREE_2EXP_ELEMENTS),
+        "d4_adoption_verdicts": {
+            "H": "tfexp_default_per_d3",
+            "Li": "et_beta_2.0_fallback (free_2exp beats S(r) RMS 0.005394 vs 0.009134 but loses non-bonded Coulomb error at R=4,6,8 Bohr on LiH and Li2)",
+            "C": "adopted_free_2exp",
+            "N": "adopted_free_2exp",
+            "O": "adopted_free_2exp",
+            "F": "adopted_free_2exp",
+            "Ni": "et_beta_2.0_fallback (free_2exp RMS 0.004474 does not beat et_beta_2.0 RMS 0.003236)",
+            "Ag": "et_beta_2.0_fallback (free_2exp RMS 0.001425 does not beat et_beta_2.0 RMS 0.001387; free_3exp RMS 0.001104 not wired without ruling)",
+        },
         "probe_radii_bohr": list(PROBE_RADII),
         "nonbonded_distances_bohr": list(NONBONDED_DISTANCES),
         "candidates": candidates,
