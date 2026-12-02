@@ -330,3 +330,92 @@ def test_stage3_seed_independence_polyatomic_h2o_and_eo_driver_reporting():
     assert abs(st_a["total_energy"] - st_c["total_energy"]) < 1.0e-6
     assert float(np.linalg.norm(st_a["rdm1_ao"] - st_b["rdm1_ao"], ord="fro")) < 1.0e-4
     assert float(np.linalg.norm(st_a["rdm1_ao"] - st_c["rdm1_ao"], ord="fro")) < 1.0e-4
+
+
+# ---------------------------------------------------------------------------
+# Masked Orbital Optimization Stage 4 Acceptance Gate Tests (Stage 8 Re-Measurement)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("system", ["H2O", "N2", "CO", "HF", "LiH"])
+def test_stage4_nested_domain_monotonicity_and_decomposition(system):
+    """Stage 4 gate (ROADMAP Criterion 3 & Stage 8 re-measurement):
+    Across the 5-rung nested domain ladder strict_1c <= bond_local_active <=
+    bond_local_lp <= bond_local_h <= delocalized in DZ (STO-6G):
+      1. Every rung converges cleanly (||g_proj||_inf <= 1e-6 Ha);
+      2. Variational monotonicity holds: E_opt(wider) <= E_opt(narrower) + 1e-7 Ha;
+      3. delocalized matches independent PySCF mcscf.CASSCF to < 1e-8 Ha;
+      4. Cold-start vs warm-start basin consistency < 1e-6 Ha;
+      5. Exact decomposition apparent = domain + seed with both >= 0."""
+    import sys
+
+    sys.path.insert(0, str(REPO_ROOT / "tools"))
+    from locality_analysis import evaluate_system_ladder
+
+    res = evaluate_system_ladder(system, "DZ", maxiter=300, gtol=1.0e-6)
+    rungs = res["rungs"]
+    assert len(rungs) == 5
+
+    for idx, row in enumerate(rungs):
+        assert row["converged"] is True, f"{system} rung {row['rung']} did not converge"
+        assert row["grad_norm_proj"] <= 1.0e-6
+        assert row["delta_e_domain_ha"] >= -1.0e-7, (
+            f"{system} rung {row['rung']}: E_opt below CASSCF by {row['delta_e_domain_ha']:.3e} Ha"
+        )
+        assert row["delta_e_seed_ha"] >= -1.0e-12, (
+            f"{system} rung {row['rung']}: E_opt above seed CASCI by {-row['delta_e_seed_ha']:.3e} Ha"
+        )
+        assert row["delta_e_apparent_ha"] == pytest.approx(
+            row["delta_e_domain_ha"] + row["delta_e_seed_ha"], abs=1.0e-12
+        )
+        assert row["cold_vs_warm_diff_ha"] < 1.0e-6, (
+            f"{system} rung {row['rung']}: cold vs warm diff {row['cold_vs_warm_diff_ha']:.3e} >= 1e-6 Ha"
+        )
+        if idx > 0:
+            prev = rungs[idx - 1]
+            assert row["e_opt_ha"] <= prev["e_opt_ha"] + 1.0e-7, (
+                f"{system}: monotonicity violation {row['rung']} ({row['e_opt_ha']:.10f}) "
+                f"> {prev['rung']} ({prev['e_opt_ha']:.10f})"
+            )
+
+    # Delocalized rung matches independent PySCF mcscf.CASSCF to < 1e-8 Ha
+    assert abs(rungs[-1]["e_opt_ha"] - res["e_casscf_ha"]) < 1.0e-8
+
+
+def test_stage4_own_atom_character_gauge_invariance():
+    """Stage 4 gate: own_atom_character is invariant to < 1e-12 under arbitrary
+    nonsingular intra-inactive and intra-active basis transformations."""
+    import sys
+
+    sys.path.insert(0, str(REPO_ROOT / "tools"))
+    from locality_analysis import build_baseline_deck, build_nested_domain_ladder, build_sto6g_integrals
+    from phatpsy.localized_vb import own_atom_character
+
+    rng = np.random.default_rng(2026)
+    for sys_name, rung in (("H2O", "bond_local_lp"), ("CO", "bond_local_active")):
+        dk = build_baseline_deck(sys_name, "DZ")
+        atoms = list(dk.geometry)
+        ints = build_sto6g_integrals(atoms, "DZ")
+        roles, nelec_act, x0_a, masks_by_rung = build_nested_domain_ladder(atoms, ints)
+        model = MaskedVB(ints, roles, masks_by_rung[rung], nelec_act)
+        res = model.optimize(model.pack(x0_a), maxiter=250, gtol=1.0e-6)
+        assert res.success is True
+        Xi, Xa = model.spaces(model.orbitals(res.x))
+
+        # Arbitrary nonsingular (non-orthogonal!) intra-subspace transformations G_i, G_a
+        G_i = np.eye(Xi.shape[1]) + 0.35 * rng.standard_normal((Xi.shape[1], Xi.shape[1]))
+        G_a = np.eye(Xa.shape[1]) + 0.35 * rng.standard_normal((Xa.shape[1], Xa.shape[1]))
+        assert abs(np.linalg.det(G_i)) > 0.1
+        assert abs(np.linalg.det(G_a)) > 0.1
+
+        for ia in range(len(atoms)):
+            k_i = min(int(np.sum(ints.atom_of == ia)), Xi.shape[1])
+            k_a = min(int(np.sum(ints.atom_of == ia)), Xa.shape[1])
+            c_i_ref = own_atom_character(ints, Xi, ia, k_i)
+            c_i_rot = own_atom_character(ints, Xi @ G_i, ia, k_i)
+            assert np.max(np.abs(c_i_ref - c_i_rot)) < 1.0e-12
+
+            c_a_ref = own_atom_character(ints, Xa, ia, k_a)
+            c_a_rot = own_atom_character(ints, Xa @ G_a, ia, k_a)
+            assert np.max(np.abs(c_a_ref - c_a_rot)) < 1.0e-12
+
