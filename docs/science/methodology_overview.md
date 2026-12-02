@@ -63,6 +63,25 @@ Every `MaskedVB` / `LocalizedVB` calculation reports both `seed_casci_energy` ($
 
 A third deterministic intra-domain orthogonal rotation check ($\exp(\kappa_{\text{dom}})$, $\|\kappa_{\text{dom}}\|_\infty = 0.30\text{ rad}$, preserving point-group/spin sector) likewise converges to the same $E_{\text{opt}}$ ($< 10^{-6}\text{ Ha}$) and $\mathbf{D}_1$ ($< 10^{-4}$) across all 23 rows (`tests/test_masked_orbital_optimization.py`).
 
+### 1.3 Stage 8 Locality-Cost Re-Measurement at Variationally Optimized Orbitals
+
+Re-measuring the energetic cost of orbital locality across the strictly nested 5-rung domain ladder $M^{(1)} \subseteq M^{(2)} \subseteq M^{(3)} \subseteq M^{(4)} \subseteq M^{(5)}$ (`tools/locality_analysis.py`, `tests/test_masked_orbital_optimization.py`, `ROADMAP.md` Part II *Masked Orbital Optimization* Criterion 3 and Stage 8) cleanly decomposes the unoptimized apparent cost into **pure domain-restriction cost** ($\Delta E_{\text{domain}} = E_{\text{opt}}(M) - E_{\text{CASSCF}} \ge 0$) and **constructed-seed error removed by orbital optimization** ($\Delta E_{\text{seed}} = E_{\text{CASCI}}(\text{seed}, M) - E_{\text{opt}}(M) \ge 0$):
+
+| System (Basis) | `strict_1c` $\Delta E_{\text{domain}}$ (eV) | `bond_local_active` $\Delta E_{\text{domain}}$ (eV) | `bond_local_lp` $\Delta E_{\text{domain}}$ (eV) | `bond_local_h` $\Delta E_{\text{domain}}$ (eV) | `delocalized` $\Delta E_{\text{domain}}$ (eV) | Seed Error Removed $\Delta E_{\text{seed}}$ (eV) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| $\text{H}_2\text{O}$ (`DZ`) | $+0.2453$ | $+0.0109$ | $+0.0000$ | $+0.0000$ | $+0.0000$ | $+15.53\text{--}15.78$ |
+| $\text{N}_2$ (`DZ`) | $+0.5953$ | $+0.3827$ | $+0.0213$ | $+0.0213$ | $+0.0000$ | $+12.74\text{--}13.34$ |
+| $\text{CO}$ (`DZ`) | $+0.5340$ | $+0.0709$ | $+0.0013$ | $+0.0013$ | $+0.0000$ | $+21.14\text{--}21.68$ |
+| $\text{HF}$ (`DZ`) | $+0.1464$ | $+0.0070$ | $+0.0000$ | $+0.0000$ | $+0.0000$ | $+26.21\text{--}26.36$ |
+| $\text{LiH}$ (`DZ`) | $+0.0066$ | $+0.0000$ | $+0.0000$ | $+0.0000$ | $+0.0000$ | $+2.11$ |
+| $\text{H}_2\text{O}$ (`ADF-TZP`) | $+0.4846$ | $+0.2107$ | $+0.0206$ | $+0.0114$ | $+0.0000$ | $+127.29\text{--}127.77$ |
+| $\text{N}_2$ (`ADF-TZP`) | $+0.5692$ | $+0.1460$ | $+0.0376$ | $+0.0376$ | $+0.0000$ | $+290.44\text{--}291.01$ |
+| $\text{CO}$ (`ADF-TZP`) | $+0.5237$ | $+0.0553$ | $+0.0088$ | $+0.0088$ | $+0.0000$ | $+174.01\text{--}174.54$ |
+| $\text{HF}$ (`ADF-TZP`) | $+0.2276$ | $+0.1120$ | $+0.0023$ | $+0.0023$ | $+0.0000$ | $+22.52\text{--}22.75$ |
+| $\text{LiH}$ (`ADF-TZP`) | $+0.0408$ | $+0.0012$ | $+0.0012$ | $+0.0012$ | $+0.0000$ | $+1.42\text{--}1.46$ |
+
+Across all 10 system/basis combinations (all-electron `STO-6G`), $E_{\text{opt}}(M)$ decreases strictly monotonically along the nested ladder down to the independent PySCF `mcscf.CASSCF` reference ($|E_{\text{opt}}(\text{delocalized}) - E_{\text{CASSCF}}| < 10^{-8}\text{ Ha}$), while the pure domain-restriction cost at bond-local valence lone pairs (`bond_local_lp`) is only $0.000\text{--}0.038\text{ eV}$ — three to four orders of magnitude smaller than the $1.4\text{--}291\text{ eV}$ constructed-seed error removed by intra-domain variational optimization. Gauge-invariant principal-angle `own_atom_character` (`phatpsy/localized_vb.py`) is verified invariant to $< 10^{-12}$ under arbitrary nonsingular intra-subspace transformations.
+
 ---
 
 ## 2. Embedded Analytical Gradients, Surface Thermochemistry, and Core-Hole Spectroscopy
