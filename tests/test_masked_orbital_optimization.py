@@ -419,3 +419,84 @@ def test_stage4_own_atom_character_gauge_invariance():
             c_a_rot = own_atom_character(ints, Xa @ G_a, ia, k_a)
             assert np.max(np.abs(c_a_ref - c_a_rot)) < 1.0e-12
 
+
+# ---------------------------------------------------------------------------
+# Masked Orbital Optimization Stage 5 Acceptance Gate Tests (Geometry Coupling)
+# ---------------------------------------------------------------------------
+
+
+def test_stage5_distorted_eo_analytical_nuclear_gradient_fd_parity():
+    """Stage 5 gate 1: analytical nuclear gradients on non-equilibrium distorted
+    ethylene oxide CAS(4,4) SZ/STO-6G match central finite differences (h = 1e-4 Bohr)
+    to < 1e-6 Ha/Bohr with translational invariance < 1e-8 Ha/Bohr, and automatically
+    enforce the tightened stationarity floor gtol_grad <= 1e-7 inside energy_and_gradient."""
+    import copy
+
+    dk_eo = CalculationDeck.from_yaml(REPO_ROOT / "examples" / "EO_localized_vb.yaml")
+    # Distort away from equilibrium so forces are large and non-trivial
+    dk_eo.geometry[0].xyz[0] += 0.12   # C1
+    dk_eo.geometry[2].xyz[2] += 0.15   # O1 (stretching ring C-O bond)
+    dk_eo.geometry[3].xyz[1] -= 0.08   # H1
+    # Set a looser single-point convergence to verify energy_and_gradient tightens to <= 1e-7
+    dk_eo.control.convergence = 1.0e-5
+    dk_eo.control.vb_orbital_grad_tol = None
+
+    drv = LocalizedVBDriver(quiet=True)
+    assert drv.has_analytical_gradient(dk_eo) is True
+    st_ref, g_ana = drv.energy_and_gradient(dk_eo, method="analytical")
+    assert st_ref["converged"] is True
+    assert st_ref["optimization_grad_norm"] <= 1.0e-7, (
+        f"energy_and_gradient did not tighten orbital stationarity to <= 1e-7: "
+        f"{st_ref['optimization_grad_norm']:.3e}"
+    )
+
+    # Exact translational invariance of analytical nuclear forces
+    trans_err = float(np.linalg.norm(np.sum(g_ana, axis=0)))
+    assert trans_err < 1.0e-8, f"Distorted EO translational invariance error {trans_err:.3e} >= 1e-8"
+    assert float(np.max(np.abs(g_ana))) > 0.05, "Distorted EO geometry should have non-trivial forces"
+
+    # Central finite differences (h = 1e-4 Bohr) across ring (C1, C2, O1) and H1 coordinates
+    warm = st_ref.get("localized_orbitals_embedded", st_ref.get("localized_orbitals"))
+    h = 1.0e-4
+    checked_coords = [(0, 0), (0, 2), (1, 1), (2, 0), (2, 2), (3, 1)]
+    for ia, axis in checked_coords:
+        dp = copy.deepcopy(dk_eo)
+        dm = copy.deepcopy(dk_eo)
+        dp.control.convergence = 1.0e-9
+        dm.control.convergence = 1.0e-9
+        dp.geometry[ia].xyz[axis] += h
+        dm.geometry[ia].xyz[axis] -= h
+        rp = drv.run_deck(dp, warm_orbitals=warm)
+        rm = drv.run_deck(dm, warm_orbitals=warm)
+        assert rp["converged"] is True and rm["converged"] is True
+        g_fd = (float(rp["total_energy"]) - float(rm["total_energy"])) / (2.0 * h)
+        err = abs(float(g_ana[ia, axis]) - g_fd)
+        assert err < 1.0e-6, (
+            f"Distorted EO atom {dk_eo.geometry[ia].id} axis {axis}: "
+            f"|g_ana - g_fd| = {err:.3e} >= 1e-6 Ha/Bohr (ana={g_ana[ia, axis]:.8f}, fd={g_fd:.8f})"
+        )
+
+
+def test_stage5_zero_iteration_casci_analytical_gradient_guard():
+    """Stage 5 gate 3 (Decision D1): energy_and_gradient(..., method='analytical')
+    raises ValueError in zero-iteration CASCI mode (both optimize_orbitals=False and
+    max_cycles=0), while method='finite_difference' remains callable."""
+    dk_eo = CalculationDeck.from_yaml(REPO_ROOT / "examples" / "EO_localized_vb.yaml")
+    drv = LocalizedVBDriver(quiet=True)
+
+    # 1. optimize_orbitals = False
+    dk_off = CalculationDeck.from_yaml(dk_eo.to_yaml())
+    dk_off.control.optimize_orbitals = False
+    assert drv.has_analytical_gradient(dk_off) is False
+    with pytest.raises(ValueError, match="zero-iteration CASCI"):
+        drv.energy_and_gradient(dk_off, method="analytical")
+
+    # 2. max_cycles == 0 alias
+    dk_zero = CalculationDeck.from_yaml(dk_eo.to_yaml())
+    dk_zero.control.optimize_orbitals = True
+    dk_zero.control.max_cycles = 0
+    assert drv.has_analytical_gradient(dk_zero) is False
+    with pytest.raises(ValueError, match="zero-iteration CASCI"):
+        drv.energy_and_gradient(dk_zero, method="analytical")
+
+

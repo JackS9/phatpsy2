@@ -1,10 +1,10 @@
 # Plan: Variational Optimization of the VB Orbitals Within Their Declared Domains (Masked Orbital Optimization)
 
-**Status:** In execution (started 2026-12-01) — Decisions A–E adopted by Jack Nov 19, 2026 (A2, B1, C2, D1, E2); precondition re-read Dec 1, 2026 (Stage 3 `TS_diss` closed as crossing Outcome A, Stage 4 N₂ network shelved, `TS_tilt` runs isolated on pinned `feat/no-ni100-stage3-restart-cas11-11` without rebasing onto masked-optimization `master` until `TS_tilt` outcome is recorded); SCF Convergence Plan closed (PRs #17–#25, `master b8a2008`).  
-**Roadmap item:** `ROADMAP.md`, Part II — *Variational optimization of the VB orbitals within their declared domains (masked orbital optimization)* (`ROADMAP.md`, line 223)  
+**Status:** COMPLETED (2026-12-02) — Decisions A–E adopted by Jack Nov 19, 2026 (A2, B1, C2, D1, E2); precondition re-read Dec 1, 2026 (Stage 3 `TS_diss` closed as crossing Outcome A, Stage 4 N₂ network shelved, `TS_tilt` runs isolated on pinned `feat/no-ni100-stage3-restart-cas11-11` without rebasing onto masked-optimization `master` until `TS_tilt` outcome is recorded); SCF Convergence Plan closed (PRs #17–#25, `master b8a2008`). All 5 stages implemented and verified across macOS Accelerate and Linux OpenBLAS CI with zero regressions on EO→AA or Phase 18 suites.  
+**Roadmap item:** `ROADMAP.md`, Part II — *Variational optimization of the VB orbitals within their declared domains (masked orbital optimization)* (`ROADMAP.md`, line 243)  
 **Audit baseline:** `master` at commit `891f64eac7a8b5b82baaf5fb54d620f303888550` (execution base `master b8a2008`)  
 **Target engine:** Primary exact-integral localized valence-bond architecture (`control.method: localized_vb` and `control.method: masked_vb`)  
-**Executing PRs:** Stage 1 (PR #26, merged `8d3667c`); Stage 2 (PR #27, merged `dcd1520`); Stage 3 (PR #28, merged `aea4d1d`); Stage 4 (`feat/masked-orbital-opt-stage4`, in progress)
+**Executing PRs:** Stage 1 (PR #26, merged `8d3667c`); Stage 2 (PR #27, merged `dcd1520`); Stage 3 (PR #28, merged `aea4d1d`); Stage 4 (PR #29, merged `195326d`); Stage 5 (`feat/masked-orbital-opt-stage5`, closeout PR)
 
 ---
 
