@@ -1167,9 +1167,8 @@ def compute_delta_casscf_core_1s_be(
         embed_from_full_integrals,
     )
     from phatpsy.localized_vb import (
-        bfgs_with_reset_continuation,
-        build_subset_gauge_pairs,
-        eval_orbital_gauge_and_hinge_penalty,
+        _sym_orth_cols,
+        riemannian_lbfgs_optimize,
     )
     from phatpsy.multicenter_integrals import molecular_ao_integrals, sto_ng_ao_integrals
     from phatpsy.vb_driver import (
@@ -1404,18 +1403,16 @@ def compute_delta_casscf_core_1s_be(
         B_hole.append(Bk_h)
         P_hole.append(Pk_h)
         u0_hole_parts.append(uk_h)
-    use_gauge_h = len(B_hole) > 1
-    F_hole, _, gauge_pairs_h, u0_hole_parts = build_subset_gauge_pairs(
-        val_roles,
-        val_masks,
-        B_hole,
-        P_hole,
-        S_perp,
-        u0_hole_parts,
-        orthogonalize_init=use_gauge_h,
-    )
-    u_off_h = np.cumsum([0] + [b.shape[1] for b in B_hole])
-    u0_hole = np.concatenate(u0_hole_parts) if u0_hole_parts else np.zeros(0, dtype=float)
+    F_hole: List[np.ndarray] = []
+    for Bk_h, m_h in zip(B_hole, val_masks):
+        Fk = np.zeros((n_act_ao, Bk_h.shape[1]), dtype=float)
+        Fk[m_h, :] = Bk_h
+        F_hole.append(Fk)
+    # P_perp @ F_hole[k] are S_h-orthonormal and strictly S_h-orthogonal to frozen c_1s
+    PF_hole: List[np.ndarray] = [
+        Fk - np.outer(c_1s, S_c1s @ Fk) for Fk in F_hole
+    ]
+    u0_hole_parts_init = [np.array(u, dtype=float, copy=True) for u in u0_hole_parts]
 
     # Total active orbitals in core-hole state = 1 (frozen c_1s) + GS active valence orbitals
     nact_gs = sum(1 for r in val_roles if r == "active")
@@ -1434,7 +1431,7 @@ def compute_delta_casscf_core_1s_be(
         ]
 
     Lambda = float(cvs_penalty_ha)
-    warm_u_state = [np.array(u0_hole, dtype=float, copy=True)]
+    warm_u_parts_state = [[np.array(u, dtype=float, copy=True) for u in u0_hole_parts_init]]
     I_n = np.eye(n_act_ao)
 
     def _unpack_projected_spaces(x: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
@@ -1520,32 +1517,41 @@ def compute_delta_casscf_core_1s_be(
             eri4_loc = np.tensordot(Ca_mat.T, t3_loc, axes=(1, 0))
             return t3_loc, eri4_loc
 
-        e_off_cvs = float(ints_hole.vnn + Lambda)
-        c_pen_h = 1.0e-3 if use_gauge_h else 1.0e-4
+        def _hole_tangent_bases(Xi_cur: np.ndarray, Xa_cur: np.ndarray) -> List[np.ndarray]:
+            """Exact horizontal tangent bases Q_T_p in S_perp-orthonormal F_hole coordinates."""
+            C_i_h = _sym_orth_cols(Xi_cur, S_h) if Xi_cur.shape[1] > 0 else np.zeros((n_act_ao, 0), dtype=float)
+            Xa_val = Xa_cur[:, 1:]  # Column 0 is frozen c_1s, already S_h-orthogonal to PF_hole
+            if Xa_val.shape[1] > 0:
+                Xa_val_p = Xa_val - C_i_h @ (C_i_h.T @ (S_h @ Xa_val)) if C_i_h.shape[1] > 0 else Xa_val
+                C_a_h = _sym_orth_cols(Xa_val_p, S_h)
+            else:
+                C_a_h = np.zeros((n_act_ao, 0), dtype=float)
+            C_ia_h = np.hstack([C_i_h, C_a_h]) if (C_i_h.shape[1] + C_a_h.shape[1]) > 0 else np.zeros((n_act_ao, 0), dtype=float)
+            Q_T_list_h: List[np.ndarray] = []
+            for p_h, (r_h, PF_p) in enumerate(zip(val_roles, PF_hole)):
+                d_p = PF_p.shape[1]
+                W_p = C_i_h if r_h == "inactive" else C_ia_h
+                if W_p.shape[1] == 0:
+                    Q_T_list_h.append(np.eye(d_p, dtype=float))
+                    continue
+                A_p = W_p.T @ (S_h @ PF_p)
+                _, s_p, Vt_p = np.linalg.svd(A_p, full_matrices=True)
+                n_r = int(np.sum(s_p > 1.0 - 1.0e-8))
+                Q_T_list_h.append(Vt_p[n_r:, :].T.copy())
+            return Q_T_list_h
 
-        def _obj_and_grad_u(u: np.ndarray) -> Tuple[float, np.ndarray]:
-            pen_e, pen_g, x = eval_orbital_gauge_and_hinge_penalty(
-                u,
-                u_off_h,
-                B_hole,
-                F_hole,
-                val_masks,
-                S_perp,
-                gauge_pairs_h,
-                c_pen=c_pen_h,
-                c_hinge=1.0e-4,
-                w_floor=0.05,
-                use_gauge_and_hinge=use_gauge_h,
-            )
-            if pen_e >= 1.0e7:
-                return float(pen_e), np.zeros_like(u)
+        def _eval_hole_u(u_parts_h: List[np.ndarray]):
+            x = np.empty(int(off_m[-1]), dtype=float)
+            for k_i, Bk_h in enumerate(B_hole):
+                x[int(off_m[k_i]) : int(off_m[k_i + 1])] = Bk_h @ u_parts_h[k_i]
 
             Xi, Xa = _unpack_projected_spaces(x)
+            Q_T_h = _hole_tangent_bases(Xi, Xa)
             if Xi.shape[1] > 0:
                 Gi = 0.5 * (Xi.T @ S_h @ Xi + (Xi.T @ S_h @ Xi).T)
                 wi, vi = np.linalg.eigh(Gi)
                 if wi[0] < 1e-10 or not np.all(np.isfinite(wi)):
-                    return 1.0e8, np.zeros_like(u)
+                    return 1.0e8, [np.zeros_like(u) for u in u_parts_h], Q_T_h
                 Ni = (vi * (1.0 / wi)[None, :]) @ vi.T
                 Dc = Xi @ Ni @ Xi.T
             else:
@@ -1560,7 +1566,7 @@ def compute_delta_casscf_core_1s_be(
             M_ov = 0.5 * (Y.T @ S_h @ Y + (Y.T @ S_h @ Y).T)
             w_m, V_m = np.linalg.eigh(M_ov)
             if w_m[0] < 1e-10 or not np.all(np.isfinite(w_m)):
-                return 1.0e8, np.zeros_like(u)
+                return 1.0e8, [np.zeros_like(u) for u in u_parts_h], Q_T_h
             Tm = (V_m * (1.0 / np.sqrt(w_m))[None, :]) @ V_m.T
             Ca = Y @ Tm
             h1_b = Ca.T @ Fc @ Ca
@@ -1580,26 +1586,30 @@ def compute_delta_casscf_core_1s_be(
 
             gi = iter(G_Xi.T)
             ga = iter(G_Xa[:, 1:].T)  # Column 0 is frozen c_1s
-            grads_u = []
+            grads_u_proj: List[np.ndarray] = []
             for k_i, (r, m) in enumerate(zip(val_roles, val_masks)):
                 g_col = next(gi) if r == "inactive" else next(ga)
                 # Adjoint of P_perp = (I - c_1s S_c1s^T): P_perp^T g = g - S_c1s (c_1s^T g)
                 g_proj = g_col - S_c1s * float(np.dot(c_1s, g_col))
-                grads_u.append(B_hole[k_i].T @ g_proj[m])
-            gu = np.concatenate(grads_u) + pen_g
-            return float((e_cvs - e_off_cvs) + pen_e), gu
+                gu_k = B_hole[k_i].T @ g_proj[m]
+                Q_Tk = Q_T_h[k_i]
+                if Q_Tk.shape[1] > 0:
+                    grads_u_proj.append(Q_Tk @ (Q_Tk.T @ gu_k))
+                else:
+                    grads_u_proj.append(np.zeros_like(gu_k))
+            return float(e_cvs), grads_u_proj, Q_T_h
 
         maxit_sec = int(maxiter)
         gtol_sec = max(float(gtol), 1.0e-4) if (need_fix_spin and nact_tot >= 7) else float(gtol)
-        res_opt, u_opt_h_parts = bfgs_with_reset_continuation(
-            _obj_and_grad_u,
-            warm_u_state[0],
-            u_off_h,
+        res_opt, u_opt_h_parts = riemannian_lbfgs_optimize(
+            warm_u_parts_state[0],
+            _eval_hole_u,
             maxiter=maxit_sec,
             gtol=gtol_sec,
-            stat_tol=max(5e-3, gtol_sec * 50.0),
+            m_history=16,
+            enable_lanczos=True,
         )
-        warm_u_state[0] = np.array(res_opt.x, dtype=float, copy=True)
+        warm_u_parts_state[0] = [np.array(u, dtype=float, copy=True) for u in u_opt_h_parts]
 
         # Evaluate converged unpenalized core-hole energy & verify n_1s == 1.0
         x_opt_h = np.empty(int(off_m[-1]), dtype=float)

@@ -1037,6 +1037,476 @@ class HorizontalTangentSpace:
     xi_off: np.ndarray
 
 
+def _riemannian_proj_T(
+    v_flat: np.ndarray,
+    Q_T_list: Sequence[np.ndarray],
+    u_off: np.ndarray,
+) -> np.ndarray:
+    """Block-diagonal orthogonal projection of ambient ``F_p`` vector onto ``T(u)``."""
+    out = np.zeros_like(v_flat)
+    for p, Q_T in enumerate(Q_T_list):
+        if Q_T.shape[1] > 0:
+            s0, s1 = int(u_off[p]), int(u_off[p + 1])
+            vp = v_flat[s0:s1]
+            out[s0:s1] = Q_T @ (Q_T.T @ vp)
+    return out
+
+
+def _riemannian_retract_and_transport(
+    u_parts: Sequence[np.ndarray],
+    step_flat: np.ndarray,
+    u_off: np.ndarray,
+) -> Tuple[List[np.ndarray], np.ndarray]:
+    """Exact per-orbital spherical geodesic retraction and sphere-transported step vector."""
+    u_new_parts: List[np.ndarray] = []
+    s_trans_parts: List[np.ndarray] = []
+    for p, up in enumerate(u_parts):
+        s0, s1 = int(u_off[p]), int(u_off[p + 1])
+        dp = step_flat[s0:s1]
+        # Ensure tangency to unit sphere up
+        dp = dp - float(np.dot(up, dp)) * up
+        theta = float(np.linalg.norm(dp))
+        if theta > 1.0e-15:
+            d_hat = dp / theta
+            ct = math.cos(theta)
+            st = math.sin(theta)
+            u_new = ct * up + st * d_hat
+            nrm = float(np.linalg.norm(u_new))
+            if nrm > 1.0e-15:
+                u_new = u_new / nrm
+            s_tr = theta * (-st * up + ct * d_hat)
+        else:
+            u_new = up.copy()
+            s_tr = np.zeros_like(up)
+        u_new_parts.append(u_new)
+        s_trans_parts.append(s_tr)
+    return u_new_parts, (np.concatenate(s_trans_parts) if s_trans_parts else np.zeros(0, dtype=float))
+
+
+def _lanczos_negative_curvature_dir(
+    u_parts: Sequence[np.ndarray],
+    g_k: np.ndarray,
+    Q_T_k: Sequence[np.ndarray],
+    u_off: np.ndarray,
+    eval_fn,
+    *,
+    n_steps: int = 6,
+    eps: float = 1.0e-5,
+    neg_tol: float = -1.0e-4,
+) -> Tuple[Optional[np.ndarray], int]:
+    """On-demand finite-difference Hessian-vector Lanczos probe in ``T(u_k)`` (Decision A2).
+
+    Returns ``(v_neg_or_None, n_extra_evals)``.
+    """
+    n_evals = 0
+    total_dim = sum(Q_T.shape[1] for Q_T in Q_T_k)
+    if total_dim == 0:
+        return None, 0
+    n_lanc = min(int(n_steps), int(total_dim))
+
+    # Deterministic initial unit vector in T(u_k)
+    v0 = g_k.copy()
+    nrm0 = float(np.linalg.norm(v0))
+    if nrm0 < 1.0e-12:
+        # Fallback deterministic vector projected onto T(u_k)
+        raw = np.cos(np.arange(1, g_k.size + 1, dtype=float))
+        v0 = _riemannian_proj_T(raw, Q_T_k, u_off)
+        nrm0 = float(np.linalg.norm(v0))
+        if nrm0 < 1.0e-12:
+            return None, 0
+    v0 = v0 / nrm0
+
+    V = np.zeros((g_k.size, n_lanc), dtype=float)
+    alphas = np.zeros(n_lanc, dtype=float)
+    betas = np.zeros(max(0, n_lanc - 1), dtype=float)
+    v_prev = np.zeros_like(v0)
+    v_curr = v0
+    m_built = 0
+
+    for j in range(n_lanc):
+        V[:, j] = v_curr
+        m_built = j + 1
+        up_p, _ = _riemannian_retract_and_transport(u_parts, eps * v_curr, u_off)
+        up_m, _ = _riemannian_retract_and_transport(u_parts, -eps * v_curr, u_off)
+        ep, gp_parts, _ = eval_fn(up_p)
+        em, gm_parts, _ = eval_fn(up_m)
+        n_evals += 2
+        if ep >= 1.0e7 or em >= 1.0e7:
+            break
+        gp = np.concatenate(gp_parts) if gp_parts else np.zeros(0, dtype=float)
+        gm = np.concatenate(gm_parts) if gm_parts else np.zeros(0, dtype=float)
+        hv = _riemannian_proj_T((gp - gm) / (2.0 * eps), Q_T_k, u_off)
+
+        a_j = float(np.dot(v_curr, hv))
+        alphas[j] = a_j
+        w = hv - a_j * v_curr - (betas[j - 1] * v_prev if j > 0 else 0.0)
+        # Reorthogonalize against prior Lanczos basis vectors
+        for i_r in range(m_built):
+            w = w - float(np.dot(V[:, i_r], w)) * V[:, i_r]
+        w = _riemannian_proj_T(w, Q_T_k, u_off)
+        b_j = float(np.linalg.norm(w))
+        if j + 1 < n_lanc:
+            if b_j < 1.0e-10:
+                break
+            betas[j] = b_j
+            v_prev = v_curr
+            v_curr = w / b_j
+
+    if m_built == 0:
+        return None, n_evals
+    T_mat = np.diag(alphas[:m_built])
+    if m_built > 1:
+        off_d = betas[: m_built - 1]
+        T_mat = T_mat + np.diag(off_d, 1) + np.diag(off_d, -1)
+    evals, evecs = np.linalg.eigh(T_mat)
+    if float(evals[0]) < neg_tol:
+        v_neg = V[:, :m_built] @ evecs[:, 0]
+        v_neg = _riemannian_proj_T(v_neg, Q_T_k, u_off)
+        nrm_neg = float(np.linalg.norm(v_neg))
+        if nrm_neg > 1.0e-12:
+            return v_neg / nrm_neg, n_evals
+    return None, n_evals
+
+
+def riemannian_lbfgs_optimize(
+    u0_parts: Sequence[np.ndarray],
+    eval_fn,
+    *,
+    maxiter: int = 200,
+    gtol: float = 1.0e-6,
+    m_history: int = 50,
+    theta_max: float = 0.6,
+    enable_lanczos: bool = True,
+    precond_apply=None,
+    post_retract_fn=None,
+):
+    """Riemannian / projected L-BFGS optimizer on the horizontal tangent bundle ``T(u)``
+    (Masked Orbital Optimization Plan, Decision A2).
+
+    Parameters
+    ----------
+    u0_parts:
+        Initial per-orbital unit-norm vectors in the ``S``-orthonormal domain bases ``F_p``.
+    eval_fn:
+        Callable ``u_parts -> (energy, g_u_proj_parts, Q_T_list)`` returning the exact
+        unpenalized energy, projected horizontal gradient parts in ``F_p`` coordinates, and
+        orthonormal horizontal tangent bases ``Q_T_list``.
+    maxiter:
+        Maximum number of macro-iterations (1:1 with ``ControlConfig.max_cycles``).
+    gtol:
+        Infinity-norm stationarity threshold on ``g_u_proj``.
+    precond_apply:
+        Optional symmetric positive-definite preconditioner callable ``v_flat -> H0_inv @ v_flat``
+        (e.g., generalized-Fock diagonal inverse in ``F_p`` eigenbasis).
+    """
+    from scipy.optimize import OptimizeResult
+
+    u_parts = [np.array(u, dtype=float, copy=True) for u in u0_parts]
+    for p, up in enumerate(u_parts):
+        nrm = float(np.linalg.norm(up))
+        if nrm > 1.0e-15:
+            u_parts[p] = up / nrm
+    u_off = np.cumsum([0] + [u.size for u in u_parts])
+
+    def _apply_h0(v_flat: np.ndarray, Q_T_list: Sequence[np.ndarray]) -> np.ndarray:
+        if precond_apply is None:
+            return v_flat
+        return _riemannian_proj_T(precond_apply(v_flat), Q_T_list, u_off)
+
+    n_evals = 0
+    e_k, g_parts_k, Q_T_k = eval_fn(u_parts)
+    n_evals += 1
+    g_k = np.concatenate(g_parts_k) if g_parts_k else np.zeros(0, dtype=float)
+    grad_inf = float(np.max(np.abs(g_k))) if g_k.size > 0 else 0.0
+    total_horiz_dim = sum(Q_T.shape[1] for Q_T in Q_T_k)
+
+    if total_horiz_dim == 0 or grad_inf <= gtol:
+        res = OptimizeResult(
+            x=np.concatenate(u_parts) if u_parts else np.zeros(0, dtype=float),
+            fun=float(e_k),
+            jac=g_k,
+            grad_norm_proj=float(grad_inf),
+            success=True,
+            stop_reason="converged",
+            nit=0,
+            nfev=n_evals,
+            message="Converged at initial point.",
+        )
+        return res, u_parts
+
+    if maxiter <= 0:
+        res = OptimizeResult(
+            x=np.concatenate(u_parts) if u_parts else np.zeros(0, dtype=float),
+            fun=float(e_k),
+            jac=g_k,
+            grad_norm_proj=float(grad_inf),
+            success=bool(grad_inf <= gtol),
+            stop_reason="converged" if grad_inf <= gtol else "max_cycles_reached",
+            nit=0,
+            nfev=n_evals,
+            message="Zero-iteration evaluation.",
+        )
+        return res, u_parts
+
+    if post_retract_fn is not None:
+        u_parts_orth = post_retract_fn(u_parts)
+        e_o, g_parts_o, Q_T_o = eval_fn(u_parts_orth)
+        n_evals += 1
+        if abs(e_o - e_k) < max(1.0e-10, 1.0e-12 * abs(e_k)):
+            u_parts = u_parts_orth
+            e_k = e_o
+            g_parts_k = g_parts_o
+            Q_T_k = Q_T_o
+            g_k = np.concatenate(g_parts_k) if g_parts_k else np.zeros(0, dtype=float)
+            grad_inf = float(np.max(np.abs(g_k))) if g_k.size > 0 else 0.0
+            if grad_inf <= gtol:
+                res = OptimizeResult(
+                    x=np.concatenate(u_parts) if u_parts else np.zeros(0, dtype=float),
+                    fun=float(e_k),
+                    jac=g_k,
+                    grad_norm_proj=float(grad_inf),
+                    success=True,
+                    stop_reason="converged",
+                    nit=0,
+                    nfev=n_evals,
+                    message="Converged at initial point.",
+                )
+                return res, u_parts
+
+    history: List[Tuple[np.ndarray, np.ndarray, float]] = []
+    nit = 0
+    stall_count = 0
+    lanczos_used = 0
+    max_lanczos = 3
+
+    for it in range(int(maxiter)):
+        # 1. Compute L-BFGS search direction in T(u_k)
+        q = g_k.copy()
+        a_list: List[float] = []
+        for s_j, y_j, rho_j in reversed(history):
+            a_j = rho_j * float(np.dot(s_j, q))
+            a_list.append(a_j)
+            q = q - a_j * y_j
+        if history:
+            s_last, y_last, _ = history[-1]
+            sy = float(np.dot(s_last, y_last))
+            h0_y = _apply_h0(y_last, Q_T_k)
+            y_h0_y = float(np.dot(y_last, h0_y))
+            gamma = float(np.clip(sy / max(y_h0_y, 1.0e-30), 1.0e-4, 1.0e4))
+            r = gamma * _apply_h0(q, Q_T_k)
+        else:
+            r0 = _apply_h0(q, Q_T_k)
+            if precond_apply is None:
+                g_nrm = float(np.linalg.norm(g_k))
+                r = min(1.0, 0.25 / max(g_nrm, 1.0e-12)) * r0
+            else:
+                r = r0
+        for (s_j, y_j, rho_j), a_j in zip(history, reversed(a_list)):
+            b_j = rho_j * float(np.dot(y_j, r))
+            r = r + s_j * (a_j - b_j)
+        p_k = _riemannian_proj_T(-r, Q_T_k, u_off)
+
+        d0 = float(np.dot(g_k, p_k))
+        if d0 >= -1.0e-14 * float(np.linalg.norm(g_k)) * max(float(np.linalg.norm(p_k)), 1.0e-30):
+            history.clear()
+            r0 = _apply_h0(g_k, Q_T_k)
+            if precond_apply is None:
+                g_nrm = float(np.linalg.norm(g_k))
+                p_k = -min(1.0, 0.25 / max(g_nrm, 1.0e-12)) * r0
+            else:
+                p_k = -r0
+            d0 = float(np.dot(g_k, p_k))
+
+        # 2. Cap maximum per-orbital rotation angle per step
+        max_orb_step = 0.0
+        for p in range(len(u_parts)):
+            s0, s1 = int(u_off[p]), int(u_off[p + 1])
+            max_orb_step = max(max_orb_step, float(np.linalg.norm(p_k[s0:s1])))
+        alpha_init = min(1.0, theta_max / max_orb_step) if max_orb_step > theta_max else 1.0
+
+        # 3. Safeguarded Armijo backtracking line search along spherical retraction
+        accepted = False
+        for attempt in range(2):
+            alpha = alpha_init
+            e_try = e_k
+            g_try = g_k
+            Q_T_try = Q_T_k
+            u_try_parts = u_parts
+            s_tr_raw = np.zeros_like(g_k)
+
+            g_l2_k = float(np.linalg.norm(g_k))
+            ulp_floor = max(1.0e-12, 2.0e-14 * abs(e_k))
+            for ls in range(14):
+                u_cand_parts, s_tr_cand = _riemannian_retract_and_transport(u_parts, alpha * p_k, u_off)
+                if post_retract_fn is not None:
+                    u_cand_parts = post_retract_fn(u_cand_parts)
+                e_cand, g_cand_parts, Q_T_cand = eval_fn(u_cand_parts)
+                n_evals += 1
+                if e_cand < 1.0e7 and np.isfinite(e_cand):
+                    g_cand = np.concatenate(g_cand_parts) if g_cand_parts else np.zeros(0, dtype=float)
+                    grad_inf_cand = float(np.max(np.abs(g_cand))) if g_cand.size > 0 else 0.0
+                    g_l2_cand = float(np.linalg.norm(g_cand))
+                    armijo_rhs = e_k + 1.0e-4 * alpha * d0
+                    at_ulp_floor = abs(1.0e-4 * alpha * d0) <= ulp_floor
+                    if e_cand <= armijo_rhs or (
+                        at_ulp_floor
+                        and e_cand <= e_k + ulp_floor
+                        and (grad_inf_cand < 0.995 * grad_inf or g_l2_cand < 0.995 * g_l2_k)
+                    ):
+                        e_try = e_cand
+                        g_try = g_cand
+                        Q_T_try = Q_T_cand
+                        u_try_parts = u_cand_parts
+                        s_tr_raw = s_tr_cand
+                        accepted = True
+                        break
+                    # Safeguarded quadratic interpolation for next alpha
+                    denom = 2.0 * (e_cand - e_k - alpha * d0)
+                    if denom > 1.0e-20:
+                        alpha_q = -(d0 * alpha * alpha) / denom
+                        alpha = float(np.clip(alpha_q, 0.1 * alpha, 0.5 * alpha))
+                    else:
+                        alpha *= 0.5
+                else:
+                    alpha *= 0.5
+                if alpha < 1.0e-11:
+                    break
+
+            if accepted:
+                break
+            # If L-BFGS direction failed line search, reset history and retry steepest descent once
+            if attempt == 0 and history:
+                history.clear()
+                g_nrm = float(np.linalg.norm(g_k))
+                p_k = -min(1.0, 0.25 / max(g_nrm, 1.0e-12)) * g_k
+                d0 = float(np.dot(g_k, p_k))
+                max_orb_step = max(
+                    (float(np.linalg.norm(p_k[int(u_off[p]):int(u_off[p + 1])])) for p in range(len(u_parts))),
+                    default=0.0,
+                )
+                alpha_init = min(1.0, theta_max / max_orb_step) if max_orb_step > theta_max else 1.0
+            else:
+                break
+
+        if not accepted:
+            # Try on-demand Lanczos negative-curvature escape if enabled
+            if enable_lanczos and lanczos_used < max_lanczos:
+                v_neg, n_l_evals = _lanczos_negative_curvature_dir(
+                    u_parts, g_k, Q_T_k, u_off, eval_fn
+                )
+                n_evals += n_l_evals
+                lanczos_used += 1
+                if v_neg is not None:
+                    best_esc = None
+                    for sign in (1.0, -1.0):
+                        for step_sz in (0.15, 0.05, 0.01):
+                            u_esc, _ = _riemannian_retract_and_transport(
+                                u_parts, (sign * step_sz) * v_neg, u_off
+                            )
+                            if post_retract_fn is not None:
+                                u_esc = post_retract_fn(u_esc)
+                            e_esc, g_esc_parts, Q_T_esc = eval_fn(u_esc)
+                            n_evals += 1
+                            if e_esc < e_k - 1.0e-12:
+                                if best_esc is None or e_esc < best_esc[0]:
+                                    best_esc = (e_esc, g_esc_parts, Q_T_esc, u_esc)
+                                break
+                    if best_esc is not None:
+                        e_k, g_esc_parts, Q_T_k, u_parts = best_esc
+                        g_k = np.concatenate(g_esc_parts) if g_esc_parts else np.zeros(0, dtype=float)
+                        grad_inf = float(np.max(np.abs(g_k))) if g_k.size > 0 else 0.0
+                        history.clear()
+                        nit += 1
+                        stall_count = 0
+                        if grad_inf <= gtol:
+                            break
+                        continue
+            break
+
+        # 4. Accept step, transport L-BFGS history into T(u_{k+1}), and append (s_k, y_k)
+        de = abs(e_k - e_try)
+        s_k = _riemannian_proj_T(s_tr_raw, Q_T_try, u_off)
+        g_k_tr = _riemannian_proj_T(g_k, Q_T_try, u_off)
+        y_k = g_try - g_k_tr
+
+        new_history: List[Tuple[np.ndarray, np.ndarray, float]] = []
+        for s_j, y_j, _ in history:
+            s_jt = _riemannian_proj_T(s_j, Q_T_try, u_off)
+            y_jt = _riemannian_proj_T(y_j, Q_T_try, u_off)
+            sy_j = float(np.dot(s_jt, y_jt))
+            if sy_j > 1.0e-14 * float(np.linalg.norm(s_jt)) * float(np.linalg.norm(y_jt)):
+                new_history.append((s_jt, y_jt, 1.0 / sy_j))
+        sy_k = float(np.dot(s_k, y_k))
+        if sy_k > 1.0e-14 * float(np.linalg.norm(s_k)) * float(np.linalg.norm(y_k)):
+            new_history.append((s_k, y_k, 1.0 / sy_k))
+        if len(new_history) > int(m_history):
+            new_history = new_history[-int(m_history):]
+        history = new_history
+
+        u_parts = u_try_parts
+        e_k = e_try
+        g_k = g_try
+        Q_T_k = Q_T_try
+        grad_inf = float(np.max(np.abs(g_k))) if g_k.size > 0 else 0.0
+        nit += 1
+
+        if grad_inf <= gtol:
+            break
+
+        if de < 1.0e-12 * max(1.0, abs(e_k)):
+            stall_count += 1
+        else:
+            stall_count = 0
+
+        if stall_count >= 4 and enable_lanczos and lanczos_used < max_lanczos:
+            v_neg, n_l_evals = _lanczos_negative_curvature_dir(
+                u_parts, g_k, Q_T_k, u_off, eval_fn
+            )
+            n_evals += n_l_evals
+            lanczos_used += 1
+            stall_count = 0
+            if v_neg is not None:
+                best_esc = None
+                for sign in (1.0, -1.0):
+                    for step_sz in (0.15, 0.05, 0.01):
+                        u_esc, _ = _riemannian_retract_and_transport(
+                            u_parts, (sign * step_sz) * v_neg, u_off
+                        )
+                        if post_retract_fn is not None:
+                            u_esc = post_retract_fn(u_esc)
+                        e_esc, g_esc_parts, Q_T_esc = eval_fn(u_esc)
+                        n_evals += 1
+                        if e_esc < e_k - 1.0e-12:
+                            if best_esc is None or e_esc < best_esc[0]:
+                                best_esc = (e_esc, g_esc_parts, Q_T_esc, u_esc)
+                            break
+                if best_esc is not None:
+                    e_k, g_esc_parts, Q_T_k, u_parts = best_esc
+                    g_k = np.concatenate(g_esc_parts) if g_esc_parts else np.zeros(0, dtype=float)
+                    grad_inf = float(np.max(np.abs(g_k))) if g_k.size > 0 else 0.0
+                    history.clear()
+                    if grad_inf <= gtol:
+                        break
+
+    converged = bool(grad_inf <= gtol)
+    res = OptimizeResult(
+        x=np.concatenate(u_parts) if u_parts else np.zeros(0, dtype=float),
+        fun=float(e_k),
+        jac=g_k,
+        grad_norm_proj=float(grad_inf),
+        success=converged,
+        stop_reason="converged" if converged else "max_cycles_reached",
+        nit=int(nit),
+        nfev=int(n_evals),
+        message=(
+            f"Riemannian L-BFGS converged in {nit} iterations (||g_proj||_inf={grad_inf:.3e})."
+            if converged
+            else f"Riemannian L-BFGS stopped at {nit} iterations (||g_proj||_inf={grad_inf:.3e} > {gtol:.3e})."
+        ),
+    )
+    return res, u_parts
+
+
 class MaskedVB:
     """CI over the span of the active orbitals, with doubly occupied inactive orbitals;
     every orbital has an explicit AO domain (``masks[k]``): strictly one-center (its own
@@ -1332,160 +1802,226 @@ class MaskedVB:
         g_xi = np.concatenate(g_xi_parts) if g_xi_parts else np.zeros(0, dtype=float)
         return float(e), g_xi, g_u_proj_parts, ts, float(gauge_max)
 
-    def optimize(self, x0: np.ndarray, maxiter: int = 4000, gtol: float = 1e-6):
-        from scipy.optimize import minimize
+    def _build_fock_preconditioner(
+        self,
+        u0_parts: Sequence[np.ndarray],
+        F_list: Sequence[np.ndarray],
+    ):
+        """Construct an O(N_AO^2) symmetric positive-definite generalized-Fock diagonal
+        preconditioner in each ``F_p`` eigenbasis (Decision A2).
 
-        S = getattr(self.ints, "S", None)
-        if S is None:
-            x_init = np.array(x0, dtype=float, copy=True)
-            for k in range(len(self.masks)):
-                s0, s1 = int(self.off[k]), int(self.off[k + 1])
-                nrm = float(np.linalg.norm(x_init[s0:s1]))
-                if nrm > 1e-12:
-                    x_init[s0:s1] /= nrm
-            ci_state: List[Optional[np.ndarray]] = [None]
-            return minimize(
-                lambda x: self.energy_and_grad(x, ci_state=ci_state),
-                x_init,
-                jac=True,
-                method="BFGS",
-                options={"maxiter": maxiter, "gtol": gtol},
-            )
+        Active whenever the intra-domain Fock eigenvalue spread exceeds 8.0 Ha
+        (all-electron deep cores or DZP/TZP high-energy virtuals); compact
+        valence-only minimal-basis embedded spaces converge faster with isotropic
+        Barzilai-Borwein scaling.
+        """
+        try:
+            S = self._metric()
+            x0 = self.unpack_u(u0_parts)
+            Xi, Xa = self.spaces(self.orbitals(x0))
+            nao = int(self.ints.nao)
+            D_tot = np.zeros((nao, nao), dtype=float)
+            if Xi.shape[1] > 0:
+                Ci = _sym_orth_cols(Xi, S)
+                D_tot = D_tot + 2.0 * (Ci @ Ci.T)
+            else:
+                Ci = np.zeros((nao, 0), dtype=float)
+            if Xa.shape[1] > 0:
+                Xa_p = Xa - Ci @ (Ci.T @ (S @ Xa)) if Ci.shape[1] > 0 else Xa
+                Ca = _sym_orth_cols(Xa_p, S)
+                n_act_orb = Ca.shape[1]
+                n_act_e = float(self.nelec_act[0] + self.nelec_act[1])
+                occ_avg = n_act_e / max(float(n_act_orb), 1.0)
+                D_tot = D_tot + occ_avg * (Ca @ Ca.T)
+            else:
+                occ_avg = 1.0
 
-        # Precondition in the S_eff-orthonormal non-null subspace per orbital domain so
-        # frozen-core nullspace directions never corrupt BFGS curvature updates.
-        B_list: List[np.ndarray] = []
-        P_list: List[np.ndarray] = []
-        u_init_parts: List[np.ndarray] = []
-        mask_sets: List[set] = []
-        for k, m in enumerate(self.masks):
-            Sm = 0.5 * (S[np.ix_(m, m)] + S[np.ix_(m, m)].T)
-            wm, vm = np.linalg.eigh(Sm)
-            for col in range(vm.shape[1]):
-                idx_max = int(np.argmax(np.abs(vm[:, col])))
-                if vm[idx_max, col] < 0.0:
-                    vm[:, col] *= -1.0
-            keep = wm > 1e-8
-            if not np.any(keep):
-                keep = np.array([int(np.argmax(wm))])
-            w_k = np.maximum(wm[keep], 1e-12)
-            Bk = vm[:, keep] * (w_k ** -0.5)[None, :]
-            Pk = vm[:, keep] * (w_k ** 0.5)[None, :]
-            s0, s1 = int(self.off[k]), int(self.off[k + 1])
-            uk = Pk.T @ np.asarray(x0[s0:s1], dtype=float)
-            nrm = float(np.linalg.norm(uk))
-            if nrm > 1e-12:
-                uk = uk / nrm
-            B_list.append(Bk)
-            P_list.append(Pk)
-            u_init_parts.append(uk)
-            mask_sets.append(set(int(i) for i in m))
+            if getattr(self.ints, "eri", None) is not None:
+                Jm, Km = self.ints.jk_matrices()
+                J_mat = (Jm @ D_tot.ravel()).reshape(nao, nao)
+                K_mat = (Km @ D_tot.ravel()).reshape(nao, nao)
+                F_ao = self.ints.h + J_mat - 0.5 * K_mat
+            elif hasattr(self.ints, "jk_from_density"):
+                J_mat, K_mat = self.ints.jk_from_density(D_tot)
+                F_ao = self.ints.h + J_mat - 0.5 * K_mat
+            else:
+                # Without 2e J/K, bare 1e h has unscreened eigenvalues that harm conditioning.
+                return None
+            F_ao = 0.5 * (F_ao + F_ao.T)
 
-        is_embedded = (
-            type(self.ints).__name__ == "EmbeddedAOIntegrals"
-            or getattr(self.ints, "L_backproj", None) is not None
+            blocks: List[Tuple[np.ndarray, np.ndarray]] = []
+            max_spread = 0.0
+            u_off = np.cumsum([0] + [u.size for u in u0_parts])
+            for p, (up, Fp) in enumerate(zip(u0_parts, F_list)):
+                F_p = Fp.T @ F_ao @ Fp
+                F_p = 0.5 * (F_p + F_p.T)
+                eps_p = float(up @ (F_p @ up))
+                evals, evecs = np.linalg.eigh(F_p)
+                if evals.size > 0:
+                    max_spread = max(max_spread, float(np.max(np.abs(evals - eps_p))))
+                scale_occ = 4.0 if self.roles[p] == "inactive" else max(1.0, 2.0 * occ_avg)
+                denom = np.maximum(0.25, scale_occ * np.abs(evals - eps_p))
+                blocks.append((evecs, 1.0 / denom))
+            if max_spread <= 8.0:
+                return None
+
+            def _apply(v_flat: np.ndarray) -> np.ndarray:
+                out = np.empty_like(v_flat)
+                for p, (U_p, inv_d_p) in enumerate(blocks):
+                    s0, s1 = int(u_off[p]), int(u_off[p + 1])
+                    vp = v_flat[s0:s1]
+                    out[s0:s1] = U_p @ (inv_d_p * (U_p.T @ vp))
+                return out
+
+            return _apply
+        except Exception:
+            return None
+
+    def _build_ordered_domain_retractor(self):
+        """Build an exact span-preserving, zero-leakage ordered domain Gram-Schmidt
+        post-retraction map ``u_parts -> u_orth_parts``.
+
+        For each orbital ``b`` in ``(role_rank, |M_b|, b)`` order (inactive before active,
+        smaller masks before larger masks), projects ``v_b = F_b u_b`` ``S``-orthogonally
+        against all preceding orbitals ``a`` with ``M_a <= M_b`` and compatible role
+        (``role[a] == role[b]`` or ``role[a] == 'inactive'`` and ``role[b] == 'active'``).
+        Preserves ``supp(v_b) <= M_b`` identically, preserves ``(V_i, V_i + V_a)``
+        identically, agrees with spherical retraction to first order, and prevents
+        second-order ``O(alpha^2)`` Gram collapse within shared or nested domains.
+        """
+        # Exact span-preserving ordered domain retraction (symmetric Loewdin within
+        # identical-mask blocks, ordered projection for strict subset masks)
+        S = self._metric()
+        _, P_list, F_list, _ = self.domain_bases()
+        n_orb = len(self.roles)
+        mask_tuples = [tuple(int(i) for i in m) for m in self.masks]
+        mask_sets = [set(mt) for mt in mask_tuples]
+
+        # Group orbitals by (role_rank, mask_tuple) ordered by (role_rank, |M|, first_idx)
+        block_map: Dict[Tuple[int, Tuple[int, ...]], List[int]] = {}
+        for p in range(n_orb):
+            key = (0 if self.roles[p] == "inactive" else 1, mask_tuples[p])
+            block_map.setdefault(key, []).append(p)
+        ordered_blocks = sorted(
+            block_map.items(),
+            key=lambda kv: (kv[0][0], len(kv[0][1]), kv[1][0]),
         )
-        use_gauge = bool(is_embedded and len(B_list) > 1)
-        F_list, gs_order, gauge_pairs, u_init_parts = build_subset_gauge_pairs(
-            self.roles,
-            self.masks,
-            B_list,
-            P_list,
-            S,
-            u_init_parts,
-            orthogonalize_init=use_gauge,
-        )
+        block_preds: List[List[int]] = []
+        seen_blocks: List[Tuple[int, set, List[int]]] = []
+        for (r_rank, mt), idxs in ordered_blocks:
+            mset = set(mt)
+            preds: List[int] = []
+            for pr_rank, pr_mset, pr_idxs in seen_blocks:
+                if pr_mset <= mset and (pr_rank == r_rank or (pr_rank == 0 and r_rank == 1)):
+                    preds.extend(pr_idxs)
+            block_preds.append(preds)
+            seen_blocks.append((r_rank, mset, idxs))
 
-        u_off = np.cumsum([0] + [b.shape[1] for b in B_list])
-        u0 = np.concatenate(u_init_parts)
-        ci_state = [None]
-        e_off = float(getattr(self.ints, "vnn", 0.0))
-        c_pen = 1.0e-2 if is_embedded else 1.0e-4
-
-        def _fg(u: np.ndarray) -> Tuple[float, np.ndarray]:
-            pen_e, pen_g, x = eval_orbital_gauge_and_hinge_penalty(
-                u,
-                u_off,
-                B_list,
-                F_list,
-                self.masks,
-                S,
-                gauge_pairs,
-                c_pen=c_pen,
-                c_hinge=1.0e-4,
-                w_floor=0.05,
-                use_gauge_and_hinge=use_gauge,
-            )
-            if pen_e >= 1.0e7:
-                return float(pen_e), np.zeros_like(u)
-            e, gx = self.energy_and_grad(x, ci_state=ci_state)
-            if e >= 1.0e7:
-                return float(e), np.zeros_like(u)
-            gu = np.concatenate([
-                B_list[k_i].T @ gx[int(self.off[k_i]):int(self.off[k_i + 1])]
-                for k_i in range(len(B_list))
-            ]) + pen_g
-            return float((e - e_off) + pen_e), gu
-
-        res, u_raw_parts = bfgs_with_reset_continuation(
-            _fg,
-            u0,
-            u_off,
-            maxiter=maxiter,
-            gtol=gtol,
-        )
-        x_opt = np.empty(int(self.off[-1]), dtype=float)
-        for k_i, Bk in enumerate(B_list):
-            s0, s1 = int(self.off[k_i]), int(self.off[k_i + 1])
-            x_opt[s0:s1] = Bk @ u_raw_parts[k_i]
-        e_true, gx_true = self.energy_and_grad(x_opt, ci_state=ci_state)
-
-        # Span-preserving Gram-Schmidt cleanup to remove subset-mask gauge overlap without altering energy
-        if use_gauge:
-            n_orb = len(self.roles)
-            v_gs = [F_list[k_o] @ u_raw_parts[k_o] for k_o in range(n_orb)]
-            u_clean_parts = [np.array(u_raw_parts[k_o], copy=True) for k_o in range(n_orb)]
-            for pos, b_idx in enumerate(gs_order):
-                rb = self.roles[b_idx]
-                preds = [
-                    a_idx
-                    for a_idx in gs_order[:pos]
-                    if mask_sets[a_idx] <= mask_sets[b_idx]
-                    and (self.roles[a_idx] == rb or (self.roles[a_idx] == "inactive" and rb == "active"))
-                ]
-                vb = v_gs[b_idx].copy()
+        def _post_retract(u_parts: List[np.ndarray]) -> List[np.ndarray]:
+            v_cur = [F_list[p] @ u_parts[p] for p in range(n_orb)]
+            u_out = [np.array(u_parts[p], dtype=float, copy=True) for p in range(n_orb)]
+            for ((_, _), idxs), preds in zip(ordered_blocks, block_preds):
+                V_blk = np.column_stack([v_cur[p] for p in idxs])
                 if preds:
-                    Vp = np.column_stack([v_gs[a_idx] for a_idx in preds])
-                    Gp = 0.5 * (Vp.T @ S @ Vp + (Vp.T @ S @ Vp).T)
-                    Gp_inv = np.linalg.pinv(Gp, rcond=1e-10)
-                    vb = vb - Vp @ (Gp_inv @ (Vp.T @ S @ vb))
-                ub = P_list[b_idx].T @ vb[self.masks[b_idx]]
-                nrm_b = float(np.linalg.norm(ub))
-                if nrm_b > 1e-6:
-                    ub = ub / nrm_b
-                    u_clean_parts[b_idx] = ub
-                    v_gs[b_idx] = F_list[b_idx] @ ub
-            x_clean = np.empty_like(x_opt)
-            for k_i, Bk in enumerate(B_list):
-                x_clean[int(self.off[k_i]):int(self.off[k_i + 1])] = Bk @ u_clean_parts[k_i]
-            e_clean, gx_clean = self.energy_and_grad(x_clean, ci_state=ci_state)
-            if abs(float(e_clean) - float(e_true)) < 1e-10:
-                x_opt = x_clean
-                e_true = e_clean
-                gx_true = gx_clean
-                if not getattr(res, "success", False) and u_clean_parts:
-                    _, gu_clean = _fg(np.concatenate(u_clean_parts))
-                    if gu_clean.size > 0 and float(np.max(np.abs(gu_clean))) < max(5e-4, float(gtol) * 50.0):
-                        res.success = True
+                    Vp = np.column_stack([v_cur[a_idx] for a_idx in preds])
+                    SVp = S @ Vp
+                    Gp = 0.5 * (Vp.T @ SVp + (Vp.T @ SVp).T)
+                    if np.max(np.abs(Gp - np.eye(len(preds)))) < 1.0e-10:
+                        V_blk = V_blk - Vp @ (SVp.T @ V_blk)
+                    else:
+                        V_blk = V_blk - Vp @ np.linalg.lstsq(Gp, SVp.T @ V_blk, rcond=1.0e-12)[0]
+                # Symmetric Loewdin orthonormalization within the identical-mask block
+                G_blk = 0.5 * (V_blk.T @ S @ V_blk + (V_blk.T @ S @ V_blk).T)
+                wb, vb = np.linalg.eigh(G_blk)
+                if wb[0] > 1.0e-10:
+                    V_orth = V_blk @ ((vb * (wb ** -0.5)[None, :]) @ vb.T)
+                    for col_i, p in enumerate(idxs):
+                        ub = P_list[p].T @ V_orth[self.masks[p], col_i]
+                        nrm = float(np.linalg.norm(ub))
+                        if nrm > 1.0e-10:
+                            ub = ub / nrm
+                            u_out[p] = ub
+                            v_cur[p] = F_list[p] @ ub
+            return u_out
+
+        return _post_retract
+
+    def optimize(
+        self,
+        x0: np.ndarray,
+        maxiter: int = 200,
+        gtol: float = 1e-6,
+        *,
+        m_history: int = 50,
+        enable_lanczos: bool = True,
+    ):
+        """Optimize intra-domain orbitals via Riemannian / projected L-BFGS on ``T(u)``
+        (Masked Orbital Optimization Plan, Decision A2).
+
+        Uses exact horizontal tangent-space projection (zero penalty terms, zero Gram
+        barriers), exact span-preserving ordered domain retraction, and honest convergence
+        reporting (``res.success == (res.grad_norm_proj <= gtol)``).
+        """
+        B_list, _, F_list, _ = self.domain_bases()
+        u0_parts = self.pack_u(x0, normalize=True)
+        ci_state: List[Optional[np.ndarray]] = [None]
+
+        # Exact span-preserving ordered domain retraction prevents O(alpha^2) Gram collapse
+        # (applied inside riemannian_lbfgs_optimize only when total_horiz_dim > 0).
+        post_retract_fn = self._build_ordered_domain_retractor()
+
+        # Build O(N_AO^2) generalized-Fock diagonal preconditioner in each F_p eigenbasis
+        # (Decision A2: eliminates core-vs-valence Hessian conditioning spread).
+        precond_apply = self._build_fock_preconditioner(u0_parts, F_list)
+
+        def _eval_u(u_parts: List[np.ndarray]):
+            x_cur = self.unpack_u(u_parts)
+            ts = self.horizontal_tangent_space(x_cur)
+            e, gx = self.energy_and_grad(x_cur, ci_state=ci_state)
+            if e >= 1.0e7 or not np.isfinite(e):
+                zero_g = [np.zeros_like(u) for u in u_parts]
+                return float(e), zero_g, ts.Q_T_list
+            g_u_proj_parts: List[np.ndarray] = []
+            for p, Bp in enumerate(B_list):
+                s0, s1 = int(self.off[p]), int(self.off[p + 1])
+                gu_p = Bp.T @ gx[s0:s1]
+                Q_T = ts.Q_T_list[p]
+                if Q_T.shape[1] > 0:
+                    g_u_proj_parts.append(Q_T @ (Q_T.T @ gu_p))
+                else:
+                    g_u_proj_parts.append(np.zeros_like(gu_p))
+            return float(e), g_u_proj_parts, ts.Q_T_list
+
+        res, u_opt_parts = riemannian_lbfgs_optimize(
+            u0_parts,
+            _eval_u,
+            maxiter=int(maxiter),
+            gtol=float(gtol),
+            m_history=int(m_history),
+            enable_lanczos=bool(enable_lanczos),
+            precond_apply=precond_apply,
+            post_retract_fn=post_retract_fn,
+        )
+        x_opt = self.unpack_u(u_opt_parts)
+        e_final, g_xi_final, g_u_proj_final, _, _ = self.projected_energy_and_grad(
+            x_opt, ci_state=ci_state
+        )
+        _, gx_final = self.energy_and_grad(x_opt, ci_state=ci_state)
+        g_proj_flat = np.concatenate(g_u_proj_final) if g_u_proj_final else np.zeros(0, dtype=float)
+        grad_inf_final = float(np.max(np.abs(g_proj_flat))) if g_proj_flat.size > 0 else 0.0
+        converged = bool(grad_inf_final <= float(gtol))
 
         res.x = x_opt
-        res.fun = float(e_true)
-        res.jac = gx_true
+        res.fun = float(e_final)
+        res.jac = gx_final
+        res.grad_norm_proj = float(grad_inf_final)
+        res.success = converged
+        res.stop_reason = "converged" if converged else "max_cycles_reached"
         return res
 
 
-def optimize_masked_vb(model: MaskedVB, x0: np.ndarray, maxiter: int = 4000, gtol: float = 1e-6):
-    """Optimize a :class:`MaskedVB` model using BFGS with exact analytic gradients."""
+def optimize_masked_vb(model: MaskedVB, x0: np.ndarray, maxiter: int = 200, gtol: float = 1e-6):
+    """Optimize a :class:`MaskedVB` model using Riemannian / projected L-BFGS."""
     return model.optimize(x0, maxiter=maxiter, gtol=gtol)
 
 

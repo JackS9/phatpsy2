@@ -256,6 +256,8 @@ class ControlConfig:
     integral_backend: str = "prolate"  # Integral evaluation backend for localized_vb/masked_vb ('prolate' or 'sto_ng')
     sto_ng_primitives: int = 6  # Stewart (1970) L2-optimal Gaussian primitives per STO shell when integral_backend='sto_ng' (3..20)
     vb_orbital_specs: Optional[List[Dict[str, Any]]] = None  # Optional explicit orbital domain specs ([{'role': 'inactive'|'active', 'atoms': ['C1', ...]}])
+    optimize_orbitals: bool = True  # Variationally optimize MaskedVB/LocalizedVB orbitals inside their domains (False = exact zero-iteration CASCI over seeds)
+    vb_orbital_grad_tol: Optional[float] = None  # Optional projected horizontal orbital-gradient infinity-norm threshold (Ha); defaults to convergence (or min(convergence, 1e-7) inside energy_and_gradient)
     target_spin: Optional[int] = None  # Optional active spin excess override (n_alpha - n_beta >= 0) for LocalizedVB/MaskedVB
     spin_unrestricted: bool = True
     max_cycles: int = 200
@@ -393,6 +395,14 @@ class ControlConfig:
                     cleaned["seed"] = [float(v) for v in seed_raw]
                 norm_specs.append(cleaned)
             self.vb_orbital_specs = norm_specs
+        self.optimize_orbitals = bool(self.optimize_orbitals)
+        if self.vb_orbital_grad_tol is not None:
+            tol_v = float(self.vb_orbital_grad_tol)
+            if not math.isfinite(tol_v) or tol_v <= 0.0:
+                raise ValueError(
+                    f"ControlConfig.vb_orbital_grad_tol must be a positive finite float, got {self.vb_orbital_grad_tol!r}"
+                )
+            self.vb_orbital_grad_tol = tol_v
 
     @classmethod
     def localized_vb(
@@ -441,8 +451,12 @@ class ControlConfig:
                 del d["integral_backend"]
             if d.get("sto_ng_primitives") == 6:
                 del d["sto_ng_primitives"]
+            if d.get("optimize_orbitals") is True:
+                del d["optimize_orbitals"]
         if self.vb_orbital_specs is None:
             d.pop("vb_orbital_specs", None)
+        if self.vb_orbital_grad_tol is None:
+            d.pop("vb_orbital_grad_tol", None)
         if self.target_spin is None:
             d.pop("target_spin", None)
         if not self.extra_namelist:
@@ -461,7 +475,7 @@ class ControlConfig:
         valid_keys = {
             "method", "vb_wavefunction", "domain_mode", "core_embedding",
             "environment_embedding", "integral_backend", "sto_ng_primitives",
-            "vb_orbital_specs", "target_spin",
+            "vb_orbital_specs", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "spin_unrestricted", "max_cycles", "convergence", "time_limit",
             "charge_damp", "charge_accel", "potential_damp", "potential_accel",
             "pk_scale", "use_pseudometric", "pk_energy", "use_constrained_fit",

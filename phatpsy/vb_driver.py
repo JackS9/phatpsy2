@@ -1749,6 +1749,28 @@ def _build_general_vb_setup(
 _GENERAL_REGIME_ORDER: Tuple[str, ...] = ("strict_1c", "bond_local", "delocalized")
 
 
+def _eval_masked_vb_casci_no_opt(model: MaskedVB, x0: np.ndarray):
+    """Exact zero-iteration CASCI-over-seeds evaluation (Decision D1)."""
+    from scipy.optimize import OptimizeResult
+
+    u0_parts = model.pack_u(x0, normalize=True)
+    x_norm = model.unpack_u(u0_parts)
+    e_seed, _, g_u_proj, _, _ = model.projected_energy_and_grad(x_norm)
+    g_flat = np.concatenate(g_u_proj) if g_u_proj else np.zeros(0, dtype=float)
+    grad_inf = float(np.max(np.abs(g_flat))) if g_flat.size > 0 else 0.0
+    return OptimizeResult(
+        x=x_norm,
+        fun=float(e_seed),
+        jac=g_flat,
+        grad_norm_proj=float(grad_inf),
+        success=True,
+        stop_reason="casci_no_opt",
+        nit=0,
+        nfev=1,
+        message="Zero-iteration CASCI evaluation over seed orbitals.",
+    )
+
+
 def _solve_general_regimes(
     active_atoms: Sequence[AtomConfig],
     ints: Union[AOIntegrals, EmbeddedAOIntegrals],
@@ -1760,6 +1782,7 @@ def _solve_general_regimes(
     target_regime: Optional[str] = None,
     warm_orbitals: Optional[Sequence[np.ndarray]] = None,
     vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
+    casci_no_opt: bool = False,
 ) -> Tuple[Dict[str, float], Optional[Tuple[MaskedVB, List[str], List[np.ndarray], Tuple[int, int], Any]]]:
     """Evaluate strict_1c -> bond_local -> delocalized regimes with sequential warm-starting."""
     regime_energies: Dict[str, float] = {}
@@ -1787,7 +1810,10 @@ def _solve_general_regimes(
             init_r = [np.asarray(w, dtype=float) for w in warm_orbitals]
         else:
             init_r = x0_r
-        opt_r = optimize_masked_vb(m_r, m_r.pack(init_r), maxiter=maxiter, gtol=gtol)
+        if casci_no_opt:
+            opt_r = _eval_masked_vb_casci_no_opt(m_r, m_r.pack(init_r))
+        else:
+            opt_r = optimize_masked_vb(m_r, m_r.pack(init_r), maxiter=maxiter, gtol=gtol)
         prev_orbs = m_r.orbitals(opt_r.x)
         regime_energies[reg_name] = float(opt_r.fun)
         if reg_name == target_regime:
@@ -1837,6 +1863,8 @@ class LocalizedVBDriver:
         core_embedding = str(getattr(ctrl, "core_embedding", "unprojected_eri") or "unprojected_eri").strip().lower()
         vb_wavefunction = str(getattr(ctrl, "vb_wavefunction", "cas") or "cas").strip().lower()
         domain_mode = str(getattr(ctrl, "domain_mode", "bond_local") or "bond_local").strip().lower()
+        if not bool(getattr(ctrl, "optimize_orbitals", True)) or int(getattr(ctrl, "max_cycles", 200)) == 0:
+            return False
         if (
             integral_backend != "sto_ng"
             or core_embedding not in ("all_electron", "exact_backprojected")
@@ -1942,17 +1970,13 @@ class LocalizedVBDriver:
         integral_backend = str(getattr(ctrl, "integral_backend", "prolate") or "prolate").strip().lower()
         sto_ng_k = int(getattr(ctrl, "sto_ng_primitives", 6))
         vb_orbital_specs = getattr(ctrl, "vb_orbital_specs", None)
-        if core_mode == "all_electron":
-            maxiter = max(200, int(getattr(ctrl, "max_cycles", 400)) * 5)
-        else:
-            maxiter = max(500, int(getattr(ctrl, "max_cycles", 400)) * 2)
-        gtol_req = float(getattr(ctrl, "convergence", 1e-6))
-        gtol = max(1e-10, gtol_req)
-        if integral_backend == "sto_ng" and core_mode != "all_electron":
-            if int(getattr(ctrl, "max_cycles", 400)) >= 200:
-                maxiter = max(maxiter, 500)
-            if gtol_req > 1e-6:
-                gtol = 1e-6
+        optimize_orbitals = bool(getattr(ctrl, "optimize_orbitals", True))
+        raw_max_cycles = int(getattr(ctrl, "max_cycles", 200))
+        casci_no_opt = (not optimize_orbitals) or (raw_max_cycles == 0)
+        maxiter = 0 if casci_no_opt else max(1, raw_max_cycles)
+        grad_tol_override = getattr(ctrl, "vb_orbital_grad_tol", None)
+        gtol_req = float(grad_tol_override) if grad_tol_override is not None else float(getattr(ctrl, "convergence", 1e-6))
+        gtol = max(1e-10, min(gtol_req, 1e-7) if return_grad_context else gtol_req)
 
         # Check whether active region is the collinear C4v Ni + CO surface chemisorption motif
         act_syms = [a.element.strip().capitalize() for a in active_atoms]
@@ -2308,8 +2332,8 @@ class LocalizedVBDriver:
                     f"supported only on the 1c diatomic LocalizedVBModel path)."
                 )
             # Build Blyholder regime (warm-started r0 -> r1 -> r2 as in Stage 11)
-            maxiter_r = min(maxiter, 60)
-            gtol_r = max(gtol, 1e-5)
+            maxiter_r = maxiter
+            gtol_r = gtol
             if compare_regimes:
                 regime_energies: Dict[str, float] = {}
                 final_res_tuple = None
@@ -2320,7 +2344,10 @@ class LocalizedVBDriver:
                     )
                     m_r = MaskedVB(ints, roles_r, masks_r, nelec_r)
                     init_orbs = prev_orbs if prev_orbs is not None else x0_orbs_r
-                    opt_r = optimize_masked_vb(m_r, m_r.pack(init_orbs), maxiter=maxiter_r, gtol=gtol_r)
+                    if casci_no_opt:
+                        opt_r = _eval_masked_vb_casci_no_opt(m_r, m_r.pack(init_orbs))
+                    else:
+                        opt_r = optimize_masked_vb(m_r, m_r.pack(init_orbs), maxiter=maxiter_r, gtol=gtol_r)
                     prev_orbs = m_r.orbitals(opt_r.x)
                     regime_energies[reg_name] = float(opt_r.fun)
                     if reg_name == domain_mode or (domain_mode == "blyholder" and reg_name == "blyholder_r2"):
@@ -2353,7 +2380,10 @@ class LocalizedVBDriver:
                     x0 = model.pack([np.asarray(w, dtype=float) for w in warm])
                 else:
                     x0 = model.pack(x0_orbs)
-                opt_res = optimize_masked_vb(model, x0, maxiter=maxiter_r, gtol=gtol_r)
+                if casci_no_opt:
+                    opt_res = _eval_masked_vb_casci_no_opt(model, x0)
+                else:
+                    opt_res = optimize_masked_vb(model, x0, maxiter=maxiter_r, gtol=gtol_r)
         elif can_use_diatomic_1c_model:
             # Build LocalizedVBModel for HL/PP/Covalent or 1c CAS on z-aligned diatomics
             # Infer orbital roles from general builder on same geometry and convert to OrbitalSpec
@@ -2507,6 +2537,7 @@ class LocalizedVBDriver:
                     target_regime=domain_mode,
                     warm_orbitals=warm,
                     vb_orbital_specs=vb_orbital_specs,
+                    casci_no_opt=casci_no_opt,
                 )
                 model, roles, masks, nelec_act, opt_res = selected
             else:
@@ -2515,7 +2546,10 @@ class LocalizedVBDriver:
                     x0 = model.pack([np.asarray(w, dtype=float) for w in warm])
                 else:
                     x0 = model.pack(x0_orbs)
-                opt_res = optimize_masked_vb(model, x0, maxiter=maxiter, gtol=gtol)
+                if casci_no_opt:
+                    opt_res = _eval_masked_vb_casci_no_opt(model, x0)
+                else:
+                    opt_res = optimize_masked_vb(model, x0, maxiter=maxiter, gtol=gtol)
 
         if not used_localized_vb_model:
             orbs_conv = model.orbitals(opt_res.x)
@@ -2536,6 +2570,7 @@ class LocalizedVBDriver:
                     active_charge,
                     maxiter,
                     gtol,
+                    casci_no_opt=casci_no_opt,
                 )
                 if domain_mode not in regime_comparison:
                     regime_comparison[domain_mode] = total_energy
@@ -2767,53 +2802,26 @@ class LocalizedVBDriver:
         n2orbt = (norbt * (norbt + 1)) // 2
         S_pack = np.zeros((n2orbt, ispin), dtype=float)
         raw_jac = getattr(opt_res, "jac", None)
-        grad_norm = float(np.linalg.norm(raw_jac)) if raw_jac is not None else 0.0
         n_iters = int(getattr(opt_res, "nit", 0))
-        if (not used_localized_vb_model) and (raw_jac is not None) and hasattr(model, "masks") and hasattr(model, "off"):
-            scale_inact = np.ones(Xi_opt.shape[1] if Xi_opt is not None else 0, dtype=float)
-            scale_act = np.ones(Xa_opt.shape[1] if Xa_opt is not None else 0, dtype=float)
-            if Xi_opt is not None and Xi_opt.shape[1] > 0:
-                Mi = 0.5 * (Xi_opt.T @ ints.S @ Xi_opt + (Xi_opt.T @ ints.S @ Xi_opt).T)
-                Mi_inv = np.linalg.pinv(Mi, rcond=1e-12)
-                scale_inact = np.clip(np.maximum(np.diag(Mi_inv), 1e-12) ** -0.5, 1e-4, 1.0)
-                Dc_opt = Xi_opt @ Mi_inv @ Xi_opt.T
+        if not used_localized_vb_model:
+            grad_norm_proj = float(
+                getattr(
+                    opt_res,
+                    "grad_norm_proj",
+                    float(np.max(np.abs(raw_jac))) if raw_jac is not None and np.size(raw_jac) > 0 else 0.0,
+                )
+            )
+            grad_norm = grad_norm_proj
+            if casci_no_opt:
+                converged = True
+                stop_reason = "casci_no_opt"
             else:
-                Dc_opt = np.zeros((ints.nao, ints.nao), dtype=float)
-            if Xa_opt is not None and Xa_opt.shape[1] > 0:
-                Y_opt = Xa_opt - Dc_opt @ ints.S @ Xa_opt
-                My = 0.5 * (Y_opt.T @ ints.S @ Y_opt + (Y_opt.T @ ints.S @ Y_opt).T)
-                My_inv = np.linalg.pinv(My, rcond=1e-12)
-                scale_act = np.clip(np.maximum(np.diag(My_inv), 1e-12) ** -0.5, 1e-4, 1.0)
-
-            grad_inf_phys = 0.0
-            jac_arr = np.asarray(raw_jac, dtype=float)
-            i_ptr = 0
-            a_ptr = 0
-            for k_m, m_idx in enumerate(model.masks):
-                s0, s1 = int(model.off[k_m]), int(model.off[k_m + 1])
-                Sm = 0.5 * (ints.S[np.ix_(m_idx, m_idx)] + ints.S[np.ix_(m_idx, m_idx)].T)
-                wm, vm = np.linalg.eigh(Sm)
-                keep_m = wm > 1e-8
-                if not np.any(keep_m):
-                    keep_m = np.array([int(np.argmax(wm))])
-                Bk = vm[:, keep_m] * (np.maximum(wm[keep_m], 1e-12) ** -0.5)[None, :]
-                if roles[k_m] == "inactive":
-                    s_k = float(scale_inact[i_ptr]) if i_ptr < scale_inact.size else 1.0
-                    i_ptr += 1
-                else:
-                    s_k = float(scale_act[a_ptr]) if a_ptr < scale_act.size else 1.0
-                    a_ptr += 1
-                g_proj = s_k * (Bk.T @ jac_arr[s0:s1])
-                if g_proj.size:
-                    grad_inf_phys = max(grad_inf_phys, float(np.max(np.abs(g_proj))))
-            grad_norm_phys = grad_inf_phys
+                converged = bool(grad_norm_proj <= gtol)
+                stop_reason = "converged" if converged else "max_cycles_reached"
         else:
-            grad_norm_phys = grad_norm
-        converged = bool(
-            getattr(opt_res, "success", False)
-            or grad_norm_phys < max(5e-4, gtol * 50.0)
-            or (n_iters < maxiter and grad_norm_phys < 2e-3)
-        )
+            grad_norm = float(np.linalg.norm(raw_jac)) if raw_jac is not None else 0.0
+            converged = bool(getattr(opt_res, "success", False))
+            stop_reason = "converged" if converged else "max_cycles_reached"
 
         n_inact_roles = sum(1 for r in roles if r == "inactive")
         nat_occ_arr = np.asarray(rdm_info.get("nat_occ", occ_bare_tot), dtype=float)
@@ -2901,7 +2909,7 @@ class LocalizedVBDriver:
 
         state_dict: Dict[str, Any] = {
             "converged": converged,
-            "stop_reason": "converged" if converged else "max_cycles_reached",
+            "stop_reason": stop_reason,
             "cycles": n_iters,
             "cycles_extended": 0,
             "method": method_name,
@@ -3083,6 +3091,22 @@ class LocalizedVBDriver:
         for a in base_deck.geometry:
             a.symmetry = None
             a.equivalent_to = None
+
+        ctrl_g = getattr(base_deck, "control", None)
+        is_casci_no_opt = (
+            ctrl_g is not None
+            and (
+                (not bool(getattr(ctrl_g, "optimize_orbitals", True)))
+                or int(getattr(ctrl_g, "max_cycles", 200)) == 0
+            )
+        )
+        if is_casci_no_opt and str(method).strip().lower() in ("analytical", "relaxed"):
+            raise ValueError(
+                "Analytical nuclear gradients are not valid in zero-iteration CASCI mode "
+                "(optimize_orbitals=False or max_cycles=0) because seed orbitals are not "
+                "variationally stationary. Enable optimize_orbitals=True with max_cycles > 0, "
+                "or call energy_and_gradient(..., method='finite_difference')."
+            )
 
         use_analytic = (method != "finite_difference") and self.has_analytical_gradient(base_deck)
         ref_state, grad_ctx = self._solve_deck_internal(
