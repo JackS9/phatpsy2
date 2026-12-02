@@ -1216,6 +1216,7 @@ def riemannian_lbfgs_optimize(
     n_evals = 0
     e_k, g_parts_k, Q_T_k = eval_fn(u_parts)
     n_evals += 1
+    e_seed = float(e_k)
     g_k = np.concatenate(g_parts_k) if g_parts_k else np.zeros(0, dtype=float)
     grad_inf = float(np.max(np.abs(g_k))) if g_k.size > 0 else 0.0
     total_horiz_dim = sum(Q_T.shape[1] for Q_T in Q_T_k)
@@ -1224,6 +1225,7 @@ def riemannian_lbfgs_optimize(
         res = OptimizeResult(
             x=np.concatenate(u_parts) if u_parts else np.zeros(0, dtype=float),
             fun=float(e_k),
+            seed_energy=float(e_seed),
             jac=g_k,
             grad_norm_proj=float(grad_inf),
             success=True,
@@ -1238,6 +1240,7 @@ def riemannian_lbfgs_optimize(
         res = OptimizeResult(
             x=np.concatenate(u_parts) if u_parts else np.zeros(0, dtype=float),
             fun=float(e_k),
+            seed_energy=float(e_seed),
             jac=g_k,
             grad_norm_proj=float(grad_inf),
             success=bool(grad_inf <= gtol),
@@ -1263,6 +1266,7 @@ def riemannian_lbfgs_optimize(
                 res = OptimizeResult(
                     x=np.concatenate(u_parts) if u_parts else np.zeros(0, dtype=float),
                     fun=float(e_k),
+                    seed_energy=float(e_seed),
                     jac=g_k,
                     grad_norm_proj=float(grad_inf),
                     success=True,
@@ -1492,6 +1496,7 @@ def riemannian_lbfgs_optimize(
     res = OptimizeResult(
         x=np.concatenate(u_parts) if u_parts else np.zeros(0, dtype=float),
         fun=float(e_k),
+        seed_energy=float(e_seed),
         jac=g_k,
         grad_norm_proj=float(grad_inf),
         success=converged,
