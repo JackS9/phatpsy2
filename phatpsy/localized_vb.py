@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from itertools import product
+import math
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -1015,6 +1016,27 @@ def bfgs_with_reset_continuation(
     return res, parts
 
 
+@dataclass
+class HorizontalTangentSpace:
+    """Metric-weighted intra-domain horizontal tangent space for :class:`MaskedVB`.
+
+    For each orbital ``p`` with declared AO mask ``M_p`` and ``S``-orthonormal
+    domain basis ``F_p`` (``F_p.T @ S @ F_p = I``), decomposes ``S(M_p)`` into
+    the local redundant gauge subspace ``R_p`` (basis ``Q_R_list[p]``) and its
+    ``S``-orthogonal horizontal complement ``T_p`` (basis ``Q_T_list[p]``).
+    """
+
+    u_parts: List[np.ndarray]
+    Q_R_list: List[np.ndarray]
+    Q_T_list: List[np.ndarray]
+    dims_R: List[int]
+    dims_T: List[int]
+    total_dim: int
+    C_i: np.ndarray
+    C_a: np.ndarray
+    xi_off: np.ndarray
+
+
 class MaskedVB:
     """CI over the span of the active orbitals, with doubly occupied inactive orbitals;
     every orbital has an explicit AO domain (``masks[k]``): strictly one-center (its own
@@ -1022,10 +1044,27 @@ class MaskedVB:
     :class:`AOIntegrals` and :class:`phatpsy.multicenter_integrals.MolecularAOIntegrals`.
     """
 
-    def __init__(self, ints, roles: Sequence[str], masks: Sequence[np.ndarray], nelec_act: Tuple[int, int]):
+    def __init__(
+        self,
+        ints,
+        roles: Sequence[str],
+        masks: Sequence[np.ndarray],
+        nelec_act: Tuple[int, int],
+        wavefunction: str = "cas",
+    ):
+        wf = str(wavefunction).strip().lower()
+        if wf != "cas":
+            raise NotImplementedError(
+                f"MaskedVB supports wavefunction='cas' only (Decision B1); got {wavefunction!r}. "
+                f"'pp', 'covalent', and 'hl' are supported only on the 1c diatomic LocalizedVBModel path."
+            )
         self.ints, self.roles, self.nelec_act = ints, list(roles), nelec_act
-        self.masks = [np.asarray(m) for m in masks]
+        self.wavefunction = wf
+        self.masks = [np.asarray(m, dtype=int) for m in masks]
         self.off = np.cumsum([0] + [len(m) for m in self.masks])
+        self._domain_bases_cache: Optional[
+            Tuple[List[np.ndarray], List[np.ndarray], List[np.ndarray], np.ndarray]
+        ] = None
 
     def orbitals(self, x: np.ndarray) -> List[np.ndarray]:
         out = []
@@ -1046,12 +1085,252 @@ class MaskedVB:
             else np.zeros((n, 0))
         return Xi, Xa
 
+    def energy(self, x: np.ndarray, *, ci_state: Optional[List[Optional[np.ndarray]]] = None) -> float:
+        """Evaluate the exact CAS energy at packed AO mask vector ``x``."""
+        e, _ = self.energy_and_grad(x, ci_state=ci_state)
+        return float(e)
+
     def energy_and_grad(self, x: np.ndarray, *, ci_state: Optional[List[Optional[np.ndarray]]] = None) -> Tuple[float, np.ndarray]:
         Xi, Xa = self.spaces(self.orbitals(x))
         e, Gi, Ga = cas_energy_and_gradient(Xi, Xa, self.ints, self.nelec_act, ci_state=ci_state)
         gi, ga = iter(Gi.T), iter(Ga.T)
         grads = [next(gi) if r == "inactive" else next(ga) for r in self.roles]
         return e, np.concatenate([g[m] for g, m in zip(grads, self.masks)])
+
+    def _metric(self) -> np.ndarray:
+        S = getattr(self.ints, "S", None)
+        if S is None:
+            return np.eye(self.ints.nao, dtype=float)
+        S_arr = np.asarray(S, dtype=float)
+        return 0.5 * (S_arr + S_arr.T)
+
+    def domain_bases(
+        self,
+        null_tol: float = 1.0e-10,
+    ) -> Tuple[List[np.ndarray], List[np.ndarray], List[np.ndarray], np.ndarray]:
+        """Build (and cache) ``S``-orthonormal domain bases ``(B_list, P_list, F_list, u_off)``.
+
+        For each orbital ``p`` with declared AO mask ``M_p``:
+          - ``B_p`` (``|M_p| x d_p``) maps domain coordinates ``u_p`` to mask entries ``x_p = B_p @ u_p``;
+          - ``P_p`` (``|M_p| x d_p``) satisfies ``P_p.T @ B_p = I`` and ``u_p = P_p.T @ x_p``;
+          - ``F_p`` (``nao x d_p``) embeds ``B_p`` on ``M_p`` with exact zeros outside ``M_p`` and
+            ``F_p.T @ S @ F_p = I_{d_p}``.
+        Modes with eigenvalue ``<= null_tol * max(w_max, 1.0)`` are removed once.
+        """
+        if self._domain_bases_cache is not None and null_tol == 1.0e-10:
+            return self._domain_bases_cache
+
+        S = self._metric()
+        nao = int(self.ints.nao)
+        B_list: List[np.ndarray] = []
+        P_list: List[np.ndarray] = []
+        F_list: List[np.ndarray] = []
+        for m in self.masks:
+            Sm = 0.5 * (S[np.ix_(m, m)] + S[np.ix_(m, m)].T)
+            wm, vm = np.linalg.eigh(Sm)
+            # Deterministic sign convention for bit-reproducibility
+            for col in range(vm.shape[1]):
+                idx_max = int(np.argmax(np.abs(vm[:, col])))
+                if vm[idx_max, col] < 0.0:
+                    vm[:, col] *= -1.0
+            w_max = max(float(np.max(wm)), 1.0) if wm.size else 1.0
+            keep = wm > (null_tol * w_max)
+            if not np.any(keep):
+                keep = np.array([int(np.argmax(wm))])
+            w_k = np.maximum(wm[keep], 1.0e-14)
+            Bk = vm[:, keep] * (w_k ** -0.5)[None, :]
+            Pk = vm[:, keep] * (w_k ** 0.5)[None, :]
+            Fk = np.zeros((nao, Bk.shape[1]), dtype=float)
+            Fk[m, :] = Bk
+            B_list.append(Bk)
+            P_list.append(Pk)
+            F_list.append(Fk)
+
+        u_off = np.cumsum([0] + [b.shape[1] for b in B_list])
+        result = (B_list, P_list, F_list, u_off)
+        if null_tol == 1.0e-10:
+            self._domain_bases_cache = result
+        return result
+
+    def pack_u(self, x: np.ndarray, *, normalize: bool = True) -> List[np.ndarray]:
+        """Convert packed AO mask vector ``x`` into per-orbital ``S``-orthonormal coordinates ``u_p``."""
+        _, P_list, _, _ = self.domain_bases()
+        x_arr = np.asarray(x, dtype=float)
+        u_parts: List[np.ndarray] = []
+        for k, Pk in enumerate(P_list):
+            s0, s1 = int(self.off[k]), int(self.off[k + 1])
+            uk = Pk.T @ x_arr[s0:s1]
+            if normalize:
+                nrm = float(np.linalg.norm(uk))
+                if nrm > 1.0e-14:
+                    uk = uk / nrm
+            u_parts.append(uk)
+        return u_parts
+
+    def unpack_u(self, u_parts: Sequence[np.ndarray]) -> np.ndarray:
+        """Convert per-orbital ``S``-orthonormal coordinates ``u_p`` back into packed AO mask vector ``x``."""
+        B_list, _, _, _ = self.domain_bases()
+        return np.concatenate([Bk @ np.asarray(uk, dtype=float) for Bk, uk in zip(B_list, u_parts)])
+
+    def horizontal_tangent_space(
+        self,
+        x: np.ndarray,
+        *,
+        gauge_tol: float = 1.0e-8,
+    ) -> HorizontalTangentSpace:
+        """Construct the exact metric-orthogonal horizontal tangent space ``T_p = S(M_p) (-) R_p``.
+
+        For CAS, ``R_k = V_i cap S(M_k)`` (inactive ``k``) and ``R_a = (V_i + V_a) cap S(M_a)``
+        (active ``a``), computed via the unit singular values (``sigma > 1 - gauge_tol``) of
+        ``A_p = W_p.T @ S @ F_p``.
+        """
+        S = self._metric()
+        _, _, F_list, _ = self.domain_bases()
+        u_parts = self.pack_u(x, normalize=True)
+        x_norm = self.unpack_u(u_parts)
+        Xi, Xa = self.spaces(self.orbitals(x_norm))
+
+        # S-orthonormal bases C_i of V_i and C_a of Proj_{V_i^perp}^S(V_a)
+        nao = int(self.ints.nao)
+        if Xi.shape[1] > 0:
+            C_i = _sym_orth_cols(Xi, S)
+        else:
+            C_i = np.zeros((nao, 0), dtype=float)
+
+        if Xa.shape[1] > 0:
+            if C_i.shape[1] > 0:
+                Xa_proj = Xa - C_i @ (C_i.T @ (S @ Xa))
+            else:
+                Xa_proj = Xa
+            C_a = _sym_orth_cols(Xa_proj, S)
+        else:
+            C_a = np.zeros((nao, 0), dtype=float)
+
+        C_occ = np.hstack([C_i, C_a]) if (C_i.shape[1] + C_a.shape[1]) > 0 else np.zeros((nao, 0), dtype=float)
+
+        Q_R_list: List[np.ndarray] = []
+        Q_T_list: List[np.ndarray] = []
+        dims_R: List[int] = []
+        dims_T: List[int] = []
+
+        for p, (role, Fp) in enumerate(zip(self.roles, F_list)):
+            dp = Fp.shape[1]
+            Wp = C_i if role == "inactive" else C_occ
+            if Wp.shape[1] == 0:
+                Q_R = np.zeros((dp, 0), dtype=float)
+                Q_T = np.eye(dp, dtype=float)
+            else:
+                Ap = Wp.T @ (S @ Fp)  # (n_W, d_p)
+                _, s_vals, vt = np.linalg.svd(Ap, full_matrices=True)
+                # Right singular vectors are rows of vt (shape d_p x d_p)
+                n_s = len(s_vals)
+                is_gauge = np.zeros(dp, dtype=bool)
+                is_gauge[:n_s] = s_vals > (1.0 - gauge_tol)
+                Q_R = vt[is_gauge, :].T.copy()
+                Q_T = vt[~is_gauge, :].T.copy()
+            Q_R_list.append(Q_R)
+            Q_T_list.append(Q_T)
+            dims_R.append(int(Q_R.shape[1]))
+            dims_T.append(int(Q_T.shape[1]))
+
+        xi_off = np.cumsum([0] + dims_T)
+        return HorizontalTangentSpace(
+            u_parts=u_parts,
+            Q_R_list=Q_R_list,
+            Q_T_list=Q_T_list,
+            dims_R=dims_R,
+            dims_T=dims_T,
+            total_dim=int(xi_off[-1]),
+            C_i=C_i,
+            C_a=C_a,
+            xi_off=xi_off,
+        )
+
+    def retract(
+        self,
+        x: np.ndarray,
+        delta_u_parts: Sequence[np.ndarray],
+    ) -> np.ndarray:
+        """Exact spherical geodesic retraction in each orbital's ``S``-orthonormal domain basis.
+
+        For each orbital ``p``, maps ``(u_p, du_p)`` with ``||u_p||_2 = 1`` and ``u_p.T @ du_p = 0``
+        to ``u_tilde_p = cos(theta) u_p + (sin(theta)/theta) du_p`` (``theta = ||du_p||_2``),
+        preserving ``||v_p||_S = 1`` and ``[v_p]_mu = 0`` for all ``mu not in M_p`` identically.
+        """
+        u_parts = self.pack_u(x, normalize=True)
+        u_new_parts: List[np.ndarray] = []
+        for up, dup in zip(u_parts, delta_u_parts):
+            du = np.asarray(dup, dtype=float)
+            # Remove any numerical radial leakage along u_p before geodesic step
+            du_tan = du - float(np.dot(up, du)) * up
+            theta = float(np.linalg.norm(du_tan))
+            if theta > 1.0e-12:
+                u_new = math.cos(theta) * up + (math.sin(theta) / theta) * du_tan
+            else:
+                u_new = up + du_tan
+            nrm = float(np.linalg.norm(u_new))
+            if nrm > 1.0e-14:
+                u_new = u_new / nrm
+            u_new_parts.append(u_new)
+        return self.unpack_u(u_new_parts)
+
+    def retract_xi(
+        self,
+        x: np.ndarray,
+        xi: np.ndarray,
+        tangent: Optional[HorizontalTangentSpace] = None,
+    ) -> np.ndarray:
+        """Retract along a flat horizontal tangent coordinate vector ``xi`` (length ``tangent.total_dim``)."""
+        ts = tangent if tangent is not None else self.horizontal_tangent_space(x)
+        xi_arr = np.asarray(xi, dtype=float)
+        if xi_arr.shape != (ts.total_dim,):
+            raise ValueError(f"Expected xi of shape ({ts.total_dim},), got {xi_arr.shape}")
+        du_parts = [
+            ts.Q_T_list[p] @ xi_arr[int(ts.xi_off[p]):int(ts.xi_off[p + 1])]
+            for p in range(len(self.roles))
+        ]
+        return self.retract(x, du_parts)
+
+    def projected_energy_and_grad(
+        self,
+        x: np.ndarray,
+        *,
+        ci_state: Optional[List[Optional[np.ndarray]]] = None,
+        gauge_tol: float = 1.0e-8,
+    ) -> Tuple[float, np.ndarray, List[np.ndarray], HorizontalTangentSpace, float]:
+        """Evaluate ``E_CAS`` and its metric-weighted horizontal projected orbital gradient.
+
+        Returns ``(energy, g_xi, g_u_proj_parts, tangent, gauge_grad_inf_norm)`` where:
+          - ``g_xi`` (length ``tangent.total_dim``): exact gradient in orthonormal ``T_p`` basis;
+          - ``g_u_proj_parts[p] = Q_T_p @ g_xi_p``: projected gradient in ``F_p`` coordinates;
+          - ``gauge_grad_inf_norm = max_p ||Q_R_p.T @ g_u_p||_inf``: residual along gauge space ``R_p``.
+        """
+        B_list, _, _, _ = self.domain_bases()
+        ts = self.horizontal_tangent_space(x, gauge_tol=gauge_tol)
+        # Evaluate at S-normalized x_norm so F_p^T dE/dv_p matches the unit-sphere retraction derivative
+        x_norm = self.unpack_u(ts.u_parts)
+        e, gx = self.energy_and_grad(x_norm, ci_state=ci_state)
+
+        g_xi_parts: List[np.ndarray] = []
+        g_u_proj_parts: List[np.ndarray] = []
+        gauge_max = 0.0
+        for p, Bp in enumerate(B_list):
+            s0, s1 = int(self.off[p]), int(self.off[p + 1])
+            gu_p = Bp.T @ gx[s0:s1]
+            if ts.Q_R_list[p].shape[1] > 0:
+                g_r = ts.Q_R_list[p].T @ gu_p
+                gauge_max = max(gauge_max, float(np.max(np.abs(g_r))))
+            if ts.Q_T_list[p].shape[1] > 0:
+                g_xi_p = ts.Q_T_list[p].T @ gu_p
+                g_u_proj_p = ts.Q_T_list[p] @ g_xi_p
+            else:
+                g_xi_p = np.zeros(0, dtype=float)
+                g_u_proj_p = np.zeros_like(gu_p)
+            g_xi_parts.append(g_xi_p)
+            g_u_proj_parts.append(g_u_proj_p)
+
+        g_xi = np.concatenate(g_xi_parts) if g_xi_parts else np.zeros(0, dtype=float)
+        return float(e), g_xi, g_u_proj_parts, ts, float(gauge_max)
 
     def optimize(self, x0: np.ndarray, maxiter: int = 4000, gtol: float = 1e-6):
         from scipy.optimize import minimize

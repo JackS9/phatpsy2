@@ -153,3 +153,15 @@ This document provides a line-of-sight mapping connecting key mathematical deriv
 | **Hydrogen Core Projection Exemption** | $\mathbf{K}_H = \mathbf{0}$ for $Z_A \le 1$ | — | `src/atomic.f90`, `src/state.f90`, `phatpsy/gradients.py` | Core projector rigorously zero for 1-electron atoms |
 | **Analytical Dispersion Gradient** | $\mathbf{g}_A^{\text{disp}} = -\nabla_A E_{\text{disp}}$ | — | `phatpsy/dispersion.py` (`dispersion_gradient`) | Grimme DFT-D3(BJ) analytical dispersion force |
 
+---
+
+## 13. Masked Orbital Optimization (Metric Horizontal Tangent Space)
+
+| Operational Concept | Mathematical Expression | Legacy Routine | Modernized Code | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| **Orthonormal Domain Basis** | $F_p^T S F_p = I_{d_p}$, $\operatorname{supp}(F_p) \subseteq M_p$ | — | `phatpsy/localized_vb.py` (`MaskedVB.domain_bases`) | Metric-orthonormal AO domain basis with nullspace modes ($w \le 10^{-10} w_{\max}$) removed |
+| **Redundant Gauge Subspace** | $\mathcal{R}_k = \mathcal{V}_i \cap \mathcal{S}(M_k)$, $\mathcal{R}_a = (\mathcal{V}_i \oplus \mathcal{V}_a) \cap \mathcal{S}(M_a)$ | — | `phatpsy/localized_vb.py` (`MaskedVB.horizontal_tangent_space`) | Unit singular vectors ($\sigma_j = 1$) of $A_p = W_p^T S F_p$ |
+| **Horizontal Projected Orbital Gradient** | $\mathbf{g}_{\text{orb}, p}^{\text{proj}} = \Pi_{\mathcal{T}_p} F_p^T \frac{\partial E_{\text{CAS}}}{\partial v_p}$, $\mathcal{T}_p = \mathcal{S}(M_p) \ominus_S \mathcal{R}_p$ | — | `phatpsy/localized_vb.py` (`MaskedVB.projected_energy_and_grad`) | Intrinsic domain-constrained stationarity gradient with zero gauge drift |
+| **Domain-Preserving Spherical Retraction** | $\tilde{u}_p(t) = \cos(t\|\Delta u_p\|)u_p + \sin(t\|\Delta u_p\|)\frac{\Delta u_p}{\|\Delta u_p\|}$, $v_p = F_p \tilde{u}_p$ | — | `phatpsy/localized_vb.py` (`MaskedVB.retract`) | Exact $S$-norm and mask-confinement preserving retraction ($[v_p]_\mu = 0\;\forall\mu\notin M_p$) |
+
+
