@@ -2301,6 +2301,12 @@ class LocalizedVBDriver:
         )
 
         if uses_nico_pipeline:
+            if vb_wf != "cas":
+                raise NotImplementedError(
+                    f"vb_wavefunction={vb_wf!r} is not supported on MaskedVB (Decision B1); "
+                    f"only 'cas' is supported on MaskedVB ('pp', 'covalent', and 'hl' are "
+                    f"supported only on the 1c diatomic LocalizedVBModel path)."
+                )
             # Build Blyholder regime (warm-started r0 -> r1 -> r2 as in Stage 11)
             maxiter_r = min(maxiter, 60)
             gtol_r = max(gtol, 1e-5)
@@ -2483,6 +2489,12 @@ class LocalizedVBDriver:
         )
 
         if not used_localized_vb_model and not uses_nico_pipeline:
+            if vb_wf != "cas":
+                raise NotImplementedError(
+                    f"vb_wavefunction={vb_wf!r} is not supported on MaskedVB (Decision B1); "
+                    f"only 'cas' is supported on MaskedVB ('pp', 'covalent', and 'hl' are "
+                    f"supported only on the 1c diatomic LocalizedVBModel path)."
+                )
             if run_general_sweep_in_place:
                 regime_comparison, selected = _solve_general_regimes(
                     active_atoms,
