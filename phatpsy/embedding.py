@@ -323,9 +323,10 @@ def _renormalize_active_eri(S_bare: np.ndarray, S_eff: np.ndarray, eri_bare: np.
     orbital orthonormalized in S_eff has exact unit norm in S_bare when contracted with
     W^{x4} eri_bare.
     """
-    wb, vb = np.linalg.eigh(S_bare)
-    Sb_half = (vb * np.sqrt(wb)) @ vb.T
-    Sb_mhalf = (vb / np.sqrt(wb)) @ vb.T
+    wb, vb = np.linalg.eigh(0.5 * (S_bare + S_bare.T))
+    keep = wb > 1.0e-10
+    Sb_half = (vb[:, keep] * np.sqrt(wb[keep])) @ vb[:, keep].T
+    Sb_mhalf = (vb[:, keep] / np.sqrt(wb[keep])) @ vb[:, keep].T
     M = 0.5 * (Sb_mhalf @ S_eff @ Sb_mhalf + (Sb_mhalf @ S_eff @ Sb_mhalf).T)
     wm, vm = np.linalg.eigh(M)
     M_half = (vm * np.sqrt(np.maximum(wm, 0.0))) @ vm.T
@@ -1583,6 +1584,367 @@ def embed_polyatomic_in_environment(
         vnn=e_const,
         S_bare=active_ints.S,
         h_bare=active_ints.h,
+    )
+
+
+def embed_model_potential_spectators(
+    active_ints: Any,
+    active_charges: Sequence[float],
+    active_coords: Sequence[Sequence[float]],
+    spectator_envs: Sequence[FrozenEnvironmentAtom],
+    *,
+    spectator_model_potentials: Optional[Sequence[Optional[Dict[str, Any]]]] = None,
+    include_exchange: bool = True,
+    include_internal_env_energy: bool = True,
+    ovlp_cutoff: float = 12.0,
+) -> EmbeddedAOIntegrals:
+    """Quadrature-free, closed-form analytical spectator embedding for
+    ``environment_embedding="model_potential"`` (Stage 3.1).
+
+    Replaces the legacy unprojected-metric / hardcoded-PK / clamped heuristic with
+    first-principles closed-form analytical two-center constructions (zero fitted
+    parameters, zero empirical constants, zero numerical grid quadrature):
+      1. Exact analytical two-center overlaps S_{AE} and S_{E_i E_j} via Stage 2B
+         ``analytical_two_center_overlap`` (Fortran ``compute_gensab`` + ``compute_rotsab``).
+      2. Exact joint (S_{BB}^orb)^{-1} projector across all spectators with unified
+         ``occ_weights`` convention (w_k in [0, 1], 2*w_k electrons per orbital),
+         producing pseudometric tilde_S = S_AA - S_AB (S_BB^orb)^{-1} S_BA > 0 at
+         unit scaling paired with charge-conserving active ERI renormalization.
+      3. Exact analytical L=0 electrostatic potential via Stage 2B ``compute_genvab``
+         (exact Poisson sum ``analytical_l0_electrostatic_matrix`` or supplied
+         screening potential ``analytical_model_potential_matrix``) plus exact
+         L=1, 2 multipole asymptotics (``analytical_multipole_moments``).
+      4. Zero-parameter symmetric Mulliken 2c-RI short-range exchange built strictly
+         from analytical 1-center ERIs (K_EE, K_AA) and analytical 2-center overlaps
+         S_{AE} + 1/R_{AE}.
+      5. Analytical Huzinaga back-projected 1e coupling built from each spectator's
+         exact 1-center Fock matrix F_EE plus analytical external nuclear/electrostatic
+         potential shifts via ``compute_genvab``.
+
+    Every term is closed-form in nuclear coordinates via ``compute_gensab`` /
+    ``compute_genvab``, preserving differentiability for the §6 gradient follow-on.
+    """
+    from phatpsy.exact_2c_potentials import (
+        analytical_genvab_matrix,
+        analytical_l0_electrostatic_matrix,
+        analytical_model_potential_matrix,
+        analytical_multipole_moments,
+        analytical_two_center_overlap,
+    )
+
+    basis_act = list(active_ints.basis)
+    atom_of = np.asarray(active_ints.atom_of, dtype=int)
+    n_act = len(basis_act)
+    act_xyz = [np.asarray(c, dtype=float) for c in active_coords]
+    act_Z = [float(z) for z in active_charges]
+    n_act_atoms = len(act_xyz)
+
+    if not spectator_envs:
+        return EmbeddedAOIntegrals(
+            basis=basis_act,
+            atom_of=atom_of.copy(),
+            S=active_ints.S.copy(),
+            h=active_ints.h.copy(),
+            eri=active_ints.eri.copy() if active_ints.eri is not None else None,
+            vnn=float(active_ints.vnn),
+            S_bare=getattr(active_ints, "S_bare", active_ints.S),
+            h_bare=getattr(active_ints, "h_bare", active_ints.h),
+            L_backproj=getattr(active_ints, "L_backproj", None),
+        )
+
+    act_idx_by_atom = [np.where(atom_of == ia)[0] for ia in range(n_act_atoms)]
+    act_basis_by_atom = [[basis_act[i] for i in idx] for idx in act_idx_by_atom]
+
+    # Precompute exact 1-center active atom overlaps, nuclear attraction, and exchange ERIs
+    act_1c_data: List[Dict[str, Any]] = []
+    for ia in range(n_act_atoms):
+        bas_a = act_basis_by_atom[ia]
+        n_a = len(bas_a)
+        S_aa, _, V_aa, eri_aa = one_center_ao_matrices(bas_a, act_Z[ia])
+        S_aa_inv = np.linalg.inv(0.5 * (S_aa + S_aa.T))
+        Km_aa = np.ascontiguousarray(eri_aa.transpose(0, 3, 2, 1)).reshape(n_a * n_a, n_a * n_a)
+        act_1c_data.append(dict(S_aa=S_aa, S_aa_inv=S_aa_inv, V_aa=V_aa, Km_aa=Km_aa))
+
+    # Active-active overlap blocks S_{ab} (from bare active overlap)
+    S_bare_act = getattr(active_ints, "S_bare", None)
+    if S_bare_act is None:
+        S_bare_act = active_ints.S
+
+    def _orthonormalize_cols(C_occ: np.ndarray, S_EE: np.ndarray) -> np.ndarray:
+        if C_occ.shape[1] == 0:
+            return C_occ.copy()
+        S_orb = 0.5 * (C_occ.T @ S_EE @ C_occ + (C_occ.T @ S_EE @ C_occ).T)
+        w, v = np.linalg.eigh(S_orb)
+        inv_half = (v * (np.maximum(w, 1.0e-12) ** -0.5)[None, :]) @ v.T
+        return C_occ @ inv_half
+
+    e_const = float(active_ints.vnn)
+    spec_data: List[Dict[str, Any]] = []
+    mod_pots = (
+        list(spectator_model_potentials)
+        if spectator_model_potentials is not None
+        else [None] * len(spectator_envs)
+    )
+
+    # 1. Per-spectator 1-center setup (unified occ_weights convention)
+    for E, mp in zip(spectator_envs, mod_pots):
+        R_E = np.asarray(E.center, dtype=float)
+        S_EE, T_EE, V_EE, eri_EE = one_center_ao_matrices(E.basis, E.z_nuc)
+        S_EE_inv = np.linalg.inv(0.5 * (S_EE + S_EE.T))
+        n_E = len(E.basis)
+        Jm_E = eri_EE.reshape(n_E * n_E, n_E * n_E)
+        Km_E = np.ascontiguousarray(eri_EE.transpose(0, 3, 2, 1)).reshape(n_E * n_E, n_E * n_E)
+
+        C_orth = _orthonormalize_cols(E.C_occ, S_EE)
+        n_occ_E = C_orth.shape[1]
+        w_occ = (
+            np.asarray(E.occ_weights, dtype=float).ravel()
+            if E.occ_weights is not None
+            else np.ones(n_occ_E, dtype=float)
+        )
+        D_half = (C_orth * w_occ[None, :]) @ C_orth.T
+        D_tot = 2.0 * D_half
+
+        J_EE = (Jm_E @ D_half.ravel()).reshape(n_E, n_E)
+        K_EE = (Km_E @ D_half.ravel()).reshape(n_E, n_E)
+        F_EE_1c = T_EE + V_EE + 2.0 * J_EE - K_EE
+        e_int_E = float(np.sum(D_half * (T_EE + V_EE + F_EE_1c)))
+        if include_internal_env_energy:
+            e_const += e_int_E
+
+        # Active nuclei <-> spectator E exact electrostatic interaction
+        for Z_a, R_a in zip(act_Z, act_xyz):
+            d_aE = float(np.linalg.norm(R_a - R_E))
+            if d_aE > 1.0e-10:
+                v_coul_at_a = float(one_center_coulomb_potential(E.basis, D_tot, R_a[None, :])[0])
+                e_const += Z_a * (E.z_nuc / d_aE - v_coul_at_a)
+
+        Q_E = analytical_multipole_moments(E.basis, D_tot, lmax=2)
+        spec_data.append(
+            dict(
+                E=E,
+                R_E=R_E,
+                mp=mp,
+                S_EE=S_EE,
+                S_EE_inv=S_EE_inv,
+                K_EE=K_EE,
+                F_EE_1c=F_EE_1c,
+                C_orth=C_orth,
+                w_occ=w_occ,
+                D_half=D_half,
+                D_tot=D_tot,
+                Q_E=Q_E,
+            )
+        )
+
+    # Spectator-spectator scalar electrostatic energy (analytical point-nucleus + exact 1c potential)
+    if include_internal_env_energy:
+        for i in range(len(spec_data)):
+            sd_i = spec_data[i]
+            E_i, R_i = sd_i["E"], sd_i["R_E"]
+            for j in range(i):
+                sd_j = spec_data[j]
+                E_j, R_j = sd_j["E"], sd_j["R_E"]
+                d_ij = float(np.linalg.norm(R_i - R_j))
+                if d_ij <= 1.0e-10:
+                    continue
+                V_ij_l0 = analytical_l0_electrostatic_matrix(E_i.basis, E_j.basis, sd_j["D_tot"], E_j.z_nuc)
+                v_coul_j_at_i = float(one_center_coulomb_potential(E_j.basis, sd_j["D_tot"], R_i[None, :])[0])
+                # Z_i * (Z_j / d_ij - V_coul_j(R_i)) + Tr[D_tot_i * (-Z_j/r_j + V_coul_j)]
+                e_const += E_i.z_nuc * (E_j.z_nuc / d_ij - v_coul_j_at_i) + float(np.sum(sd_i["D_tot"] * V_ij_l0))
+
+    # 2. Analytical electrostatics V_es_AA, 2c-RI exchange K_AA, and joint PK blocks
+    V_es_AA = np.zeros((n_act, n_act), dtype=float)
+    K_AA_tot = np.zeros((n_act, n_act), dtype=float)
+    S_AB_blocks: List[np.ndarray] = []
+    F_AB_blocks: List[np.ndarray] = []
+    F_BB_diag: List[np.ndarray] = []
+
+    for idx_e, sd in enumerate(spec_data):
+        E = sd["E"]
+        R_E = sd["R_E"]
+        mp = sd["mp"]
+        n_E = len(E.basis)
+        C_orth = sd["C_orth"]
+        w_occ = sd["w_occ"]
+        sqrt_w = np.sqrt(np.maximum(w_occ, 0.0))
+
+        V_aa_blocks: List[np.ndarray] = []
+        K_aa_blocks: List[np.ndarray] = []
+        S_AE = np.zeros((n_act, n_E), dtype=float)
+        F_AE = np.zeros((n_act, n_E), dtype=float)
+        F_EE = sd["F_EE_1c"].copy()
+        V_nuc_on_E_by_ia: List[np.ndarray] = []
+
+        for ia in range(n_act_atoms):
+            idx_a = act_idx_by_atom[ia]
+            bas_a = act_basis_by_atom[ia]
+            R_a = act_xyz[ia]
+            d_aE = float(np.linalg.norm(R_a - R_E))
+            if d_aE < 1.0e-10:
+                V_aa_blocks.append(np.zeros((len(bas_a), len(bas_a)), dtype=float))
+                K_aa_blocks.append(np.zeros((len(bas_a), len(bas_a)), dtype=float))
+                continue
+
+            # Exact analytical two-center overlap S_{ia, E}
+            S_aE = analytical_two_center_overlap(bas_a, E.basis)
+            S_AE[idx_a, :] = S_aE
+
+            # Exact analytical electrostatic block V_{ia, ia}^{(E)} via compute_genvab
+            if mp and mp.get("vexp") and mp.get("vcoef"):
+                V_aa_E = analytical_model_potential_matrix(bas_a, R_E, mp["vexp"], mp["vcoef"])
+            else:
+                V_aa_E = analytical_l0_electrostatic_matrix(bas_a, E.basis, sd["D_tot"], E.z_nuc)
+
+            # Exact analytical L=1, 2 far-field multipole shift for anisotropic spectators
+            rel = (R_a - R_E)[None, :]
+            Y_rel = real_spherical_harmonics(rel, 2)
+            v_mult_shift = 0.0
+            for L in (1, 2):
+                pref_L = (4.0 * math.pi / (2 * L + 1)) / (d_aE ** (L + 1))
+                for M in range(-L, L + 1):
+                    q_lm = sd["Q_E"].get((L, M), 0.0)
+                    if abs(q_lm) > 1.0e-12:
+                        v_mult_shift += pref_L * q_lm * float(Y_rel[(L, M)][0])
+            if abs(v_mult_shift) > 1.0e-15:
+                V_aa_E = V_aa_E + v_mult_shift * act_1c_data[ia]["S_aa"]
+
+            V_aa_blocks.append(V_aa_E)
+            V_es_AA[np.ix_(idx_a, idx_a)] += V_aa_E
+
+            # Zero-parameter symmetric Mulliken 2c-RI exchange (Decision 2 primary)
+            if include_exchange and float(np.max(np.abs(S_aE))) > 1.0e-6:
+                S_aa_inv = act_1c_data[ia]["S_aa_inv"]
+                Km_aa = act_1c_data[ia]["Km_aa"]
+                n_a = len(bas_a)
+                M_aE = S_aE @ sd["S_EE_inv"]
+                M_Ea = S_aE.T @ S_aa_inv
+                K_E_side = M_aE @ sd["K_EE"] @ M_aE.T
+                D_E_on_a = M_Ea.T @ sd["D_half"] @ M_Ea
+                K_a_side = (Km_aa @ D_E_on_a.ravel()).reshape(n_a, n_a)
+                K_cross = (S_aE @ sd["D_half"] @ S_aE.T) / d_aE
+                K_aa_E = 0.25 * K_E_side + 0.25 * K_a_side + 0.50 * K_cross
+            else:
+                K_aa_E = np.zeros((len(bas_a), len(bas_a)), dtype=float)
+            K_aa_blocks.append(K_aa_E)
+            K_AA_tot[np.ix_(idx_a, idx_a)] += K_aa_E
+
+            # Analytical nuclear attraction of active atom ia on spectator E via compute_genvab
+            V_nuc_a_on_E = analytical_genvab_matrix(E.basis, R_a, [0], [0], [0.0], [-act_Z[ia]])
+            V_nuc_on_E_by_ia.append(V_nuc_a_on_E)
+            F_EE = F_EE + V_nuc_a_on_E
+
+            # Analytical cross-Fock F_{ia, E} = <chi^A | (T + V_E + 2J_E - K_E) + V_nuc^A | chi^E>
+            # Acting F_EE_1c to the right on E's eigenstates + symmetric Mulliken 2c-RI for V_nuc^A:
+            F_AE[idx_a, :] = (
+                S_aE @ sd["S_EE_inv"] @ sd["F_EE_1c"]
+                + 0.5 * (
+                    act_1c_data[ia]["V_aa"] @ act_1c_data[ia]["S_aa_inv"] @ S_aE
+                    + S_aE @ sd["S_EE_inv"] @ V_nuc_a_on_E
+                )
+            )
+
+        # Active cross-atom blocks (ia < ib) via closed-form symmetric overlap projection
+        for ia in range(n_act_atoms):
+            idx_a = act_idx_by_atom[ia]
+            S_aa_inv = act_1c_data[ia]["S_aa_inv"]
+            for ib in range(ia + 1, n_act_atoms):
+                idx_b = act_idx_by_atom[ib]
+                S_bb_inv = act_1c_data[ib]["S_aa_inv"]
+                S_ab = S_bare_act[np.ix_(idx_a, idx_b)]
+                V_ab = 0.5 * (V_aa_blocks[ia] @ S_aa_inv @ S_ab + S_ab @ S_bb_inv @ V_aa_blocks[ib])
+                V_es_AA[np.ix_(idx_a, idx_b)] += V_ab
+                V_es_AA[np.ix_(idx_b, idx_a)] += V_ab.T
+                if include_exchange:
+                    K_ab = 0.5 * (K_aa_blocks[ia] @ S_aa_inv @ S_ab + S_ab @ S_bb_inv @ K_aa_blocks[ib])
+                    K_AA_tot[np.ix_(idx_a, idx_b)] += K_ab
+                    K_AA_tot[np.ix_(idx_b, idx_a)] += K_ab.T
+
+        # Analytical external electrostatic shift of other active nuclei & spectators on F_EE and F_AE
+        V_ext_other_E = np.zeros((n_E, n_E), dtype=float)
+        for idx_e2, sd2 in enumerate(spec_data):
+            if idx_e2 == idx_e:
+                continue
+            d_12 = float(np.linalg.norm(R_E - sd2["R_E"]))
+            if d_12 > 1.0e-10:
+                V_e2 = analytical_l0_electrostatic_matrix(E.basis, sd2["E"].basis, sd2["D_tot"], sd2["E"].z_nuc)
+                F_EE = F_EE + V_e2
+                V_ext_other_E = V_ext_other_E + V_e2
+        for ia in range(n_act_atoms):
+            idx_a = act_idx_by_atom[ia]
+            if float(np.max(np.abs(S_AE[idx_a, :]))) < 1.0e-12:
+                continue
+            V_other_nuc_ia = V_ext_other_E.copy()
+            for ib in range(n_act_atoms):
+                if ib != ia and ib < len(V_nuc_on_E_by_ia):
+                    V_other_nuc_ia = V_other_nuc_ia + V_nuc_on_E_by_ia[ib]
+            F_AE[idx_a, :] += S_AE[idx_a, :] @ sd["S_EE_inv"] @ V_other_nuc_ia
+
+        S_AB_blocks.append((S_AE @ C_orth) * sqrt_w[None, :])
+        F_AB_blocks.append((F_AE @ C_orth) * sqrt_w[None, :])
+        F_BB_diag.append((C_orth.T @ F_EE @ C_orth) * np.outer(sqrt_w, sqrt_w))
+
+    S_eff = active_ints.S.copy()
+    h_eff = active_ints.h + V_es_AA
+    if include_exchange:
+        h_eff = h_eff - K_AA_tot
+
+    # 3. Exact joint (S_{BB}^orb)^{-1} projector & analytical Rayleigh-Ritz back-projection
+    if S_AB_blocks:
+        S_AB_orb = np.hstack(S_AB_blocks)
+        F_AB_orb = np.hstack(F_AB_blocks)
+        offsets = np.cumsum([0] + [b.shape[1] for b in S_AB_blocks])
+        n_tot_orb = int(offsets[-1])
+        S_BB_orb = np.eye(n_tot_orb, dtype=float)
+        F_BB_orb = np.zeros((n_tot_orb, n_tot_orb), dtype=float)
+
+        for i, fb in enumerate(F_BB_diag):
+            sl_i = slice(offsets[i], offsets[i + 1])
+            F_BB_orb[sl_i, sl_i] = fb
+            sd_i = spec_data[i]
+            Ci = sd_i["C_orth"]
+            sw_i = np.sqrt(np.maximum(sd_i["w_occ"], 0.0))
+            for j in range(i):
+                sd_j = spec_data[j]
+                d_ij = float(np.linalg.norm(sd_i["R_E"] - sd_j["R_E"]))
+                if d_ij > ovlp_cutoff:
+                    continue
+                S_ij_ao = analytical_two_center_overlap(sd_i["E"].basis, sd_j["E"].basis)
+                if float(np.max(np.abs(S_ij_ao))) < 1.0e-7:
+                    continue
+                sl_j = slice(offsets[j], offsets[j + 1])
+                Cj = sd_j["C_orth"]
+                sw_j = np.sqrt(np.maximum(sd_j["w_occ"], 0.0))
+                s_ij = (Ci.T @ S_ij_ao @ Cj) * np.outer(sw_i, sw_j)
+                S_BB_orb[sl_i, sl_j] = s_ij
+                S_BB_orb[sl_j, sl_i] = s_ij.T
+                # Symmetric analytical Huzinaga off-diagonal coupling
+                f_ij = 0.5 * (F_BB_diag[i] @ s_ij + s_ij @ F_BB_diag[j])
+                F_BB_orb[sl_i, sl_j] = f_ij
+                F_BB_orb[sl_j, sl_i] = f_ij.T
+
+        S_BB_orb = 0.5 * (S_BB_orb + S_BB_orb.T)
+        F_BB_orb = 0.5 * (F_BB_orb + F_BB_orb.T)
+        P_BA_orb = np.linalg.solve(S_BB_orb, S_AB_orb.T)
+        S_eff = S_eff - S_AB_orb @ P_BA_orb
+        h_eff = h_eff - F_AB_orb @ P_BA_orb - P_BA_orb.T @ F_AB_orb.T + P_BA_orb.T @ F_BB_orb @ P_BA_orb
+
+    S_eff = 0.5 * (S_eff + S_eff.T)
+    ws, vs = np.linalg.eigh(S_eff)
+    S_eff = (vs * np.maximum(ws, 0.0)) @ vs.T
+    S_eff = 0.5 * (S_eff + S_eff.T)
+    h_eff = 0.5 * (h_eff + h_eff.T)
+    eri_eff = _renormalize_active_eri(active_ints.S, S_eff, active_ints.eri) if active_ints.eri is not None else None
+    return EmbeddedAOIntegrals(
+        basis=basis_act,
+        atom_of=atom_of.copy(),
+        S=S_eff,
+        h=h_eff,
+        eri=eri_eff,
+        vnn=e_const,
+        S_bare=S_bare_act,
+        h_bare=getattr(active_ints, "h_bare", active_ints.h),
+        L_backproj=getattr(active_ints, "L_backproj", None),
     )
 
 

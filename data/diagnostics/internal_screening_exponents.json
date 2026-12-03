@@ -1,0 +1,924 @@
+{
+  "metadata": {
+    "stage": "Stage 3.2 \u2014 Environment Model Exact Integrals Plan",
+    "generated_utc": "2026-12-03T03:18:55Z",
+    "basis": "DZ",
+    "r_grid_bohr": [
+      1.8,
+      2.2,
+      2.6,
+      3.0,
+      3.5,
+      4.0,
+      5.0,
+      6.0,
+      7.5,
+      9.0,
+      12.0
+    ],
+    "experimental_constants_used": false,
+    "max_err_ge3bohr_ha": 0.002249483511709921
+  },
+  "elements": {
+    "H": {
+      "element": "H",
+      "z_nuc": 1,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.794844,
+        1.029627,
+        1.385603,
+        1.626969,
+        2.160215
+      ],
+      "simplex_weights": [
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0012660301773442448,
+      "rms_err_ha": 0.0007356183842068625,
+      "max_err_ge3bohr_ha": 0.00125285307201904
+    },
+    "He": {
+      "element": "He",
+      "z_nuc": 2,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.167797,
+        1.891378,
+        2.255003,
+        4.491999,
+        6.958368
+      ],
+      "simplex_weights": [
+        0.0,
+        0.0,
+        1.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0004634867538546514,
+      "rms_err_ha": 0.00023938889528582022,
+      "max_err_ge3bohr_ha": 0.00036006787588076065
+    },
+    "Li": {
+      "element": "Li",
+      "z_nuc": 3,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.680641,
+        1.092427,
+        2.1802,
+        4.546548,
+        80.0
+      ],
+      "simplex_weights": [
+        0.52962781,
+        0.0,
+        0.0,
+        0.0,
+        0.47037219
+      ],
+      "max_abs_err_ha": 0.0020108448829476468,
+      "rms_err_ha": 0.0010166111760651565,
+      "max_err_ge3bohr_ha": 0.0020108448829476468
+    },
+    "Be": {
+      "element": "Be",
+      "z_nuc": 4,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.467026,
+        1.02908,
+        1.899278,
+        6.148498,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.80311163,
+        0.0,
+        0.0,
+        0.19688837
+      ],
+      "max_abs_err_ha": 0.0018966776641796655,
+      "rms_err_ha": 0.0010154137637314144,
+      "max_err_ge3bohr_ha": 0.0018966776641796655
+    },
+    "B": {
+      "element": "B",
+      "z_nuc": 5,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.02955,
+        1.307964,
+        4.991978,
+        30.568934,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.95415525,
+        0.0,
+        0.0,
+        0.04584475
+      ],
+      "max_abs_err_ha": 0.0011143037545952444,
+      "rms_err_ha": 0.0006283326310127714,
+      "max_err_ge3bohr_ha": 0.0011143037545952444
+    },
+    "C": {
+      "element": "C",
+      "z_nuc": 6,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.920834,
+        1.573399,
+        4.356571,
+        9.120966,
+        23.903368
+      ],
+      "simplex_weights": [
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0018120854235253725,
+      "rms_err_ha": 0.0009748481924881223,
+      "max_err_ge3bohr_ha": 0.0018120854235253725
+    },
+    "N": {
+      "element": "N",
+      "z_nuc": 7,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.156621,
+        1.828298,
+        5.142709,
+        9.468586,
+        22.888837
+      ],
+      "simplex_weights": [
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.002344814014276997,
+      "rms_err_ha": 0.0012867936935761248,
+      "max_err_ge3bohr_ha": 0.002249483511709921
+    },
+    "O": {
+      "element": "O",
+      "z_nuc": 8,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.362377,
+        2.057777,
+        5.916333,
+        10.709073,
+        26.84648
+      ],
+      "simplex_weights": [
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0019976412853803596,
+      "rms_err_ha": 0.0010505401849180986,
+      "max_err_ge3bohr_ha": 0.0017462762542193068
+    },
+    "F": {
+      "element": "F",
+      "z_nuc": 9,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.544462,
+        2.305866,
+        6.418578,
+        12.369008,
+        28.039299
+      ],
+      "simplex_weights": [
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0016594787660348595,
+      "rms_err_ha": 0.0008539452764042364,
+      "max_err_ge3bohr_ha": 0.0013426471843808185
+    },
+    "Ne": {
+      "element": "Ne",
+      "z_nuc": 10,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.736353,
+        2.563452,
+        7.12129,
+        13.234423,
+        28.702196
+      ],
+      "simplex_weights": [
+        0.0,
+        1.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0013350201694078967,
+      "rms_err_ha": 0.0006814865652357084,
+      "max_err_ge3bohr_ha": 0.0010121978421303753
+    },
+    "Na": {
+      "element": "Na",
+      "z_nuc": 11,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.633824,
+        1.633324,
+        3.589789,
+        12.138972,
+        29.193341
+      ],
+      "simplex_weights": [
+        0.16454243,
+        0.0,
+        0.83545757,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.001581011374631661,
+      "rms_err_ha": 0.0007919708594688441,
+      "max_err_ge3bohr_ha": 0.001581011374631661
+    },
+    "Mg": {
+      "element": "Mg",
+      "z_nuc": 12,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.944969,
+        1.834,
+        7.265391,
+        12.359031,
+        59.644389
+      ],
+      "simplex_weights": [
+        0.36071011,
+        0.0,
+        0.63928989,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.000971554597695613,
+      "rms_err_ha": 0.0004678506597286327,
+      "max_err_ge3bohr_ha": 0.000971554597695613
+    },
+    "Al": {
+      "element": "Al",
+      "z_nuc": 13,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.000948,
+        1.925266,
+        7.002251,
+        16.227648,
+        80.0
+      ],
+      "simplex_weights": [
+        0.44887124,
+        0.0,
+        0.0,
+        0.0,
+        0.55112876
+      ],
+      "max_abs_err_ha": 0.0010770203864367556,
+      "rms_err_ha": 0.0005159392076126347,
+      "max_err_ge3bohr_ha": 0.0010770203864367556
+    },
+    "Si": {
+      "element": "Si",
+      "z_nuc": 14,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.844095,
+        1.140939,
+        7.244237,
+        18.260079,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.53934399,
+        0.0,
+        0.0,
+        0.46065601
+      ],
+      "max_abs_err_ha": 0.0019108915815710323,
+      "rms_err_ha": 0.000988136061589101,
+      "max_err_ge3bohr_ha": 0.0019108915815710323
+    },
+    "P": {
+      "element": "P",
+      "z_nuc": 15,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.981433,
+        1.329949,
+        8.109524,
+        22.328375,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.63984148,
+        0.0,
+        0.0,
+        0.36015852
+      ],
+      "max_abs_err_ha": 0.0019926142537898435,
+      "rms_err_ha": 0.001082044058340531,
+      "max_err_ge3bohr_ha": 0.0019926142537898435
+    },
+    "S": {
+      "element": "S",
+      "z_nuc": 16,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.103354,
+        1.500213,
+        4.196384,
+        18.554863,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.71766992,
+        0.0,
+        0.0,
+        0.28233008
+      ],
+      "max_abs_err_ha": 0.0015377224229250128,
+      "rms_err_ha": 0.00083704471419954,
+      "max_err_ge3bohr_ha": 0.0015377224229250128
+    },
+    "Cl": {
+      "element": "Cl",
+      "z_nuc": 17,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.145117,
+        1.690368,
+        3.8066,
+        6.623736,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.79623486,
+        0.0,
+        0.0,
+        0.20376514
+      ],
+      "max_abs_err_ha": 0.0011970517525320412,
+      "rms_err_ha": 0.0006436489547637263,
+      "max_err_ge3bohr_ha": 0.0011970517525320412
+    },
+    "Ar": {
+      "element": "Ar",
+      "z_nuc": 18,
+      "basis": "DZ",
+      "n_terms": 5,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.267119,
+        1.887091,
+        6.9643,
+        22.147572,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.87011338,
+        0.0,
+        0.0,
+        0.12988662
+      ],
+      "max_abs_err_ha": 0.0008927663976898981,
+      "rms_err_ha": 0.00048281558062840694,
+      "max_err_ge3bohr_ha": 0.0008927663976898981
+    },
+    "K": {
+      "element": "K",
+      "z_nuc": 19,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.51694,
+        1.389749,
+        2.516451,
+        8.276541,
+        16.462652,
+        45.571708
+      ],
+      "simplex_weights": [
+        0.10055707,
+        0.0,
+        0.89944293,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.001727342691566519,
+      "rms_err_ha": 0.0008663528285314552,
+      "max_err_ge3bohr_ha": 0.001727342691566519
+    },
+    "Ca": {
+      "element": "Ca",
+      "z_nuc": 20,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.741474,
+        1.563804,
+        3.205109,
+        9.903672,
+        31.897453,
+        80.0
+      ],
+      "simplex_weights": [
+        0.22631952,
+        0.0,
+        0.77368048,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0018411101912398607,
+      "rms_err_ha": 0.0009108381535920069,
+      "max_err_ge3bohr_ha": 0.0018411101912398607
+    },
+    "Sc": {
+      "element": "Sc",
+      "z_nuc": 21,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.821953,
+        1.713052,
+        3.298346,
+        8.936711,
+        33.284818,
+        80.0
+      ],
+      "simplex_weights": [
+        0.24298841,
+        0.0,
+        0.75701159,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.001217621548702857,
+      "rms_err_ha": 0.0006130209345979397,
+      "max_err_ge3bohr_ha": 0.001217621548702857
+    },
+    "Ti": {
+      "element": "Ti",
+      "z_nuc": 22,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.867177,
+        1.728516,
+        3.30445,
+        11.485288,
+        38.657258,
+        80.0
+      ],
+      "simplex_weights": [
+        0.23669216,
+        0.0,
+        0.76330784,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0009579919068497195,
+      "rms_err_ha": 0.0004868734164631867,
+      "max_err_ge3bohr_ha": 0.0009579919068497195
+    },
+    "V": {
+      "element": "V",
+      "z_nuc": 23,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.901704,
+        1.854418,
+        3.322447,
+        13.10841,
+        27.341674,
+        80.0
+      ],
+      "simplex_weights": [
+        0.22564393,
+        0.0,
+        0.77435607,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0008547574857998841,
+      "rms_err_ha": 0.0004254208464735799,
+      "max_err_ge3bohr_ha": 0.0008547574857998841
+    },
+    "Cr": {
+      "element": "Cr",
+      "z_nuc": 24,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.742903,
+        2.030003,
+        2.826173,
+        9.266291,
+        30.41628,
+        42.307593
+      ],
+      "simplex_weights": [
+        0.10193562,
+        0.0,
+        0.89806438,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0006157650137245665,
+      "rms_err_ha": 0.00028213398039379756,
+      "max_err_ge3bohr_ha": 0.0006157650137245665
+    },
+    "Mn": {
+      "element": "Mn",
+      "z_nuc": 25,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.952364,
+        2.246248,
+        3.416454,
+        12.868084,
+        50.428907,
+        80.0
+      ],
+      "simplex_weights": [
+        0.20027817,
+        0.0,
+        0.79972183,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0007875301277834642,
+      "rms_err_ha": 0.00037994026848685124,
+      "max_err_ge3bohr_ha": 0.0007875301277834642
+    },
+    "Fe": {
+      "element": "Fe",
+      "z_nuc": 26,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.983248,
+        2.305553,
+        3.485838,
+        23.287177,
+        72.220343,
+        80.0
+      ],
+      "simplex_weights": [
+        0.19226075,
+        0.0,
+        0.80773925,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0007304449590854033,
+      "rms_err_ha": 0.0003481162004485189,
+      "max_err_ge3bohr_ha": 0.0007304449590854033
+    },
+    "Co": {
+      "element": "Co",
+      "z_nuc": 27,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.003949,
+        2.388753,
+        3.55612,
+        20.597108,
+        68.258861,
+        80.0
+      ],
+      "simplex_weights": [
+        0.18181993,
+        0.0,
+        0.81818007,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0007000484462811526,
+      "rms_err_ha": 0.0003314557262592282,
+      "max_err_ge3bohr_ha": 0.0007000484462811526
+    },
+    "Ni": {
+      "element": "Ni",
+      "z_nuc": 28,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.017674,
+        2.399803,
+        3.763935,
+        15.122221,
+        67.403082,
+        80.0
+      ],
+      "simplex_weights": [
+        0.17482734,
+        0.0,
+        0.82517266,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0007668900397376135,
+      "rms_err_ha": 0.00036118038974480854,
+      "max_err_ge3bohr_ha": 0.0007668900397376135
+    },
+    "Cu": {
+      "element": "Cu",
+      "z_nuc": 29,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.82375,
+        2.165874,
+        3.301571,
+        11.681368,
+        29.048903,
+        75.34291
+      ],
+      "simplex_weights": [
+        0.07443886,
+        0.0,
+        0.92556114,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0007689934204270165,
+      "rms_err_ha": 0.0003863486026616818,
+      "max_err_ge3bohr_ha": 0.0007689934204270165
+    },
+    "Zn": {
+      "element": "Zn",
+      "z_nuc": 30,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.975225,
+        1.074064,
+        3.871945,
+        6.639147,
+        35.335589,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.16072651,
+        0.83927349,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0006563196871142412,
+      "rms_err_ha": 0.00030739104357210194,
+      "max_err_ge3bohr_ha": 0.0006563196871142412
+    },
+    "Ga": {
+      "element": "Ga",
+      "z_nuc": 31,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        0.848579,
+        1.021089,
+        4.293166,
+        21.333075,
+        63.2205,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.19353254,
+        0.80646746,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0006884168312133784,
+      "rms_err_ha": 0.0003284756748932325,
+      "max_err_ge3bohr_ha": 0.0006884168312133784
+    },
+    "Ge": {
+      "element": "Ge",
+      "z_nuc": 32,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.001578,
+        1.189592,
+        5.707877,
+        22.893306,
+        24.072898,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.28942888,
+        0.71057112,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0008152538604863369,
+      "rms_err_ha": 0.00038915838290820223,
+      "max_err_ge3bohr_ha": 0.0008152538604863369
+    },
+    "As": {
+      "element": "As",
+      "z_nuc": 33,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.163775,
+        1.376073,
+        10.871424,
+        12.084069,
+        38.739347,
+        42.719998
+      ],
+      "simplex_weights": [
+        0.0,
+        0.39852534,
+        2.297e-05,
+        0.60145168,
+        0.0,
+        0.0
+      ],
+      "max_abs_err_ha": 0.0006587453516097522,
+      "rms_err_ha": 0.0003424308320094968,
+      "max_err_ge3bohr_ha": 0.0006587453516097522
+    },
+    "Se": {
+      "element": "Se",
+      "z_nuc": 34,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.258705,
+        1.497743,
+        6.5672,
+        15.179722,
+        44.893154,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.4609163,
+        0.0,
+        0.0,
+        0.0,
+        0.5390837
+      ],
+      "max_abs_err_ha": 0.0008307541471852843,
+      "rms_err_ha": 0.00038428962102588247,
+      "max_err_ge3bohr_ha": 0.0008307541471852843
+    },
+    "Br": {
+      "element": "Br",
+      "z_nuc": 35,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.365903,
+        1.624486,
+        6.663006,
+        17.09112,
+        38.716576,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.51379131,
+        0.0,
+        0.0,
+        0.0,
+        0.48620869
+      ],
+      "max_abs_err_ha": 0.0009902673820423556,
+      "rms_err_ha": 0.0005074339977776339,
+      "max_err_ge3bohr_ha": 0.0009902673820423556
+    },
+    "Kr": {
+      "element": "Kr",
+      "z_nuc": 36,
+      "basis": "DZ",
+      "n_terms": 6,
+      "potential_exponent_scale": 1.0,
+      "potential_exponents": [
+        1.489604,
+        1.759231,
+        7.665316,
+        14.914709,
+        25.944625,
+        80.0
+      ],
+      "simplex_weights": [
+        0.0,
+        0.56785688,
+        0.0,
+        0.0,
+        0.0,
+        0.43214312
+      ],
+      "max_abs_err_ha": 0.0010791891236978865,
+      "rms_err_ha": 0.000563678432846038,
+      "max_err_ge3bohr_ha": 0.0010791891236978865
+    }
+  }
+}
