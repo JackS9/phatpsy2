@@ -1,7 +1,7 @@
 # Implementation Plan: Environment (Non-Bonded) Model Potential & PK Terms from Exact Two-Center Integrals
 
 **Status:** In execution (started 2026-12-02) — Masked Orbital Optimization Plan closed on `master` (`60e4a02`, PRs #26–#30, CI 3/3 green); Decision E2 ordering satisfied. Precondition re-read Dec 2, 2026 (Phase 18 Stage 3 `TS_diss` closed as crossing Outcome A, Stage 4 N₂ network shelved, `TS_tilt` runs isolated on pinned `feat/no-ni100-stage3-restart-cas11-11` without rebasing onto env-plan `master` until `TS_tilt` outcome is recorded). Prepared Nov 18, 2026.  
-**Executing PRs:** Stage 1 (`feat/env-model-stage1`, in progress)
+**Executing PRs:** Stage 1 (`PR #31`, merged `8415507`); Stage 2B (`feat/env-model-stage2b`, in progress)
 
 **Roadmap Anchor:** `ROADMAP.md` (Part II — Open Model Items: "Environment (non-bonded) model potential and PK terms derived from the exact two-center integrals")
 **Downstream Consumer:** `ROADMAP.md` (Open Model Item: "Near-linear pair handling: distance-based demotion, integral screening, and caching")
