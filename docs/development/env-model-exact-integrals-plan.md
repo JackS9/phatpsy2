@@ -1,7 +1,7 @@
 # Implementation Plan: Environment (Non-Bonded) Model Potential & PK Terms from Exact Two-Center Integrals
 
 **Status:** COMPLETED (2026-12-03) — All 5 stages verified and merged; analytical spectator gradients split into follow-on §6 per Decision 4. Prepared Nov 18, 2026; executed Dec 2–3, 2026.  
-**Executing PRs:** Stage 1 (`PR #31`, merged `8415507`); Stage 2B (`PR #32`, merged `5d53adb`); Stage 2A (`PR #33`, merged `0aba291`); Stage 3 (`PR #34`, merged `c46aa9c`); Stage 4 (`PR #35`, merged `e22dddc`); Stage 5 (`feat/env-model-stage5`, PR #36)
+**Executing PRs:** Stage 1 (`PR #31`, merged `8415507`); Stage 2B (`PR #32`, merged `5d53adb`); Stage 2A (`PR #33`, merged `0aba291`); Stage 3 (`PR #34`, merged `c46aa9c`); Stage 4 (`PR #35`, merged `e22dddc`); Stage 5 (`PR #36`, merged `3d4aef6`)
 
 **Roadmap Anchor:** `ROADMAP.md` (Part II — Open Model Items: "Environment (non-bonded) model potential and PK terms derived from the exact two-center integrals")
 **Downstream Consumer:** `ROADMAP.md` (Open Model Item: "Near-linear pair handling: distance-based demotion, integral screening, and caching")
