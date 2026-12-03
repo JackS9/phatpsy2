@@ -1,0 +1,123 @@
+{
+  "metadata": {
+    "stage": "Stage 5 \u2014 Virial Ratio Audit (Held-Out Adsorbate-Surface Systems)",
+    "generated_utc": "2026-12-03T16:32:31Z",
+    "script": "tools/measure_env_virial_ni.py",
+    "base_commit": "e22dddc",
+    "virial_bound": 0.05,
+    "virial_definition": "Full embedded system -V_total/T_total = -(E_total - T_total)/T_total with T_total = Tr(D_active T_active) + sum_E Tr(D_tot_E T_EE), because vb_driver.py:2496-2505 computes active-only T_active while total_energy includes frozen spectator internal energies."
+  },
+  "systems": [
+    {
+      "system": "CO/Ni(100)",
+      "basis": "SZ",
+      "cluster": "4-Ni surface ring",
+      "z_evaluated_bohr": 3.8,
+      "minimum_bracketed": true,
+      "scan_points": [
+        {
+          "z_bohr": 3.6,
+          "E_mp_ha": -6113.224861570485
+        },
+        {
+          "z_bohr": 3.8,
+          "E_mp_ha": -6113.2251632004245
+        },
+        {
+          "z_bohr": 4.0,
+          "E_mp_ha": -6113.225120833684
+        }
+      ],
+      "measurements": {
+        "model_potential": {
+          "method": "model_potential",
+          "E_total_ha": -6113.2251632004245,
+          "T_active_ha": 111.02571116183366,
+          "T_spectators_ha": 6037.028714289773,
+          "T_total_ha": 6148.054425451607,
+          "V_total_ha": -12261.279588652033,
+          "virial_ratio": 1.9943349131544776,
+          "virial_deviation": 0.00566508684552236,
+          "passes_bound": true,
+          "active_subsystem_virial_ratio": 2.0047579162229265,
+          "active_subsystem_virial_deviation": 0.004757916222926539,
+          "lambda_min_S_eff": 0.18800922949554852
+        },
+        "exact_joint_pk": {
+          "method": "exact_joint_pk",
+          "E_total_ha": -6109.520753102446,
+          "T_active_ha": 111.05914992998852,
+          "T_spectators_ha": 6037.028714289773,
+          "T_total_ha": 6148.087864219762,
+          "V_total_ha": -12257.608617322208,
+          "virial_ratio": 1.9937269746351924,
+          "virial_deviation": 0.006273025364807561,
+          "passes_bound": true,
+          "active_subsystem_virial_ratio": 1.9711001044411227,
+          "active_subsystem_virial_deviation": 0.028899895558877287,
+          "lambda_min_S_eff": 0.18800922949554905
+        }
+      }
+    },
+    {
+      "system": "NO/Ni4Ni9(100)",
+      "basis": "SZ",
+      "cluster": "8-Ni (4 surface + 4 subsurface) cluster, open-shell doublet",
+      "z_evaluated_bohr": 2.5,
+      "minimum_bracketed": false,
+      "note": "No minimum appeared by z = 2.5 Bohr in the Stage 4 outer-ring spectator setup (no central top-site Ni1 at origin); virial evaluated at the inward scan edge z = 2.5 Bohr.",
+      "scan_points": [
+        {
+          "z_bohr": 2.5,
+          "E_mp_ha": -12127.567792429698
+        },
+        {
+          "z_bohr": 2.6,
+          "E_mp_ha": -12127.56689867109
+        },
+        {
+          "z_bohr": 2.8,
+          "E_mp_ha": -12127.564860867502
+        },
+        {
+          "z_bohr": 3.0,
+          "E_mp_ha": -12127.562540205749
+        },
+        {
+          "z_bohr": 3.2,
+          "E_mp_ha": -12127.559994414773
+        }
+      ],
+      "measurements": {
+        "model_potential": {
+          "method": "model_potential",
+          "E_total_ha": -12127.567792429698,
+          "T_active_ha": 127.67762907097284,
+          "T_spectators_ha": 12074.057428579546,
+          "T_total_ha": 12201.73505765052,
+          "V_total_ha": -24329.302850080217,
+          "virial_ratio": 1.9939215804252102,
+          "virial_deviation": 0.006078419574789828,
+          "passes_bound": true,
+          "active_subsystem_virial_ratio": 1.9729612879015794,
+          "active_subsystem_virial_deviation": 0.02703871209842057,
+          "lambda_min_S_eff": 0.2483799690639202
+        },
+        "exact_joint_pk": {
+          "method": "exact_joint_pk",
+          "E_total_ha": -12113.311984312364,
+          "T_active_ha": 127.70847228317697,
+          "T_spectators_ha": 12074.057428579546,
+          "T_total_ha": 12201.765900862723,
+          "V_total_ha": -24315.077885175087,
+          "virial_ratio": 1.9927507282741668,
+          "virial_deviation": 0.007249271725833228,
+          "passes_bound": true,
+          "active_subsystem_virial_ratio": 1.8610985656138521,
+          "active_subsystem_virial_deviation": 0.13890143438614788,
+          "lambda_min_S_eff": 0.24837996906392104
+        }
+      }
+    }
+  ]
+}
