@@ -28,6 +28,7 @@ from phatpsy.embedding import (
     build_active_ni_co_integrals,
     embed_collinear_in_c4v_slab,
     embed_diatomic_in_environment,
+    embed_polyatomic_in_environment,
     embed_from_full_integrals,
     one_center_ao_matrices,
     one_center_coulomb_potential,
@@ -2178,53 +2179,16 @@ class LocalizedVBDriver:
 
             # Merge active core embedding + spectator embedding
             if spectator_atoms and env_mode == "exact_joint_pk":
-                r_active_z = (
-                    len(active_atoms) == 2
-                    and abs(active_atoms[0].xyz[0] - active_atoms[1].xyz[0]) < 1e-9
-                    and abs(active_atoms[0].xyz[1] - active_atoms[1].xyz[1]) < 1e-9
-                    and active_atoms[1].xyz[2] > active_atoms[0].xyz[2]
+                ints = embed_polyatomic_in_environment(
+                    full_ints,
+                    [float(_atomic_num(a)) for a in active_atoms],
+                    [tuple(float(v) for v in a.xyz) for a in active_atoms],
+                    core_envs_for_diat + spec_envs,
+                    n_eta=32,
+                    n_phi=16,
+                    lmax_exch=12,
                 )
-                if r_active_z:
-                    ints = embed_diatomic_in_environment(
-                        active_bases[0],
-                        active_bases[1],
-                        float(_atomic_num(active_atoms[0])),
-                        float(_atomic_num(active_atoms[1])),
-                        core_envs_for_diat + spec_envs,
-                        n_eta=44,
-                        lmax=20,
-                    )
-                else:
-                    all_specs = [
-                        (float(_atomic_num(a)), tuple(float(v) for v in a.xyz), b)
-                        for a, b in zip(active_atoms, active_bases)
-                    ] + [
-                        (float(_atomic_num(b)), tuple(float(v) for v in b.xyz), bb)
-                        for b, bb in zip(spectator_atoms, spec_bases)
-                    ]
-                    ab_ints = (
-                        sto_ng_ao_integrals(all_specs, n_prim=sto_ng_k)
-                        if integral_backend == "sto_ng"
-                        else molecular_ao_integrals(all_specs, n_eta=32, n_phi=16, lmax=16, mmax=4)
-                    )
-                    pyscf_ctx = None
-                    n_total_ao = ab_ints.nao
-                    active_idx = np.arange(n_act_ao, dtype=int)
-                    env_cols: List[np.ndarray] = []
-                    for c_k in range(C_core_active.shape[1]):
-                        v = np.zeros(n_total_ao, dtype=float)
-                        v[:n_act_ao] = C_core_active[:, c_k]
-                        env_cols.append(v)
-                    spec_offset = n_act_ao
-                    for sb, se in zip(spec_bases, spec_envs):
-                        nb_ao = len(sb)
-                        for c_k in range(se.C_occ.shape[1]):
-                            v = np.zeros(n_total_ao, dtype=float)
-                            v[spec_offset:spec_offset + nb_ao] = se.C_occ[:, c_k]
-                            env_cols.append(v)
-                        spec_offset += nb_ao
-                    C_env_all = np.column_stack(env_cols) if env_cols else np.zeros((n_total_ao, 0))
-                    ints = embed_from_full_integrals(ab_ints, C_env_all, active_ao_idx=active_idx, mode="huzinaga_pk")
+                pyscf_ctx = None
             elif spectator_atoms and env_mode == "exact_backprojected":
                 if ab_ints is None:
                     all_specs = [
