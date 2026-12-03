@@ -37,7 +37,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
-from typing import Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 from numpy.polynomial import legendre as npleg
@@ -1057,6 +1057,532 @@ def embed_diatomic_in_environment(
         vnn=e_const,
         S_bare=act_ints.S,
         h_bare=act_ints.h,
+    )
+
+
+def embed_polyatomic_in_environment(
+    active_ints: Any,
+    active_charges: Sequence[float],
+    active_coords: Sequence[Sequence[float]],
+    env_atoms: Sequence[FrozenEnvironmentAtom],
+    *,
+    n_eta: int = 32,
+    n_phi: int = 16,
+    lmax_exch: int = 12,
+    include_exchange: bool = True,
+    include_internal_env_energy: bool = True,
+    ovlp_cutoff: float = 12.0,
+) -> EmbeddedAOIntegrals:
+    """General 3D ERI-free Joint-PK embedding (Stage 2A, Level E3) of an arbitrary
+    active region A (N_A >= 1 atoms in 3D) inside a collection of frozen closed-shell
+    or spin-weighted/ROHF environment atoms B = B_core(A) U B_spec.
+
+    Uses only one- and two-center integrals (zero 3-/4-center environment ERIs):
+      1. Exact analytical all-multipole electrostatics via ``one_center_coulomb_potential``
+         (exact through L = 2*l_max, zero fitting).
+      2. Exact analytical two-center overlaps S_{AE} and S_{E_i E_j} via Stage 2B
+         ``analytical_two_center_overlap`` (Fortran ``compute_gensab`` + ``compute_rotsab``).
+      3. True joint (S_{BB}^orb)^{-1} across ALL overlapping environment pairs (E_i, E_j)
+         with unit scaling (pk_scale = 1.0), guaranteeing S_eff > 0.
+      4. Unified ``occ_weights`` convention (w_k in [0, 1], 2*w_k electrons per orbital)
+         applied identically across Coulomb, PK, and exchange channels.
+      5. Exact Rayleigh-Ritz back-projected 1e operator tilde_h = L^T F^B L paired with
+         charge-conserving active ERI renormalization tilde_V = W^{x4} V_AAAA.
+    """
+    from phatpsy.exact_2c_potentials import analytical_two_center_overlap
+
+    basis_act = list(active_ints.basis)
+    atom_of = np.asarray(active_ints.atom_of, dtype=int)
+    n_act = len(basis_act)
+    act_xyz = [np.asarray(c, dtype=float) for c in active_coords]
+    act_Z = [float(z) for z in active_charges]
+    n_act_atoms = len(act_xyz)
+
+    if not env_atoms:
+        return EmbeddedAOIntegrals(
+            basis=basis_act,
+            atom_of=atom_of.copy(),
+            S=active_ints.S.copy(),
+            h=active_ints.h.copy(),
+            eri=active_ints.eri.copy() if active_ints.eri is not None else None,
+            vnn=float(active_ints.vnn),
+            S_bare=active_ints.S.copy(),
+            h_bare=active_ints.h.copy(),
+        )
+
+    act_idx_by_atom = [np.where(atom_of == ia)[0] for ia in range(n_act_atoms)]
+    act_basis_by_atom = [[basis_act[i] for i in idx] for idx in act_idx_by_atom]
+
+    e_const = float(active_ints.vnn)
+    env_data: List[Dict[str, Any]] = []
+
+    def _orthonormalize(C_occ: np.ndarray, S_EE: np.ndarray) -> np.ndarray:
+        if C_occ.shape[1] == 0:
+            return C_occ.copy()
+        S_orb = 0.5 * (C_occ.T @ S_EE @ C_occ + (C_occ.T @ S_EE @ C_occ).T)
+        w, v = np.linalg.eigh(S_orb)
+        inv_half = (v * (np.maximum(w, 1.0e-12) ** -0.5)[None, :]) @ v.T
+        return C_occ @ inv_half
+
+    def _basis_matches(b1: Sequence[STO], b2: Sequence[STO]) -> bool:
+        if len(b1) != len(b2):
+            return False
+        for f1, f2 in zip(b1, b2):
+            if (
+                f1.n != f2.n
+                or f1.l != f2.l
+                or f1.m != f2.m
+                or abs(f1.zeta - f2.zeta) > 1.0e-8
+            ):
+                return False
+        return True
+
+    # 1. Per-environment-atom 1-center setup (unified occ_weights convention)
+    for E in env_atoms:
+        R_E = np.asarray(E.center, dtype=float)
+        dists = [float(np.linalg.norm(R_E - R_a)) for R_a in act_xyz]
+        ia_same = -1
+        for ia, d_a in enumerate(dists):
+            if d_a < 1.0e-10:
+                ia_same = ia
+                break
+        same_center = ia_same >= 0
+
+        S_EE, T_EE, V_EE, eri_EE = one_center_ao_matrices(E.basis, E.z_nuc)
+        n_E = len(E.basis)
+        Jm_E = eri_EE.reshape(n_E * n_E, n_E * n_E)
+        Km_E = np.ascontiguousarray(eri_EE.transpose(0, 3, 2, 1)).reshape(n_E * n_E, n_E * n_E)
+
+        C_orth = _orthonormalize(E.C_occ, S_EE)
+        n_occ_E = C_orth.shape[1]
+        if E.occ_weights is not None:
+            w_occ = np.asarray(E.occ_weights, dtype=float).ravel()
+        else:
+            w_occ = np.ones(n_occ_E, dtype=float)
+        # Unified convention: D_half = sum_k w_k |phi_k><phi_k|, D_tot = 2 * D_half
+        D_half = (C_orth * w_occ[None, :]) @ C_orth.T
+        D_tot = 2.0 * D_half
+
+        J_EE = (Jm_E @ D_half.ravel()).reshape(n_E, n_E)
+        K_EE = (Km_E @ D_half.ravel()).reshape(n_E, n_E)
+        F_EE_es = T_EE + V_EE + 2.0 * J_EE
+        F_EE_atom = F_EE_es - K_EE
+        e_int_E = float(np.sum(D_half * (T_EE + V_EE + F_EE_atom)))
+        if include_internal_env_energy:
+            e_const += e_int_E
+
+        # Active nuclei <-> environment E scalar electrostatic energy
+        for ia, (Z_a, R_a) in enumerate(zip(act_Z, act_xyz)):
+            d_aE = dists[ia]
+            if d_aE > 1.0e-10:
+                v_coul_at_a = float(one_center_coulomb_potential(E.basis, D_tot, R_a[None, :])[0])
+                if same_center:
+                    e_const -= Z_a * v_coul_at_a
+                else:
+                    e_const += Z_a * (E.z_nuc / d_aE - v_coul_at_a)
+
+        env_data.append(
+            dict(
+                E=E,
+                R_E=R_E,
+                same_center=same_center,
+                ia_same=ia_same,
+                dists=dists,
+                S_EE=S_EE,
+                T_EE=T_EE,
+                V_EE=V_EE,
+                J_EE=J_EE,
+                K_EE=K_EE,
+                F_EE_es=F_EE_es,
+                C_orth=C_orth,
+                w_occ=w_occ,
+                D_half=D_half,
+                D_tot=D_tot,
+                matches_act_basis=(same_center and _basis_matches(E.basis, act_basis_by_atom[ia_same])),
+            )
+        )
+
+    def _v_mol_es(pts: np.ndarray, exclude_env: Optional[int] = None) -> np.ndarray:
+        """Total molecular electrostatic potential V_nuc(A) + sum_E V_es^E(r) at ``pts``."""
+        v = np.zeros(pts.shape[0], dtype=float)
+        for Z_a, R_a in zip(act_Z, act_xyz):
+            r_a = np.maximum(np.linalg.norm(pts - R_a[None, :], axis=1), 1.0e-12)
+            v -= Z_a / r_a
+        for idx_e, ed in enumerate(env_data):
+            if exclude_env is not None and idx_e == exclude_env:
+                continue
+            v += one_center_coulomb_potential(ed["E"].basis, ed["D_tot"], pts)
+            if not ed["same_center"]:
+                r_e = np.maximum(np.linalg.norm(pts - ed["R_E"][None, :], axis=1), 1.0e-12)
+                v -= ed["E"].z_nuc / r_e
+        return v
+
+    def _v_env_only_es(pts: np.ndarray) -> np.ndarray:
+        """Sum of environment electrostatic potentials (excluding active-center nuclei)."""
+        v = np.zeros(pts.shape[0], dtype=float)
+        for ed in env_data:
+            v += one_center_coulomb_potential(ed["E"].basis, ed["D_tot"], pts)
+            if not ed["same_center"]:
+                r_e = np.maximum(np.linalg.norm(pts - ed["R_E"][None, :], axis=1), 1.0e-12)
+                v -= ed["E"].z_nuc / r_e
+        return v
+
+    # 2. Environment-environment scalar interaction energy (for all pairs j < i)
+    for i in range(len(env_data)):
+        ed_i = env_data[i]
+        E_i = ed_i["E"]
+        R_i = ed_i["R_E"]
+        for j in range(i):
+            ed_j = env_data[j]
+            E_j = ed_j["E"]
+            R_j = ed_j["R_E"]
+            d_ij = float(np.linalg.norm(R_i - R_j))
+            if d_ij <= 1.0e-10:
+                continue
+            if not (ed_i["same_center"] and ed_j["same_center"]):
+                if not ed_i["same_center"] and not ed_j["same_center"]:
+                    e_const += E_i.z_nuc * E_j.z_nuc / d_ij
+                if not ed_i["same_center"]:
+                    e_const -= E_i.z_nuc * float(
+                        one_center_coulomb_potential(E_j.basis, ed_j["D_tot"], R_i[None, :])[0]
+                    )
+                if not ed_j["same_center"]:
+                    e_const -= E_j.z_nuc * float(
+                        one_center_coulomb_potential(E_i.basis, ed_i["D_tot"], R_j[None, :])[0]
+                    )
+            if include_internal_env_energy:
+                zmin_ij = min(min(f.zeta for f in E_i.basis), min(f.zeta for f in E_j.basis), 1.0)
+                g_ij = ProlateGrid(R_i, R_j, zeta_min=zmin_ij, n_eta=min(n_eta, 28), n_phi=min(n_phi, 14))
+                pts_ij = np.stack([g_ij.X.ravel(), g_ij.Y.ravel(), g_ij.Z.ravel()], axis=1)
+                chi_i = np.array([g_ij.evaluate(f) for f in E_i.basis])
+                rho_i = np.einsum("mn,mijk,nijk->ijk", ed_i["D_tot"], chi_i, chi_i, optimize=True)
+                v_coul_j = one_center_coulomb_potential(E_j.basis, ed_j["D_tot"], pts_ij).reshape(g_ij.shape)
+                e_const += float(np.sum(g_ij.weights * rho_i * v_coul_j))
+                if include_exchange and d_ij <= ovlp_cutoff:
+                    s_ij_test = analytical_two_center_overlap(E_i.basis, E_j.basis)
+                    if float(np.max(np.abs(s_ij_test))) > 1.0e-5:
+                        chi_j = np.array([g_ij.evaluate(f) for f in E_j.basis])
+                        Ci, Cj = ed_i["C_orth"], ed_j["C_orth"]
+                        wi, wj = ed_i["w_occ"], ed_j["w_occ"]
+                        pairs_ij = []
+                        pair_wts = []
+                        for bi in range(Ci.shape[1]):
+                            psi_i = np.tensordot(Ci[:, bi], chi_i, axes=(0, 0))
+                            for bj in range(Cj.shape[1]):
+                                psi_j = np.tensordot(Cj[:, bj], chi_j, axes=(0, 0))
+                                pairs_ij.append(psi_i * psi_j)
+                                pair_wts.append(wi[bi] * wj[bj])
+                        if pairs_ij:
+                            K_ij = g_ij.coulomb_matrix(np.array(pairs_ij), lmax=min(lmax_exch, 10))
+                            e_const -= float(np.sum(np.diag(K_ij) * np.asarray(pair_wts, dtype=float)))
+
+    # 3. Active-region electrostatic potential V_es_AA, exchange K_AA, cross-Fock F_AE, and F_EE
+    V_es_AA = np.zeros((n_act, n_act), dtype=float)
+    K_AA_tot = np.zeros((n_act, n_act), dtype=float)
+
+    # Active-active off-diagonal electrostatic blocks (ia < ib) on ProlateGrid(R_ia, R_ib)
+    for ia in range(n_act_atoms):
+        idx_a = act_idx_by_atom[ia]
+        bas_a = act_basis_by_atom[ia]
+        for ib in range(ia + 1, n_act_atoms):
+            idx_b = act_idx_by_atom[ib]
+            bas_b = act_basis_by_atom[ib]
+            zmin_ab = min(min(f.zeta for f in bas_a), min(f.zeta for f in bas_b), 1.0)
+            g_ab = ProlateGrid(act_xyz[ia], act_xyz[ib], zeta_min=zmin_ab, n_eta=n_eta, n_phi=n_phi)
+            pts_ab = np.stack([g_ab.X.ravel(), g_ab.Y.ravel(), g_ab.Z.ravel()], axis=1)
+            v_env_ab = _v_env_only_es(pts_ab).reshape(g_ab.shape)
+            chi_a = np.array([g_ab.evaluate(f) for f in bas_a])
+            chi_b = np.array([g_ab.evaluate(f) for f in bas_b])
+            blk = np.einsum("pijk,qijk,ijk->pq", chi_a, chi_b, g_ab.weights * v_env_ab, optimize=True)
+            V_es_AA[np.ix_(idx_a, idx_b)] += blk
+            V_es_AA[np.ix_(idx_b, idx_a)] += blk.T
+
+    S_AB_blocks: List[np.ndarray] = []
+    F_AB_blocks: List[np.ndarray] = []
+    F_BB_diag: List[np.ndarray] = []
+
+    for idx_e, ed in enumerate(env_data):
+        E = ed["E"]
+        R_E = ed["R_E"]
+        n_E = len(E.basis)
+        C_orth = ed["C_orth"]
+        w_occ = ed["w_occ"]
+        sqrt_w = np.sqrt(np.maximum(w_occ, 0.0))
+
+        S_AE = np.zeros((n_act, n_E), dtype=float)
+        F_AE = np.zeros((n_act, n_E), dtype=float)
+        F_EE = ed["F_EE_es"].copy()
+        if include_exchange:
+            F_EE = F_EE - ed["K_EE"]
+        K_AA_E = np.zeros((n_act, n_act), dtype=float)
+
+        # Exact analytical overlaps S_{AE} via Stage 2B for all active atoms
+        for ia in range(n_act_atoms):
+            idx_a = act_idx_by_atom[ia]
+            S_AE[idx_a, :] = analytical_two_center_overlap(act_basis_by_atom[ia], E.basis)
+
+        # Nearest external active atom (for cross-active exchange & F_EE external potential)
+        ia_near = int(np.argmin(ed["dists"]))
+
+        for ia in range(n_act_atoms):
+            idx_a = act_idx_by_atom[ia]
+            bas_a = act_basis_by_atom[ia]
+            n_a = len(bas_a)
+
+            if ed["same_center"] and ia == ed["ia_same"]:
+                # Exact 1-center Coulomb & exchange on the shared atom
+                if ed["matches_act_basis"]:
+                    V_es_AA[np.ix_(idx_a, idx_a)] += 2.0 * ed["J_EE"]
+                    if include_exchange:
+                        K_AA_E[np.ix_(idx_a, idx_a)] += ed["K_EE"]
+                    # T_AE + V_own_AE is T_EE + V_EE + 2*J_EE - K_EE
+                    F_AE[idx_a, :] += ed["F_EE_es"] - (ed["K_EE"] if include_exchange else 0.0)
+                else:
+                    # Fallback 1-center grid if basis subset differs
+                    partner = act_xyz[1 - ia] if n_act_atoms >= 2 else (R_E + np.array([0.0, 0.0, 1.5]))
+                    zmin_1c = min(min(f.zeta for f in bas_a), min(f.zeta for f in E.basis), 1.0)
+                    g_1c = ProlateGrid(R_E, partner, zeta_min=zmin_1c, n_eta=n_eta, n_phi=n_phi)
+                    pts_1c = np.stack([g_1c.X.ravel(), g_1c.Y.ravel(), g_1c.Z.ravel()], axis=1)
+                    chi_a = np.array([g_1c.evaluate(f) for f in bas_a])
+                    chi_E = np.array([g_1c.evaluate(f) for f in E.basis])
+                    tchi_E = np.array([g_1c.kinetic_applied(f) for f in E.basis])
+                    vc_E = one_center_coulomb_potential(E.basis, ed["D_tot"], pts_1c).reshape(g_1c.shape)
+                    V_es_AA[np.ix_(idx_a, idx_a)] += np.einsum("pijk,qijk,ijk->pq", chi_a, chi_a, g_1c.weights * vc_E, optimize=True)
+                    v_own = (-act_Z[ia] / np.maximum(g_1c.r_a, 1.0e-12)) + vc_E
+                    F_AE[idx_a, :] += (
+                        np.einsum("pijk,qijk,ijk->pq", chi_a, tchi_E, g_1c.weights, optimize=True)
+                        + np.einsum("pijk,qijk,ijk->pq", chi_a, chi_E, g_1c.weights * v_own, optimize=True)
+                    )
+                    if include_exchange:
+                        for b in range(C_orth.shape[1]):
+                            psi_b = np.tensordot(C_orth[:, b], chi_E, axes=(0, 0))
+                            rho_all = np.concatenate([chi_a * psi_b[None, ...], chi_E * psi_b[None, ...]], axis=0)
+                            K_all = g_1c.coulomb_matrix(rho_all, lmax=lmax_exch)
+                            K_AA_E[np.ix_(idx_a, idx_a)] += w_occ[b] * K_all[:n_a, :n_a]
+                            F_AE[idx_a, :] -= w_occ[b] * K_all[:n_a, n_a:]
+
+                # Add external electrostatic potential of all OTHER centers onto (ia, E) and (E, E)
+                other_centers: List[Tuple[np.ndarray, float, Optional[Dict[str, Any]]]] = []
+                for ib in range(n_act_atoms):
+                    if ib != ia:
+                        other_centers.append((act_xyz[ib], act_Z[ib], None))
+                for idx_e2, ed2 in enumerate(env_data):
+                    if idx_e2 != idx_e:
+                        other_centers.append((ed2["R_E"], 0.0 if ed2["same_center"] else ed2["E"].z_nuc, ed2))
+                # Group by unique external center so each nuclear cusp sits at a prolate focus
+                seen_other: List[np.ndarray] = []
+                for R_o, _, _ in other_centers:
+                    if float(np.linalg.norm(R_o - R_E)) < 1.0e-10:
+                        continue
+                    if any(float(np.linalg.norm(R_o - s)) < 1.0e-8 for s in seen_other):
+                        continue
+                    seen_other.append(R_o)
+                    zmin_o = min(min(f.zeta for f in E.basis), 1.0)
+                    g_o = ProlateGrid(R_E, R_o, zeta_min=zmin_o, n_eta=min(n_eta, 28), n_phi=min(n_phi, 14))
+                    pts_o = np.stack([g_o.X.ravel(), g_o.Y.ravel(), g_o.Z.ravel()], axis=1)
+                    v_o = np.zeros(pts_o.shape[0], dtype=float)
+                    for ib in range(n_act_atoms):
+                        if float(np.linalg.norm(act_xyz[ib] - R_o)) < 1.0e-8:
+                            v_o -= act_Z[ib] / np.maximum(g_o.r_b.ravel(), 1.0e-12)
+                    for idx_e2, ed2 in enumerate(env_data):
+                        if idx_e2 != idx_e and float(np.linalg.norm(ed2["R_E"] - R_o)) < 1.0e-8:
+                            v_o += one_center_coulomb_potential(ed2["E"].basis, ed2["D_tot"], pts_o)
+                            if not ed2["same_center"]:
+                                v_o -= ed2["E"].z_nuc / np.maximum(g_o.r_b.ravel(), 1.0e-12)
+                    v_o_g = v_o.reshape(g_o.shape)
+                    chi_E_o = np.array([g_o.evaluate(f) for f in E.basis])
+                    V_EE_o = np.einsum("pijk,qijk,ijk->pq", chi_E_o, chi_E_o, g_o.weights * v_o_g, optimize=True)
+                    F_EE = F_EE + V_EE_o
+                    if ed["matches_act_basis"]:
+                        F_AE[idx_a, :] += V_EE_o
+                    else:
+                        chi_a_o = np.array([g_o.evaluate(f) for f in bas_a])
+                        F_AE[idx_a, :] += np.einsum("pijk,qijk,ijk->pq", chi_a_o, chi_E_o, g_o.weights * v_o_g, optimize=True)
+                continue
+
+            # External pair (ia, E): ProlateGrid(R_ia, R_E) places both nuclei at the foci
+            zmin_pair = min(min(f.zeta for f in bas_a), min(f.zeta for f in E.basis), 1.0)
+            g_pair = ProlateGrid(act_xyz[ia], R_E, zeta_min=zmin_pair, n_eta=n_eta, n_phi=n_phi)
+            w_p = g_pair.weights
+            pts_p = np.stack([g_pair.X.ravel(), g_pair.Y.ravel(), g_pair.Z.ravel()], axis=1)
+            chi_a = np.array([g_pair.evaluate(f) for f in bas_a])
+            chi_E = np.array([g_pair.evaluate(f) for f in E.basis])
+            tchi_E = np.array([g_pair.kinetic_applied(f) for f in E.basis])
+
+            # 1-center active block V_es^E on (ia, ia)
+            v_coul_E_p = one_center_coulomb_potential(E.basis, ed["D_tot"], pts_p)
+            v_es_E_p = v_coul_E_p if ed["same_center"] else (v_coul_E_p - E.z_nuc / np.maximum(g_pair.r_b.ravel(), 1.0e-12))
+            V_es_AA[np.ix_(idx_a, idx_a)] += np.einsum(
+                "pijk,qijk,ijk->pq", chi_a, chi_a, w_p * v_es_E_p.reshape(g_pair.shape), optimize=True
+            )
+
+            # Cross-Fock F_{ia, E} = T_{ia, E} + V_{tot, ia, E} - K_{ia, E}
+            v_tot_p = _v_mol_es(pts_p).reshape(g_pair.shape)
+            T_aE = np.einsum("pijk,qijk,ijk->pq", chi_a, tchi_E, w_p, optimize=True)
+            V_aE = np.einsum("pijk,qijk,ijk->pq", chi_a, chi_E, w_p * v_tot_p, optimize=True)
+            F_aE = T_aE + V_aE
+
+            # External potential of active nucleus ia onto F_EE (only when E is external)
+            if not ed["same_center"]:
+                v_a_nuc_p = (-act_Z[ia] / np.maximum(g_pair.r_a, 1.0e-12))
+                F_EE = F_EE + np.einsum("pijk,qijk,ijk->pq", chi_E, chi_E, w_p * v_a_nuc_p, optimize=True)
+
+            if include_exchange and float(np.max(np.abs(S_AE[idx_a, :]))) > 1.0e-6:
+                K_aa = np.zeros((n_a, n_a), dtype=float)
+                K_aE = np.zeros((n_a, n_E), dtype=float)
+                do_cross = (ia == ia_near and n_act_atoms > 1)
+                if do_cross:
+                    chi_all_p = np.array([
+                        evaluate_real_sto(g_pair.X, g_pair.Y, g_pair.Z, f.center, f.n, f.l, f.m, f.zeta, f.norm())
+                        for f in basis_act
+                    ])
+                for b in range(C_orth.shape[1]):
+                    psi_b = np.tensordot(C_orth[:, b], chi_E, axes=(0, 0))
+                    rho_all = np.concatenate([chi_a * psi_b[None, ...], chi_E * psi_b[None, ...]], axis=0)
+                    K_all = g_pair.coulomb_matrix(rho_all, lmax=lmax_exch)
+                    K_aa += w_occ[b] * K_all[:n_a, :n_a]
+                    K_aE += w_occ[b] * K_all[:n_a, n_a:]
+                    if do_cross:
+                        K_full = g_pair.coulomb_matrix(chi_all_p * psi_b[None, ...], lmax=lmax_exch)
+                        for ib in range(n_act_atoms):
+                            idx_b = act_idx_by_atom[ib]
+                            for ic in range(ib + 1, n_act_atoms):
+                                idx_c = act_idx_by_atom[ic]
+                                K_AA_E[np.ix_(idx_b, idx_c)] += w_occ[b] * K_full[np.ix_(idx_b, idx_c)]
+                                K_AA_E[np.ix_(idx_c, idx_b)] += w_occ[b] * K_full[np.ix_(idx_c, idx_b)]
+                K_AA_E[np.ix_(idx_a, idx_a)] += K_aa
+                F_aE = F_aE - K_aE
+                if ed["same_center"] and ed["matches_act_basis"]:
+                    idx_same = act_idx_by_atom[ed["ia_same"]]
+                    K_AA_E[np.ix_(idx_a, idx_same)] += K_aE
+                    K_AA_E[np.ix_(idx_same, idx_a)] += K_aE.T
+
+            F_AE[idx_a, :] = F_aE
+
+        # For external E, also add external electrostatic potential of other environment atoms E' != E to F_EE
+        if not ed["same_center"]:
+            for idx_e2, ed2 in enumerate(env_data):
+                if idx_e2 == idx_e:
+                    continue
+                d_12 = float(np.linalg.norm(R_E - ed2["R_E"]))
+                if d_12 < 1.0e-10:
+                    continue
+                zmin_12 = min(min(f.zeta for f in E.basis), 1.0)
+                g_12 = ProlateGrid(R_E, ed2["R_E"], zeta_min=zmin_12, n_eta=min(n_eta, 24), n_phi=min(n_phi, 12))
+                pts_12 = np.stack([g_12.X.ravel(), g_12.Y.ravel(), g_12.Z.ravel()], axis=1)
+                v_e2 = one_center_coulomb_potential(ed2["E"].basis, ed2["D_tot"], pts_12)
+                if not ed2["same_center"]:
+                    v_e2 = v_e2 - ed2["E"].z_nuc / np.maximum(g_12.r_b.ravel(), 1.0e-12)
+                chi_E_12 = np.array([g_12.evaluate(f) for f in E.basis])
+                F_EE = F_EE + np.einsum("pijk,qijk,ijk->pq", chi_E_12, chi_E_12, g_12.weights * v_e2.reshape(g_12.shape), optimize=True)
+
+        if include_exchange:
+            K_AA_tot += K_AA_E
+
+        S_AB_blocks.append((S_AE @ C_orth) * sqrt_w[None, :])
+        F_AB_blocks.append((F_AE @ C_orth) * sqrt_w[None, :])
+        F_BB_diag.append((C_orth.T @ F_EE @ C_orth) * np.outer(sqrt_w, sqrt_w))
+
+    S_eff = active_ints.S.copy()
+    h_eff = active_ints.h + V_es_AA
+    if include_exchange:
+        h_eff = h_eff - K_AA_tot
+
+    # 4. Joint (S_{BB}^orb)^{-1} across ALL overlapping environment pairs (E_i, E_j)
+    if S_AB_blocks:
+        S_AB_orb = np.hstack(S_AB_blocks)
+        F_AB_orb = np.hstack(F_AB_blocks)
+        offsets = np.cumsum([0] + [b.shape[1] for b in S_AB_blocks])
+        n_tot_orb = int(offsets[-1])
+        S_BB_orb = np.eye(n_tot_orb, dtype=float)
+        F_BB_orb = np.zeros((n_tot_orb, n_tot_orb), dtype=float)
+
+        for i, fb in enumerate(F_BB_diag):
+            sl_i = slice(offsets[i], offsets[i + 1])
+            F_BB_orb[sl_i, sl_i] = fb
+            ed_i = env_data[i]
+            Ci = ed_i["C_orth"]
+            sw_i = np.sqrt(np.maximum(ed_i["w_occ"], 0.0))
+
+            for j in range(i):
+                ed_j = env_data[j]
+                d_ij = float(np.linalg.norm(ed_i["R_E"] - ed_j["R_E"]))
+                if d_ij > ovlp_cutoff:
+                    continue
+                S_ij_ao = analytical_two_center_overlap(ed_i["E"].basis, ed_j["E"].basis)
+                if float(np.max(np.abs(S_ij_ao))) < 1.0e-7:
+                    continue
+                sl_j = slice(offsets[j], offsets[j + 1])
+                Cj = ed_j["C_orth"]
+                sw_j = np.sqrt(np.maximum(ed_j["w_occ"], 0.0))
+                w_scale = np.outer(sw_i, sw_j)
+
+                s_ij = (Ci.T @ S_ij_ao @ Cj) * w_scale
+
+                zmin_ij = min(min(f.zeta for f in ed_i["E"].basis), min(f.zeta for f in ed_j["E"].basis), 1.0)
+                g_ij = ProlateGrid(ed_i["R_E"], ed_j["R_E"], zeta_min=zmin_ij, n_eta=min(n_eta, 28), n_phi=min(n_phi, 14))
+                pts_ij = np.stack([g_ij.X.ravel(), g_ij.Y.ravel(), g_ij.Z.ravel()], axis=1)
+                chi_i = np.array([g_ij.evaluate(f) for f in ed_i["E"].basis])
+                chi_j = np.array([g_ij.evaluate(f) for f in ed_j["E"].basis])
+                tchi_j = np.array([g_ij.kinetic_applied(f) for f in ed_j["E"].basis])
+                v_ij = _v_mol_es(pts_ij).reshape(g_ij.shape)
+                F_ij_ao = (
+                    np.einsum("pijk,qijk,ijk->pq", chi_i, tchi_j, g_ij.weights, optimize=True)
+                    + np.einsum("pijk,qijk,ijk->pq", chi_i, chi_j, g_ij.weights * v_ij, optimize=True)
+                )
+                if include_exchange:
+                    if ed_i["same_center"] and ed_j["same_center"] and ed_i["matches_act_basis"] and ed_j["matches_act_basis"]:
+                        idx_i = act_idx_by_atom[ed_i["ia_same"]]
+                        idx_j = act_idx_by_atom[ed_j["ia_same"]]
+                        F_ij_ao = F_ij_ao - K_AA_tot[np.ix_(idx_i, idx_j)]
+                    elif float(np.max(np.abs(S_ij_ao))) > 1.0e-5:
+                        n_i, n_j = len(ed_i["E"].basis), len(ed_j["E"].basis)
+                        K_ij_ao = np.zeros((n_i, n_j), dtype=float)
+                        wi, wj = ed_i["w_occ"], ed_j["w_occ"]
+                        for bi in range(Ci.shape[1]):
+                            psi_i = np.tensordot(Ci[:, bi], chi_i, axes=(0, 0))
+                            rho_all = np.concatenate([chi_i * psi_i[None, ...], chi_j * psi_i[None, ...]], axis=0)
+                            K_all = g_ij.coulomb_matrix(rho_all, lmax=min(lmax_exch, 10))
+                            K_ij_ao += wi[bi] * K_all[:n_i, n_i:]
+                        for bj in range(Cj.shape[1]):
+                            psi_j = np.tensordot(Cj[:, bj], chi_j, axes=(0, 0))
+                            rho_all = np.concatenate([chi_i * psi_j[None, ...], chi_j * psi_j[None, ...]], axis=0)
+                            K_all = g_ij.coulomb_matrix(rho_all, lmax=min(lmax_exch, 10))
+                            K_ij_ao += wj[bj] * K_all[:n_i, n_i:]
+                        F_ij_ao = F_ij_ao - K_ij_ao
+                f_ij = (Ci.T @ F_ij_ao @ Cj) * w_scale
+
+                S_BB_orb[sl_i, sl_j] = s_ij
+                S_BB_orb[sl_j, sl_i] = s_ij.T
+                F_BB_orb[sl_i, sl_j] = f_ij
+                F_BB_orb[sl_j, sl_i] = f_ij.T
+
+        S_BB_orb = 0.5 * (S_BB_orb + S_BB_orb.T)
+        F_BB_orb = 0.5 * (F_BB_orb + F_BB_orb.T)
+        if include_internal_env_energy and n_tot_orb > 1:
+            S_BB_inv = np.linalg.inv(S_BB_orb)
+            e_const += 2.0 * float(np.trace((S_BB_inv - np.eye(n_tot_orb)) @ F_BB_orb))
+            P_BA_orb = S_BB_inv @ S_AB_orb.T
+        else:
+            P_BA_orb = np.linalg.solve(S_BB_orb, S_AB_orb.T)
+        S_eff = S_eff - S_AB_orb @ P_BA_orb
+        h_eff = h_eff - F_AB_orb @ P_BA_orb - P_BA_orb.T @ F_AB_orb.T + P_BA_orb.T @ F_BB_orb @ P_BA_orb
+
+    S_eff = 0.5 * (S_eff + S_eff.T)
+    ws, vs = np.linalg.eigh(S_eff)
+    S_eff = (vs * np.maximum(ws, 0.0)) @ vs.T
+    S_eff = 0.5 * (S_eff + S_eff.T)
+    h_eff = 0.5 * (h_eff + h_eff.T)
+    eri_eff = _renormalize_active_eri(active_ints.S, S_eff, active_ints.eri) if active_ints.eri is not None else None
+    return EmbeddedAOIntegrals(
+        basis=basis_act,
+        atom_of=atom_of.copy(),
+        S=S_eff,
+        h=h_eff,
+        eri=eri_eff,
+        vnn=e_const,
+        S_bare=active_ints.S,
+        h_bare=active_ints.h,
     )
 
 
