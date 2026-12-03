@@ -26,12 +26,6 @@ import _phatpsy_core as _core
 from phatpsy.embedding import _gaunt_table
 from phatpsy.two_center_integrals import STO
 
-# Legacy 7-digit ROOTPI in src/state.f90 (1.7724539d0) vs IEEE-754 sqrt(pi).
-# Scaling genvab output by sqrt(pi) / 1.7724539 restores full 64-bit precision
-# (< 1e-13 parity vs ProlateGrid) without modifying legacy Fortran state constants.
-_LEGACY_ROOTPI: float = 1.7724539
-_ROOTPI_SCALE: float = math.sqrt(math.pi) / _LEGACY_ROOTPI
-
 _FORT_STATE_READY: bool = False
 
 
@@ -41,6 +35,22 @@ def _ensure_fortran_state() -> None:
     if not _FORT_STATE_READY:
         _core.state.init_block_data_and_defaults()
         _FORT_STATE_READY = True
+
+
+def _live_rootpi_scale() -> float:
+    """Return ``sqrt(pi) / ROOTPI_live`` by evaluating the exact closed-form 1s
+    Coulomb integral ``<1s(zeta=1) | 1/r_B | 1s(zeta=1)> = (1 - (1+R)e^{-2R}) / R``
+    through ``compute_genvab``. Automatically adapts whether Fortran ``state%ROOTPI``
+    is at its initial 7-digit default (1.7724539) or full 64-bit sqrt(pi) after SCF."""
+    r_cal = 10.0
+    exact_val = (1.0 - (1.0 + r_cal) * math.exp(-2.0 * r_cal)) / r_cal
+    n1 = np.array([1], dtype=np.int32)
+    l0 = np.array([0], dtype=np.int32)
+    z1 = np.array([1.0], dtype=np.float64)
+    a1 = np.array([2.0], dtype=np.float64)  # norm of 1s(zeta=1): sqrt(2^3 / 2!) = 2.0
+    v0 = np.array([0.0], dtype=np.float64)
+    val = float(_core.twocenter.compute_genvab(1, n1, l0, z1, r_cal, l0, l0, v0, a1, 1)[0, 0])
+    return exact_val / val
 
 
 def _pair_geometry(
@@ -179,14 +189,15 @@ def analytical_genvab_terms(
         m2sto, na, la, ea, rab, lv_arr, mv_arr, vexp_arr, an, 1, alpha=alpha, beta=beta
     )
 
+    rootpi_scale = _live_rootpi_scale()
     out = np.empty((nterm, nA, nA), dtype=float)
     for k in range(nterm):
         mat_full = _unpack_lower_triangle(stvab[:, k], msto_a)
         if int(lv_arr[k]) >= 0:
-            scale = _ROOTPI_SCALE
+            scale = rootpi_scale
         else:
-            # Fortran genvab carries an extra 2*sqrt(pi) factor for lv < 0 harmonics
-            scale = 1.0 / (2.0 * _LEGACY_ROOTPI)
+            # Fortran genvab carries an extra 2*ROOTPI factor for lv < 0 harmonics
+            scale = rootpi_scale / (2.0 * math.sqrt(math.pi))
         out[k] = scale * mat_full[np.ix_(map_a, map_a)]
     return out
 
