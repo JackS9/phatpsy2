@@ -28,6 +28,7 @@ from phatpsy.embedding import (
     build_active_ni_co_integrals,
     embed_collinear_in_c4v_slab,
     embed_diatomic_in_environment,
+    embed_model_potential_spectators,
     embed_polyatomic_in_environment,
     embed_from_full_integrals,
     one_center_ao_matrices,
@@ -363,134 +364,20 @@ def _ortho_vecs(vecs: Sequence[np.ndarray], S: np.ndarray) -> List[np.ndarray]:
     return out
 
 
-def _apply_model_potential_spectators(
-    active_basis: List[STO],
-    active_atoms: List[AtomConfig],
-    active_atom_of: np.ndarray,
-    ints: Any,
-    spectator_atoms: List[AtomConfig],
-    spectator_envs: List[FrozenEnvironmentAtom],
-) -> Tuple[np.ndarray, np.ndarray, float]:
-    """Evaluate screened spectator model-potential + regularized-PK operator on active AOs.
-
-    Relegates fitted single-center radial model potentials and regularized PK projectors
-    strictly to non-bonded spectator atoms B without evaluating two-electron A-B ERIs.
-    Returns ``(delta_h_active, V_mod_only, delta_vnn)``.
-    """
-    n = len(active_basis)
-    delta_h = np.zeros((n, n), dtype=float)
-    vnn_ab = 0.0
-
-    # Group active basis functions by center
-    centers: List[Tuple[float, float, float]] = []
-    groups: List[List[int]] = []
-    for i, f in enumerate(active_basis):
-        c = (float(f.center[0]), float(f.center[1]), float(f.center[2]))
-        idx_found = next(
-            (g for g, gc in enumerate(centers)
-             if abs(c[0] - gc[0]) < 1e-9 and abs(c[1] - gc[1]) < 1e-9 and abs(c[2] - gc[2]) < 1e-9),
-            None,
-        )
-        if idx_found is None:
-            centers.append(c)
-            groups.append([i])
-        else:
-            groups[idx_found].append(i)
-
-    # Nuclear A-B repulsion
-    for a in active_atoms:
-        za = float(_atomic_num(a))
-        ra = np.asarray(a.xyz, dtype=float)
-        for b in spectator_atoms:
-            zb = float(_atomic_num(b))
-            rb = np.asarray(b.xyz, dtype=float)
-            vnn_ab += za * zb / max(float(np.linalg.norm(ra - rb)), 1e-6)
-
-    def _screened_potential(spec_atom: AtomConfig, spec_env: FrozenEnvironmentAtom, X, Y, Z) -> np.ndarray:
-        cB = np.asarray(spec_env.center, dtype=float)
-        dx = X - cB[0]
-        dy = Y - cB[1]
-        dz = Z - cB[2]
-        r = np.maximum(np.sqrt(dx * dx + dy * dy + dz * dz), 1e-10)
-        z_nuc = float(spec_env.z_nuc)
-
+def _extract_spectator_model_potentials(
+    spectator_atoms: Sequence[AtomConfig],
+) -> List[Optional[Dict[str, Any]]]:
+    """Extract optional ``model_potential`` dicts from spectator ``EmbeddedAtomState`` objects."""
+    out: List[Optional[Dict[str, Any]]] = []
+    for spec_atom in spectator_atoms:
         emb = getattr(spec_atom, "embedded_state", None)
-        mod_pot = None
-        if emb is not None:
-            mod_pot = getattr(emb, "model_potential", None) if not isinstance(emb, dict) else emb.get("model_potential")
-
-        if mod_pot and mod_pot.get("vcoef") and mod_pot.get("vexp"):
-            vcoef = mod_pot["vcoef"]
-            vexp = mod_pot["vexp"]
-            # V_mod(r) = - sum_k c_k exp(-zeta_k * r) / r
-            v_screen = np.zeros_like(r)
-            for c_k, z_k in zip(vcoef, vexp):
-                v_screen += float(c_k) * np.exp(-float(z_k) * r)
-            return -v_screen / r
-
-        # Analytic spectator electrostatic potential (nucleus + spherically/exact frozen density)
-        pts = np.column_stack([X.ravel(), Y.ravel(), Z.ravel()])
-        D_occ = spec_env.C_occ @ spec_env.C_occ.T
-        if spec_env.occ_weights is not None:
-            D_occ = (spec_env.C_occ * spec_env.occ_weights[None, :]) @ spec_env.C_occ.T
+        if emb is None:
+            out.append(None)
+        elif isinstance(emb, dict):
+            out.append(emb.get("model_potential"))
         else:
-            D_occ = 2.0 * D_occ
-        v_el = one_center_coulomb_potential(spec_env.basis, D_occ, pts).reshape(r.shape)
-        return (-z_nuc / r) + v_el
-
-    V_mod_total = np.zeros((n, n), dtype=float)
-    for spec_atom, spec_env in zip(spectator_atoms, spectator_envs):
-        cB = (float(spec_env.center[0]), float(spec_env.center[1]), float(spec_env.center[2]))
-        zmin_b = min(f.zeta for f in spec_env.basis)
-
-        # Pairwise one-electron matrix elements of V_mod(B) across active AO pairs
-        for gi in range(len(centers)):
-            cA, idxA = centers[gi], groups[gi]
-            # 1-center on A or 2-center A-B grid
-            for gj in range(gi, len(centers)):
-                cA2, idxA2 = centers[gj], groups[gj]
-                # Use ProlateGrid between cA (or cB when gi==gj) and cA2/cB
-                anchor = cB if gi == gj else cA2
-                zmin = min(zmin_b, *(active_basis[k].zeta for k in idxA), *(active_basis[k].zeta for k in idxA2))
-                if np.linalg.norm(np.array(cA) - np.array(anchor)) < 1e-6:
-                    anchor = (cA[0], cA[1], cA[2] + 1.5)
-                pg = ProlateGrid(cA, anchor, zeta_min=max(0.4, zmin), n_eta=24, n_phi=12)
-                chi_i = np.array([pg.evaluate(active_basis[k]) for k in idxA])
-                chi_j = chi_i if gi == gj else np.array([pg.evaluate(active_basis[k]) for k in idxA2])
-                v_grid = _screened_potential(spec_atom, spec_env, pg.X, pg.Y, pg.Z)
-                block = np.einsum("miqr,niqr,iqr->mn", chi_i, chi_j, pg.weights * v_grid, optimize=True)
-                V_mod_total[np.ix_(idxA, idxA2)] += block
-                if gj != gi:
-                    V_mod_total[np.ix_(idxA2, idxA)] += block.T
-
-        # Regularized Phillips-Kleinman repulsion S_AB * (-e_ref) * S_BA on non-bonded B
-        nB = len(spec_env.basis)
-        S_AB = np.zeros((n, nB), dtype=float)
-        for cA, idxA in zip(centers, groups):
-            if np.linalg.norm(np.array(cA) - np.array(cB)) < 1e-6:
-                continue
-            zmin = min(zmin_b, *(active_basis[k].zeta for k in idxA))
-            pg = ProlateGrid(cA, cB, zeta_min=max(0.4, zmin), n_eta=24, n_phi=12)
-            chiA = np.array([pg.evaluate(active_basis[k]) for k in idxA])
-            chiB = np.array([pg.evaluate(f) for f in spec_env.basis])
-            S_AB[np.ix_(idxA, range(nB))] = np.einsum("miqr,niqr,iqr->mn", chiA, chiB, pg.weights, optimize=True)
-
-        D_B = spec_env.C_occ @ spec_env.C_occ.T
-        if spec_env.occ_weights is not None:
-            D_B = (spec_env.C_occ * (0.5 * spec_env.occ_weights[None, :])) @ spec_env.C_occ.T
-        # Regularized PK projector using diagonal atomic kinetic/valence reference scale (~0.25 Ha + 0.5 Ha core)
-        pk_scale_mat = S_AB @ D_B @ S_AB.T
-        # Enforce bounded regularization P <= (1 - 0.1) S_act in Loewdin basis
-        S_inv_half = _sym_orth_mat(ints.S)
-        P_tilde = S_inv_half @ pk_scale_mat @ S_inv_half
-        pw, pv = np.linalg.eigh(P_tilde)
-        pw_reg = np.minimum(np.maximum(pw, 0.0), 0.90)
-        P_reg = ints.S @ S_inv_half @ (pv @ np.diag(pw_reg) @ pv.T) @ S_inv_half @ ints.S
-        # Energy shift: regularized PK barrier (0.5 Ha for spectator orthogonalization)
-        delta_h += 0.50 * P_reg
-
-    delta_h += V_mod_total
-    return delta_h, V_mod_total, float(vnn_ab)
+            out.append(getattr(emb, "model_potential", None))
+    return out
 
 
 def _apply_eri_free_2c_restriction(eri: np.ndarray, atom_of: np.ndarray) -> np.ndarray:
@@ -2060,13 +1947,12 @@ class LocalizedVBDriver:
                 embedding_diag["lmin_S_eff_exact"] = float(lmin_ex)
                 embedding_diag["lmin_S_eff_naive"] = float(lmin_nv)
             elif spectator_atoms and env_mode == "model_potential":
-                dh, _, dvnn = _apply_model_potential_spectators(
-                    mol_bare.basis, active_atoms, mol_bare.atom_of, mol_bare, spectator_atoms, spec_envs
-                )
-                ints = EmbeddedAOIntegrals(
-                    mol_bare.basis, mol_bare.atom_of, mol_bare.S, mol_bare.h + dh, mol_bare.eri,
-                    mol_bare.vnn + dvnn, S_bare=mol_bare.S_bare, h_bare=mol_bare.h_bare,
-                    L_backproj=mol_bare.L_backproj,
+                ints = embed_model_potential_spectators(
+                    mol_bare,
+                    [float(_atomic_num(a)) for a in active_atoms],
+                    [tuple(float(v) for v in a.xyz) for a in active_atoms],
+                    spec_envs,
+                    spectator_model_potentials=_extract_spectator_model_potentials(spectator_atoms),
                 )
             else:
                 ints = mol_bare
@@ -2243,17 +2129,17 @@ class LocalizedVBDriver:
                     )
 
                 if spectator_atoms and env_mode == "model_potential":
-                    dh, V_mod_sp, dvnn = _apply_model_potential_spectators(
-                        full_active_basis, active_atoms, ints.atom_of, ints, spectator_atoms, spec_envs
+                    prev_h = ints.h.copy()
+                    prev_vnn = float(ints.vnn)
+                    ints = embed_model_potential_spectators(
+                        ints,
+                        [float(_atomic_num(a)) for a in active_atoms],
+                        [tuple(float(v) for v in a.xyz) for a in active_atoms],
+                        spec_envs,
+                        spectator_model_potentials=_extract_spectator_model_potentials(spectator_atoms),
                     )
-                    embedding_diag["spectator_model_potential_vnn"] = float(dvnn)
-                    embedding_diag["spectator_model_potential_norm"] = float(np.linalg.norm(V_mod_sp))
-                    ints = EmbeddedAOIntegrals(
-                        ints.basis, ints.atom_of, ints.S, ints.h + dh, ints.eri, ints.vnn + dvnn,
-                        S_bare=getattr(ints, "S_bare", None),
-                        h_bare=getattr(ints, "h_bare", None),
-                        L_backproj=getattr(ints, "L_backproj", None),
-                    )
+                    embedding_diag["spectator_model_potential_vnn"] = float(ints.vnn - prev_vnn)
+                    embedding_diag["spectator_model_potential_norm"] = float(np.linalg.norm(ints.h - prev_h))
 
         embedding_diag["lmin_S_eff"] = float(np.min(np.linalg.eigvalsh(ints.S)))
 
