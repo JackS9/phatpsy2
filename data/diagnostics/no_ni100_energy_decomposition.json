@@ -1,0 +1,1138 @@
+{
+  "metadata": {
+    "generated_utc": "2026-12-03T18:34:27Z",
+    "script": "tools/decompose_total_energy.py",
+    "base_commit": "8fd4716",
+    "format": "both"
+  },
+  "system": "NO/Ni4Ni9(100)",
+  "z_bohr": 2.5,
+  "minimum_bracketed": false,
+  "decompositions": [
+    {
+      "system": "NO/Ni4Ni9(100)",
+      "method": "exact_joint_pk",
+      "z_bohr": 2.5,
+      "rows": [
+        {
+          "key": "E_1e",
+          "label_ascii": "E_1e = Tr(Dt * h~)",
+          "label_tex": "$E_{1e} = \\mathrm{Tr}(D_t \\cdot \\tilde{h})$",
+          "value": -244.75165591620106,
+          "unit": "Ha",
+          "category": "electronic",
+          "included_in_sum": true,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:43) on embed_polyatomic_in_environment (phatpsy/embedding.py:1064)",
+          "parameters": {
+            "n_eta": "18 (Stage 4 runner override; driver default 32)",
+            "n_phi": "8 (Stage 4 runner override; driver default 16)",
+            "lmax_exch": "8 (Stage 4 runner override; driver default 12)",
+            "pk_scale": "1.0 (structural)",
+            "include_exchange": "True (default)",
+            "include_internal_env_energy": "True (default)",
+            "ovlp_cutoff": "12.0 (default)"
+          },
+          "notes": "Bare active Tr(Dt*h_bare) = -226.651712 Ha; embedding shift Tr(Dt*(h~ - h_bare)) = -18.099944 Ha."
+        },
+        {
+          "key": "E_J",
+          "label_ascii": "E_J = 1/2 Tr(Dt * J(Dt))",
+          "label_tex": "$E_J = \\frac{1}{2}\\mathrm{Tr}(D_t \\cdot J(D_t))$",
+          "value": 86.98825957913738,
+          "unit": "Ha",
+          "category": "electronic",
+          "included_in_sum": true,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:43) via _renormalize_active_eri (phatpsy/embedding.py:317)",
+          "parameters": {
+            "renormalized_eri": "True (charge-conserving W^{x4} eri_bare)"
+          },
+          "notes": "Active-region two-electron Coulomb energy in renormalized pseudometric ERIs."
+        },
+        {
+          "key": "E_K",
+          "label_ascii": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+          "label_tex": "$E_K = -\\frac{1}{2}\\sum_\\sigma \\mathrm{Tr}(D^\\sigma \\cdot K(D^\\sigma))$",
+          "value": -14.816654860870194,
+          "unit": "Ha",
+          "category": "electronic",
+          "included_in_sum": true,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:43) via _renormalize_active_eri (phatpsy/embedding.py:317)",
+          "parameters": {
+            "spin_resolved": "UHF (alpha + beta)"
+          },
+          "notes": "Active-region two-electron exchange energy in renormalized pseudometric ERIs."
+        },
+        {
+          "key": "E_core_B",
+          "label_ascii": "E_core(B)",
+          "label_tex": "$E_\\mathrm{core}(B)$",
+          "value": -16116.864132870149,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "embed_polyatomic_in_environment (phatpsy/embedding.py:1064)",
+          "parameters": {
+            "n_eta": "18 (Stage 4 runner override; driver default 32)",
+            "n_phi": "8 (Stage 4 runner override; driver default 16)",
+            "lmax_exch": "8 (Stage 4 runner override; driver default 12)",
+            "pk_scale": "1.0 (structural)",
+            "include_exchange": "True (default)",
+            "include_internal_env_energy": "True (default)",
+            "ovlp_cutoff": "12.0 (default)"
+          },
+          "notes": "v_nn - V_nn_geom: 1c internal = -12003.342402 Ha, nucA-elecB = -484.935070 Ha, spec-spec elst = -3628.588403 Ha, spec-spec exch = -0.001325 Ha (8 spectators, 28 pairs)."
+        },
+        {
+          "key": "V_nn_AA",
+          "label_ascii": "V_nn(A-A)",
+          "label_tex": "$V_{nn}(A\\text{--}A)$",
+          "value": 25.74712643678161,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "compute_nuclear_repulsion_partition (phatpsy/energy_decomposition.py)",
+          "parameters": {
+            "source": "pure geometry (Cartesian coordinates in Bohr)"
+          },
+          "notes": "Active-active nuclear repulsion."
+        },
+        {
+          "key": "V_nn_AB",
+          "label_ascii": "V_nn(A-B)",
+          "label_tex": "$V_{nn}(A\\text{--}B)$",
+          "value": 502.89578220564925,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "compute_nuclear_repulsion_partition (phatpsy/energy_decomposition.py)",
+          "parameters": {
+            "source": "pure geometry (Cartesian coordinates in Bohr)"
+          },
+          "notes": "Active-spectator nuclear repulsion."
+        },
+        {
+          "key": "V_nn_BB",
+          "label_ascii": "V_nn(B-B)",
+          "label_tex": "$V_{nn}(B\\text{--}B)$",
+          "value": 3647.4892911132893,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "compute_nuclear_repulsion_partition (phatpsy/energy_decomposition.py)",
+          "parameters": {
+            "source": "pure geometry (Cartesian coordinates in Bohr)"
+          },
+          "notes": "Spectator-spectator nuclear repulsion."
+        },
+        {
+          "key": "vnn_total",
+          "label_ascii": "v_nn = E_core(B) + V_nn",
+          "label_tex": "$v_{nn} = E_\\mathrm{core}(B) + V_{nn}$",
+          "value": -11940.73193311443,
+          "unit": "Ha",
+          "category": "subtotal",
+          "included_in_sum": false,
+          "routine": "EmbeddedAOIntegrals.vnn (phatpsy/embedding.py:297)",
+          "parameters": {
+            "V_nn_total_ha": 4176.1322
+          },
+          "notes": "Total scalar offset stored in ints.vnn (subtotal, not double-counted in E_tot)."
+        },
+        {
+          "key": "E_tot",
+          "label_ascii": "E_tot = E_1e + E_J + E_K + v_nn",
+          "label_tex": "$E_\\mathrm{tot} = E_{1e} + E_J + E_K + v_{nn}$",
+          "value": -12113.311984312364,
+          "unit": "Ha",
+          "category": "total",
+          "included_in_sum": false,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:81)",
+          "parameters": {
+            "sum_rule_residual_ha": 0.0
+          },
+          "notes": "Verified sum rule residual = 0.00e+00 Ha (< 1.0e-10 Ha)."
+        },
+        {
+          "key": "lambda_min_S_eff",
+          "label_ascii": "lambda_min(S_eff)",
+          "label_tex": "$\\lambda_\\min(\\tilde{S}_\\mathrm{eff})$",
+          "value": 0.2483799690639202,
+          "unit": "dimensionless",
+          "category": "diagnostic",
+          "included_in_sum": false,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:50)",
+          "parameters": {
+            "eig_tol": "1e-6 (default)"
+          },
+          "notes": "Smallest retained eigenvalue of the projected pseudometric S~_eff (must be > 0)."
+        },
+        {
+          "key": "virial_ratio",
+          "label_ascii": "-V/T (virial_ratio)",
+          "label_tex": "$-V/T$ (virial)",
+          "value": 1.9927507282741668,
+          "unit": "dimensionless",
+          "category": "diagnostic",
+          "included_in_sum": false,
+          "routine": "load_stage5_virial -> data/diagnostics/env_virial_ni_systems.json (cf. phatpsy/driver.py:289)",
+          "parameters": {
+            "z_evaluated_bohr": 2.5,
+            "minimum_bracketed": false,
+            "passes_bound_0.05": true
+          },
+          "notes": "Read from committed Stage 5 virial report (data/diagnostics/env_virial_ni_systems.json, z=2.50 Bohr, bracketed=False)."
+        }
+      ],
+      "sum_rule": {
+        "passed": true,
+        "residual_ha": 0.0,
+        "tolerance_ha": 1e-10,
+        "e_core_b_residual_ha": 0.0
+      },
+      "vnn_geometry": {
+        "V_nn_AA": 25.74712643678161,
+        "V_nn_AB": 502.89578220564925,
+        "V_nn_BB": 3647.4892911132893,
+        "V_nn_total": 4176.13219975572
+      },
+      "e_core_b_breakdown": {
+        "E_core_B_total_ha": -16116.864132870149,
+        "e_int_1c_ha": -12003.342402012582,
+        "e_nucA_elecB_ha": -484.9350701189084,
+        "e_spec_spec_elst_ha": -3628.588403460638,
+        "e_spec_spec_exch_ha": -0.0013253754007439597,
+        "n_spectators": 8,
+        "n_spectator_pairs": 28,
+        "per_spectator": [
+          {
+            "spectator_index": 0,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              4.7,
+              0.0,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -68.08607031216727,
+            "e_spec_spec_elst_share_ha": -420.8630566285176,
+            "e_spec_spec_exch_share_ha": -0.00011300446037572137,
+            "e_core_share_ha": -1989.367040196718
+          },
+          {
+            "spectator_index": 1,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              -4.7,
+              0.0,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -68.08607031216727,
+            "e_spec_spec_elst_share_ha": -420.86305662851754,
+            "e_spec_spec_exch_share_ha": -0.00011300446037572137,
+            "e_core_share_ha": -1989.367040196718
+          },
+          {
+            "spectator_index": 2,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              0.0,
+              4.7,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -68.08607031216727,
+            "e_spec_spec_elst_share_ha": -420.8630566285175,
+            "e_spec_spec_exch_share_ha": -0.00011300446037572135,
+            "e_core_share_ha": -1989.367040196718
+          },
+          {
+            "spectator_index": 3,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              0.0,
+              -4.7,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -68.08607031216727,
+            "e_spec_spec_elst_share_ha": -420.86305662851754,
+            "e_spec_spec_exch_share_ha": -0.00011300446037572137,
+            "e_core_share_ha": -1989.367040196718
+          },
+          {
+            "spectator_index": 4,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              2.35,
+              2.35,
+              -3.32
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -53.14769721755984,
+            "e_spec_spec_elst_share_ha": -486.284044236642,
+            "e_spec_spec_exch_share_ha": -0.00021833938981026852,
+            "e_core_share_ha": -2039.8497600451647
+          },
+          {
+            "spectator_index": 5,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              -2.35,
+              2.35,
+              -3.32
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -53.14769721755984,
+            "e_spec_spec_elst_share_ha": -486.284044236642,
+            "e_spec_spec_exch_share_ha": -0.00021833938981026852,
+            "e_core_share_ha": -2039.8497600451647
+          },
+          {
+            "spectator_index": 6,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              2.35,
+              -2.35,
+              -3.32
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -53.14769721755984,
+            "e_spec_spec_elst_share_ha": -486.284044236642,
+            "e_spec_spec_exch_share_ha": -0.00021833938981026852,
+            "e_core_share_ha": -2039.8497600451647
+          },
+          {
+            "spectator_index": 7,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              -2.35,
+              -2.35,
+              -3.32
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -53.14769721755984,
+            "e_spec_spec_elst_share_ha": -486.284044236642,
+            "e_spec_spec_exch_share_ha": -0.00021833938981026852,
+            "e_core_share_ha": -2039.8497600451647
+          }
+        ],
+        "pair_details": [
+          {
+            "i": 0,
+            "j": 1,
+            "d_ij_bohr": 9.4,
+            "elst_ha": -83.86512239594099,
+            "exch_ha": -2.6801361100760785e-08
+          },
+          {
+            "i": 0,
+            "j": 2,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -116.97506910148978,
+            "exch_ha": -4.649659737008643e-06
+          },
+          {
+            "i": 1,
+            "j": 2,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -116.97506910148978,
+            "exch_ha": -4.649659737008643e-06
+          },
+          {
+            "i": 0,
+            "j": 3,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -116.97506910148978,
+            "exch_ha": -4.649659737008643e-06
+          },
+          {
+            "i": 1,
+            "j": 3,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -116.97506910148978,
+            "exch_ha": -4.649659737008643e-06
+          },
+          {
+            "i": 2,
+            "j": 3,
+            "d_ij_bohr": 9.4,
+            "elst_ha": -83.86512239594099,
+            "exch_ha": -2.6801361100760782e-08
+          },
+          {
+            "i": 0,
+            "j": 4,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -165.92711751561453,
+            "exch_ha": -0.00010804362986302074
+          },
+          {
+            "i": 1,
+            "j": 4,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.02830881344273,
+            "exch_ha": -2.9777009514159397e-07
+          },
+          {
+            "i": 2,
+            "j": 4,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -165.92711751561455,
+            "exch_ha": -0.00010804362986302074
+          },
+          {
+            "i": 3,
+            "j": 4,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.0283088134427,
+            "exch_ha": -2.977700951415938e-07
+          },
+          {
+            "i": 0,
+            "j": 5,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.02830881344273,
+            "exch_ha": -2.9777009514159397e-07
+          },
+          {
+            "i": 1,
+            "j": 5,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -165.92711751561455,
+            "exch_ha": -0.00010804362986302074
+          },
+          {
+            "i": 2,
+            "j": 5,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -165.92711751561455,
+            "exch_ha": -0.00010804362986302074
+          },
+          {
+            "i": 3,
+            "j": 5,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.0283088134427,
+            "exch_ha": -2.9777009514159386e-07
+          },
+          {
+            "i": 4,
+            "j": 5,
+            "d_ij_bohr": 4.7,
+            "elst_ha": -165.8410833568398,
+            "exch_ha": -0.00010767315998360187
+          },
+          {
+            "i": 0,
+            "j": 6,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -165.92711751561455,
+            "exch_ha": -0.00010804362986302074
+          },
+          {
+            "i": 1,
+            "j": 6,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.02830881344273,
+            "exch_ha": -2.97770095141594e-07
+          },
+          {
+            "i": 2,
+            "j": 6,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.0283088134427,
+            "exch_ha": -2.9777009514159386e-07
+          },
+          {
+            "i": 3,
+            "j": 6,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -165.92711751561455,
+            "exch_ha": -0.00010804362986302074
+          },
+          {
+            "i": 4,
+            "j": 6,
+            "d_ij_bohr": 4.7,
+            "elst_ha": -165.8410833568398,
+            "exch_ha": -0.00010767315998360186
+          },
+          {
+            "i": 5,
+            "j": 6,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -116.97506910148978,
+            "exch_ha": -4.649659737008643e-06
+          },
+          {
+            "i": 0,
+            "j": 7,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.02830881344273,
+            "exch_ha": -2.9777009514159397e-07
+          },
+          {
+            "i": 1,
+            "j": 7,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -165.92711751561455,
+            "exch_ha": -0.00010804362986302074
+          },
+          {
+            "i": 2,
+            "j": 7,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.0283088134427,
+            "exch_ha": -2.977700951415938e-07
+          },
+          {
+            "i": 3,
+            "j": 7,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -165.92711751561455,
+            "exch_ha": -0.00010804362986302074
+          },
+          {
+            "i": 4,
+            "j": 7,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -116.97506910148978,
+            "exch_ha": -4.649659737008643e-06
+          },
+          {
+            "i": 5,
+            "j": 7,
+            "d_ij_bohr": 4.7,
+            "elst_ha": -165.8410833568398,
+            "exch_ha": -0.00010767315998360184
+          },
+          {
+            "i": 6,
+            "j": 7,
+            "d_ij_bohr": 4.7,
+            "elst_ha": -165.8410833568398,
+            "exch_ha": -0.00010767315998360187
+          }
+        ],
+        "e_spec_spec_orth_ha": 0.0030680973795824684
+      },
+      "h_tilde_breakdown": {
+        "E_1e_bare_ha": -226.6517119975249,
+        "E_1e_embed_shift_ha": -18.09994391867616
+      },
+      "virial_status": "Read from committed Stage 5 virial report (data/diagnostics/env_virial_ni_systems.json, z=2.50 Bohr, bracketed=False)."
+    },
+    {
+      "system": "NO/Ni4Ni9(100)",
+      "method": "model_potential",
+      "z_bohr": 2.5,
+      "rows": [
+        {
+          "key": "E_1e",
+          "label_ascii": "E_1e = Tr(Dt * h~)",
+          "label_tex": "$E_{1e} = \\mathrm{Tr}(D_t \\cdot \\tilde{h})$",
+          "value": -244.74340774064902,
+          "unit": "Ha",
+          "category": "electronic",
+          "included_in_sum": true,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:43) on embed_model_potential_spectators (phatpsy/embedding.py:1590)",
+          "parameters": {
+            "spectator_model_potentials": "None (default; exact analytical L=0 screening)",
+            "include_exchange": "True (default)",
+            "include_internal_env_energy": "True (default)",
+            "ovlp_cutoff": "12.0 (default)",
+            "pk_scale": "1.0 (structural)"
+          },
+          "notes": "Bare active Tr(Dt*h_bare) = -226.642230 Ha; embedding shift Tr(Dt*(h~ - h_bare)) = -18.101177 Ha."
+        },
+        {
+          "key": "E_J",
+          "label_ascii": "E_J = 1/2 Tr(Dt * J(Dt))",
+          "label_tex": "$E_J = \\frac{1}{2}\\mathrm{Tr}(D_t \\cdot J(D_t))$",
+          "value": 86.9748348419945,
+          "unit": "Ha",
+          "category": "electronic",
+          "included_in_sum": true,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:43) via _renormalize_active_eri (phatpsy/embedding.py:317)",
+          "parameters": {
+            "renormalized_eri": "True (charge-conserving W^{x4} eri_bare)"
+          },
+          "notes": "Active-region two-electron Coulomb energy in renormalized pseudometric ERIs."
+        },
+        {
+          "key": "E_K",
+          "label_ascii": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+          "label_tex": "$E_K = -\\frac{1}{2}\\sum_\\sigma \\mathrm{Tr}(D^\\sigma \\cdot K(D^\\sigma))$",
+          "value": -14.815236985035902,
+          "unit": "Ha",
+          "category": "electronic",
+          "included_in_sum": true,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:43) via _renormalize_active_eri (phatpsy/embedding.py:317)",
+          "parameters": {
+            "spin_resolved": "UHF (alpha + beta)"
+          },
+          "notes": "Active-region two-electron exchange energy in renormalized pseudometric ERIs."
+        },
+        {
+          "key": "E_core_B",
+          "label_ascii": "E_core(B)",
+          "label_tex": "$E_\\mathrm{core}(B)$",
+          "value": -16131.116182301728,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "embed_model_potential_spectators (phatpsy/embedding.py:1590)",
+          "parameters": {
+            "spectator_model_potentials": "None (default; exact analytical L=0 screening)",
+            "include_exchange": "True (default)",
+            "include_internal_env_energy": "True (default)",
+            "ovlp_cutoff": "12.0 (default)",
+            "pk_scale": "1.0 (structural)"
+          },
+          "notes": "v_nn - V_nn_geom: 1c internal = -12003.342402 Ha, nucA-elecB = -484.935070 Ha, spec-spec elst = -3642.838710 Ha, spec-spec exch = 0.000000 Ha (8 spectators, 28 pairs)."
+        },
+        {
+          "key": "V_nn_AA",
+          "label_ascii": "V_nn(A-A)",
+          "label_tex": "$V_{nn}(A\\text{--}A)$",
+          "value": 25.74712643678161,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "compute_nuclear_repulsion_partition (phatpsy/energy_decomposition.py)",
+          "parameters": {
+            "source": "pure geometry (Cartesian coordinates in Bohr)"
+          },
+          "notes": "Active-active nuclear repulsion."
+        },
+        {
+          "key": "V_nn_AB",
+          "label_ascii": "V_nn(A-B)",
+          "label_tex": "$V_{nn}(A\\text{--}B)$",
+          "value": 502.89578220564925,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "compute_nuclear_repulsion_partition (phatpsy/energy_decomposition.py)",
+          "parameters": {
+            "source": "pure geometry (Cartesian coordinates in Bohr)"
+          },
+          "notes": "Active-spectator nuclear repulsion."
+        },
+        {
+          "key": "V_nn_BB",
+          "label_ascii": "V_nn(B-B)",
+          "label_tex": "$V_{nn}(B\\text{--}B)$",
+          "value": 3647.4892911132893,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "compute_nuclear_repulsion_partition (phatpsy/energy_decomposition.py)",
+          "parameters": {
+            "source": "pure geometry (Cartesian coordinates in Bohr)"
+          },
+          "notes": "Spectator-spectator nuclear repulsion."
+        },
+        {
+          "key": "vnn_total",
+          "label_ascii": "v_nn = E_core(B) + V_nn",
+          "label_tex": "$v_{nn} = E_\\mathrm{core}(B) + V_{nn}$",
+          "value": -11954.983982546008,
+          "unit": "Ha",
+          "category": "subtotal",
+          "included_in_sum": false,
+          "routine": "EmbeddedAOIntegrals.vnn (phatpsy/embedding.py:297)",
+          "parameters": {
+            "V_nn_total_ha": 4176.1322
+          },
+          "notes": "Total scalar offset stored in ints.vnn (subtotal, not double-counted in E_tot)."
+        },
+        {
+          "key": "E_tot",
+          "label_ascii": "E_tot = E_1e + E_J + E_K + v_nn",
+          "label_tex": "$E_\\mathrm{tot} = E_{1e} + E_J + E_K + v_{nn}$",
+          "value": -12127.567792429698,
+          "unit": "Ha",
+          "category": "total",
+          "included_in_sum": false,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:81)",
+          "parameters": {
+            "sum_rule_residual_ha": 0.0
+          },
+          "notes": "Verified sum rule residual = 0.00e+00 Ha (< 1.0e-10 Ha)."
+        },
+        {
+          "key": "lambda_min_S_eff",
+          "label_ascii": "lambda_min(S_eff)",
+          "label_tex": "$\\lambda_\\min(\\tilde{S}_\\mathrm{eff})$",
+          "value": 0.24837996906392104,
+          "unit": "dimensionless",
+          "category": "diagnostic",
+          "included_in_sum": false,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:50)",
+          "parameters": {
+            "eig_tol": "1e-6 (default)"
+          },
+          "notes": "Smallest retained eigenvalue of the projected pseudometric S~_eff (must be > 0)."
+        },
+        {
+          "key": "virial_ratio",
+          "label_ascii": "-V/T (virial_ratio)",
+          "label_tex": "$-V/T$ (virial)",
+          "value": 1.9939215804252102,
+          "unit": "dimensionless",
+          "category": "diagnostic",
+          "included_in_sum": false,
+          "routine": "load_stage5_virial -> data/diagnostics/env_virial_ni_systems.json (cf. phatpsy/driver.py:289)",
+          "parameters": {
+            "z_evaluated_bohr": 2.5,
+            "minimum_bracketed": false,
+            "passes_bound_0.05": true
+          },
+          "notes": "Read from committed Stage 5 virial report (data/diagnostics/env_virial_ni_systems.json, z=2.50 Bohr, bracketed=False)."
+        }
+      ],
+      "sum_rule": {
+        "passed": true,
+        "residual_ha": 0.0,
+        "tolerance_ha": 1e-10,
+        "e_core_b_residual_ha": 0.0
+      },
+      "vnn_geometry": {
+        "V_nn_AA": 25.74712643678161,
+        "V_nn_AB": 502.89578220564925,
+        "V_nn_BB": 3647.4892911132893,
+        "V_nn_total": 4176.13219975572
+      },
+      "e_core_b_breakdown": {
+        "E_core_B_total_ha": -16131.116182301728,
+        "e_int_1c_ha": -12003.342402012582,
+        "e_nucA_elecB_ha": -484.9350701189084,
+        "e_spec_spec_elst_ha": -3642.8387101702365,
+        "e_spec_spec_exch_ha": 0.0,
+        "n_spectators": 8,
+        "n_spectator_pairs": 28,
+        "per_spectator": [
+          {
+            "spectator_index": 0,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              4.7,
+              0.0,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -68.08607031216727,
+            "e_spec_spec_elst_share_ha": -422.3316065355053,
+            "e_spec_spec_exch_share_ha": 0.0,
+            "e_core_share_ha": -1990.8354770992453
+          },
+          {
+            "spectator_index": 1,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              -4.7,
+              0.0,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -68.08607031216727,
+            "e_spec_spec_elst_share_ha": -422.33160653550533,
+            "e_spec_spec_exch_share_ha": 0.0,
+            "e_core_share_ha": -1990.8354770992455
+          },
+          {
+            "spectator_index": 2,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              0.0,
+              4.7,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -68.08607031216727,
+            "e_spec_spec_elst_share_ha": -422.3316065355053,
+            "e_spec_spec_exch_share_ha": 0.0,
+            "e_core_share_ha": -1990.8354770992453
+          },
+          {
+            "spectator_index": 3,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              0.0,
+              -4.7,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -68.08607031216727,
+            "e_spec_spec_elst_share_ha": -422.3316065355052,
+            "e_spec_spec_exch_share_ha": 0.0,
+            "e_core_share_ha": -1990.8354770992453
+          },
+          {
+            "spectator_index": 4,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              2.35,
+              2.35,
+              -3.32
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -53.14769721755984,
+            "e_spec_spec_elst_share_ha": -488.378071007054,
+            "e_spec_spec_exch_share_ha": 0.0,
+            "e_core_share_ha": -2041.9435684761866
+          },
+          {
+            "spectator_index": 5,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              -2.35,
+              2.35,
+              -3.32
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -53.14769721755984,
+            "e_spec_spec_elst_share_ha": -488.378071007054,
+            "e_spec_spec_exch_share_ha": 0.0,
+            "e_core_share_ha": -2041.9435684761866
+          },
+          {
+            "spectator_index": 6,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              2.35,
+              -2.35,
+              -3.32
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -53.14769721755984,
+            "e_spec_spec_elst_share_ha": -488.378071007054,
+            "e_spec_spec_exch_share_ha": 0.0,
+            "e_core_share_ha": -2041.9435684761866
+          },
+          {
+            "spectator_index": 7,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              -2.35,
+              -2.35,
+              -3.32
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -53.14769721755984,
+            "e_spec_spec_elst_share_ha": -488.378071007054,
+            "e_spec_spec_exch_share_ha": 0.0,
+            "e_core_share_ha": -2041.9435684761866
+          }
+        ],
+        "pair_details": [
+          {
+            "i": 0,
+            "j": 1,
+            "d_ij_bohr": 9.4,
+            "elst_ha": -83.29787236122743,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 0,
+            "j": 2,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.80098628133652,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 1,
+            "j": 2,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.80098628133652,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 0,
+            "j": 3,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.80098628133652,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 1,
+            "j": 3,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.80098628133652,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 2,
+            "j": 3,
+            "d_ij_bohr": 9.4,
+            "elst_ha": -83.29787236122743,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 0,
+            "j": 4,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -166.68118076257548,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 1,
+            "j": 4,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.20050331097954,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 2,
+            "j": 4,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -166.68118076257548,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 3,
+            "j": 4,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.20050331097953,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 0,
+            "j": 5,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.20050331097954,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 1,
+            "j": 5,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -166.68118076257548,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 2,
+            "j": 5,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -166.68118076257548,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 3,
+            "j": 5,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.20050331097953,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 4,
+            "j": 5,
+            "d_ij_bohr": 4.7,
+            "elst_ha": -166.59589379283076,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 0,
+            "j": 6,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -166.68118076257548,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 1,
+            "j": 6,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.20050331097954,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 2,
+            "j": 6,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.20050331097953,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 3,
+            "j": 6,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -166.68118076257548,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 4,
+            "j": 6,
+            "d_ij_bohr": 4.7,
+            "elst_ha": -166.59589379283076,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 5,
+            "j": 6,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.80098628133652,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 0,
+            "j": 7,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.20050331097954,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 1,
+            "j": 7,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -166.68118076257548,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 2,
+            "j": 7,
+            "d_ij_bohr": 8.139250579752414,
+            "elst_ha": -96.20050331097953,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 3,
+            "j": 7,
+            "d_ij_bohr": 4.697595129425268,
+            "elst_ha": -166.68118076257548,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 4,
+            "j": 7,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.80098628133652,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 5,
+            "j": 7,
+            "d_ij_bohr": 4.7,
+            "elst_ha": -166.59589379283076,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 6,
+            "j": 7,
+            "d_ij_bohr": 4.7,
+            "elst_ha": -166.59589379283076,
+            "exch_ha": 0.0
+          }
+        ],
+        "e_spec_spec_orth_ha": 0.0
+      },
+      "h_tilde_breakdown": {
+        "E_1e_bare_ha": -226.64223047808144,
+        "E_1e_embed_shift_ha": -18.101177262567575
+      },
+      "virial_status": "Read from committed Stage 5 virial report (data/diagnostics/env_virial_ni_systems.json, z=2.50 Bohr, bracketed=False)."
+    }
+  ],
+  "offset_analysis": {
+    "method1": "exact_joint_pk",
+    "method2": "model_potential",
+    "z_ref_bohr": 8.5,
+    "mean_offset_ha": -14.244066962774793,
+    "spread_offset_mha": 35.99888351345726,
+    "exact_joint_pk_monotonic": false,
+    "model_potential_monotonic": true,
+    "exact_joint_pk_has_positive_dE_int": true,
+    "model_potential_has_positive_dE_int": false,
+    "points": [
+      {
+        "z_bohr": 3.2,
+        "E_exact_joint_pk_ha": -12113.303200949107,
+        "E_model_potential_ha": -12127.559994414773,
+        "dE_int_exact_joint_pk_mha": -20.568613175782957,
+        "dE_int_model_potential_mha": -54.34215517016128,
+        "offset_mha": -14256.793465665396,
+        "dE_env_mha": -33.77354199437832,
+        "lambda_min_exact_joint_pk": 0.24838173030717806,
+        "lambda_min_model_potential": 0.2483817303071788
+      },
+      {
+        "z_bohr": 3.8,
+        "E_exact_joint_pk_ha": -12113.292446629728,
+        "E_model_potential_ha": -12127.551465436913,
+        "dE_int_exact_joint_pk_mha": -9.81429379680776,
+        "dE_int_model_potential_mha": -45.81317731026502,
+        "offset_mha": -14259.018807184475,
+        "dE_env_mha": -35.99888351345726,
+        "lambda_min_exact_joint_pk": 0.24838215674626296,
+        "lambda_min_model_potential": 0.24838215674626374
+      },
+      {
+        "z_bohr": 4.5,
+        "E_exact_joint_pk_ha": -12113.289469158468,
+        "E_model_potential_ha": -12127.539194328938,
+        "dE_int_exact_joint_pk_mha": -6.836822536570253,
+        "dE_int_model_potential_mha": -33.54206933545356,
+        "offset_mha": -14249.725170469901,
+        "dE_env_mha": -26.70524679888331,
+        "lambda_min_exact_joint_pk": 0.2483822860878581,
+        "lambda_min_model_potential": 0.2483822860878581
+      },
+      {
+        "z_bohr": 5.5,
+        "E_exact_joint_pk_ha": -12113.282381371362,
+        "E_model_potential_ha": -12127.529289016722,
+        "dE_int_exact_joint_pk_mha": 0.2509645692043705,
+        "dE_int_model_potential_mha": -23.636757119675167,
+        "offset_mha": -14246.907645359897,
+        "dE_env_mha": -23.887721688879537,
+        "lambda_min_exact_joint_pk": 0.24838230787897544,
+        "lambda_min_model_potential": 0.24838230787897553
+      },
+      {
+        "z_bohr": 6.5,
+        "E_exact_joint_pk_ha": -12113.279025790132,
+        "E_model_potential_ha": -12127.519585014858,
+        "dE_int_exact_joint_pk_mha": 3.6065457989025163,
+        "dE_int_model_potential_mha": -13.932755255154916,
+        "offset_mha": -14240.559224725075,
+        "dE_env_mha": -17.539301054057432,
+        "lambda_min_exact_joint_pk": 0.2483823084901427,
+        "lambda_min_model_potential": 0.2483823084901427
+      },
+      {
+        "z_bohr": 7.5,
+        "E_exact_joint_pk_ha": -12113.279295032185,
+        "E_model_potential_ha": -12127.511739534533,
+        "dE_int_exact_joint_pk_mha": 3.3373037458659383,
+        "dE_int_model_potential_mha": -6.087274930905551,
+        "offset_mha": -14232.44450234779,
+        "dE_env_mha": -9.424578676771489,
+        "lambda_min_exact_joint_pk": 0.24838231076466874,
+        "lambda_min_model_potential": 0.24838231076466852
+      },
+      {
+        "z_bohr": 8.5,
+        "E_exact_joint_pk_ha": -12113.282632335931,
+        "E_model_potential_ha": -12127.505652259602,
+        "dE_int_exact_joint_pk_mha": 0.0,
+        "dE_int_model_potential_mha": 0.0,
+        "offset_mha": -14223.019923671018,
+        "dE_env_mha": 0.0,
+        "lambda_min_exact_joint_pk": 0.2483823123389841,
+        "lambda_min_model_potential": 0.2483823123389841
+      }
+    ],
+    "n_spectators": 8,
+    "per_spectator_mean_offset_ha": -1.7805083703468492,
+    "n_spectator_pairs": 28,
+    "per_spectator_pair_mean_offset_ha": -0.5087166772419569,
+    "source": "data/diagnostics/env_boundary_validation.json"
+  },
+  "findings": [
+    "Total offset (model_potential - exact_joint_pk) at z = 2.50 Bohr is -14.255808 Ha (-14255.808 mHa), of which -14.252049 Ha lives in E_core(B) (spectator-spectator non-nuclear electrostatics -14.250307 Ha, spectator-spectator exchange +0.001325 Ha; 1c internal and active-nucleus attraction cancel identically to 0.000000 Ha) and -0.003759 Ha lives in the active electronic energy (E_1e + E_J + E_K).",
+    "Because the E_core(B) offset originates strictly in spectator-spectator pair terms (E3 ProlateGrid quadrature on sharp Ni cores + inter-spectator exchange K_ij vs MP exact analytical compute_genvab L=0 electrostatics with K_ij = 0), it scales quadratically with spectator pair count N_B(N_B - 1)/2 rather than linearly with N_B: here 8 spectators form 28 pairs (-1.781506 Ha/spectator, -0.509002 Ha/pair).",
+    "The exact_joint_pk interaction-energy curve across the Stage 4 z grid is non-monotonic (dE_int = [-20.569, -9.814, -6.837, +0.251, +3.607, +3.337, +0.000] mHa; positive/repulsive values appear at intermediate z), whereas model_potential remains attractive throughout.",
+    "The Stage 5 virial report records minimum_bracketed = False for NO/Ni4Ni9(100): no minimum appeared by z = 2.50 Bohr in the outer-ring spectator cluster, so this decomposition is evaluated at the Stage 5 inward edge z = 2.50 Bohr."
+  ]
+}

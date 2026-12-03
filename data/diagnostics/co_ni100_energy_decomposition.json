@@ -1,0 +1,716 @@
+{
+  "metadata": {
+    "generated_utc": "2026-12-03T18:31:23Z",
+    "script": "tools/decompose_total_energy.py",
+    "base_commit": "8fd4716",
+    "format": "both"
+  },
+  "system": "CO/Ni(100)",
+  "z_bohr": 3.8,
+  "minimum_bracketed": true,
+  "decompositions": [
+    {
+      "system": "CO/Ni(100)",
+      "method": "exact_joint_pk",
+      "z_bohr": 3.8,
+      "rows": [
+        {
+          "key": "E_1e",
+          "label_ascii": "E_1e = Tr(Dt * h~)",
+          "label_tex": "$E_{1e} = \\mathrm{Tr}(D_t \\cdot \\tilde{h})$",
+          "value": -204.9094429016341,
+          "unit": "Ha",
+          "category": "electronic",
+          "included_in_sum": true,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:43) on embed_polyatomic_in_environment (phatpsy/embedding.py:1064)",
+          "parameters": {
+            "n_eta": "20 (Stage 4 runner override; driver default 32)",
+            "n_phi": "10 (Stage 4 runner override; driver default 16)",
+            "lmax_exch": "8 (Stage 4 runner override; driver default 12)",
+            "pk_scale": "1.0 (structural)",
+            "include_exchange": "True (default)",
+            "include_internal_env_energy": "True (default)",
+            "ovlp_cutoff": "12.0 (default)"
+          },
+          "notes": "Bare active Tr(Dt*h_bare) = -196.666243 Ha; embedding shift Tr(Dt*(h~ - h_bare)) = -8.243200 Ha."
+        },
+        {
+          "key": "E_J",
+          "label_ascii": "E_J = 1/2 Tr(Dt * J(Dt))",
+          "label_tex": "$E_J = \\frac{1}{2}\\mathrm{Tr}(D_t \\cdot J(D_t))$",
+          "value": 75.13237126961606,
+          "unit": "Ha",
+          "category": "electronic",
+          "included_in_sum": true,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:43) via _renormalize_active_eri (phatpsy/embedding.py:317)",
+          "parameters": {
+            "renormalized_eri": "True (charge-conserving W^{x4} eri_bare)"
+          },
+          "notes": "Active-region two-electron Coulomb energy in renormalized pseudometric ERIs."
+        },
+        {
+          "key": "E_K",
+          "label_ascii": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+          "label_tex": "$E_K = -\\frac{1}{2}\\sum_\\sigma \\mathrm{Tr}(D^\\sigma \\cdot K(D^\\sigma))$",
+          "value": -13.293665822457355,
+          "unit": "Ha",
+          "category": "electronic",
+          "included_in_sum": true,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:43) via _renormalize_active_eri (phatpsy/embedding.py:317)",
+          "parameters": {
+            "spin_resolved": "UHF (alpha + beta)"
+          },
+          "notes": "Active-region two-electron exchange energy in renormalized pseudometric ERIs."
+        },
+        {
+          "key": "E_core_B",
+          "label_ascii": "E_core(B)",
+          "label_tex": "$E_\\mathrm{core}(B)$",
+          "value": -6857.15196290044,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "embed_polyatomic_in_environment (phatpsy/embedding.py:1064)",
+          "parameters": {
+            "n_eta": "20 (Stage 4 runner override; driver default 32)",
+            "n_phi": "10 (Stage 4 runner override; driver default 16)",
+            "lmax_exch": "8 (Stage 4 runner override; driver default 12)",
+            "pk_scale": "1.0 (structural)",
+            "include_exchange": "True (default)",
+            "include_internal_env_energy": "True (default)",
+            "ovlp_cutoff": "12.0 (default)"
+          },
+          "notes": "v_nn - V_nn_geom: 1c internal = -6001.671201 Ha, nucA-elecB = -221.374562 Ha, spec-spec elst = -634.106177 Ha, spec-spec exch = -0.000019 Ha (4 spectators, 6 pairs)."
+        },
+        {
+          "key": "V_nn_AA",
+          "label_ascii": "V_nn(A-A)",
+          "label_tex": "$V_{nn}(A\\text{--}A)$",
+          "value": 22.514071294559095,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "compute_nuclear_repulsion_partition (phatpsy/energy_decomposition.py)",
+          "parameters": {
+            "source": "pure geometry (Cartesian coordinates in Bohr)"
+          },
+          "notes": "Active-active nuclear repulsion."
+        },
+        {
+          "key": "V_nn_AB",
+          "label_ascii": "V_nn(A-B)",
+          "label_tex": "$V_{nn}(A\\text{--}B)$",
+          "value": 229.57364919173716,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "compute_nuclear_repulsion_partition (phatpsy/energy_decomposition.py)",
+          "parameters": {
+            "source": "pure geometry (Cartesian coordinates in Bohr)"
+          },
+          "notes": "Active-spectator nuclear repulsion."
+        },
+        {
+          "key": "V_nn_BB",
+          "label_ascii": "V_nn(B-B)",
+          "label_tex": "$V_{nn}(B\\text{--}B)$",
+          "value": 638.6142267661729,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "compute_nuclear_repulsion_partition (phatpsy/energy_decomposition.py)",
+          "parameters": {
+            "source": "pure geometry (Cartesian coordinates in Bohr)"
+          },
+          "notes": "Spectator-spectator nuclear repulsion."
+        },
+        {
+          "key": "vnn_total",
+          "label_ascii": "v_nn = E_core(B) + V_nn",
+          "label_tex": "$v_{nn} = E_\\mathrm{core}(B) + V_{nn}$",
+          "value": -5966.450015647971,
+          "unit": "Ha",
+          "category": "subtotal",
+          "included_in_sum": false,
+          "routine": "EmbeddedAOIntegrals.vnn (phatpsy/embedding.py:297)",
+          "parameters": {
+            "V_nn_total_ha": 890.701947
+          },
+          "notes": "Total scalar offset stored in ints.vnn (subtotal, not double-counted in E_tot)."
+        },
+        {
+          "key": "E_tot",
+          "label_ascii": "E_tot = E_1e + E_J + E_K + v_nn",
+          "label_tex": "$E_\\mathrm{tot} = E_{1e} + E_J + E_K + v_{nn}$",
+          "value": -6109.520753102446,
+          "unit": "Ha",
+          "category": "total",
+          "included_in_sum": false,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:81)",
+          "parameters": {
+            "sum_rule_residual_ha": 0.0
+          },
+          "notes": "Verified sum rule residual = 0.00e+00 Ha (< 1.0e-10 Ha)."
+        },
+        {
+          "key": "lambda_min_S_eff",
+          "label_ascii": "lambda_min(S_eff)",
+          "label_tex": "$\\lambda_\\min(\\tilde{S}_\\mathrm{eff})$",
+          "value": 0.18800922949554852,
+          "unit": "dimensionless",
+          "category": "diagnostic",
+          "included_in_sum": false,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:50)",
+          "parameters": {
+            "eig_tol": "1e-6 (default)"
+          },
+          "notes": "Smallest retained eigenvalue of the projected pseudometric S~_eff (must be > 0)."
+        },
+        {
+          "key": "virial_ratio",
+          "label_ascii": "-V/T (virial_ratio)",
+          "label_tex": "$-V/T$ (virial)",
+          "value": 1.9937269746351924,
+          "unit": "dimensionless",
+          "category": "diagnostic",
+          "included_in_sum": false,
+          "routine": "load_stage5_virial -> data/diagnostics/env_virial_ni_systems.json (cf. phatpsy/driver.py:289)",
+          "parameters": {
+            "z_evaluated_bohr": 3.8,
+            "minimum_bracketed": true,
+            "passes_bound_0.05": true
+          },
+          "notes": "Read from committed Stage 5 virial report (data/diagnostics/env_virial_ni_systems.json, z=3.80 Bohr, bracketed=True)."
+        }
+      ],
+      "sum_rule": {
+        "passed": true,
+        "residual_ha": 0.0,
+        "tolerance_ha": 1e-10,
+        "e_core_b_residual_ha": 0.0
+      },
+      "vnn_geometry": {
+        "V_nn_AA": 22.514071294559095,
+        "V_nn_AB": 229.57364919173716,
+        "V_nn_BB": 638.6142267661729,
+        "V_nn_total": 890.7019472524692
+      },
+      "e_core_b_breakdown": {
+        "E_core_B_total_ha": -6857.15196290044,
+        "e_int_1c_ha": -6001.671201006291,
+        "e_nucA_elecB_ha": -221.37456221152297,
+        "e_spec_spec_elst_ha": -634.1061768210857,
+        "e_spec_spec_exch_ha": -1.865153098185154e-05,
+        "n_spectators": 4,
+        "n_spectator_pairs": 6,
+        "per_spectator": [
+          {
+            "spectator_index": 0,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              4.7,
+              0.0,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -55.34364055288075,
+            "e_spec_spec_elst_share_ha": -158.5265442052714,
+            "e_spec_spec_exch_share_ha": -4.662882745462885e-06,
+            "e_core_share_ha": -1714.2879896726076
+          },
+          {
+            "spectator_index": 1,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              -4.7,
+              0.0,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -55.34364055288075,
+            "e_spec_spec_elst_share_ha": -158.5265442052714,
+            "e_spec_spec_exch_share_ha": -4.662882745462885e-06,
+            "e_core_share_ha": -1714.2879896726076
+          },
+          {
+            "spectator_index": 2,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              0.0,
+              4.7,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -55.34364055288074,
+            "e_spec_spec_elst_share_ha": -158.5265442052714,
+            "e_spec_spec_exch_share_ha": -4.662882745462886e-06,
+            "e_core_share_ha": -1714.2879896726076
+          },
+          {
+            "spectator_index": 3,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              0.0,
+              -4.7,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -55.34364055288074,
+            "e_spec_spec_elst_share_ha": -158.5265442052714,
+            "e_spec_spec_exch_share_ha": -4.662882745462886e-06,
+            "e_core_share_ha": -1714.2879896726076
+          }
+        ],
+        "pair_details": [
+          {
+            "i": 0,
+            "j": 1,
+            "d_ij_bohr": 9.4,
+            "elst_ha": -82.9458616698252,
+            "exch_ha": -2.680088060530717e-08
+          },
+          {
+            "i": 0,
+            "j": 2,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.05361337035879,
+            "exch_ha": -4.649482305160232e-06
+          },
+          {
+            "i": 1,
+            "j": 2,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.05361337035879,
+            "exch_ha": -4.649482305160232e-06
+          },
+          {
+            "i": 0,
+            "j": 3,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.05361337035879,
+            "exch_ha": -4.649482305160232e-06
+          },
+          {
+            "i": 1,
+            "j": 3,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.05361337035879,
+            "exch_ha": -4.649482305160232e-06
+          },
+          {
+            "i": 2,
+            "j": 3,
+            "d_ij_bohr": 9.4,
+            "elst_ha": -82.9458616698252,
+            "exch_ha": -2.6800880605307172e-08
+          }
+        ],
+        "e_spec_spec_orth_ha": -4.210009137750603e-06
+      },
+      "h_tilde_breakdown": {
+        "E_1e_bare_ha": -196.66624324522627,
+        "E_1e_embed_shift_ha": -8.243199656407825
+      },
+      "virial_status": "Read from committed Stage 5 virial report (data/diagnostics/env_virial_ni_systems.json, z=3.80 Bohr, bracketed=True)."
+    },
+    {
+      "system": "CO/Ni(100)",
+      "method": "model_potential",
+      "z_bohr": 3.8,
+      "rows": [
+        {
+          "key": "E_1e",
+          "label_ascii": "E_1e = Tr(Dt * h~)",
+          "label_tex": "$E_{1e} = \\mathrm{Tr}(D_t \\cdot \\tilde{h})$",
+          "value": -204.90804691561357,
+          "unit": "Ha",
+          "category": "electronic",
+          "included_in_sum": true,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:43) on embed_model_potential_spectators (phatpsy/embedding.py:1590)",
+          "parameters": {
+            "spectator_model_potentials": "None (default; exact analytical L=0 screening)",
+            "include_exchange": "True (default)",
+            "include_internal_env_energy": "True (default)",
+            "ovlp_cutoff": "12.0 (default)",
+            "pk_scale": "1.0 (structural)"
+          },
+          "notes": "Bare active Tr(Dt*h_bare) = -196.653717 Ha; embedding shift Tr(Dt*(h~ - h_bare)) = -8.254330 Ha."
+        },
+        {
+          "key": "E_J",
+          "label_ascii": "E_J = 1/2 Tr(Dt * J(Dt))",
+          "label_tex": "$E_J = \\frac{1}{2}\\mathrm{Tr}(D_t \\cdot J(D_t))$",
+          "value": 75.11530012622787,
+          "unit": "Ha",
+          "category": "electronic",
+          "included_in_sum": true,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:43) via _renormalize_active_eri (phatpsy/embedding.py:317)",
+          "parameters": {
+            "renormalized_eri": "True (charge-conserving W^{x4} eri_bare)"
+          },
+          "notes": "Active-region two-electron Coulomb energy in renormalized pseudometric ERIs."
+        },
+        {
+          "key": "E_K",
+          "label_ascii": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+          "label_tex": "$E_K = -\\frac{1}{2}\\sum_\\sigma \\mathrm{Tr}(D^\\sigma \\cdot K(D^\\sigma))$",
+          "value": -13.28891059789332,
+          "unit": "Ha",
+          "category": "electronic",
+          "included_in_sum": true,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:43) via _renormalize_active_eri (phatpsy/embedding.py:317)",
+          "parameters": {
+            "spin_resolved": "UHF (alpha + beta)"
+          },
+          "notes": "Active-region two-electron exchange energy in renormalized pseudometric ERIs."
+        },
+        {
+          "key": "E_core_B",
+          "label_ascii": "E_core(B)",
+          "label_tex": "$E_\\mathrm{core}(B)$",
+          "value": -6860.8454530656145,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "embed_model_potential_spectators (phatpsy/embedding.py:1590)",
+          "parameters": {
+            "spectator_model_potentials": "None (default; exact analytical L=0 screening)",
+            "include_exchange": "True (default)",
+            "include_internal_env_energy": "True (default)",
+            "ovlp_cutoff": "12.0 (default)",
+            "pk_scale": "1.0 (structural)"
+          },
+          "notes": "v_nn - V_nn_geom: 1c internal = -6001.671201 Ha, nucA-elecB = -221.374562 Ha, spec-spec elst = -637.799690 Ha, spec-spec exch = 0.000000 Ha (4 spectators, 6 pairs)."
+        },
+        {
+          "key": "V_nn_AA",
+          "label_ascii": "V_nn(A-A)",
+          "label_tex": "$V_{nn}(A\\text{--}A)$",
+          "value": 22.514071294559095,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "compute_nuclear_repulsion_partition (phatpsy/energy_decomposition.py)",
+          "parameters": {
+            "source": "pure geometry (Cartesian coordinates in Bohr)"
+          },
+          "notes": "Active-active nuclear repulsion."
+        },
+        {
+          "key": "V_nn_AB",
+          "label_ascii": "V_nn(A-B)",
+          "label_tex": "$V_{nn}(A\\text{--}B)$",
+          "value": 229.57364919173716,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "compute_nuclear_repulsion_partition (phatpsy/energy_decomposition.py)",
+          "parameters": {
+            "source": "pure geometry (Cartesian coordinates in Bohr)"
+          },
+          "notes": "Active-spectator nuclear repulsion."
+        },
+        {
+          "key": "V_nn_BB",
+          "label_ascii": "V_nn(B-B)",
+          "label_tex": "$V_{nn}(B\\text{--}B)$",
+          "value": 638.6142267661729,
+          "unit": "Ha",
+          "category": "scalar_offset",
+          "included_in_sum": true,
+          "routine": "compute_nuclear_repulsion_partition (phatpsy/energy_decomposition.py)",
+          "parameters": {
+            "source": "pure geometry (Cartesian coordinates in Bohr)"
+          },
+          "notes": "Spectator-spectator nuclear repulsion."
+        },
+        {
+          "key": "vnn_total",
+          "label_ascii": "v_nn = E_core(B) + V_nn",
+          "label_tex": "$v_{nn} = E_\\mathrm{core}(B) + V_{nn}$",
+          "value": -5970.143505813146,
+          "unit": "Ha",
+          "category": "subtotal",
+          "included_in_sum": false,
+          "routine": "EmbeddedAOIntegrals.vnn (phatpsy/embedding.py:297)",
+          "parameters": {
+            "V_nn_total_ha": 890.701947
+          },
+          "notes": "Total scalar offset stored in ints.vnn (subtotal, not double-counted in E_tot)."
+        },
+        {
+          "key": "E_tot",
+          "label_ascii": "E_tot = E_1e + E_J + E_K + v_nn",
+          "label_tex": "$E_\\mathrm{tot} = E_{1e} + E_J + E_K + v_{nn}$",
+          "value": -6113.2251632004245,
+          "unit": "Ha",
+          "category": "total",
+          "included_in_sum": false,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:81)",
+          "parameters": {
+            "sum_rule_residual_ha": 0.0
+          },
+          "notes": "Verified sum rule residual = 0.00e+00 Ha (< 1.0e-10 Ha)."
+        },
+        {
+          "key": "lambda_min_S_eff",
+          "label_ascii": "lambda_min(S_eff)",
+          "label_tex": "$\\lambda_\\min(\\tilde{S}_\\mathrm{eff})$",
+          "value": 0.18800922949554852,
+          "unit": "dimensionless",
+          "category": "diagnostic",
+          "included_in_sum": false,
+          "routine": "_solve_scf (tools/validate_env_boundary_curves.py:50)",
+          "parameters": {
+            "eig_tol": "1e-6 (default)"
+          },
+          "notes": "Smallest retained eigenvalue of the projected pseudometric S~_eff (must be > 0)."
+        },
+        {
+          "key": "virial_ratio",
+          "label_ascii": "-V/T (virial_ratio)",
+          "label_tex": "$-V/T$ (virial)",
+          "value": 1.9943349131544776,
+          "unit": "dimensionless",
+          "category": "diagnostic",
+          "included_in_sum": false,
+          "routine": "load_stage5_virial -> data/diagnostics/env_virial_ni_systems.json (cf. phatpsy/driver.py:289)",
+          "parameters": {
+            "z_evaluated_bohr": 3.8,
+            "minimum_bracketed": true,
+            "passes_bound_0.05": true
+          },
+          "notes": "Read from committed Stage 5 virial report (data/diagnostics/env_virial_ni_systems.json, z=3.80 Bohr, bracketed=True)."
+        }
+      ],
+      "sum_rule": {
+        "passed": true,
+        "residual_ha": 0.0,
+        "tolerance_ha": 1e-10,
+        "e_core_b_residual_ha": 0.0
+      },
+      "vnn_geometry": {
+        "V_nn_AA": 22.514071294559095,
+        "V_nn_AB": 229.57364919173716,
+        "V_nn_BB": 638.6142267661729,
+        "V_nn_total": 890.7019472524692
+      },
+      "e_core_b_breakdown": {
+        "E_core_B_total_ha": -6860.8454530656145,
+        "e_int_1c_ha": -6001.671201006291,
+        "e_nucA_elecB_ha": -221.37456221152297,
+        "e_spec_spec_elst_ha": -637.7996898478009,
+        "e_spec_spec_exch_ha": 0.0,
+        "n_spectators": 4,
+        "n_spectator_pairs": 6,
+        "per_spectator": [
+          {
+            "spectator_index": 0,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              4.7,
+              0.0,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -55.34364055288075,
+            "e_spec_spec_elst_share_ha": -159.44992246195022,
+            "e_spec_spec_exch_share_ha": 0.0,
+            "e_core_share_ha": -1715.2113632664036
+          },
+          {
+            "spectator_index": 1,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              -4.7,
+              0.0,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -55.34364055288075,
+            "e_spec_spec_elst_share_ha": -159.44992246195022,
+            "e_spec_spec_exch_share_ha": 0.0,
+            "e_core_share_ha": -1715.2113632664036
+          },
+          {
+            "spectator_index": 2,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              0.0,
+              4.7,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -55.34364055288074,
+            "e_spec_spec_elst_share_ha": -159.44992246195022,
+            "e_spec_spec_exch_share_ha": 0.0,
+            "e_core_share_ha": -1715.2113632664036
+          },
+          {
+            "spectator_index": 3,
+            "z_nuc": 28.0,
+            "center_bohr": [
+              0.0,
+              -4.7,
+              0.0
+            ],
+            "e_int_1c_ha": -1500.4178002515728,
+            "e_nucA_elecB_ha": -55.34364055288074,
+            "e_spec_spec_elst_share_ha": -159.44992246195022,
+            "e_spec_spec_exch_share_ha": 0.0,
+            "e_core_share_ha": -1715.2113632664036
+          }
+        ],
+        "pair_details": [
+          {
+            "i": 0,
+            "j": 1,
+            "d_ij_bohr": 9.4,
+            "elst_ha": -83.29787236122743,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 0,
+            "j": 2,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.80098628133652,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 1,
+            "j": 2,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.80098628133652,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 0,
+            "j": 3,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.80098628133652,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 1,
+            "j": 3,
+            "d_ij_bohr": 6.646803743153547,
+            "elst_ha": -117.80098628133652,
+            "exch_ha": 0.0
+          },
+          {
+            "i": 2,
+            "j": 3,
+            "d_ij_bohr": 9.4,
+            "elst_ha": -83.29787236122743,
+            "exch_ha": 0.0
+          }
+        ],
+        "e_spec_spec_orth_ha": 0.0
+      },
+      "h_tilde_breakdown": {
+        "E_1e_bare_ha": -196.6537168220642,
+        "E_1e_embed_shift_ha": -8.254330093549356
+      },
+      "virial_status": "Read from committed Stage 5 virial report (data/diagnostics/env_virial_ni_systems.json, z=3.80 Bohr, bracketed=True)."
+    }
+  ],
+  "offset_analysis": {
+    "method1": "exact_joint_pk",
+    "method2": "model_potential",
+    "z_ref_bohr": 8.5,
+    "mean_offset_ha": -3.702614049682,
+    "spread_offset_mha": 6.622657788284414,
+    "exact_joint_pk_monotonic": false,
+    "model_potential_monotonic": false,
+    "exact_joint_pk_has_positive_dE_int": false,
+    "model_potential_has_positive_dE_int": false,
+    "points": [
+      {
+        "z_bohr": 3.2,
+        "E_exact_joint_pk_ha": -6109.5206382711685,
+        "E_model_potential_ha": -6113.222979703635,
+        "dE_int_exact_joint_pk_mha": -17.37663060066552,
+        "dE_int_model_potential_mha": -21.204937004768,
+        "offset_mha": -3702.34143246671,
+        "dE_env_mha": -3.8283064041024772,
+        "lambda_min_exact_joint_pk": 0.188008790209008,
+        "lambda_min_model_potential": 0.188008790209008
+      },
+      {
+        "z_bohr": 3.8,
+        "E_exact_joint_pk_ha": -6109.520753102446,
+        "E_model_potential_ha": -6113.2251632004245,
+        "dE_int_exact_joint_pk_mha": -17.491461878307746,
+        "dE_int_model_potential_mha": -23.38843379402533,
+        "offset_mha": -3704.410097978325,
+        "dE_env_mha": -5.896971915717586,
+        "lambda_min_exact_joint_pk": 0.18800922949554852,
+        "lambda_min_model_potential": 0.18800922949554852
+      },
+      {
+        "z_bohr": 4.5,
+        "E_exact_joint_pk_ha": -6109.5187306453245,
+        "E_model_potential_ha": -6113.223866429175,
+        "dE_int_exact_joint_pk_mha": -15.469004756596405,
+        "dE_int_model_potential_mha": -22.09166254488082,
+        "offset_mha": -3705.135783850892,
+        "dE_env_mha": -6.622657788284414,
+        "lambda_min_exact_joint_pk": 0.18800932018880911,
+        "lambda_min_model_potential": 0.18800932018880911
+      },
+      {
+        "z_bohr": 5.5,
+        "E_exact_joint_pk_ha": -6109.514229969547,
+        "E_model_potential_ha": -6113.218638255412,
+        "dE_int_exact_joint_pk_mha": -10.968328979288344,
+        "dE_int_model_potential_mha": -16.86348878138233,
+        "offset_mha": -3704.4082858647016,
+        "dE_env_mha": -5.8951598020939855,
+        "lambda_min_exact_joint_pk": 0.18800952739035362,
+        "lambda_min_model_potential": 0.18800952739035362
+      },
+      {
+        "z_bohr": 6.5,
+        "E_exact_joint_pk_ha": -6109.509676701935,
+        "E_model_potential_ha": -6113.212431274581,
+        "dE_int_exact_joint_pk_mha": -6.4150613670790335,
+        "dE_int_model_potential_mha": -10.656507950443483,
+        "offset_mha": -3702.754572645972,
+        "dE_env_mha": -4.24144658336445,
+        "lambda_min_exact_joint_pk": 0.18800970174783782,
+        "lambda_min_model_potential": 0.18800970174783785
+      },
+      {
+        "z_bohr": 7.5,
+        "E_exact_joint_pk_ha": -6109.5059372698415,
+        "E_model_potential_ha": -6113.206672318746,
+        "dE_int_exact_joint_pk_mha": -2.6756292736536125,
+        "dE_int_model_potential_mha": -4.897552115835424,
+        "offset_mha": -3700.7350489047894,
+        "dE_env_mha": -2.2219228421818116,
+        "lambda_min_exact_joint_pk": 0.18800979116680583,
+        "lambda_min_model_potential": 0.18800979116680588
+      },
+      {
+        "z_bohr": 8.5,
+        "E_exact_joint_pk_ha": -6109.503261640568,
+        "E_model_potential_ha": -6113.2017747666305,
+        "dE_int_exact_joint_pk_mha": 0.0,
+        "dE_int_model_potential_mha": 0.0,
+        "offset_mha": -3698.5131260626076,
+        "dE_env_mha": 0.0,
+        "lambda_min_exact_joint_pk": 0.18800982534641775,
+        "lambda_min_model_potential": 0.18800982534641797
+      }
+    ],
+    "n_spectators": 4,
+    "per_spectator_mean_offset_ha": -0.9256535124205,
+    "n_spectator_pairs": 6,
+    "per_spectator_pair_mean_offset_ha": -0.6171023416136666,
+    "source": "data/diagnostics/env_boundary_validation.json"
+  },
+  "findings": [
+    "Total offset (model_potential - exact_joint_pk) at z = 3.80 Bohr is -3.704410 Ha (-3704.410 mHa), of which -3.693490 Ha lives in E_core(B) (spectator-spectator non-nuclear electrostatics -3.693513 Ha, spectator-spectator exchange +0.000019 Ha; 1c internal and active-nucleus attraction cancel identically to 0.000000 Ha) and -0.010920 Ha lives in the active electronic energy (E_1e + E_J + E_K).",
+    "Because the E_core(B) offset originates strictly in spectator-spectator pair terms (E3 ProlateGrid quadrature on sharp Ni cores + inter-spectator exchange K_ij vs MP exact analytical compute_genvab L=0 electrostatics with K_ij = 0), it scales quadratically with spectator pair count N_B(N_B - 1)/2 rather than linearly with N_B: here 4 spectators form 6 pairs (-0.923373 Ha/spectator, -0.615582 Ha/pair)."
+  ]
+}
