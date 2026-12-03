@@ -293,6 +293,45 @@ Per the Stage 3 Stop Condition (`docs/development/scf-convergence-plan.md`), fix
 - Legacy CPHF parity (`tests/test_cphf.py`), hydride convergence (`tests/test_grid_fit.py`, `tests/test_basis_polarized.py`), and Stage 2 $\text{N}_2$ convergence (`tests/test_scf_convergence.py`) remain completely unperturbed.
 - Users requiring variational, non-zeroed Hydrogen orbitals in heteronuclear hydrides should use seeded decks (`QNWVEC=T`, e.g., `seed_hybrids=True`) or the primary `control.method: localized_vb` engine (`ROADMAP.md`).
 
+---
+
+## 14. Exact-Integral Non-Bonded Environment Model & Demotion Boundary Contract
+
+To quantify and extend the accurate range of non-bonded spectator environments without empirical fitting (`ROADMAP.md`, *Environment (non-bonded) model potential and PK terms derived from the exact two-center integrals*; `docs/development/env-model-exact-integrals-plan.md`), PHATPSY 2.0 replaces all heuristic spectator shortcuts in `phatpsy/embedding.py` and `phatpsy/vb_driver.py` with exact analytical one-/two-center constructions while leaving legacy `phatpsy_scf` Fortran formulas (`src/scf.f90`, `src/bloop.f90`, `src/analys.f90`) untouched:
+
+1. **Channel-Resolved Model-vs-Exact Diagnostics (`phatpsy/env_diagnostics.py`, `tools/diagnose_env_terms_vs_exact.py`, `data/diagnostics/env_terms_vs_exact.json`):**
+   Evaluated on identical frozen isolated-atom spin-orbitals across the strict Calibration Set ($\text{He}_2, \text{Ne}_2, \text{LiH}, \text{HF}, \text{N}_2, \text{CO}$ in `DZ`/`DZP`, $R \in [1.8, 12.0]\text{ Bohr}$, 132 points; max channel sum-rule residual $1.14 \times 10^{-13}\text{ Ha}$, max exact Rayleigh-Ritz back-projection residual $1.71 \times 10^{-13}\text{ Ha}$):
+   - Legacy `TFEXP` screening (`err_tfexp_vs_L0`) remains above $1.0\text{ mHa}$ out to $7.70\text{--}11.48\text{ Bohr}$ ($9.39\text{ to }>12.0\text{ Bohr}$ at $0.2\text{ mHa}$).
+   - Omitted $L \ge 1$ multipolar Coulomb vanishes for spherical atoms ($\le 1.8\text{ Bohr}$) but persists to $6.82\text{--}>12.0\text{ Bohr}$ for anisotropic open-shell atoms ($\text{H--F}$, $\text{C--O}$).
+   - Legacy overlap-projected exchange (`xpot2`) crosses $1.0\text{ mHa}$ at $3.04\text{--}6.42\text{ Bohr}$, and legacy `_apply_model_potential_spectators` (`0.50 * P_reg`, `0.90` clamp, zero exchange) crosses $1.0\text{ mHa}$ at $3.15\text{--}8.47\text{ Bohr}$.
+
+2. **Exact Closed-Form Two-Center Analytical Kernels (`phatpsy/exact_2c_potentials.py`, `tests/test_exact_2c_potentials.py`):**
+   - `analytical_two_center_overlap`: exact 3D STO overlaps $\mathbf{S}_{AB}$ via Fortran `compute_gensab` + `compute_rotsab` ($< 10^{-12}$ parity vs `ProlateGrid` on off-axis $s/p/d$ shells).
+   - `exact_l0_poisson_expansion` & `analytical_l0_electrostatic_matrix`: maps the exact one-center $L = 0$ Poisson potential $-Z_E/r_E + V_{\text{Coul}, L=0}^E(r_E)$ into a finite analytical Slater-Yukawa sum evaluated directly via Fortran `compute_genvab` (`lv = 0..N-1`, zero quadrature, zero fitting, $< 10^{-12}$ parity vs `ProlateGrid`), with live `ROOTPI` calibration (`_live_rootpi_scale`) ensuring order-independent 64-bit accuracy.
+
+3. **General 3D ERI-Free Joint-PK & Quadrature-Free `model_potential` (`phatpsy/embedding.py`, `phatpsy/vb_driver.py`):**
+   - `embed_polyatomic_in_environment` (`environment_embedding="exact_joint_pk"`): generalizes 3D ERI-free Level E3 embedding to arbitrary $N_{\mathcal{A}} \ge 1$ geometries with exact all-multipole `one_center_coulomb_potential`, true joint $(\mathbf{S}_{\mathcal{B}\mathcal{B}}^{\text{orb}})^{-1}$ across all overlapping environment pairs $(E_i, E_j)$ at unit scaling (`pk_scale = 1.0`), unified `occ_weights` ($w_k \in [0, 1]$, $2 w_k$ electrons/orbital), and charge-conserving active ERI renormalization (`_renormalize_active_eri`). Matches Level E2 (`unprojected_eri`) to $0.0000\text{ mHa}$ ($\text{LiH}$), $0.0050\text{ mHa}$ ($\text{N}_2$), and $0.0841\text{ mHa}$ (3D $\text{H}_2\text{O} + \text{He}$, `tests/test_polyatomic_embedding.py`).
+   - `embed_model_potential_spectators` (`environment_embedding="model_potential"`): permanently retires `_apply_model_potential_spectators`, the `0.90` clamp, and the `0.50 Ha` hardcoded PK literal (pinned by AST audit in `tests/test_stage3_model_potential.py`). Combines zero-quadrature `compute_gensab` / `compute_genvab` electrostatics + $L = 1, 2$ multipole asymptotics, exact joint $(\mathbf{S}_{\mathcal{B}\mathcal{B}}^{\text{orb}})^{-1}$ back-projection, and **zero-parameter symmetric Mulliken 2c-RI short-range exchange**:
+     $$\mathbf{K}_{AA}^{(E,\text{2c-RI})} = \frac{1}{4}\mathbf{M}_{AE}\mathbf{K}_{EE}\mathbf{M}_{AE}^T + \frac{1}{4}\mathbf{K}_{AA}(\mathbf{M}_{EA}^T \mathbf{D}_{\text{half},E}\mathbf{M}_{EA}) + \frac{1}{2 R_{AE}}\mathbf{S}_{AE}\mathbf{D}_{\text{half},E}\mathbf{S}_{EA}$$
+     matching `exact_joint_pk` within $0.22\text{--}0.81\text{ mHa}$ across the non-bonded Calibration Set.
+   - **Opt-In $Z = 1\dots 36$ Internal Screening Exponents (`phatpsy/screening_fit.py`, `tools/fit_internal_screening_exponents.py`, `data/diagnostics/internal_screening_exponents.json`):** Compact $K = 5$ ($Z \le 18$) and $K = 6$ ($Z = 19\dots 36$, including $\text{Ni}$) screening exponent sets fitted strictly to exact two-center $L = 0$ STO integrals under simplex NNLS constraints (zero experimental constants; max error $\ge 3\text{ Bohr} = 2.25\text{ mHa}$ across all 36 elements, $\text{Ni} = 0.767\text{ mHa}$). Exposed strictly opt-in via `get_internal_screening_exponents` (`potential_exponent_scale = 1.0`).
+
+4. **Held-Out Validation & Demotion Boundary Contract (`tools/validate_env_boundary_curves.py`, `data/diagnostics/env_boundary_validation.json`, `tests/test_env_boundary_validation.py`):**
+   Evaluated on the locked 7-system Held-Out Validation Set with operative gate $|\Delta E_{\text{env}}(R)| \le 1.0\text{ mHa}$ on interaction energies $\Delta E_{\text{int}}(R) = E(R) - E(R_{\max})$:
+
+| Held-Out System | Family | Basis | Ref | $R_{\text{demote}}(1.0\text{ mHa})$ MP vs E3 (Bohr) | $R_{\text{demote}}(0.2\text{ mHa})$ MP vs E3 (Bohr) | $\min \lambda_{\min}(\tilde{\mathbf{S}}_{\text{eff}})$ |
+| :--- | :--- | :--- | :--- | ---: | ---: | ---: |
+| $\text{H}_2 \cdots \text{He}$ | Rare-gas | `DZ` | E1 | `5.33` | `6.33` | `0.2471` |
+| $\text{H}_2 \cdots \text{Ne}$ | Rare-gas | `DZ` | E1 | `5.38` | `6.29` | `0.2401` |
+| $\text{Ar} \cdots \text{HF}$ | Rare-gas | `SZ` | E1 | `7.45` | `8.23` | `0.3250` |
+| $(\text{H}_2\text{O})_2$ | H-bond | `SZ` | E1 / 2-mon | `8.67` | `8.73` | `0.2956` |
+| $(\text{HF})_2$ | H-bond | `SZ` | E1 / 2-mon | `8.63` | `8.70` | `0.3698` |
+| $\text{CO}/\text{Ni}(100)$ | Adsorbate–surface | `SZ` | E3 | `7.52` (Ni preset: `7.65`) | `7.57` (`7.69`) | `0.1880` |
+| $\text{NO}/\text{Ni}_4\text{Ni}_9(100)$ | Adsorbate–surface | `SZ` | E3 | `7.56` (Ni preset: `7.66`) | `7.60` (`7.70`) | `0.2484` |
+
+!!! note "Nickel Transfer Verification & Differentiability Contract"
+    Nickel was strictly excluded from the Calibration Set and appeared **only** in the Held-Out Set; the Stage 3.2 $\text{Ni}$ screening preset (`Z = 28, K = 6`, fitted solely to isolated $\text{Ni}$ atomic STO integrals) reproduces exact $L = 0$ demotion radii within $+0.10\text{--}0.13\text{ Bohr}$ on both $\text{CO}/\text{Ni}(100)$ and $\text{NO}/\text{Ni}_4\text{Ni}_9(100)$ with strictly positive pseudometric eigenvalues everywhere. Every operator in `phatpsy/exact_2c_potentials.py` and `embed_model_potential_spectators` remains closed-form in nuclear coordinates via `compute_gensab` / `compute_genvab`, preserving direct differentiability for the follow-on analytical spectator-gradient commission (`docs/development/env-model-exact-integrals-plan.md` §6).
+
 
 
 
