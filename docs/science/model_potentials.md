@@ -334,6 +334,8 @@ To quantify and extend the accurate range of non-bonded spectator environments w
 
     **Virial ratio check (`tools/measure_env_virial_ni.py`, `data/diagnostics/env_virial_ni_systems.json`):** Using the full-embedded virial ratio $-V_{\text{total}}/T_{\text{total}}$ (combining active and frozen-spectator kinetic energies, since `vb_driver.py` reports active-only $T_{\text{active}}$), $\text{CO}/\text{Ni}(100)$ at its bracketed minimum $z_{\text{eq}} = 3.80\text{ Bohr}$ gives $-V/T = 1.9943$ (`model_potential`, active-subsystem $2.0048$) and $1.9937$ (`exact_joint_pk`, active-subsystem $1.9711$); $\text{NO}/\text{Ni}_4\text{Ni}_9(100)$ does not bracket a minimum by $z = 2.50\text{ Bohr}$ in the Stage 4 outer-ring spectator cluster and at the inward scan edge $z = 2.50\text{ Bohr}$ gives $-V/T = 1.9939$ (`model_potential`, active-subsystem $1.9730$) and $1.9928$ (`exact_joint_pk`, active-subsystem $1.8611$). Both `model_potential` ratios satisfy $|-V/T - 2.0| \le 0.05$ (`tests/test_env_virial_ni.py`).
 
+    **Total-energy decomposition (`phatpsy/energy_decomposition.py`, `tools/decompose_total_energy.py`):** On-demand term-by-term decomposition ($E_{1e}$, $E_J$, $E_K$, $E_\mathrm{core}(B)$, and geometry-exact $V_{nn}(A\text{--}A / A\text{--}B / B\text{--}B)$ summing to $E_\mathrm{tot}$ within $< 10^{-10}\text{ Ha}$, with dual TeX/ASCII rendering and Stage 4/5 cross-method offset analysis) is committed for both Held-Out Ni systems in `data/diagnostics/co_ni100_energy_decomposition.json` (`.md`) and `data/diagnostics/no_ni100_energy_decomposition.json` (`.md`), verified by `tests/test_energy_decomposition.py`.
+
 
 
 
