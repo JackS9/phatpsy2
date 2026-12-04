@@ -1,10 +1,10 @@
 # Notebook Refresh Plan
 
-**Status:** Approved (2026-12-03) — approved by Jack Dec 3, 2026. Plan of record
+**Status:** COMPLETED (2026-12-04) — approved by Jack Dec 3, 2026; all six stages executed. Plan of record
 for the notebook refresh; prompts and briefs stay in the goal files stash; only
 the plan artifact lives in the repo (house pattern, `AGENTS.md`).
 
-**Executing PRs:** (to be filled as stages land)
+**Executing PRs:** Plan of record PR #39 (`c5b7576`); Stage 1 PR #40 (`e50adab`); Stage 2 PR #41 (`a88bb23`); Stage 3 PR #42 (`6b5ea84`); Stage 4 PR #43 (`3c1b552`); Stage 5 PR #44 (`d78bc99`); Stage 6 PR #45 (merge SHA pending — one-line touch-up after merge).
 
 ## §0. Preconditions and sequencing
 
@@ -73,7 +73,7 @@ separate, optional, never automatic (Nov 8 decision) — so the staleness is sil
 | --- | ---: | --- |
 | 01 N2 dinitrogen | 22 | SCF + valence_config + virial + PES + gradients. Recorded PES shows the TFEXP-era minimum; new DZP minimum is Re ≈ 2.35 Bohr (D3). Re-run + refresh. |
 | 02 CO carbon monoxide | 24 | Dative-π sp, PES, dipole/polarization. Recorded PES is TFEXP-era; CO DZP behavior changed under D3. Re-run + refresh. |
-| 03 H2O water | 18 | SCF + valence_config + electrostatics + CPHF gradients/vibrations; mentions MaskedVB. H2O DZP is now −76.023642 Ha (was −76.038907, D3). Re-run + refresh. |
+| 03 H2O water | 18 | SCF + valence_config + electrostatics + CPHF gradients/vibrations; mentions MaskedVB. Test-suite unseeded H2O DZP single-point (`tests/test_grid_fit.py:137`) is now −76.023642 Ha (was −76.038907 under TFEXP, D3); notebook 03 seeded-SCF DZP is −76.201751 Ha (BFGS −76.202103 Ha). Re-run + refresh. |
 | 04 EO→AA isomerization | 19 | **Broken.** Cell 9 loads `examples/EOtoAA.yaml`, which no longer exists on master (only in `examples/backup_yaml/`). The Nov 25 fix prompt already specifies the exact fix — fold it in unchanged. (The fix prompt is a .docx in Lux's goal-files stash, `files/notebook-04-eo-to-aa-fix-prompt/`; it is supplied with the Stage 1 execution prompt.) |
 | 05 Bulk Ni13 cluster | 13 | PKSCAL=1.0 lock, cohesive energy, Löwdin charges, magnetism. Ni exponents changed under D4 (et_beta_2.0 fallback). Re-run + refresh. |
 | 06 Ni(100) clean slab | 13 | SCLS. N 1s BE under et_beta_2.0 is 415.6148 eV (D4 anti-stub record). Recorded SCLS is TFEXP-era. Re-run + refresh. |
@@ -243,7 +243,9 @@ results — every run recomputes everything.
 
 ## Appendix — Verified numbers the refresh must reproduce
 - N2 DZP minimum Re ≈ 2.35 Bohr (D3; ~13% beyond the ruled 2.0744 — a known
-  consequence of removing TFEXP over-binding). H2O DZP −76.023642 Ha (D3).
+  consequence of removing TFEXP over-binding). H2O DZP −76.023642 Ha (D3,
+  unseeded single-point asserted by `tests/test_grid_fit.py:137`; was
+  −76.038907 Ha under TFEXP).
 - N 1s BE (Ni, et_beta_2.0) 415.6148 eV (D4 anti-stub record; guard > 1e-2).
 - EO→AA two-step pathway, localized VB CAS(4e,4o) SZ STO-6G: TS1 −318.24 cm⁻¹,
   ΔE‡₁ = 25.64 kcal/mol, ΔG‡₂₉₈ = 21.26 kcal/mol; biradical +22.43 kcal/mol,
