@@ -4,7 +4,7 @@
 for the notebook refresh; prompts and briefs stay in the goal files stash; only
 the plan artifact lives in the repo (house pattern, `AGENTS.md`).
 
-**Executing PRs:** Plan of record PR #39 (`c5b7576`); Stage 1 PR #40 (`e50adab`); Stage 2 PR #41 (`a88bb23`); Stage 3 PR #42 (`6b5ea84`); Stage 4 PR #43 (`3c1b552`); Stage 5 PR #44 (`d78bc99`); Stage 6 PR #45 (merge SHA pending — one-line touch-up after merge).
+**Executing PRs:** Plan of record PR #39 (`c5b7576`); Stage 1 PR #40 (`e50adab`); Stage 2 PR #41 (`a88bb23`); Stage 3 PR #42 (`6b5ea84`); Stage 4 PR #43 (`3c1b552`); Stage 5 PR #44 (`d78bc99`); Stage 6 PR #45 (`86ed93e`).
 
 ## §0. Preconditions and sequencing
 

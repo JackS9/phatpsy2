@@ -263,7 +263,7 @@ All unconstrained molecular gradients satisfy:
 
 ---
 
-## 11. Equation-of-Motion (EOM) Polarizability & Spectroscopic Properties
+## 11. Electronic, Optical & Magnetic (EOM) Polarizability & Spectroscopic Properties
 
 The response property engine in [`phatpsy/eom.py`](https://github.com/JackS9/phatpsy2/blob/master/phatpsy/eom.py) computes:
 
