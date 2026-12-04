@@ -1,0 +1,23 @@
+{
+  "provenance": {
+    "phatpsy_commit": "6b5ea84",
+    "date": "2026-12-04",
+    "generated_utc": "2026-12-04T14:21:54Z",
+    "threads": 1,
+    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni"
+  },
+  "notebook": "07_NO_on_Ni100_flagship_chemisorption.ipynb",
+  "cells": {
+    "19": {
+      "label": "CO/Ni(100) exact_joint_pk Blyholder benchmark (R_NiC = 3.59 Bohr, DZP, pk_scale = 1.0)",
+      "lmin_S_eff_exact": 0.07794028497454507,
+      "lmin_S_eff_naive": -2.0352518563401243,
+      "e_r0_hartree": -1620.7179162680118,
+      "e_r1_hartree": -1620.7298257026148,
+      "e_r2_hartree": -1620.761385518092,
+      "delta_e_sigma_ev": -0.32407222495390553,
+      "delta_e_pi_ev": -0.8587863288047639,
+      "pi_share": 0.7260262235715937
+    }
+  }
+}
