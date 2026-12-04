@@ -88,7 +88,7 @@ The Fortran core is compiled into a high-performance Python C-extension (`_phatp
 - **`cli.py`:** Multi-subcommand CLI tool (`view`, `build`, `convert`, `elements`, `scan`, `opt`, `neb`, `md`, `freq`, `cube`, `supercell`, `chemistorption`, ...).
 - **`coords.py`:** Internal coordinates (`ZMatrix`, `BondCoordinate`, `AngleCoordinate`, `DihedralCoordinate`) and PES scan coordinate machinery.
 - **`optimize.py` / `pes.py` / `neb.py` / `dimer.py` / `irc.py` / `md.py`:** Geometry optimization, PES scans, CI-NEB transition states, dimer refinement, IRC pathways, Born-Oppenheimer MD.
-- **`vibrations.py` / `eom.py`:** Harmonic vibrations, thermochemistry, and equation-of-motion polarizabilities.
+- **`vibrations.py` / `eom.py`:** Harmonic vibrations, thermochemistry, and Electronic, Optical & Magnetic (EOM) response properties.
 - **`supercell.py` / `subsystem.py`:** Periodic supercells and surface slabs; ONIOM-style subsystem energy decomposition.
 - **`volumetric.py` / `marching_cubes.py`:** 3D scalar-field grids (density, ESP, orbitals) and isosurface extraction.
 - **`diis.py` / `ewmo.py` / `state.py`:** DIIS acceleration, energy-weighted maximum overlap, calculation state handling.
