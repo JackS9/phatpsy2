@@ -1,0 +1,251 @@
+{
+  "provenance": {
+    "phatpsy_commit": "e50adab",
+    "date": "2026-12-04",
+    "generated_utc": "2026-12-04T03:16:16Z",
+    "threads": 1,
+    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni"
+  },
+  "notebook": "01_N2_dinitrogen.ipynb",
+  "cells": {
+    "9": {
+      "label": "N2 harmonic vibrations at R_0 = 2.0744 Bohr (CPHF-relaxed, DZP)",
+      "vib_n2": {
+        "modes": [
+          {
+            "index": 1,
+            "frequency_cm": 0.0,
+            "is_imaginary": false,
+            "reduced_mass_amu": 14.007000000000001,
+            "force_constant_mdyne_a": 7.187669011934797e-16,
+            "displacements": [
+              [
+                0.9999999966969165,
+                5.485731394737804e-07,
+                -1.2245316724718832e-07
+              ],
+              [
+                8.127629480437969e-05,
+                -6.4527007559996635e-18,
+                -1.224531672476035e-07
+              ]
+            ],
+            "is_tr_mode": true,
+            "symmetry_label": null
+          },
+          {
+            "index": 2,
+            "frequency_cm": 0.0,
+            "is_imaginary": false,
+            "reduced_mass_amu": 14.006999999999998,
+            "force_constant_mdyne_a": 1.3157275127462794e-30,
+            "displacements": [
+              [
+                7.10546447127259e-19,
+                -2.2937180950425907e-17,
+                5.098148601505225e-16
+              ],
+              [
+                -8.813279389941753e-14,
+                -1.0,
+                5.098148601505143e-16
+              ]
+            ],
+            "is_tr_mode": true,
+            "symmetry_label": null
+          },
+          {
+            "index": 3,
+            "frequency_cm": 0.0,
+            "is_imaginary": false,
+            "reduced_mass_amu": 14.006999999999996,
+            "force_constant_mdyne_a": 5.106785636919626e-19,
+            "displacements": [
+              [
+                8.127832518643163e-05,
+                -0.007047626406815317,
+                0.0016537425955477124
+              ],
+              [
+                -0.9999724269332226,
+                8.813221423595903e-14,
+                0.0016537425955477118
+              ]
+            ],
+            "is_tr_mode": true,
+            "symmetry_label": null
+          },
+          {
+            "index": 4,
+            "frequency_cm": 0.0,
+            "is_imaginary": false,
+            "reduced_mass_amu": 14.007000000000001,
+            "force_constant_mdyne_a": 2.257089924267432e-15,
+            "displacements": [
+              [
+                1.0419694397668133e-08,
+                -0.2463660813799338,
+                -0.685311415579414
+              ],
+              [
+                -0.0005303758806835599,
+                -7.611421086830527e-16,
+                -0.6853114155794142
+              ]
+            ],
+            "is_tr_mode": true,
+            "symmetry_label": null
+          },
+          {
+            "index": 5,
+            "frequency_cm": 0.0,
+            "is_imaginary": false,
+            "reduced_mass_amu": 14.006999999999998,
+            "force_constant_mdyne_a": 1.4932307158971206e-14,
+            "displacements": [
+              [
+                2.766667579009037e-08,
+                0.9691512188029405,
+                -0.17419968086064988
+              ],
+              [
+                -0.007406582806526895,
+                4.533740907095634e-16,
+                -0.17419968086064955
+              ]
+            ],
+            "is_tr_mode": true,
+            "symmetry_label": null
+          },
+          {
+            "index": 6,
+            "frequency_cm": 3526.8427781530945,
+            "is_imaginary": false,
+            "reduced_mass_amu": 14.007000000000001,
+            "force_constant_mdyne_a": 102.65203618572828,
+            "displacements": [
+              [
+                8.972613927758016e-20,
+                2.2203585402084673e-16,
+                0.7071067811865475
+              ],
+              [
+                -9.75187232267831e-19,
+                5.876946499312137e-30,
+                -0.7071067811865475
+              ]
+            ],
+            "is_tr_mode": false,
+            "symmetry_label": null
+          }
+        ],
+        "zero_point_energy_kcal": 5.041874869719117
+      },
+      "stretch_frequency_cm": 3526.8427781530945,
+      "reduced_mass_amu": 14.007000000000001,
+      "force_constant_mdyne_a": 102.65203618572828,
+      "zpve_kcal_mol": 5.041874869719117
+    },
+    "17": {
+      "label": "N2 BFGS geometry optimization (DZP)",
+      "converged": true,
+      "num_steps": 4,
+      "r_opt_bohr": 2.3286072614585143,
+      "initial_energy_ha": -108.85864858344044,
+      "final_energy_ha": -108.92907764157326,
+      "energy_change_ha": -0.07042905813281664,
+      "virial_ratio": 1.9795952669378247,
+      "optimized_xyz_bohr": [
+        [
+          7.437772200909293e-13,
+          -6.187331266533114e-12,
+          -0.12710363073587091
+        ],
+        [
+          -7.437772200909293e-13,
+          6.187331266533114e-12,
+          2.201503630722643
+        ]
+      ],
+      "trajectory": [
+        {
+          "step": 0,
+          "r_bohr": 2.0744,
+          "energy_ha": -108.85864858344044,
+          "virial_ratio": 1.9701103284233865,
+          "grad_norm_ha_bohr": 0.8811763079480165
+        },
+        {
+          "step": 1,
+          "r_bohr": 2.286532034355964,
+          "energy_ha": -108.92752932054222,
+          "virial_ratio": 1.9783679503795422,
+          "grad_norm_ha_bohr": 0.10648573327059242
+        },
+        {
+          "step": 2,
+          "r_bohr": 2.3156908184782354,
+          "energy_ha": -108.92893612228235,
+          "virial_ratio": 1.9792315618646894,
+          "grad_norm_ha_bohr": 0.031170427766693026
+        },
+        {
+          "step": 3,
+          "r_bohr": 2.327758641454812,
+          "energy_ha": -108.92907703560985,
+          "virial_ratio": 1.9795719187556136,
+          "grad_norm_ha_bohr": 0.002047920512415535
+        },
+        {
+          "step": 4,
+          "r_bohr": 2.3286072614585143,
+          "energy_ha": -108.92907764157326,
+          "virial_ratio": 1.9795952669378247,
+          "grad_norm_ha_bohr": 6.342270767601064e-05
+        }
+      ]
+    },
+    "18": {
+      "label": "N2 CPHF gradients, vibrations, EOM, and D_e at R_opt (DZP)",
+      "grad_norm_ha_bohr": 2.750305728420559e-05,
+      "net_trans_force_ha_bohr": 0.0,
+      "stretch_frequency_cm": 2508.9232480164296,
+      "force_constant_mdyne_a": 51.94815410385372,
+      "zpve_kcal_mol": 3.586685846215229,
+      "dipole_debye": 7.197016337809801e-15,
+      "polarizability_ang3": 0.6343480253928451,
+      "e_d3_ha": -0.0006633259141275128,
+      "de_ha": 0.13251231565913238,
+      "de_ev": 3.6058437711544955
+    },
+    "21": {
+      "label": "N2 Stage 3 E_det diagnostic and LocalizedVB (DZ, bond_local)",
+      "E_det_ha": -106.80806601744952,
+      "E_scf_ha": -108.85864858344044,
+      "localized_vb_energy_ha": -109.00384003314477,
+      "localized_vb_virial_ratio": 1.992267819809878,
+      "own_atom_character": {
+        "N1": [
+          1.0,
+          0.999202,
+          0.999202,
+          0.994941,
+          0.504366,
+          0.096903,
+          0.096903,
+          0.026196
+        ],
+        "N2": [
+          1.0,
+          0.999202,
+          0.999202,
+          0.994941,
+          0.504366,
+          0.096904,
+          0.096904,
+          0.026196
+        ]
+      }
+    }
+  }
+}
