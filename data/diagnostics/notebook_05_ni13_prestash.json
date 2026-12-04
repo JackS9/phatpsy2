@@ -1,0 +1,18 @@
+{
+  "provenance": {
+    "phatpsy_commit": "e50adab",
+    "date": "2026-12-04",
+    "generated_utc": "2026-12-04T03:16:16Z",
+    "threads": 1,
+    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni"
+  },
+  "notebook": "05_Bulk_Ni13_cluster.ipynb",
+  "cells": {
+    "12": {
+      "label": "Bulk-coordinated Ni site C4v slab embedding (lmin exact vs naive)",
+      "E_rohf_ha": -1506.4078998404668,
+      "lmin_bulk_exact": 0.07998226557805113,
+      "lmin_bulk_naive": -1.9056442004200593
+    }
+  }
+}
