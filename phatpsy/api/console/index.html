@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>PHATPSY 2.0 — REST API Test Console (Phase 1)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+      --err: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.85rem 1.25rem;
+      background: #020617;
+      border-bottom: 1px solid var(--border);
+    }
+    header h1 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+    .status-bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; font-size: 0.82rem; }
+    .pill {
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .pill.ok { border-color: var(--ok); color: var(--ok); }
+    .pill.err { border-color: var(--err); color: var(--err); }
+    main {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 1rem 1.25rem 2rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+    section.card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+    section.card.full { grid-column: 1 / -1; }
+    h2 { margin: 0; font-size: 1rem; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 0.35rem; }
+    h3 { margin: 0.3rem 0 0; font-size: 0.88rem; color: var(--muted); }
+    .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    label { font-size: 0.82rem; color: var(--muted); display: flex; flex-direction: column; gap: 0.2rem; }
+    input, select, textarea, button {
+      font: inherit;
+      font-size: 0.85rem;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      padding: 0.4rem 0.55rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 220px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.8rem;
+      resize: vertical;
+    }
+    button {
+      cursor: pointer;
+      background: #0284c7;
+      border-color: #0369a1;
+      font-weight: 600;
+    }
+    button:hover { background: #0369a1; }
+    button.secondary { background: #334155; border-color: #475569; }
+    button.secondary:hover { background: #475569; }
+    button.danger { background: #991b1b; border-color: #b91c1c; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      gap: 0.55rem;
+    }
+    .msg { font-size: 0.82rem; padding: 0.4rem 0.6rem; border-radius: 5px; background: #0f172a; border: 1px solid var(--border); }
+    .msg.ok { border-color: var(--ok); color: #86efac; }
+    .msg.err { border-color: var(--err); color: #fca5a5; }
+    pre {
+      margin: 0;
+      padding: 0.7rem;
+      border-radius: 6px;
+      background: #020617;
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      overflow-x: auto;
+      max-height: 260px;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th, td { border: 1px solid var(--border); padding: 0.35rem 0.55rem; text-align: left; }
+    th { background: #0f172a; color: var(--muted); }
+    iframe.viewer {
+      width: 100%;
+      height: 420px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: #020617;
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>PHATPSY 2.0 — REST API Test Console</h1>
+    <div class="status-bar" id="server-status-bar">
+      <span class="pill" id="health-pill">health: checking...</span>
+      <span class="pill" id="version-pill">version: ...</span>
+      <label style="flex-direction:row;align-items:center;gap:0.35rem;">
+        <span>Element:</span>
+        <select id="elements-select" aria-label="Element basis inspector"></select>
+        <button type="button" class="secondary" id="inspect-element-btn">Inspect</button>
+      </label>
+      <a href="/docs" target="_blank" rel="noopener" style="color:var(--accent);font-size:0.82rem;">OpenAPI /docs</a>
+    </div>
+  </header>
+
+  <main>
+    <!-- Deck Editor Panel -->
+    <section class="card" id="deck-editor-panel">
+      <h2>1. Deck Editor</h2>
+      <div class="row">
+        <select id="examples-select" aria-label="Bundled example decks" style="flex:1;min-width:180px;"></select>
+        <button type="button" class="secondary" id="load-example-btn">Load Example</button>
+        <button type="button" id="validate-deck-btn">Validate Deck</button>
+        <button type="button" class="secondary" id="preview-structure-btn">Preview 3D Structure</button>
+      </div>
+      <div class="msg" id="validate-status">Load an example or paste a YAML CalculationDeck, then click Validate.</div>
+      <textarea id="deck-editor" spellcheck="false" aria-label="YAML CalculationDeck editor" placeholder="Paste YAML CalculationDeck here..."></textarea>
+
+      <h3>Deck Builders (Sync API)</h3>
+      <div class="row">
+        <select id="deck-tool-select" aria-label="Deck builder endpoint">
+          <option value="/api/v1/convert">POST /api/v1/convert (YAML / JSON / XYZ)</option>
+          <option value="/api/v1/build">POST /api/v1/build (Build from XYZ)</option>
+          <option value="/api/v1/supercell">POST /api/v1/supercell (Bulk / Slab)</option>
+          <option value="/api/v1/assemble">POST /api/v1/assemble (HybridAssembler)</option>
+        </select>
+        <button type="button" class="secondary" id="run-deck-tool-btn">Run Deck Tool</button>
+      </div>
+      <div class="form-grid" id="deck-tool-fields"></div>
+    </section>
+
+    <!-- Run Panel -->
+    <section class="card" id="run-panel">
+      <h2>2. Run Panel (Compute Endpoints)</h2>
+      <div class="row">
+        <select id="endpoint-select" aria-label="Compute endpoint picker" style="flex:1;"></select>
+        <button type="button" id="run-job-btn">Run</button>
+        <button type="button" class="danger" id="cancel-job-btn" disabled>Cancel / Delete</button>
+      </div>
+      <div class="msg" id="endpoint-note">Select a compute endpoint to configure its CLI-mapped parameters.</div>
+      <div class="form-grid" id="endpoint-fields"></div>
+
+      <div id="neb-final-wrap" class="hidden">
+        <h3>Final Deck (Product, YAML — for POST /api/v1/neb)</h3>
+        <textarea id="neb-final-editor" style="min-height:110px;" spellcheck="false" placeholder="Paste product YAML deck..."></textarea>
+      </div>
+
+      <h3>Live Job Status</h3>
+      <div class="msg" id="job-status-line">Idle.</div>
+      <div class="row">
+        <button type="button" class="secondary" id="refresh-jobs-btn">Refresh Jobs (GET /api/v1/jobs)</button>
+        <span style="font-size:0.8rem;color:var(--muted);" id="jobs-count-label"></span>
+      </div>
+      <div style="max-height:130px;overflow-y:auto;">
+        <table id="jobs-table">
+          <thead><tr><th>Job ID</th><th>Endpoint</th><th>Status</th><th>Action</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Results & Exact Request Panel -->
+    <section class="card full" id="results-panel">
+      <h2>3. Results, Exact Request &amp; 3D Viewers</h2>
+      <div class="row">
+        <button type="button" class="secondary" id="download-json-btn" disabled>Download Result JSON</button>
+        <button type="button" class="secondary" id="download-yaml-btn" disabled>Download Result YAML</button>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;">
+        <div>
+          <h3>Key Results Table</h3>
+          <table id="results-table">
+            <thead><tr><th>Field</th><th>Value</th></tr></thead>
+            <tbody><tr><td colspan="2" style="color:var(--muted);">No results yet.</td></tr></tbody>
+          </table>
+        </div>
+        <div>
+          <h3>Exact Request Sent (Reproducible from CLI)</h3>
+          <pre id="sent-request">{}</pre>
+          <h3>Equivalent CLI Command</h3>
+          <pre id="cli-command"># Submit a run to see the CLI equivalent</pre>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;">
+        <div>
+          <h3>Structure Viewer (Three.js <code>visualize_deck</code>)</h3>
+          <iframe id="structure-viewer" class="viewer" title="Structure 3D Viewer"></iframe>
+        </div>
+        <div>
+          <h3>Volumetric Grid Viewer (Three.js <code>visualize_grid</code>)</h3>
+          <iframe id="grid-viewer" class="viewer" title="Volumetric Grid 3D Viewer"></iframe>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/console.js"></script>
+</body>
+</html>

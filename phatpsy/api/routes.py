@@ -139,7 +139,7 @@ def _parse_deck_from_payload(raw_deck: Union[Dict[str, Any], str], input_format:
         )
     except APIError:
         raise
-    except (KeyError, ValueError, TypeError, yaml.YAMLError) as exc:
+    except (KeyError, ValueError, TypeError, AttributeError, yaml.YAMLError) as exc:
         msg = str(exc)
         field = "deck"
         for candidate in ("geometry", "element", "xyz", "control", "basis", "spin", "valence_config"):

@@ -9,6 +9,8 @@ from typing import Any, Dict, Optional, Union
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from phatpsy.api.auth import AuthProvider, LocalAllowAllAuthProvider
@@ -101,6 +103,28 @@ def create_app(
     app.include_router(v1_router)
     app.include_router(v1_stage2_router)
     app.include_router(v1_stage3_router)
+
+    # Stage 4: Phase 1 Test Console (page + static assets; excluded from OpenAPI schema)
+    console_dir = Path(__file__).resolve().parent / "console"
+    if console_dir.is_dir():
+        app.mount("/static", StaticFiles(directory=str(console_dir)), name="console-static")
+
+        @app.get("/", include_in_schema=False)
+        async def _serve_console_index():
+            return FileResponse(str(console_dir / "index.html"), media_type="text/html")
+
+        @app.post("/console/viewer", include_in_schema=False)
+        async def _render_console_structure_viewer(request: Request):
+            from phatpsy.api.routes import _parse_deck_from_payload
+            from phatpsy.visualizer import visualize_deck
+
+            body = await request.json()
+            deck = _parse_deck_from_payload(
+                body.get("deck", ""), str(body.get("input_format", "yaml"))
+            )
+            html_str = visualize_deck(deck, output_path=None, auto_open=False)
+            return HTMLResponse(content=html_str)
+
     return app
 
 

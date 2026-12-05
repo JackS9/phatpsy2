@@ -16,10 +16,11 @@ builder, chemisorption model builder, output visualization, job history.
   runs on its own branch off then-current master, one PR per stage; Jack
   merges each after Lux verifies from the pushed bytes. The next stage starts
   only after the previous merges.
-- **Separate worktree; Mac execution.** API development runs in a separate
-  worktree, never the Mac main checkout (reserved for science runs). The
-  server must run where the Fortran core is built (`_phatpsy_core`, CMake);
-  local-first: Jack's machine or a container.
+- **Separate worktree; Mac execution.** API development runs on the feature
+  branch in the Mac main checkout while no science run is in flight; when a
+  science run occupies the main checkout, API work moves to a separate
+  worktree. The server must run where the Fortran core is built
+  (`_phatpsy_core`, CMake); local-first: Jack's machine or a container.
 - **THREADS=1 pinned** for every calculation the API runs, mirroring the
   CLI's determinism rule.
 - **Wrapper only, never a rewrite.** The API calls the Python functions the
@@ -142,7 +143,7 @@ synchronously.
   (asserted in tests); cancellation works; `make_build_test.sh` green;
   `lint_docs.py` 0 issues; diff confined to `phatpsy/api/` + tests + docs.
 
-### Stage 3 — Remaining compute endpoints
+### Stage 3 — Remaining compute endpoints *(PR #51, merged as `dfd20b8`)*
 - `POST /neb` (two decks: `initial`, `final`), `POST /md`,
   `POST /freq`, `POST /irc`, `POST /dimer`, `POST /eom`,
   `POST /chemisorption`, `POST /cube` (`.cube` download or HTML viewer),

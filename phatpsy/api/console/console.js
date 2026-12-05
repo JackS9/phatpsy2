@@ -1,0 +1,586 @@
+/* PHATPSY 2.0 REST API Phase 1 Test Console (plain vanilla JS, no build step). */
+(() => {
+  "use strict";
+
+  // All 13 async compute endpoints with 1:1 CLI-mirrored flags and defaults
+  const COMPUTE_ENDPOINTS = [
+    {
+      path: "/api/v1/calculations",
+      label: "POST /api/v1/calculations (legacy phatpsy_scf)",
+      cliBase: "phatpsy deck.yaml --json-stdout",
+      note: "Legacy single-center phatpsy_scf driver (labeled honestly as legacy).",
+      fields: [],
+    },
+    {
+      path: "/api/v1/vb",
+      label: "POST /api/v1/vb (Localized VB / MaskedVB)",
+      cliBase: "phatpsy vb deck.yaml --json-stdout",
+      note: "Exact-integral Localized VB / MaskedVB (only 'cas' supported on masked_vb).",
+      fields: [
+        { name: "basis", label: "--basis", type: "text", default: "" },
+        { name: "method", label: "--method", type: "select", options: ["", "localized_vb", "masked_vb"], default: "" },
+        { name: "wavefunction", label: "--wavefunction", type: "select", options: ["", "cas"], default: "" },
+        { name: "domain", label: "--domain", type: "text", default: "" },
+        { name: "compare_regimes", label: "--compare-regimes", type: "checkbox", default: false },
+        { name: "cube", label: "--cube (export density)", type: "checkbox", default: false },
+      ],
+    },
+    {
+      path: "/api/v1/scan",
+      label: "POST /api/v1/scan (1D / 2D PES Scan)",
+      cliBase: "phatpsy scan deck.yaml",
+      note: "Automated 1D or 2D Potential Energy Surface scan.",
+      fields: [
+        { name: "bond", label: "--bond", type: "text", default: "0,1" },
+        { name: "range", label: "--range", type: "text", default: "1.4:1.6:0.2" },
+        { name: "bond2", label: "--bond2 (2D)", type: "text", default: "" },
+        { name: "range2", label: "--range2 (2D)", type: "text", default: "" },
+        { name: "warm_restart", label: "warm_restart", type: "checkbox", default: true },
+      ],
+    },
+    {
+      path: "/api/v1/opt",
+      label: "POST /api/v1/opt (BFGS Geometry Optimization)",
+      cliBase: "phatpsy opt deck.yaml",
+      note: "BFGS ground-state geometry relaxation.",
+      fields: [
+        { name: "max_steps", label: "--max-steps", type: "number", default: 20 },
+        { name: "grad_tol", label: "--grad-tol", type: "number", step: "any", default: 0.001 },
+        { name: "energy_tol", label: "--energy-tol", type: "number", step: "any", default: 0.00001 },
+        { name: "warm_restart", label: "warm_restart", type: "checkbox", default: true },
+      ],
+    },
+    {
+      path: "/api/v1/neb",
+      label: "POST /api/v1/neb (CI-NEB Transition State)",
+      cliBase: "phatpsy neb initial.yaml final.yaml",
+      note: "Climbing-Image Nudged Elastic Band (provide initial deck above and final deck below).",
+      fields: [
+        { name: "images", label: "--images", type: "number", default: 7 },
+        { name: "spring", label: "--spring", type: "number", step: "any", default: 0.1 },
+        { name: "max_iter", label: "--max-iter", type: "number", default: 40 },
+        { name: "force_tol", label: "--force-tol", type: "number", step: "any", default: 0.003 },
+        { name: "climb", label: "climb", type: "checkbox", default: true },
+        { name: "warm_restart", label: "warm_restart", type: "checkbox", default: true },
+      ],
+    },
+    {
+      path: "/api/v1/md",
+      label: "POST /api/v1/md (Born-Oppenheimer MD)",
+      cliBase: "phatpsy md deck.yaml",
+      note: "Born-Oppenheimer Molecular Dynamics trajectory.",
+      fields: [
+        { name: "steps", label: "--steps", type: "number", default: 50 },
+        { name: "dt", label: "--dt (fs)", type: "number", step: "any", default: 0.5 },
+        { name: "temp", label: "--temp (K)", type: "number", step: "any", default: 300 },
+        { name: "thermostat", label: "--thermostat", type: "select", options: ["nve", "berendsen", "rescale", "andersen"], default: "nve" },
+        { name: "tau", label: "--tau (fs)", type: "number", step: "any", default: 50 },
+      ],
+    },
+    {
+      path: "/api/v1/freq",
+      label: "POST /api/v1/freq (Harmonic Vibrations)",
+      cliBase: "phatpsy freq deck.yaml",
+      note: "Harmonic vibrational normal modes and RRHO thermochemistry.",
+      fields: [
+        { name: "step", label: "--step", type: "number", step: "any", default: 0.005 },
+        { name: "method", label: "--method", type: "select", options: ["central", "forward"], default: "central" },
+        { name: "temp", label: "--temp (K)", type: "number", step: "any", default: 298.15 },
+        { name: "pressure", label: "--pressure (atm)", type: "number", step: "any", default: 1.0 },
+        { name: "no_project", label: "--no-project", type: "checkbox", default: false },
+      ],
+    },
+    {
+      path: "/api/v1/irc",
+      label: "POST /api/v1/irc (Intrinsic Reaction Coordinate)",
+      cliBase: "phatpsy irc ts_deck.yaml",
+      note: "Mass-weighted steepest-descent IRC tracing from a TS deck.",
+      fields: [
+        { name: "step", label: "--step", type: "number", step: "any", default: 0.1 },
+        { name: "max_steps", label: "--max-steps", type: "number", default: 40 },
+        { name: "direction", label: "--direction", type: "select", options: ["both", "forward", "reverse"], default: "both" },
+        { name: "grad_tol", label: "--grad-tol", type: "number", step: "any", default: 0.001 },
+        { name: "diff_step", label: "--diff-step", type: "number", step: "any", default: 0.005 },
+      ],
+    },
+    {
+      path: "/api/v1/dimer",
+      label: "POST /api/v1/dimer (Dimer Saddle Refinement)",
+      cliBase: "phatpsy dimer ts_deck.yaml",
+      note: "Dimer saddle refinement from deck or a completed /neb job_id.",
+      fields: [
+        { name: "neb_job_id", label: "neb_job_id (optional)", type: "text", default: "" },
+        { name: "dimer_dist", label: "--dimer-dist", type: "number", step: "any", default: 0.005 },
+        { name: "max_cycles", label: "--max-cycles", type: "number", default: 40 },
+        { name: "force_tol", label: "--force-tol", type: "number", step: "any", default: 0.001 },
+        { name: "rot_tol", label: "--rot-tol", type: "number", step: "any", default: 0.001 },
+      ],
+    },
+    {
+      path: "/api/v1/eom",
+      label: "POST /api/v1/eom (Electronic, Optical & Magnetic)",
+      cliBase: "phatpsy eom deck.yaml",
+      note: "Dipole, quadrupole, polarizability, and magnetic susceptibility (CLI spacing=0.25).",
+      fields: [
+        { name: "spacing", label: "--spacing", type: "number", step: "any", default: 0.25 },
+        { name: "temp", label: "--temp (K)", type: "number", step: "any", default: 298.15 },
+        { name: "probe_wavelengths", label: "--probe-wavelengths", type: "text", default: "589.3,632.8" },
+      ],
+    },
+    {
+      path: "/api/v1/chemisorption",
+      label: "POST /api/v1/chemisorption (Surface Chemisorption)",
+      cliBase: "phatpsy chemisorption slab.yaml",
+      note: "Adsorption energy, C4v d-band projection, lateral PES, vibrational shift, and SCLS.",
+      fields: [
+        { name: "mode", label: "mode", type: "select", options: ["energy", "sites", "vib", "scls", "all"], default: "energy" },
+        { name: "site", label: "--site", type: "select", options: ["top", "bridge", "hollow"], default: "top" },
+        { name: "lattice", label: "--lattice", type: "number", step: "any", default: 4.71 },
+        { name: "atom", label: "--atom", type: "text", default: "Ni1" },
+        { name: "c4v", label: "--c4v", type: "checkbox", default: false },
+      ],
+    },
+    {
+      path: "/api/v1/cube",
+      label: "POST /api/v1/cube (3D Volumetric Grid / Cube)",
+      cliBase: "phatpsy cube deck.yaml --density",
+      note: "Compute volumetric grid + Three.js viewer (CLI defaults spacing=0.2, padding=3.0) or load stored job_id.",
+      fields: [
+        { name: "job_id", label: "stored job_id (sync)", type: "text", default: "" },
+        { name: "density", label: "--density", type: "checkbox", default: true },
+        { name: "spin_density", label: "--spin-density", type: "checkbox", default: false },
+        { name: "esp", label: "--esp", type: "checkbox", default: false },
+        { name: "spacing", label: "--spacing", type: "number", step: "any", default: 0.2 },
+        { name: "padding", label: "--padding", type: "number", step: "any", default: 3.0 },
+      ],
+    },
+    {
+      path: "/api/v1/decompose",
+      label: "POST /api/v1/decompose (Total-Energy Decomposition)",
+      cliBase: "python tools/decompose_total_energy.py",
+      note: "Sum-rule-verified total-energy decomposition (ASCII + TeX labels).",
+      fields: [
+        { name: "method", label: "--method", type: "select", options: ["exact_joint_pk", "model_potential"], default: "exact_joint_pk" },
+        { name: "system_name", label: "--system (optional)", type: "select", options: ["", "CO/Ni(100)", "NO/Ni4Ni9(100)"], default: "" },
+        { name: "z_bohr", label: "--z (Bohr)", type: "number", step: "any", default: "" },
+      ],
+    },
+  ];
+
+  const DECK_TOOLS = {
+    "/api/v1/convert": [
+      { name: "target_format", label: "target_format", type: "select", options: ["yaml", "json", "stdin", "xyz", "mol2", "cml"], default: "yaml" },
+    ],
+    "/api/v1/build": [
+      { name: "xyz", label: "XYZ text", type: "text", default: "2\\nH2\\nH 0 0 0\\nH 0 0 0.74" },
+      { name: "basis", label: "--basis", type: "text", default: "DZP" },
+      { name: "spins", label: "--spins", type: "text", default: "up,down" },
+      { name: "net_spin", label: "--net-spin", type: "number", default: 0 },
+      { name: "localized_vb", label: "--localized-vb", type: "checkbox", default: false },
+    ],
+    "/api/v1/supercell": [
+      { name: "element", label: "--element", type: "text", default: "Ni" },
+      { name: "miller", label: "--miller", type: "text", default: "1,0,0" },
+      { name: "layers", label: "--layers", type: "number", default: 2 },
+      { name: "repeat", label: "--repeat", type: "text", default: "2,2" },
+      { name: "adsorbate", label: "--adsorbate", type: "text", default: "" },
+      { name: "basis", label: "--basis", type: "text", default: "SZ" },
+    ],
+    "/api/v1/assemble": [
+      { name: "root", label: "--root", type: "text", default: "C" },
+      { name: "hybridization", label: "--hybridization", type: "text", default: "sp3" },
+      { name: "cap", label: "--cap", type: "text", default: "H" },
+      { name: "localized_vb", label: "--localized-vb", type: "checkbox", default: true },
+    ],
+  };
+
+  let activeJobId = null;
+  let activeJobResult = null;
+  let pollTimer = null;
+
+  const $ = (id) => document.getElementById(id);
+
+  function renderFields(container, fields, prefix) {
+    container.innerHTML = "";
+    for (const f of fields) {
+      const lbl = document.createElement("label");
+      lbl.textContent = f.label;
+      let inp;
+      if (f.type === "select") {
+        inp = document.createElement("select");
+        for (const opt of f.options) {
+          const o = document.createElement("option");
+          o.value = opt;
+          o.textContent = opt || "(default)";
+          if (opt === f.default) o.selected = true;
+          inp.appendChild(o);
+        }
+      } else {
+        inp = document.createElement("input");
+        inp.type = f.type;
+        if (f.step) inp.step = f.step;
+        if (f.type === "checkbox") {
+          inp.checked = Boolean(f.default);
+        } else if (f.default !== "" && f.default !== undefined) {
+          inp.value = String(f.default);
+        }
+      }
+      inp.id = `${prefix}-${f.name}`;
+      inp.dataset.fieldName = f.name;
+      inp.dataset.fieldType = f.type;
+      lbl.appendChild(inp);
+      container.appendChild(lbl);
+    }
+  }
+
+  function readFields(container) {
+    const out = {};
+    for (const inp of container.querySelectorAll("input, select")) {
+      const name = inp.dataset.fieldName;
+      const type = inp.dataset.fieldType;
+      if (type === "checkbox") {
+        out[name] = inp.checked;
+      } else if (type === "number") {
+        if (inp.value !== "") out[name] = Number(inp.value);
+      } else {
+        if (inp.value !== "") out[name] = inp.value;
+      }
+    }
+    return out;
+  }
+
+  function setSentRequest(method, path, body, cliCmd) {
+    $("sent-request").textContent = JSON.stringify({ method, path, body }, null, 2);
+    if (cliCmd) $("cli-command").textContent = cliCmd;
+  }
+
+  function renderResultsTable(obj) {
+    const tbody = $("results-table").querySelector("tbody");
+    tbody.innerHTML = "";
+    if (!obj || typeof obj !== "object") {
+      tbody.innerHTML = '<tr><td colspan="2">No scalar fields.</td></tr>';
+      return;
+    }
+    const keys = [
+      "total_energy", "virial_ratio", "converged", "cycles",
+      "saddle_energy", "num_steps", "final_energy_hartree",
+      "ts_energy", "num_points", "sum_rule_residual", "sum_rule_passed",
+      "cube_file", "mode", "site", "num_atoms",
+    ];
+    let rows = 0;
+    for (const k of keys) {
+      if (Object.prototype.hasOwnProperty.call(obj, k) && obj[k] !== null && typeof obj[k] !== "object") {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<th>${k}</th><td><code>${String(obj[k])}</code></td>`;
+        tbody.appendChild(tr);
+        rows++;
+      }
+    }
+    if (obj.provenance) {
+      for (const [pk, pv] of Object.entries(obj.provenance)) {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `<th>provenance.${pk}</th><td><code>${String(pv)}</code></td>`;
+        tbody.appendChild(tr);
+        rows++;
+      }
+    }
+    if (rows === 0) {
+      tbody.innerHTML = '<tr><td colspan="2">Completed (see JSON/YAML download for full payload).</td></tr>';
+    }
+  }
+
+  async function initChrome() {
+    try {
+      const [hRes, vRes, eRes, exRes] = await Promise.all([
+        fetch("/api/v1/health"),
+        fetch("/api/v1/version"),
+        fetch("/api/v1/elements"),
+        fetch("/api/v1/examples"),
+      ]);
+      const h = await hRes.json();
+      const v = await vRes.json();
+      const el = await eRes.json();
+      const ex = await exRes.json();
+
+      const hp = $("health-pill");
+      hp.textContent = `health: ${h.status} (core=${h.fortran_core_available})`;
+      hp.classList.add(h.status === "ok" ? "ok" : "err");
+      $("version-pill").textContent = `api ${v.api_version} | engine ${v.engine_version} (${v.build_commit})`;
+
+      const elSel = $("elements-select");
+      elSel.innerHTML = "";
+      for (const sym of Object.keys(el.elements || {})) {
+        const o = document.createElement("option");
+        o.value = sym;
+        o.textContent = sym;
+        if (sym === "N") o.selected = true;
+        elSel.appendChild(o);
+      }
+
+      const exSel = $("examples-select");
+      exSel.innerHTML = "";
+      for (const item of ex.examples || []) {
+        const o = document.createElement("option");
+        o.value = item.name;
+        o.textContent = `${item.name} (${item.num_atoms} atoms)`;
+        if (item.name === "n2.yaml") o.selected = true;
+        exSel.appendChild(o);
+      }
+    } catch (err) {
+      $("health-pill").textContent = `health: error (${err})`;
+      $("health-pill").classList.add("err");
+    }
+  }
+
+  async function loadSelectedExample() {
+    const name = $("examples-select").value;
+    if (!name) return;
+    const res = await fetch(`/api/v1/examples?name=${encodeURIComponent(name)}`);
+    const data = await res.json();
+    if (res.ok && data.yaml) {
+      $("deck-editor").value = data.yaml;
+      $("validate-status").textContent = `Loaded examples/${name} (${data.num_atoms} atoms).`;
+      $("validate-status").className = "msg ok";
+    }
+  }
+
+  async function validateDeck() {
+    const yamlText = $("deck-editor").value;
+    const body = { deck: yamlText, input_format: "yaml", target_format: "json" };
+    setSentRequest("POST", "/api/v1/convert", body, "phatpsy convert deck.yaml -o deck.json");
+    const res = await fetch("/api/v1/convert", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    const el = $("validate-status");
+    if (res.ok) {
+      el.textContent = `Valid CalculationDeck (hash=${data.provenance?.deck_hash || "ok"}).`;
+      el.className = "msg ok";
+    } else {
+      const e = data.error || {};
+      el.textContent = `Validation failed (${res.status} ${e.code || ""}${e.field ? ` on ${e.field}` : ""}): ${e.message || "Invalid deck"}`;
+      el.className = "msg err";
+    }
+  }
+
+  async function previewStructure() {
+    const yamlText = $("deck-editor").value;
+    const res = await fetch("/console/viewer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ deck: yamlText, input_format: "yaml" }),
+    });
+    if (res.ok) {
+      $("structure-viewer").srcdoc = await res.text();
+    } else {
+      const err = await res.json();
+      $("validate-status").textContent = `Structure preview failed: ${err.error?.message || res.status}`;
+      $("validate-status").className = "msg err";
+    }
+  }
+
+  async function runDeckTool() {
+    const path = $("deck-tool-select").value;
+    const params = readFields($("deck-tool-fields"));
+    if (path === "/api/v1/convert") {
+      params.deck = $("deck-editor").value;
+      params.input_format = "yaml";
+    } else if (path === "/api/v1/build" && params.xyz) {
+      params.xyz = params.xyz.replace(/\\n/g, "\n");
+    }
+    setSentRequest("POST", path, params, `phatpsy ${path.split("/").pop()}`);
+    const res = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(params),
+    });
+    const data = await res.json();
+    if (res.ok) {
+      if (data.yaml) $("deck-editor").value = data.yaml;
+      else if (data.content && path === "/api/v1/supercell") $("deck-editor").value = data.content;
+      renderResultsTable(data);
+      $("validate-status").textContent = `${path} succeeded.`;
+      $("validate-status").className = "msg ok";
+    } else {
+      $("validate-status").textContent = `${path} failed: ${data.error?.message || res.status}`;
+      $("validate-status").className = "msg err";
+    }
+  }
+
+  async function refreshJobs() {
+    const res = await fetch("/api/v1/jobs");
+    const data = await res.json();
+    $("jobs-count-label").textContent = `${data.count || 0} job(s)`;
+    const tbody = $("jobs-table").querySelector("tbody");
+    tbody.innerHTML = "";
+    for (const j of data.jobs || []) {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `<td><code>${j.job_id}</code></td><td>${j.endpoint}</td><td>${j.status}</td><td><button type="button" class="secondary" data-inspect="${j.job_id}">View</button></td>`;
+      tr.querySelector("button").addEventListener("click", () => pollJobOnce(j.job_id));
+      tbody.appendChild(tr);
+    }
+  }
+
+  async function pollJobOnce(jobId) {
+    const res = await fetch(`/api/v1/jobs/${encodeURIComponent(jobId)}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    activeJobId = jobId;
+    $("cancel-job-btn").disabled = false;
+    const line = $("job-status-line");
+    line.textContent = `Job ${jobId} (${data.endpoint}): ${data.status}`;
+    line.className = data.status === "done" ? "msg ok" : (data.status === "failed" ? "msg err" : "msg");
+
+    if (data.status === "done") {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      activeJobResult = data.result;
+      renderResultsTable(data.result);
+      $("download-json-btn").disabled = false;
+      $("download-yaml-btn").disabled = false;
+      if (data.result && data.result.viewer_html) {
+        $("grid-viewer").srcdoc = data.result.viewer_html;
+      }
+      refreshJobs();
+    } else if (data.status === "failed" || data.status === "cancelled") {
+      clearInterval(pollTimer);
+      pollTimer = null;
+      if (data.error) {
+        line.textContent += ` — ${data.error.code}: ${data.error.message}`;
+      }
+      refreshJobs();
+    }
+  }
+
+  async function runComputeJob() {
+    const ep = COMPUTE_ENDPOINTS.find((e) => e.path === $("endpoint-select").value);
+    if (!ep) return;
+    const params = readFields($("endpoint-fields"));
+    const deckYaml = $("deck-editor").value;
+
+    let payload = { ...params };
+    if (ep.path === "/api/v1/neb") {
+      payload.initial = deckYaml;
+      payload.final = $("neb-final-editor").value || deckYaml;
+    } else if (ep.path === "/api/v1/dimer" && payload.neb_job_id) {
+      // Seed from completed NEB job
+    } else if (ep.path === "/api/v1/cube" && payload.job_id) {
+      // Sync stored cube viewer/download
+    } else if (ep.path === "/api/v1/decompose" && payload.system_name) {
+      // Named system decomposition
+    } else {
+      payload.deck = deckYaml;
+    }
+
+    const flagStr = Object.entries(params)
+      .map(([k, v]) => (typeof v === "boolean" ? (v ? `--${k.replace(/_/g, "-")}` : "") : `--${k.replace(/_/g, "-")} ${v}`))
+      .filter(Boolean)
+      .join(" ");
+    setSentRequest("POST", ep.path, payload, `${ep.cliBase}${flagStr ? " " + flagStr : ""}`);
+
+    const res = await fetch(ep.path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+
+    if (res.status === 202) {
+      const sub = await res.json();
+      activeJobId = sub.job_id;
+      activeJobResult = null;
+      $("download-json-btn").disabled = true;
+      $("download-yaml-btn").disabled = true;
+      $("cancel-job-btn").disabled = false;
+      $("job-status-line").textContent = `Submitted ${sub.job_id} -> polling ${sub.status_url}...`;
+      $("job-status-line").className = "msg";
+      if (pollTimer) clearInterval(pollTimer);
+      await pollJobOnce(sub.job_id);
+      if (!activeJobResult) {
+        pollTimer = setInterval(() => pollJobOnce(sub.job_id), 1000);
+      }
+      refreshJobs();
+    } else if (res.ok) {
+      const data = await res.json();
+      renderResultsTable(data);
+      $("job-status-line").textContent = `Sync ${ep.path} completed (200).`;
+      $("job-status-line").className = "msg ok";
+    } else {
+      const err = await res.json();
+      $("job-status-line").textContent = `Error (${res.status} ${err.error?.code || ""}): ${err.error?.message || "Request failed"}`;
+      $("job-status-line").className = "msg err";
+    }
+  }
+
+  function triggerDownload(filename, text, mime) {
+    const blob = new Blob([text], { type: mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const epSel = $("endpoint-select");
+    for (const ep of COMPUTE_ENDPOINTS) {
+      const o = document.createElement("option");
+      o.value = ep.path;
+      o.textContent = ep.label;
+      epSel.appendChild(o);
+    }
+
+    const syncEndpointUI = () => {
+      const ep = COMPUTE_ENDPOINTS.find((e) => e.path === epSel.value) || COMPUTE_ENDPOINTS[0];
+      $("endpoint-note").textContent = ep.note;
+      renderFields($("endpoint-fields"), ep.fields, "ep");
+      $("neb-final-wrap").classList.toggle("hidden", ep.path !== "/api/v1/neb");
+    };
+    epSel.addEventListener("change", syncEndpointUI);
+    syncEndpointUI();
+
+    const syncDeckToolUI = () => {
+      const path = $("deck-tool-select").value;
+      renderFields($("deck-tool-fields"), DECK_TOOLS[path] || [], "dt");
+    };
+    $("deck-tool-select").addEventListener("change", syncDeckToolUI);
+    syncDeckToolUI();
+
+    $("load-example-btn").addEventListener("click", loadSelectedExample);
+    $("validate-deck-btn").addEventListener("click", validateDeck);
+    $("preview-structure-btn").addEventListener("click", previewStructure);
+    $("run-deck-tool-btn").addEventListener("click", runDeckTool);
+    $("run-job-btn").addEventListener("click", runComputeJob);
+    $("refresh-jobs-btn").addEventListener("click", refreshJobs);
+    $("cancel-job-btn").addEventListener("click", async () => {
+      if (!activeJobId) return;
+      const res = await fetch(`/api/v1/jobs/${encodeURIComponent(activeJobId)}`, { method: "DELETE" });
+      const data = await res.json();
+      $("job-status-line").textContent = `DELETE ${activeJobId}: ${data.action || res.status}`;
+      refreshJobs();
+    });
+    $("inspect-element-btn").addEventListener("click", async () => {
+      const sym = $("elements-select").value;
+      const res = await fetch(`/api/v1/elements/${encodeURIComponent(sym)}`);
+      const data = await res.json();
+      setSentRequest("GET", `/api/v1/elements/${sym}`, null, `phatpsy elements ${sym}`);
+      renderResultsTable(data);
+    });
+    $("download-json-btn").addEventListener("click", () => {
+      if (!activeJobId || !activeJobResult) return;
+      triggerDownload(`${activeJobId}.json`, JSON.stringify(activeJobResult, null, 2), "application/json");
+    });
+    $("download-yaml-btn").addEventListener("click", async () => {
+      if (!activeJobId) return;
+      const res = await fetch(`/api/v1/jobs/${encodeURIComponent(activeJobId)}?format=yaml`);
+      if (res.ok) {
+        triggerDownload(`${activeJobId}.yaml`, await res.text(), "application/yaml");
+      }
+    });
+
+    initChrome();
+    refreshJobs();
+  });
+})();
