@@ -1500,6 +1500,8 @@ def _validate_ts_gate(
     product_sign: int = 1,
     target_disp_vec: Optional[np.ndarray] = None,
     min_elongated_dist: Optional[float] = None,
+    max_pair_dist: Optional[float] = None,
+    min_mayer_bo: Optional[float] = None,
     max_mayer_bo: Optional[float] = None,
 ) -> Tuple[float, np.ndarray]:
     """Hard acceptance gate enforced BEFORE YAML export or IRC tracing."""
@@ -1552,8 +1554,18 @@ def _validate_ts_gate(
             f"TS Gate FAILED for {label}: {reactive_pair[0]}-{reactive_pair[1]} distance {r_pair:.4f} Bohr "
             f"< required elongated minimum {min_elongated_dist:.4f} Bohr."
         )
+    if max_pair_dist is not None and r_pair > float(max_pair_dist):
+        raise RuntimeError(
+            f"TS Gate FAILED for {label}: {reactive_pair[0]}-{reactive_pair[1]} distance {r_pair:.4f} Bohr "
+            f"> required molecular maximum {max_pair_dist:.4f} Bohr."
+        )
 
     mayer_ab = get_mayer_bond_order(compute_mayer_bond_orders(res_ts), reactive_pair[0], reactive_pair[1])
+    if min_mayer_bo is not None and mayer_ab < float(min_mayer_bo):
+        raise RuntimeError(
+            f"TS Gate FAILED for {label}: Mayer BO({reactive_pair[0]}-{reactive_pair[1]})={mayer_ab:.4f} "
+            f"< {min_mayer_bo:.4f}."
+        )
     if max_mayer_bo is not None and mayer_ab > float(max_mayer_bo):
         raise RuntimeError(
             f"TS Gate FAILED for {label}: Mayer BO({reactive_pair[0]}-{reactive_pair[1]})={mayer_ab:.4f} "
@@ -1853,6 +1865,8 @@ def _run_idpp_neb_prfo_irc(
     mode_kind: str = "stretch",
     product_sign: int = 1,
     min_elongated_dist: Optional[float] = None,
+    max_pair_dist: Optional[float] = None,
+    min_mayer_bo: Optional[float] = None,
     max_mayer_bo: Optional[float] = None,
     yaml_name: Optional[str] = None,
     irc_step_size: float = 0.24,
@@ -1878,6 +1892,22 @@ def _run_idpp_neb_prfo_irc(
         free_prod = np.concatenate([np.asarray(a.xyz, dtype=float) for a in dk_prod.geometry if not a.fixed and not a.virtual])
         target_disp_vec = free_prod - free_react
 
+    def _collect_neb_ni_spins(neb_obj: Any) -> Tuple[List[Optional[Dict[str, Any]]], List[Optional[float]]]:
+        states = list(getattr(neb_obj, "final_states", None) or [])
+        imgs = list(getattr(neb_obj, "images", None) or [])
+        per_img: List[Optional[Dict[str, Any]]] = []
+        tot_img: List[Optional[float]] = []
+        for idx_i, img_i in enumerate(imgs):
+            st_i = states[idx_i] if idx_i < len(states) else None
+            if st_i is None:
+                per_img.append(None)
+                tot_img.append(None)
+            else:
+                ns_i = _ni_spin_summary(st_i, img_i)
+                per_img.append(ns_i)
+                tot_img.append(ns_i["total_active_ni_spin"])
+        return per_img, tot_img
+
     def _record_ts_failure(reason: str, neb_obj: Any = None, extra: Optional[Dict[str, Any]] = None) -> None:
         fails = data.setdefault("failed_attempts", {})
         rec_fail: Dict[str, Any] = {
@@ -1890,6 +1920,10 @@ def _run_idpp_neb_prfo_irc(
             f_fin = getattr(neb_obj, "final_max_force", None)
             rec_fail["neb_final_max_force"] = round(float(f_fin), 6) if f_fin is not None else None
             rec_fail["neb_energies_ha"] = [round(float(e), 8) for e in getattr(neb_obj, "energies", [])]
+            per_img_s, tot_img_s = _collect_neb_ni_spins(neb_obj)
+            if any(x is not None for x in tot_img_s):
+                rec_fail["neb_images_active_ni_spin"] = per_img_s
+                rec_fail["neb_images_total_active_ni_spin"] = tot_img_s
             sg_rep = getattr(neb_obj, "sheet_guard_report", None)
             if sg_rep is not None:
                 rec_fail["sheet_guard_report"] = sg_rep
@@ -1984,6 +2018,8 @@ def _run_idpp_neb_prfo_irc(
                 product_sign=product_sign,
                 target_disp_vec=target_disp_vec,
                 min_elongated_dist=min_elongated_dist,
+                max_pair_dist=max_pair_dist,
+                min_mayer_bo=min_mayer_bo,
                 max_mayer_bo=max_mayer_bo,
             )
         except Exception as exc:
@@ -2001,6 +2037,10 @@ def _run_idpp_neb_prfo_irc(
 
         rec_ts = _extract_rxn_state_record(res_ts, dk_ts, vib=vib_ts, grad_norm=gn_ts)
         rec_ts["neb_images_energies_ha"] = [round(float(e), 8) for e in neb.energies]
+        per_img_s, tot_img_s = _collect_neb_ni_spins(neb)
+        if any(x is not None for x in tot_img_s):
+            rec_ts["neb_images_active_ni_spin"] = per_img_s
+            rec_ts["neb_images_total_active_ni_spin"] = tot_img_s
         rec_ts["neb_converged"] = bool(neb.converged)
         rec_ts["imag_mode_reactive_projection"] = round(float(proj), 4)
         rec_ts["idpp_seeded"] = True
@@ -2013,6 +2053,9 @@ def _run_idpp_neb_prfo_irc(
         if ts_key == "TS_diss":
             rec_ts["e_rel_vs_eta2_ev"] = round((rec_ts["total_energy_ha"] - float(e_react)) * HARTREE_TO_EV, 4)
             rec_ts["e_rel_vs_eta2_kcal_mol"] = round((rec_ts["total_energy_ha"] - float(e_react)) * HARTREE_TO_KCAL_MOL, 3)
+        elif ts_key == "TS_tilt":
+            rec_ts["e_rel_vs_eta2_ev"] = round((rec_ts["total_energy_ha"] - float(e_prod)) * HARTREE_TO_EV, 4)
+            rec_ts["e_rel_vs_eta2_kcal_mol"] = round((rec_ts["total_energy_ha"] - float(e_prod)) * HARTREE_TO_KCAL_MOL, 3)
 
         sp_dict[ts_key] = rec_ts
         r_ab = _pair_distance(dk_ts, reactive_pair[0], reactive_pair[1])
@@ -2056,18 +2099,38 @@ def _run_idpp_neb_prfo_irc(
         H_ts_mw = np.asarray(vib_ts.hessian_mass_weighted, dtype=float)
 
     t1 = time.perf_counter()
-    irc_res = _trace_and_analyze_irc(
-        drv,
-        dk_ts,
-        H_ts_mw,
-        normal_mode=oriented_mode_ts,
-        imag_freq_cm=imag_freq_ts,
-        dk_react=dk_react,
-        dk_prod=dk_prod,
-        step_size=irc_step_size,
-        max_steps=irc_max_steps,
-        grad_tol=irc_grad_tol,
-    )
+    try:
+        irc_res = _trace_and_analyze_irc(
+            drv,
+            dk_ts,
+            H_ts_mw,
+            normal_mode=oriented_mode_ts,
+            imag_freq_cm=imag_freq_ts,
+            dk_react=dk_react,
+            dk_prod=dk_prod,
+            step_size=irc_step_size,
+            max_steps=irc_max_steps,
+            grad_tol=irc_grad_tol,
+        )
+        if not (
+            bool(irc_res.get("monotonic_reverse"))
+            and bool(irc_res.get("monotonic_forward"))
+            and bool(irc_res.get("confirmed_reactant_product_connectivity"))
+        ):
+            raise RuntimeError(
+                f"IRC Gate FAILED for {label}: mono=({irc_res.get('monotonic_reverse')}, "
+                f"{irc_res.get('monotonic_forward')}), conn={irc_res.get('confirmed_reactant_product_connectivity')}"
+            )
+    except Exception as exc:
+        ts_rec_fail = sp_dict.pop(ts_key, None)
+        extra_fail: Dict[str, Any] = {}
+        if ts_rec_fail is not None:
+            extra_fail["prfo_record"] = ts_rec_fail
+            sg_fail = ts_rec_fail.get("sheet_guard_report")
+            if sg_fail is not None:
+                extra_fail["sheet_guard_report"] = sg_fail
+        _record_ts_failure(str(exc), extra=extra_fail)
+        raise
     irc_parent[irc_key] = irc_res
     print(
         f"{summary_tag} {ts_key} LQA IRC: {irc_res['num_points']} pts "
@@ -2130,6 +2193,7 @@ def run_stage3_dissociation(
     force: bool = False,
     cas11_11: bool = False,
     minima_only: bool = False,
+    ts_tilt_only: bool = False,
 ) -> Dict[str, Any]:
     rxn_type = "no_dissociation_cas11_11" if cas11_11 else "no_dissociation"
     out_path = OUT_DIR / ("stage3_no_dissociation_cas11_11.json" if cas11_11 else "stage3_no_dissociation.json")
@@ -2283,8 +2347,9 @@ def run_stage3_dissociation(
             ns=ns,
         )
 
-    dk_react = _deck_from_rec("Stage 3 Reactant NO_mol_tilted_S3", data["stationary_points"]["NO_mol_tilted_S3"])
-    dk_prod = _deck_from_rec("Stage 3 Product N_hollow_O_bridge", data["stationary_points"]["N_hollow_O_bridge"])
+    if not (cas11_11 and ts_tilt_only and "NO_eta2_precursor" in data["stationary_points"]):
+        dk_react = _deck_from_rec("Stage 3 Reactant NO_mol_tilted_S3", data["stationary_points"]["NO_mol_tilted_S3"])
+        dk_prod = _deck_from_rec("Stage 3 Product N_hollow_O_bridge", data["stationary_points"]["N_hollow_O_bridge"])
 
     # Side-on eta2-NO* precursor minimum between NO_mol_tilted_S3 and N_hollow_O_bridge
     if "NO_eta2_precursor" not in data["stationary_points"]:
@@ -2333,6 +2398,113 @@ def run_stage3_dissociation(
         return data
 
     dk_eta2 = _deck_from_rec("Stage 3 NO_eta2_precursor", data["stationary_points"]["NO_eta2_precursor"])
+
+    if cas11_11 and ts_tilt_only:
+        if "NO_mol_tilted_S3" not in data["stationary_points"] or "NO_eta2_precursor" not in data["stationary_points"]:
+            raise RuntimeError("Missing cached CAS(11e,11o) endpoints required for --ts-tilt-only.")
+        if "NO_mol_tilted_S3" not in sp_ref_910:
+            raise RuntimeError("Missing (9,10) reference NO_mol_tilted_S3 needed for JSON-basin seeding.")
+        xyz_910_react = sp_ref_910["NO_mol_tilted_S3"]["adsorbate_xyz_bohr"]
+        dk_seed_910 = _seed_cas11_11_deck(
+            drv,
+            "Stage 3 (9,10)-geom seed for NO_mol_tilted_S3",
+            [
+                AtomConfig(id="N1", element="N", xyz=list(xyz_910_react["N1"]), active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=list(xyz_910_react["O1"]), active=True, fixed=False, basis="SZ"),
+            ],
+            net_spin=3,
+            basis="SZ",
+        )
+        xyz_1111_react = data["stationary_points"]["NO_mol_tilted_S3"]["adsorbate_xyz_bohr"]
+        dk_react = _rxn_deck(
+            "Stage 3 Reactant NO_mol_tilted_S3",
+            [
+                AtomConfig(id="N1", element="N", xyz=list(xyz_1111_react["N1"]), active=True, fixed=False, basis="SZ"),
+                AtomConfig(id="O1", element="O", xyz=list(xyz_1111_react["O1"]), active=True, fixed=False, basis="SZ"),
+            ],
+            rxn_type,
+            net_spin=3,
+        )
+        dk_react._vb_restart_orbitals = np.array(dk_seed_910._vb_restart_orbitals, copy=True)
+
+        e_json_react = float(data["stationary_points"]["NO_mol_tilted_S3"]["total_energy_ha"])
+        e_json_eta2 = float(data["stationary_points"]["NO_eta2_precursor"]["total_energy_ha"])
+        st_react_w = drv.run_deck(dk_react, warm_orbitals=getattr(dk_react, "_vb_restart_orbitals", None))
+        st_eta2_w = drv.run_deck(dk_eta2, warm_orbitals=getattr(dk_eta2, "_vb_restart_orbitals", None))
+        e_sp_react = float(st_react_w["total_energy"])
+        e_sp_eta2 = float(st_eta2_w["total_energy"])
+        d_react = abs(e_sp_react - e_json_react)
+        d_eta2 = abs(e_sp_eta2 - e_json_eta2)
+        spin_react = _ni_spin_summary(st_react_w, dk_react)
+        spin_eta2 = _ni_spin_summary(st_eta2_w, dk_eta2)
+        ni2_r = float(spin_react["per_active_ni_spin"].get("Ni2", 0.0))
+        ni3_r = float(spin_react["per_active_ni_spin"].get("Ni3", 0.0))
+        spin_ok = (ni2_r < 0.0) and (ni3_r > 0.0)
+        print(
+            f"[Stage 3 (11,11) TS_tilt sanity] NO_mol_tilted_S3: E_sp={e_sp_react:.8f} vs JSON={e_json_react:.8f} "
+            f"(|dE|={d_react:.2e} Ha, conv={st_react_w['converged']}, spin={spin_react}) | "
+            f"NO_eta2_precursor: E_sp={e_sp_eta2:.8f} vs JSON={e_json_eta2:.8f} "
+            f"(|dE|={d_eta2:.2e} Ha, conv={st_eta2_w['converged']}, spin={spin_eta2})",
+            flush=True,
+        )
+        if (not st_react_w["converged"]) or (not st_eta2_w["converged"]) or d_react >= 1.0e-6 or d_eta2 > 5.5e-6 or (not spin_ok):
+            raise RuntimeError(
+                f"Endpoint sanity check FAILED before TS_tilt NEB: "
+                f"react=(conv={st_react_w['converged']}, dE={d_react:.2e}, spin_ok={spin_ok}), "
+                f"eta2=(conv={st_eta2_w['converged']}, dE={d_eta2:.2e})"
+            )
+        orb_react = st_react_w.get("localized_orbitals_embedded", st_react_w.get("localized_orbitals"))
+        if orb_react is not None:
+            dk_react._vb_restart_orbitals = orb_react
+        orb_eta2 = st_eta2_w.get("localized_orbitals_embedded", st_eta2_w.get("localized_orbitals"))
+        if orb_eta2 is not None:
+            dk_eta2._vb_restart_orbitals = orb_eta2
+        sg_ts_tilt_only = {
+            "enabled": True,
+            "pair": ("N1", "O1"),
+            "in_sig_threshold": 0.50,
+            "rev_seed_state": st_eta2_w,
+            "rev_energy_margin_ev": 0.05,
+            "max_consecutive_triggers": 3,
+            "damped_qm_dt": 0.35,
+        }
+        e_s3_ref = float(data["stationary_points"]["NO_mol_tilted_S3"]["total_energy_ha"])
+        _run_idpp_neb_prfo_irc(
+            drv,
+            out_path,
+            data,
+            data["stationary_points"],
+            "TS_tilt",
+            data,
+            "irc_tilt",
+            label="Stage 3 (11,11) TS_tilt",
+            dk_react=dk_react,
+            dk_prod=dk_eta2,
+            waypoint_coords=None,
+            num_images=5,
+            k_spring=0.10,
+            max_neb_iters=55,
+            neb_force_tol=0.003,
+            neb_step_limit=0.08,
+            prfo_force_tol=1.2e-4,
+            max_prfo_cycles=30,
+            reactive_pair=("N1", "O1"),
+            mode_kind="tilt",
+            product_sign=1,
+            min_elongated_dist=None,
+            max_pair_dist=3.00,
+            min_mayer_bo=0.80,
+            max_mayer_bo=None,
+            yaml_name=None,
+            irc_step_size=0.24,
+            irc_max_steps=32,
+            irc_grad_tol=5.0e-4,
+            e_rel_ref_ha=e_s3_ref,
+            summary_tag="[Stage 3 (11,11)]",
+            seed_mode="forward",
+            sheet_guard=sg_ts_tilt_only,
+        )
+        return data
 
     sg_ts_diss: Optional[Dict[str, Any]] = None
     sg_ts_tilt: Optional[Dict[str, Any]] = None
@@ -3106,6 +3278,7 @@ def main() -> int:
     parser.add_argument("--force", action="store_true", help="Recompute existing cached JSON entries.")
     parser.add_argument("--skip-dzp-slab", action="store_true", help="Skip DZP Ni4/Ni9 single-point refinements.")
     parser.add_argument("--minima-only", action="store_true", help="For --stage 3-cas11-11, run only the 5 stationary minima/reference checks.")
+    parser.add_argument("--ts-tilt-only", action="store_true", help="For --stage 3-cas11-11, run only TS_tilt (+ irc_tilt) between cached minima and shelve.")
     args = parser.parse_args()
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -3128,6 +3301,7 @@ def main() -> int:
             force=args.force,
             cas11_11=True,
             minima_only=args.minima_only,
+            ts_tilt_only=args.ts_tilt_only,
         )
         return 0
     if args.stage in ("all", "3"):

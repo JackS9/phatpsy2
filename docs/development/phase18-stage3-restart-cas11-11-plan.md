@@ -1,11 +1,11 @@
 # Phase 18 Stage 3 Restart Plan on `CAS(11e, 11o)` with NEB Sheet Guard
 
 !!! info "Plan Status"
-    - **Status:** Approved / In execution
-    - **Date:** 2026-11-30
+    - **Status:** Shelved (`TS_diss` closed as a two-sheet crossing at NEB iter 3 in Outcome A, `81442a4`; `TS_tilt` executed under Jack's Dec 1, 2026 rulings lifting the `TS_diss`-pass gate for `TS_tilt` only, with `(9,10)`-geometry warm-orbital seeding for `NO_mol_tilted_S3`, proving clean single-sheet behavior across all 55 CI-NEB iterations with zero sheet-guard triggers but halting at the 55-iteration force gate `maxF = 0.033904 > 0.003 Ha/Bohr`; remaining Stage 3 blocks and Phase 18 Stage 4 shelved)
+    - **Date:** 2026-12-05 (started 2026-11-30)
     - **Executing branch:** `feat/no-ni100-stage3-restart-cas11-11` (branched from `master` `0a12c08`, incorporating PR #14 `29228d2` and PR #16 `0a12c08`)
-    - **Pull requests:** Linked as they land
-    - **Baseline lock:** `data/no_ni100_dissociation/stage1_gas_benchmarks.json`, `stage2_adsorption_sites.json`, `stage2_core_level_shifts.json`, `stage3_no_dissociation.json`, and `STAGE4_NOT_LAUNCHED.md` remain **strictly read-only**. New `(11,11)` outputs land exclusively in `data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json`.
+    - **Pull requests:** None opened (shelved without PR pending Jack/Lux review)
+    - **Baseline lock:** `data/no_ni100_dissociation/stage1_gas_benchmarks.json`, `stage2_adsorption_sites.json`, `stage2_core_level_shifts.json`, `stage3_no_dissociation.json`, and `STAGE4_NOT_LAUNCHED.md` remain **strictly read-only**. New `(11,11)` outputs land exclusively in `data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json` and `STAGE3_RESTART_OUTCOME.md`.
 
 ---
 
@@ -64,15 +64,19 @@ All original Stage 3 gates stand unchanged (`AGENTS.md` §1 & §4):
 
 - **Stage 1 parity gate:** Reproduce `task-33093` `CAS(11e, 11o)` `FWD` at $R = 3.06, 3.15, 3.2509\text{ Bohr}$ (`BO = 0.730 / 0.653 / 0.373`, `in_sig` in `0.10–0.18`, `conv=True`).
 - **Stage 2 code/test gate:** `tests/test_neb.py` green (including new sheet-guard test) and `./make_build_test.sh` passing (`0 failed, 0 errors`).
-- **Stage 3 minima gate:** Re-optimized `NO_mol_tilted_S3`, `NO_eta2_precursor`, `N_hollow_O_bridge`, and `N_bridge_O_hollow` all converged with `n_imag = 0`, plus unrelaxed `NO_mol_C4v_S3` on `CAS(11e, 11o)`.
+- **Stage 3 minima gate (`task-33209`, PASSED):** Re-optimized `NO_mol_tilted_S3` (`-19627.72966324 Ha`, `0.0000 eV`), `NO_eta2_precursor` (`-19627.81597707 Ha`, `-2.3487 eV`), `N_hollow_O_bridge` (`-19627.79858573 Ha`, `-1.8755 eV`), and `N_bridge_O_hollow` (`-19627.79771207 Ha`, `-1.8517 eV`) all converged with `n_imag = 0`, alongside unrelaxed `NO_mol_C4v_S3` (`-19627.65002517 Ha`, `+2.1671 eV`) on `CAS(11e, 11o)`.
 - **Stage 4 TS & property gates:**
-  - `TS_diss` (`NO_eta2_precursor -> N_hollow_O_bridge`, ridge waypoint $R_{\text{N}-\text{O}} \approx 3.06\text{ Bohr}$, `max_neb_iters = 55`): NEB `maxF <= 0.003 Ha/Bohr`; P-RFO `max_grad <= 1.2e-4 Ha/Bohr`; strictly `num_imaginary == 1` (`freq < -30 cm^-1`, predominantly $\text{N}-\text{O}$ stretch); `R(N-O) >= 3.10 Bohr`; `Mayer BO <= 0.75`; bidirectional `LQA` IRC connecting endpoints monotonically on both branches.
-  - Followed (only if `TS_diss` passes) by `TS_tilt` + `irc_tilt`, `spin_quenching`, `core_1s_cvs` (`CVS-ΔCASSCF`), `basis_refinements`, and `ni2_basis_check`.
+  - `TS_diss` (`NO_eta2_precursor -> N_hollow_O_bridge`, ridge waypoint $R_{\text{N}-\text{O}} \approx 3.06\text{ Bohr}$, `max_neb_iters = 55`): **CLOSED AS TWO-SHEET CROSSING (`task-33372`, Outcome A, `81442a4`).** Halted cleanly at NEB iteration 3 by the sheet guard (`maxF = 0.223859 Ha/Bohr`, 3 consecutive triggers at all three interior images: Image 1 `rev_delta_ev = -0.1902 to -0.1843 eV`, Image 2 `rev_delta_ev = -0.9205 to -0.7899 eV`, Image 3 `in_sig = 0.5167 to 0.5261 >= 0.50`). Recorded in `failed_attempts.TS_diss`.
+  - `TS_tilt` (`NO_mol_tilted_S3 -> NO_eta2_precursor`, no ridge waypoint, executed under Jack's Dec 1 rulings lifting the `TS_diss`-pass gate for `TS_tilt` only):
+    - **Endpoint probes (`task-33511`, `task-33533`):** Direct `(9,10)->(11,11)` seeding on `NO_mol_tilted_S3` landed in the `Ni2(+)/Ni3(-)` mirror-spin local minimum (`-19627.72959611 Ha`, `+6.71e-05 Ha`, invariant from `convergence=1e-6` to `1e-8`). Seeding `NO_mol_tilted_S3` from `(9,10)`-promoted warm orbitals evaluated at the `(9,10)` JSON coordinates reproduced the `(11,11)` JSON `Ni2(-)/Ni3(+)` basin (`-19627.72966323 Ha`, `+6.61e-09 Ha`, `Ni1=+0.9996, Ni2=-1.9645, Ni3=+1.9905, Ni4=+1.0386`, `147` cycles). That `(9,10)`-geometry seeding procedure was used for `dk_react`, while `dk_eta2` used direct seeding (`task-33582` pre-NEB sanity: `|dE_tilted| = 1.35e-10 Ha`, `|dE_eta2| = 2.57e-06 Ha`, `d_eta2 <= 5.5e-6 Ha`).
+    - **CI-NEB outcome (`task-33582`, HALTED AT ITER 55):** Ran all `55` iterations on a smooth single sheet with **zero sheet-guard triggers** (`triggers: []`, `stopped_by_guard: false`, `in_sig` in `0.0673–0.0925`, `|rev_delta_ev| <= 0.0010 eV`) and smooth Ni-spin reorganization (`total_active_ni_spin = [2.0594, 2.9582, 3.1010, 3.0795, 3.0602]`), but did not reach `maxF <= 0.003 Ha/Bohr` within `max_neb_iters = 55` (`neb_final_max_force = 0.033904 Ha/Bohr`, minimum `0.03348` at iter 54; final `dE_eV = [-0.0, 0.878, 0.153, -1.397, -2.349]`, peak Image 1 `+0.878 eV` vs tilted / `+3.227 eV` vs η²). Recorded in `failed_attempts.TS_tilt`; P-RFO and `irc_tilt` not run.
+  - **Shelved items:** `spin_quenching`, `core_1s_cvs` (`CVS-ΔCASSCF`), `basis_refinements`, `ni2_basis_check`, MECP searches, and Phase 18 Stage 4 (`N2` catalytic network) are **shelved** per Jack's Dec 1 ruling.
 
-!!! important "Retired Stage 4 Prompt & Gated Follow-On"
-    The queued `(9,10)` Stage 4 prompt is **retired** and must not be executed. Stage 4 (`N2` catalytic network) will only be commissioned under a new gated prompt targeting this validated `CAS(11e, 11o)` machinery after Stage 3 completes and signs off.
+!!! important "Shelved Stage 4 & Follow-On Status"
+    Both the retired `(9,10)` Stage 4 prompt and `CAS(11e, 11o)` Stage 4 (`N2` network) remain **unlaunched and shelved**. See `data/no_ni100_dissociation/STAGE3_RESTART_OUTCOME.md` for full diagnostics.
 
 ```text
-Stage 0 (Plan PR/Push) -> Stage 1 (Parity 3.06/3.15/3.2509) -> Stage 2 (Sheet Guard + make_build_test.sh)
-  -> Stage 3 (CAS(11,11) Minima n_imag=0) -> Stage 4 (TS_diss + TS_tilt + Spin/CVS/Basis) -> Stage 5 (PR iff all gates pass)
+Stage 0 (Plan) -> Stage 1 (Parity 3.06/3.15/3.2509) -> Stage 2 (Sheet Guard + tests)
+  -> Stage 3 (CAS(11,11) Minima n_imag=0) -> TS_diss (Crossing @ iter 3)
+  -> TS_tilt (Single-sheet, 0 guard triggers; halted @ iter 55, maxF=0.033904) -> SHELVED
 ```
