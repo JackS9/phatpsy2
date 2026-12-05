@@ -16,6 +16,7 @@ from phatpsy.api.jobs import DEFAULT_DATA_DIR, JobManager
 from phatpsy.api.responses import API_VERSION, ENGINE_VERSION, APIError, error_response
 from phatpsy.api.routes import router as v1_router
 from phatpsy.api.routes_stage2 import router as v1_stage2_router
+from phatpsy.api.routes_stage3 import router as v1_stage3_router
 from phatpsy.api.storage import InMemoryJobStore, JobStore, SQLiteJobStore
 
 
@@ -99,6 +100,7 @@ def create_app(
 
     app.include_router(v1_router)
     app.include_router(v1_stage2_router)
+    app.include_router(v1_stage3_router)
     return app
 
 
