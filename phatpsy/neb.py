@@ -58,6 +58,7 @@ class NEBResult:
     trajectory_energies: List[List[float]] = field(default_factory=list)
     final_states: List[Optional[CalculationState]] = field(default_factory=list, repr=False)
     final_max_force: Optional[float] = None
+    sheet_guard_report: Optional[Dict[str, Any]] = None
 
     @property
     def barrier_forward_kcal(self) -> float:
@@ -76,7 +77,7 @@ class NEBResult:
 
     def to_dict(self) -> Dict[str, Any]:
         """Converts NEB result to a JSON-serializable dictionary."""
-        return {
+        out: Dict[str, Any] = {
             "converged": bool(self.converged),
             "num_iterations": int(self.num_iterations),
             "climbing_image_enabled": bool(self.climbing_image_enabled),
@@ -111,6 +112,9 @@ class NEBResult:
                 for i, deck in enumerate(self.images)
             ],
         }
+        if self.sheet_guard_report is not None:
+            out["sheet_guard_report"] = self.sheet_guard_report
+        return out
 
     def save_json(self, filepath: Union[str, Path]) -> None:
         """Saves NEB results and pathway data to a JSON file."""
@@ -716,6 +720,76 @@ def calculate_neb_forces(
     return total_forces, true_forces, spring_forces
 
 
+def compute_inactive_sigma_overlap(
+    state: Any,
+    deck: CalculationDeck,
+    pair: Tuple[str, str] = ("N1", "O1"),
+) -> Optional[float]:
+    """Return max ``|C_inact^T S phi_sig|`` measuring reactive sigma content in the inactive space."""
+    if state is None:
+        return None
+    mo_coeff = state.get("mo_coefficients") if hasattr(state, "get") else getattr(state, "mo_coefficients", None)
+    ao_ovlp = state.get("ao_overlap") if hasattr(state, "get") else getattr(state, "ao_overlap", None)
+    binfo = state.get("basis_info") if hasattr(state, "get") else getattr(state, "basis_info", None)
+    roles = state.get("vb_roles") if hasattr(state, "get") else getattr(state, "vb_roles", None)
+    if mo_coeff is None or ao_ovlp is None or binfo is None or not roles:
+        return None
+
+    C_all = np.asarray(mo_coeff[:, :, 0] if np.asarray(mo_coeff).ndim == 3 else mo_coeff, dtype=float)
+    S = np.asarray(ao_ovlp, dtype=float)
+    iatomx = np.asarray(binfo.get("iatomx", []), dtype=int)
+    lx = np.asarray(binfo.get("lx", []), dtype=int)
+    mlx = np.asarray(binfo.get("mlx", []), dtype=int)
+    nao, norb = C_all.shape
+    if iatomx.size != nao or lx.size != nao or mlx.size != nao:
+        return None
+
+    n_act = sum(1 for r in roles if r == "active")
+    n_inact = sum(1 for r in roles if r == "inactive")
+    n_core = norb - n_act - n_inact
+    if n_inact <= 0 or n_core < 0:
+        return None
+
+    geom = deck.geometry if hasattr(deck, "geometry") else deck.atoms
+    id_to_1 = {(a.id or f"{a.element}{i + 1}"): (i + 1) for i, a in enumerate(geom)}
+    if pair[0] not in id_to_1 or pair[1] not in id_to_1:
+        return None
+    i1_a, i1_b = id_to_1[pair[0]], id_to_1[pair[1]]
+    ra = np.asarray(geom[i1_a - 1].xyz, dtype=float)
+    rb = np.asarray(geom[i1_b - 1].xyz, dtype=float)
+    u = rb - ra
+    norm_u = float(np.linalg.norm(u))
+    if norm_u < 1e-12:
+        return None
+    uh = u / norm_u
+
+    # Condon-Shortley real p phases in AO convention: m=+1 -> -px, m=-1 -> -py, m=0 -> +pz
+    va = np.zeros(nao, dtype=float)
+    vb = np.zeros(nao, dtype=float)
+    for idx in range(nao):
+        if int(lx[idx]) != 1:
+            continue
+        m = int(mlx[idx])
+        val = -float(uh[0]) if m == 1 else (-float(uh[1]) if m == -1 else float(uh[2]))
+        ia = int(iatomx[idx])
+        if ia == i1_a:
+            va[idx] = val
+        elif ia == i1_b:
+            vb[idx] = val
+
+    na_norm = float(va @ S @ va)
+    nb_norm = float(vb @ S @ vb)
+    if na_norm < 1e-12 or nb_norm < 1e-12:
+        return None
+    sgn = 1.0 if float(va @ S @ vb) >= 0.0 else -1.0
+    phi_sig = va + sgn * vb
+    sig_norm = float(np.sqrt(max(float(phi_sig @ S @ phi_sig), 1e-18)))
+    phi_sig /= sig_norm
+
+    s_phi = S @ phi_sig
+    return max(abs(float(C_all[:, k] @ s_phi)) for k in range(n_core, n_core + n_inact))
+
+
 def neb_search(
     initial_deck: CalculationDeck,
     final_deck: CalculationDeck,
@@ -733,6 +807,8 @@ def neb_search(
     initial_images: Optional[Sequence[CalculationDeck]] = None,
     optimizer: str = "quickmin",
     climb_activation_tol: float = 0.035,
+    seed_mode: str = "auto",
+    sheet_guard: Optional[Dict[str, Any]] = None,
 ) -> NEBResult:
     """
     Performs Nudged Elastic Band (NEB) or Climbing-Image NEB (CI-NEB) transition state search.
@@ -763,6 +839,9 @@ def neb_search(
     opt_mode = str(optimizer or "quickmin").strip().lower()
     if opt_mode not in ("quickmin", "fire", "lbfgs"):
         raise ValueError(f"Unsupported NEB optimizer {optimizer!r}; expected 'quickmin', 'fire', or 'lbfgs'.")
+    s_mode = str(seed_mode or "auto").strip().lower()
+    if s_mode not in ("auto", "forward"):
+        raise ValueError(f"Unsupported NEB seed_mode {seed_mode!r}; expected 'auto' or 'forward'.")
 
     if driver is None:
         driver = PhatpsyDriver(quiet=quiet)
@@ -892,7 +971,15 @@ def neb_search(
     energies[-1] = e_end
     image_states[-1] = s_end
 
-    if warm_restart and vb_drv is not None and n_images > 2:
+    if s_mode == "forward" and warm_restart and n_images > 2:
+        seed_fwd: Optional[CalculationState] = s_start
+        for idx in range(1, n_images - 1):
+            ef, sf = evaluate_image(idx, x_coords[idx], update_restart=True, seed_state=seed_fwd)
+            energies[idx] = ef
+            image_states[idx] = sf
+            if sf.converged:
+                seed_fwd = sf
+    elif warm_restart and vb_drv is not None and n_images > 2:
         fwd_states: List[Optional[CalculationState]] = [None] * n_images
         fwd_energies: List[float] = [0.0] * n_images
         seed_fwd: Optional[CalculationState] = s_start
@@ -967,6 +1054,37 @@ def neb_search(
     locked_climbing_idx: Optional[int] = None
     climb_ref_energy: Optional[float] = None
     climb_cooldown = 0
+
+    guard_cfg = dict(sheet_guard) if sheet_guard else {}
+    guard_enabled = bool(guard_cfg.get("enabled", False)) and (n_images > 2)
+    guard_pair = tuple(guard_cfg.get("pair", ("N1", "O1")))
+    guard_in_sig_thresh = float(guard_cfg.get("in_sig_threshold", 0.50))
+    guard_rev_margin_ev = float(guard_cfg.get("rev_energy_margin_ev", 0.05))
+    guard_max_consec = max(1, int(guard_cfg.get("max_consecutive_triggers", 3)))
+    guard_qm_dt_init = float(guard_cfg.get("damped_qm_dt", 0.35))
+    guard_qm_dt = guard_qm_dt_init
+    guard_rev_seed = guard_cfg.get("rev_seed_state", s_end if (s_end is not None and getattr(s_end, "converged", False)) else None)
+    guard_in_sig_fn = guard_cfg.get("in_sig_fn")
+    guard_rev_eval_fn = guard_cfg.get("rev_eval_fn")
+    guard_log_fn = guard_cfg.get("log_fn")
+    guard_consec_counts: Dict[int, int] = {i: 0 for i in range(1, n_images - 1)}
+    last_fwd_snapshot: Optional[Dict[str, Any]] = None
+    guard_report: Optional[Dict[str, Any]] = (
+        {
+            "enabled": True,
+            "seed_mode": s_mode,
+            "pair": list(guard_pair),
+            "in_sig_threshold": guard_in_sig_thresh,
+            "rev_energy_margin_ev": guard_rev_margin_ev,
+            "max_consecutive_triggers": guard_max_consec,
+            "iterations": [],
+            "triggers": [],
+            "stopped_by_guard": False,
+            "stop_reason": None,
+        }
+        if guard_enabled
+        else None
+    )
 
     converged = False
     max_force = 0.0
@@ -1062,18 +1180,140 @@ def neb_search(
         force_norms = [float(np.linalg.norm(forces[i])) for i in range(1, n_images - 1)]
         max_force = max(force_norms) if force_norms else 0.0
 
-        if callback:
-            callback(iteration, list(energies), max_force)
+        guard_triggered = False
+        if guard_enabled and guard_report is not None:
+            in_sig_vals: Dict[int, Optional[float]] = {}
+            rev_delta_evs: Dict[int, Optional[float]] = {}
+            triggered_reasons: Dict[int, List[str]] = {}
+            cur_rev_seed = guard_rev_seed
+            if cur_rev_seed is not None or guard_rev_eval_fn is not None:
+                for i in range(n_images - 2, 0, -1):
+                    if guard_rev_eval_fn is not None:
+                        e_rev = float(guard_rev_eval_fn(i, x_coords[i], images[i]))
+                    else:
+                        er_i, sr_i = evaluate_image(i, x_coords[i], update_restart=False, seed_state=cur_rev_seed)
+                        e_rev = float(er_i)
+                        if getattr(sr_i, "converged", False):
+                            cur_rev_seed = sr_i
+                    rev_delta_evs[i] = float((e_rev - float(energies[i])) * 27.211386245988)
+            else:
+                for i in range(1, n_images - 1):
+                    rev_delta_evs[i] = None
 
-        can_converge = (not climb) or (climbing_idx is not None) or (not peaks)
-        if can_converge and max_force < force_tol:
-            converged = True
-            break
+            for i in range(1, n_images - 1):
+                if guard_in_sig_fn is not None:
+                    in_sig_i: Optional[float] = float(guard_in_sig_fn(image_states[i], images[i]))
+                else:
+                    in_sig_i = compute_inactive_sigma_overlap(image_states[i], images[i], pair=guard_pair)
+                in_sig_vals[i] = in_sig_i
+                reasons: List[str] = []
+                if in_sig_i is not None and in_sig_i >= guard_in_sig_thresh:
+                    reasons.append("in_sig")
+                rev_d = rev_delta_evs.get(i)
+                if rev_d is not None and rev_d < -guard_rev_margin_ev:
+                    reasons.append("rev_energy")
+                if reasons:
+                    triggered_reasons[i] = reasons
+
+            guard_report["iterations"].append({
+                "iteration": int(iteration),
+                "in_sig": {int(k): (round(float(v), 4) if v is not None else None) for k, v in in_sig_vals.items()},
+                "rev_delta_ev": {int(k): (round(float(v), 4) if v is not None else None) for k, v in rev_delta_evs.items()},
+                "triggered": sorted(triggered_reasons.keys()),
+            })
+
+            if triggered_reasons:
+                guard_triggered = True
+                stop_img: Optional[int] = None
+                for i in range(1, n_images - 1):
+                    if i in triggered_reasons:
+                        guard_consec_counts[i] = guard_consec_counts.get(i, 0) + 1
+                        trig_entry = {
+                            "iteration": int(iteration),
+                            "image": int(i),
+                            "reason": "+".join(triggered_reasons[i]),
+                            "in_sig": round(float(in_sig_vals[i]), 4) if in_sig_vals[i] is not None else None,
+                            "rev_delta_ev": round(float(rev_delta_evs[i]), 4) if rev_delta_evs[i] is not None else None,
+                            "consecutive_count": int(guard_consec_counts[i]),
+                        }
+                        guard_report["triggers"].append(trig_entry)
+                        msg = (
+                            f"[SheetGuard] iter={iteration:02d} img={i} trigger={trig_entry['reason']} "
+                            f"in_sig={trig_entry['in_sig']} rev_dE={trig_entry['rev_delta_ev']} eV "
+                            f"(consec={guard_consec_counts[i]}/{guard_max_consec})"
+                        )
+                        if guard_log_fn is not None:
+                            guard_log_fn(msg)
+                        elif not quiet:
+                            print(msg, flush=True)
+                        if guard_consec_counts[i] >= guard_max_consec and stop_img is None:
+                            stop_img = i
+                    else:
+                        guard_consec_counts[i] = 0
+
+                if last_fwd_snapshot is not None:
+                    for i in range(n_images):
+                        x_coords[i] = last_fwd_snapshot["x_coords"][i].copy()
+                        if 0 < i < n_images - 1:
+                            images[i].atoms = unpack_coords(x_coords[i], images[i].atoms)
+                            cached_g = last_fwd_snapshot["grad_cache"][i]
+                            image_grad_cache[i] = (cached_g[0], cached_g[1].copy()) if cached_g is not None else None
+                    energies = list(last_fwd_snapshot["energies"])
+                    gradients = [g.copy() for g in last_fwd_snapshot["gradients"]]
+                    tangents = [t.copy() for t in last_fwd_snapshot["tangents"]]
+                    forces = [f.copy() for f in last_fwd_snapshot["forces"]]
+                    true_f = [f.copy() for f in last_fwd_snapshot["true_f"]]
+                    image_states = list(last_fwd_snapshot["image_states"])
+                    climbing_idx = last_fwd_snapshot["climbing_idx"]
+                    max_force = float(last_fwd_snapshot["max_force"])
+
+                if callback:
+                    callback(iteration, list(energies), max_force)
+
+                if stop_img is not None:
+                    guard_report["stopped_by_guard"] = True
+                    guard_report["stop_reason"] = (
+                        f"Stopped after {guard_max_consec} consecutive sheet-guard triggers at image {stop_img}."
+                    )
+                    converged = False
+                    break
+
+                lbfgs_s_hist.clear()
+                lbfgs_y_hist.clear()
+                lbfgs_prev_x = None
+                lbfgs_prev_g = None
+                velocities = [np.zeros_like(x_coords[0]) for _ in range(n_images)]
+            else:
+                for i in range(1, n_images - 1):
+                    guard_consec_counts[i] = 0
+                guard_qm_dt = guard_qm_dt_init
+                last_fwd_snapshot = {
+                    "x_coords": [x.copy() for x in x_coords],
+                    "energies": list(energies),
+                    "gradients": [g.copy() for g in gradients],
+                    "tangents": [t.copy() for t in tangents],
+                    "forces": [f.copy() for f in forces],
+                    "true_f": [f.copy() for f in true_f],
+                    "image_states": list(image_states),
+                    "grad_cache": [(c[0], c[1].copy()) if c is not None else None for c in image_grad_cache],
+                    "climbing_idx": climbing_idx,
+                    "max_force": float(max_force),
+                }
+
+        if not guard_triggered:
+            if callback:
+                callback(iteration, list(energies), max_force)
+
+            can_converge = (not climb) or (climbing_idx is not None) or (not peaks)
+            if can_converge and max_force < force_tol:
+                converged = True
+                break
 
         # 7. Coordinate update for intermediate images:
         #    Global L-BFGS with Sheppard cosine-alignment check and history-only resets
-        #    (never roll back coordinates, so images can cross steep cliffs & inflection points).
-        if opt_mode == "lbfgs" and n_images > 2:
+        #    (or damped QuickMin fallback after a sheet-guard rollback).
+        step_opt = "quickmin" if guard_triggered else opt_mode
+        if step_opt == "lbfgs" and n_images > 2:
             X_k = np.concatenate([x_coords[i] for i in range(1, n_images - 1)])
             F_k = np.concatenate([forces[i] for i in range(1, n_images - 1)])
             G_k = -F_k
@@ -1154,7 +1394,7 @@ def neb_search(
                 ei, si = evaluate_image(i, x_coords[i])
                 energies[i] = ei
                 image_states[i] = si
-        elif opt_mode == "fire" and n_images > 2:
+        elif step_opt == "fire" and n_images > 2:
             f_dt_max_eff = fire_dt_max
             f_dt_min_eff = fire_dt_min
 
@@ -1215,6 +1455,9 @@ def neb_search(
                 energies[i] = ei
                 image_states[i] = si
         else:
+            dt_qm_eff = guard_qm_dt if guard_triggered else dt
+            if guard_triggered:
+                guard_qm_dt = max(0.08, 0.5 * guard_qm_dt)
             for i in range(1, n_images - 1):
                 f_i = forces[i]
                 v_i = velocities[i]
@@ -1230,15 +1473,15 @@ def neb_search(
                 else:
                     velocities[i] = np.zeros_like(v_i)
 
-                # Coordinate displacement: dx = v * dt + 0.5 * f * dt^2
-                dx = velocities[i] * dt + 0.5 * f_i * (dt ** 2)
+                # Coordinate displacement: dx = v * dt_qm_eff + 0.5 * f * dt_qm_eff^2
+                dx = velocities[i] * dt_qm_eff + 0.5 * f_i * (dt_qm_eff ** 2)
                 img_cap = float(step_limit)
                 dx_norm = float(np.linalg.norm(dx))
                 if dx_norm > img_cap:
                     dx = dx * (img_cap / dx_norm)
 
                 x_coords[i] += dx
-                velocities[i] += f_i * dt
+                velocities[i] += f_i * dt_qm_eff
 
                 # Update atom positions in image deck
                 images[i].atoms = unpack_coords(x_coords[i], images[i].atoms)
@@ -1300,4 +1543,5 @@ def neb_search(
         trajectory_energies=trajectory_energies,
         final_states=image_states,
         final_max_force=float(max_force),
+        sheet_guard_report=guard_report,
     )
