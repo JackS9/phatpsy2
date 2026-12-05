@@ -37,7 +37,10 @@ RUN pip install --upgrade pip \
         pypdf \
         setuptools \
         pyscf \
-        ase
+        ase \
+        fastapi \
+        uvicorn \
+        httpx
 
 WORKDIR /app
 COPY . /app

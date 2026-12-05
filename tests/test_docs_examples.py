@@ -217,6 +217,9 @@ def test_docs_cli_flags():
             "-h", "--help", "-r", "--root", "--hybridization", "-c", "--cap",
             "--localized-vb", "-o", "--output", "--interactive", "--view", "-n", "--no-browser",
         },
+        "serve": {
+            "-h", "--help", "--host", "--port",
+        },
         "root": {
             "-h", "--help", "-o", "--output", "--json-stdout",
         },

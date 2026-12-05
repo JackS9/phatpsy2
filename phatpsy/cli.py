@@ -954,6 +954,19 @@ def main(argv=None):
     if argv is None:
         argv = sys.argv[1:]
 
+    # Handle 'serve' command (REST API server via uvicorn)
+    if argv and argv[0] == "serve":
+        parser = argparse.ArgumentParser(
+            prog="phatpsy serve",
+            description="Launch the PHATPSY 2.0 REST API server (FastAPI + uvicorn).",
+        )
+        parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
+        parser.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000)")
+        args = parser.parse_args(argv[1:])
+        from phatpsy.api.app import run_server
+
+        return run_server(host=args.host, port=args.port)
+
     # Handle 'vb' / 'localized-vb' / 'masked-vb' command
     if argv and argv[0] in ("vb", "localized-vb", "masked-vb"):
         parser = argparse.ArgumentParser(
