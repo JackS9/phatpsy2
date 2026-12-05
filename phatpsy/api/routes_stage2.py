@@ -1,0 +1,566 @@
+"""Stage 2 REST API routes: job management (3 routes) and core compute endpoints (4 routes)."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple, Union
+
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, Field
+
+from phatpsy.api.auth import Principal, require_principal
+from phatpsy.api.jobs import JobManager
+from phatpsy.api.responses import (
+    APIError,
+    build_provenance,
+    compute_deck_hash,
+    format_response,
+    infer_deck_basis,
+    infer_deck_method,
+)
+from phatpsy.api.routes import _parse_deck_from_payload
+from phatpsy.api.storage import JobRecord
+from phatpsy.schema import CalculationDeck
+
+router = APIRouter(prefix="/api/v1")
+
+
+# ---------------------------------------------------------------------------
+# Request models
+# ---------------------------------------------------------------------------
+
+
+class CalculationRequest(BaseModel):
+    deck: Union[Dict[str, Any], str] = Field(
+        ..., description="CalculationDeck as a dict, YAML string, JSON string, or legacy .stdin text."
+    )
+    input_format: str = Field(
+        default="yaml",
+        description="Input representation when `deck` is a string: yaml, json, or stdin.",
+    )
+
+
+class VBRequest(BaseModel):
+    deck: Union[Dict[str, Any], str] = Field(
+        ..., description="CalculationDeck as a dict, YAML string, or JSON string."
+    )
+    input_format: str = Field(default="yaml")
+    basis: Optional[str] = Field(default=None, description="Override STO basis set.")
+    method: Optional[str] = Field(
+        default=None, description="Localized VB variant: localized_vb or masked_vb."
+    )
+    wavefunction: Optional[str] = Field(
+        default=None, description="Active-space VB wavefunction model (only 'cas' on masked_vb)."
+    )
+    domain: Optional[str] = Field(default=None, description="Per-orbital AO domain mode.")
+    core_embedding: Optional[str] = Field(default=None, description="Core embedding treatment.")
+    environment_embedding: Optional[str] = Field(
+        default=None, description="Frozen spectator environment embedding."
+    )
+    compare_regimes: bool = Field(default=False, description="Evaluate domain regime ladder.")
+    cube: bool = Field(
+        default=False, description="Export total electron density Gaussian Cube (.cube) under job results."
+    )
+
+
+class ScanRequest(BaseModel):
+    deck: Union[Dict[str, Any], str] = Field(
+        ..., description="CalculationDeck as a dict, YAML string, or JSON string."
+    )
+    input_format: str = Field(default="yaml")
+    bond: Optional[str] = Field(default=None, description="Bond indices (e.g. '0,1' or '0-1').")
+    angle: Optional[str] = Field(default=None, description="Angle indices (e.g. '0,1,2').")
+    coord: Optional[Any] = Field(default=None, description="Coordinate tuple/name for 1D scan.")
+    range: Optional[str] = Field(
+        default=None, description="Scan range 'start:stop:step' (mirrors CLI --range)."
+    )
+    values: Optional[List[float]] = Field(
+        default=None, description="Explicit list of coordinate values (alternative to `range`)."
+    )
+    bond2: Optional[str] = Field(default=None, description="Second bond indices for 2D scan.")
+    coord2: Optional[Any] = Field(default=None, description="Second coordinate for 2D scan.")
+    range2: Optional[str] = Field(default=None, description="Second range 'start:stop:step' for 2D scan.")
+    values2: Optional[List[float]] = Field(
+        default=None, description="Explicit list of second-coordinate values for 2D scan."
+    )
+    warm_restart: bool = Field(default=True, description="Reuse converged densities between scan points.")
+
+
+class OptRequest(BaseModel):
+    deck: Union[Dict[str, Any], str] = Field(
+        ..., description="CalculationDeck as a dict, YAML string, or JSON string."
+    )
+    input_format: str = Field(default="yaml")
+    max_steps: int = Field(default=20, ge=1, description="Maximum BFGS optimization steps.")
+    grad_tol: float = Field(default=1e-3, gt=0.0, description="Gradient norm tolerance (Ha/Bohr).")
+    energy_tol: float = Field(default=1e-5, gt=0.0, description="Energy change tolerance (Ha).")
+    warm_restart: bool = Field(default=True, description="Reuse converged densities between steps.")
+
+
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _get_job_manager(request: Request) -> JobManager:
+    return request.app.state.job_manager
+
+
+def _parse_range_str(range_str: str, field_name: str) -> List[float]:
+    try:
+        parts = [float(x.strip()) for x in range_str.split(":")]
+    except ValueError as exc:
+        raise APIError(
+            status_code=422,
+            code="INVALID_RANGE",
+            message=f"Invalid range '{range_str}'. Expected 'start:stop:step'.",
+            field=field_name,
+        ) from exc
+    if len(parts) == 2:
+        start, stop = parts
+        step = 0.1 if stop >= start else -0.1
+    elif len(parts) == 3:
+        start, stop, step = parts
+    else:
+        raise APIError(
+            status_code=422,
+            code="INVALID_RANGE",
+            message=f"Invalid range '{range_str}'. Expected 'start:stop:step'.",
+            field=field_name,
+        )
+    if step == 0.0:
+        raise APIError(
+            status_code=422,
+            code="INVALID_RANGE",
+            message="Range step must be non-zero.",
+            field=field_name,
+        )
+    n = int(round(abs(stop - start) / abs(step))) + 1
+    return [round(start + i * step, 6) for i in range(n)]
+
+
+def _parse_bond_or_angle(spec: str, kind: str, field_name: str) -> Tuple[Any, ...]:
+    try:
+        parts = [int(x.strip()) for x in spec.replace("-", ",").split(",")]
+    except ValueError as exc:
+        raise APIError(
+            status_code=422,
+            code="INVALID_COORDINATE",
+            message=f"Invalid {kind} specification '{spec}'.",
+            field=field_name,
+        ) from exc
+    expected = 2 if kind == "bond" else 3
+    if len(parts) != expected:
+        raise APIError(
+            status_code=422,
+            code="INVALID_COORDINATE",
+            message=f"Expected {expected} atom indices for {kind}, got {len(parts)}.",
+            field=field_name,
+        )
+    return (kind, *parts)
+
+
+def _serialize_via_save_results(results: Any) -> Dict[str, Any]:
+    """Serialize driver results using the exact same ``save_results_to_json`` helper as the CLI."""
+    from phatpsy.io import save_results_to_json
+
+    with tempfile.NamedTemporaryFile("w+", suffix=".json", encoding="utf-8", delete=True) as tf:
+        save_results_to_json(results, tf.name)
+        tf.seek(0)
+        return json.loads(tf.read())
+
+
+def _serialize_via_save_json(obj: Any) -> Dict[str, Any]:
+    """Serialize PES / Opt results using the exact same ``save_json`` method as the CLI."""
+    with tempfile.NamedTemporaryFile("w+", suffix=".json", encoding="utf-8", delete=True) as tf:
+        obj.save_json(tf.name)
+        tf.seek(0)
+        return json.loads(tf.read())
+
+
+def _accepted_202(rec: JobRecord) -> JSONResponse:
+    """Return the contracted 202 body: exactly {job_id, status_url, created_at}."""
+    return JSONResponse(
+        status_code=202,
+        content={
+            "job_id": rec.job_id,
+            "status_url": f"/api/v1/jobs/{rec.job_id}",
+            "created_at": rec.created_at,
+        },
+    )
+
+
+def _job_summary_dict(rec: JobRecord) -> Dict[str, Any]:
+    status_url = f"/api/v1/jobs/{rec.job_id}"
+    return {
+        "job_id": rec.job_id,
+        "endpoint": rec.endpoint,
+        "status": rec.status,
+        "created_at": rec.created_at,
+        "status_url": status_url,
+        "progress": rec.progress,
+        "result_url": status_url if rec.status == "done" else None,
+        "error": rec.error,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Job management routes (3 routes)
+# ---------------------------------------------------------------------------
+
+
+@router.get("/jobs", summary="List submitted calculation jobs")
+def get_jobs(
+    request: Request,
+    limit: int = Query(default=100, ge=1, le=1000),
+    offset: int = Query(default=0, ge=0),
+    format: Optional[str] = Query(default=None, description="Response format: json, yaml, html"),
+    principal: Principal = Depends(require_principal),
+):
+    mgr = _get_job_manager(request)
+    records = mgr.store.list(limit=limit, offset=offset)
+    payload = {
+        "count": len(records),
+        "jobs": [_job_summary_dict(r) for r in records],
+        "provenance": build_provenance(),
+    }
+    return format_response(payload, request, format_param=format, title="PHATPSY 2.0 Jobs")
+
+
+@router.get("/jobs/{job_id}", summary="Inspect job status, progress, error, and inline result")
+def get_job_detail(
+    job_id: str,
+    request: Request,
+    format: Optional[str] = Query(default=None, description="Response format: json, yaml, html"),
+    principal: Principal = Depends(require_principal),
+):
+    mgr = _get_job_manager(request)
+    rec = mgr.store.get(job_id)
+    if rec is None:
+        raise APIError(
+            status_code=404,
+            code="JOB_NOT_FOUND",
+            message=f"Job '{job_id}' not found.",
+            field="job_id",
+        )
+    result_payload = mgr.load_result(rec)
+    prov = (
+        result_payload["provenance"]
+        if isinstance(result_payload, dict) and "provenance" in result_payload
+        else build_provenance(deck_hash=rec.deck_hash)
+    )
+    payload = _job_summary_dict(rec)
+    payload["result"] = result_payload
+    payload["provenance"] = prov
+    return format_response(
+        payload, request, format_param=format, title=f"PHATPSY 2.0 Job {job_id}"
+    )
+
+
+@router.delete("/jobs/{job_id}", summary="Cancel a queued/running job or delete a finished job")
+def delete_job(
+    job_id: str,
+    request: Request,
+    format: Optional[str] = Query(default=None, description="Response format: json, yaml, html"),
+    principal: Principal = Depends(require_principal),
+):
+    mgr = _get_job_manager(request)
+    existed, action = mgr.cancel_or_delete(job_id)
+    if not existed:
+        raise APIError(
+            status_code=404,
+            code="JOB_NOT_FOUND",
+            message=f"Job '{job_id}' not found.",
+            field="job_id",
+        )
+    payload = {
+        "job_id": job_id,
+        "action": action,
+        "status": "cancelled" if action == "cancelled" else "deleted",
+        "provenance": build_provenance(),
+    }
+    return format_response(
+        payload, request, format_param=format, title=f"PHATPSY 2.0 Delete Job {job_id}"
+    )
+
+
+# ---------------------------------------------------------------------------
+# Core compute routes (4 routes)
+# ---------------------------------------------------------------------------
+
+
+@router.post(
+    "/calculations",
+    status_code=202,
+    summary="Submit a single-point calculation on the legacy phatpsy_scf driver",
+)
+async def post_calculations(
+    request: Request,
+    background_tasks: BackgroundTasks,
+    principal: Principal = Depends(require_principal),
+):
+    content_type = request.headers.get("content-type", "").lower()
+    if "yaml" in content_type:
+        raw_yaml = (await request.body()).decode("utf-8")
+        deck = _parse_deck_from_payload(raw_yaml, "yaml")
+    else:
+        try:
+            body_json = await request.json()
+        except Exception as exc:
+            raise APIError(
+                status_code=422,
+                code="INVALID_JSON",
+                message=f"Could not parse JSON request body: {exc}",
+                field="body",
+            ) from exc
+        req_model = CalculationRequest.model_validate(body_json)
+        deck = _parse_deck_from_payload(req_model.deck, req_model.input_format)
+
+    deck_yaml = deck.to_yaml()
+    deck_hash = compute_deck_hash(deck)
+    basis = infer_deck_basis(deck)
+
+    def _run(_job_id: str) -> Dict[str, Any]:
+        from phatpsy.driver import PhatpsyDriver
+
+        driver = PhatpsyDriver(quiet=True)
+        res = driver.run_deck(deck, quiet=True)
+        data = _serialize_via_save_results(res)
+        data["provenance"] = build_provenance(
+            method="phatpsy_scf (legacy)",
+            basis=basis,
+            deck_hash=deck_hash,
+        )
+        return data
+
+    mgr = _get_job_manager(request)
+    rec = mgr.submit(
+        endpoint="/api/v1/calculations",
+        deck_yaml=deck_yaml,
+        deck_hash=deck_hash,
+        runner=_run,
+        background_tasks=background_tasks,
+    )
+    return _accepted_202(rec)
+
+
+@router.post(
+    "/vb",
+    status_code=202,
+    summary="Submit a Localized VB / MaskedVB calculation (with optional --cube export)",
+)
+def post_vb(
+    body: VBRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    principal: Principal = Depends(require_principal),
+):
+    deck = _parse_deck_from_payload(body.deck, body.input_format)
+
+    # Mirror handle_vb overrides
+    if deck.control.method not in ("localized_vb", "masked_vb"):
+        deck.control.method = body.method or "localized_vb"
+    elif body.method:
+        deck.control.method = body.method
+    deck.control.spin_unrestricted = False
+
+    if body.basis:
+        deck.control.default_basis = body.basis
+        deck.basis = body.basis
+        for a in deck.geometry:
+            a.basis = body.basis
+        if hasattr(deck, "elements"):
+            deck.elements.clear()
+    if body.wavefunction:
+        deck.control.vb_wavefunction = body.wavefunction
+    if body.domain:
+        deck.control.domain_mode = body.domain
+    if body.core_embedding:
+        deck.control.core_embedding = body.core_embedding
+    if body.environment_embedding:
+        deck.control.environment_embedding = body.environment_embedding
+
+    deck_yaml = deck.to_yaml()
+    deck_hash = compute_deck_hash(deck)
+    basis = infer_deck_basis(deck) or body.basis
+    mgr = _get_job_manager(request)
+
+    def _run(job_id: str) -> Dict[str, Any]:
+        from phatpsy.vb_driver import run_localized_vb
+
+        state = run_localized_vb(deck, quiet=True, compare_regimes=body.compare_regimes)
+        data = _serialize_via_save_results(state)
+        if body.cube:
+            from phatpsy.volumetric import compute_grid
+
+            grid = compute_grid(state, grid_type="density")
+            res_dir = mgr.results_dir
+            if res_dir is not None:
+                cube_path = res_dir / f"{job_id}.cube"
+                grid.to_cube(str(cube_path))
+                data["cube_file"] = f"results/{job_id}.cube"
+            else:
+                tmp_cube = Path(tempfile.gettempdir()) / f"phatpsy_{job_id}.cube"
+                grid.to_cube(str(tmp_cube))
+                data["cube_file"] = str(tmp_cube)
+        data["provenance"] = build_provenance(
+            method=str(state.get("method", deck.control.method)),
+            basis=basis,
+            deck_hash=deck_hash,
+        )
+        return data
+
+    rec = mgr.submit(
+        endpoint="/api/v1/vb",
+        deck_yaml=deck_yaml,
+        deck_hash=deck_hash,
+        runner=_run,
+        background_tasks=background_tasks,
+    )
+    return _accepted_202(rec)
+
+
+@router.post(
+    "/scan",
+    status_code=202,
+    summary="Submit a 1D or 2D Potential Energy Surface (PES) scan",
+)
+def post_scan(
+    body: ScanRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    principal: Principal = Depends(require_principal),
+):
+    deck = _parse_deck_from_payload(body.deck, body.input_format)
+
+    coord1: Any = None
+    if body.bond:
+        coord1 = _parse_bond_or_angle(body.bond, "bond", "bond")
+    elif body.angle:
+        coord1 = _parse_bond_or_angle(body.angle, "angle", "angle")
+    elif body.coord is not None:
+        coord1 = tuple(body.coord) if isinstance(body.coord, list) else body.coord
+
+    if coord1 is None:
+        raise APIError(
+            status_code=422,
+            code="MISSING_COORDINATE",
+            message="Specify coordinate to scan via 'bond', 'angle', or 'coord'.",
+            field="bond",
+        )
+
+    if body.values is not None:
+        values1 = [float(v) for v in body.values]
+    elif body.range is not None:
+        values1 = _parse_range_str(body.range, "range")
+    else:
+        raise APIError(
+            status_code=422,
+            code="MISSING_RANGE",
+            message="Specify scan points via 'range' ('start:stop:step') or 'values'.",
+            field="range",
+        )
+
+    coord2: Any = None
+    values2: Optional[List[float]] = None
+    if body.bond2 or body.coord2 is not None:
+        coord2 = (
+            _parse_bond_or_angle(body.bond2, "bond", "bond2")
+            if body.bond2
+            else (tuple(body.coord2) if isinstance(body.coord2, list) else body.coord2)
+        )
+        if body.values2 is not None:
+            values2 = [float(v) for v in body.values2]
+        elif body.range2 is not None:
+            values2 = _parse_range_str(body.range2, "range2")
+        else:
+            raise APIError(
+                status_code=422,
+                code="MISSING_RANGE2",
+                message="Specify second scan points via 'range2' or 'values2' for 2D scan.",
+                field="range2",
+            )
+
+    deck_yaml = deck.to_yaml()
+    deck_hash = compute_deck_hash(deck)
+    method_label = infer_deck_method(deck)
+    basis = infer_deck_basis(deck)
+
+    def _run(_job_id: str) -> Dict[str, Any]:
+        from phatpsy.pes import scan_1d, scan_2d
+
+        if coord2 is not None and values2 is not None:
+            res = scan_2d(
+                deck, coord1, values1, coord2, values2, warm_restart=body.warm_restart, quiet=True
+            )
+        else:
+            res = scan_1d(deck, coord1, values1, warm_restart=body.warm_restart, quiet=True)
+        data = _serialize_via_save_json(res)
+        data.setdefault("total_energy", float(res.min_energy))
+        data["provenance"] = build_provenance(
+            method=method_label,
+            basis=basis,
+            deck_hash=deck_hash,
+        )
+        return data
+
+    mgr = _get_job_manager(request)
+    rec = mgr.submit(
+        endpoint="/api/v1/scan",
+        deck_yaml=deck_yaml,
+        deck_hash=deck_hash,
+        runner=_run,
+        background_tasks=background_tasks,
+    )
+    return _accepted_202(rec)
+
+
+@router.post(
+    "/opt",
+    status_code=202,
+    summary="Submit a BFGS ground-state geometry optimization",
+)
+def post_opt(
+    body: OptRequest,
+    request: Request,
+    background_tasks: BackgroundTasks,
+    principal: Principal = Depends(require_principal),
+):
+    deck = _parse_deck_from_payload(body.deck, body.input_format)
+    deck_yaml = deck.to_yaml()
+    deck_hash = compute_deck_hash(deck)
+    method_label = infer_deck_method(deck)
+    basis = infer_deck_basis(deck)
+
+    def _run(_job_id: str) -> Dict[str, Any]:
+        from phatpsy.optimize import optimize_geometry
+
+        opt = optimize_geometry(
+            deck,
+            max_steps=body.max_steps,
+            grad_tol=body.grad_tol,
+            energy_tol=body.energy_tol,
+            warm_restart=body.warm_restart,
+        )
+        data = _serialize_via_save_json(opt)
+        data.setdefault("total_energy", float(opt.final_energy))
+        data["optimized_deck"] = opt.optimized_deck.to_dict()
+        data["provenance"] = build_provenance(
+            method=method_label,
+            basis=basis,
+            deck_hash=deck_hash,
+        )
+        return data
+
+    mgr = _get_job_manager(request)
+    rec = mgr.submit(
+        endpoint="/api/v1/opt",
+        deck_yaml=deck_yaml,
+        deck_hash=deck_hash,
+        runner=_run,
+        background_tasks=background_tasks,
+    )
+    return _accepted_202(rec)

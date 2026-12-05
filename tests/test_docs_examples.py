@@ -218,7 +218,7 @@ def test_docs_cli_flags():
             "--localized-vb", "-o", "--output", "--interactive", "--view", "-n", "--no-browser",
         },
         "serve": {
-            "-h", "--help", "--host", "--port",
+            "-h", "--help", "--host", "--port", "--data-dir",
         },
         "root": {
             "-h", "--help", "-o", "--output", "--json-stdout",

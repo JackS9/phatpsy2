@@ -104,7 +104,7 @@ synchronously.
 
 ## §2 Stages
 
-### Stage 1 — Skeleton, response contract, sync endpoints
+### Stage 1 — Skeleton, response contract, sync endpoints *(PR #48, merged as `ac6af33`)*
 - New package `phatpsy/api/` (routes, response negotiation, error contract)
   plus the server entry point as a CLI subcommand: `phatpsy serve
   [--host] [--port]` launching uvicorn on the FastAPI app (one entry point,

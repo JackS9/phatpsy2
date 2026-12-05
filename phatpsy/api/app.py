@@ -4,16 +4,19 @@ from __future__ import annotations
 
 import inspect
 import os
-from typing import Any, Dict, Optional
+from pathlib import Path
+from typing import Any, Dict, Optional, Union
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from pydantic import ValidationError
 
 from phatpsy.api.auth import AuthProvider, LocalAllowAllAuthProvider
+from phatpsy.api.jobs import DEFAULT_DATA_DIR, JobManager
 from phatpsy.api.responses import API_VERSION, ENGINE_VERSION, APIError, error_response
 from phatpsy.api.routes import router as v1_router
-from phatpsy.api.storage import InMemoryJobStore, JobStore
+from phatpsy.api.routes_stage2 import router as v1_stage2_router
+from phatpsy.api.storage import InMemoryJobStore, JobStore, SQLiteJobStore
 
 
 def _pin_single_thread_env() -> None:
@@ -35,8 +38,9 @@ def create_app(
     *,
     job_store: Optional[JobStore] = None,
     auth_provider: Optional[AuthProvider] = None,
+    data_dir: Optional[Union[str, Path]] = None,
 ) -> FastAPI:
-    """Construct the PHATPSY 2.0 FastAPI application (Stage 1: 9 sync routes)."""
+    """Construct the PHATPSY 2.0 FastAPI application (Stage 2: 16 routes)."""
     _pin_single_thread_env()
 
     fastapi_kwargs: Dict[str, Any] = {
@@ -44,8 +48,8 @@ def create_app(
         "version": API_VERSION,
         "description": (
             "REST API mirroring the PHATPSY 2.0 CLI over the Python API. "
-            "Stage 1 exposes the response contract, auth seam, storage interface, "
-            "and 9 synchronous routes."
+            "Stage 2 exposes the 9 sync routes, 3 job-management routes, and "
+            "4 core asynchronous compute endpoints."
         ),
     }
     if "telemetry" in inspect.signature(FastAPI.__init__).parameters:
@@ -53,7 +57,9 @@ def create_app(
 
     app = FastAPI(**fastapi_kwargs)
 
-    app.state.job_store = job_store if job_store is not None else InMemoryJobStore()
+    store = job_store if job_store is not None else InMemoryJobStore()
+    app.state.job_store = store
+    app.state.job_manager = JobManager(store, data_dir=data_dir)
     app.state.auth_provider = (
         auth_provider if auth_provider is not None else LocalAllowAllAuthProvider()
     )
@@ -92,14 +98,24 @@ def create_app(
         )
 
     app.include_router(v1_router)
+    app.include_router(v1_stage2_router)
     return app
 
 
-def run_server(host: str = "127.0.0.1", port: int = 8000) -> int:
-    """Launch uvicorn serving the PHATPSY 2.0 REST API."""
+def run_server(
+    host: str = "127.0.0.1",
+    port: int = 8000,
+    data_dir: Optional[Union[str, Path]] = None,
+) -> int:
+    """Launch uvicorn serving the PHATPSY 2.0 REST API with SQLite job persistence."""
     _pin_single_thread_env()
     import uvicorn
 
-    app = create_app()
-    uvicorn.run(app, host=host, port=port)
+    resolved_dir = Path(data_dir).expanduser() if data_dir is not None else DEFAULT_DATA_DIR
+    store = SQLiteJobStore(resolved_dir / "jobs.db")
+    app = create_app(job_store=store, data_dir=resolved_dir)
+    try:
+        uvicorn.run(app, host=host, port=port)
+    finally:
+        store.close()
     return 0
