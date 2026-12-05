@@ -1,0 +1,105 @@
+"""FastAPI application factory and uvicorn server entry point for PHATPSY 2.0."""
+
+from __future__ import annotations
+
+import inspect
+import os
+from typing import Any, Dict, Optional
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from pydantic import ValidationError
+
+from phatpsy.api.auth import AuthProvider, LocalAllowAllAuthProvider
+from phatpsy.api.responses import API_VERSION, ENGINE_VERSION, APIError, error_response
+from phatpsy.api.routes import router as v1_router
+from phatpsy.api.storage import InMemoryJobStore, JobStore
+
+
+def _pin_single_thread_env() -> None:
+    """Pin BLAS/OMP threads to 1 for deterministic calculations (mirrors CLI)."""
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
+
+
+def _extract_validation_field(errors: list) -> Optional[str]:
+    if not errors:
+        return None
+    loc = errors[0].get("loc", ())
+    parts = [str(p) for p in loc if p not in ("body", "query", "path")]
+    return ".".join(parts) if parts else (str(loc[-1]) if loc else None)
+
+
+def create_app(
+    *,
+    job_store: Optional[JobStore] = None,
+    auth_provider: Optional[AuthProvider] = None,
+) -> FastAPI:
+    """Construct the PHATPSY 2.0 FastAPI application (Stage 1: 9 sync routes)."""
+    _pin_single_thread_env()
+
+    fastapi_kwargs: Dict[str, Any] = {
+        "title": "PHATPSY 2.0 REST API",
+        "version": API_VERSION,
+        "description": (
+            "REST API mirroring the PHATPSY 2.0 CLI over the Python API. "
+            "Stage 1 exposes the response contract, auth seam, storage interface, "
+            "and 9 synchronous routes."
+        ),
+    }
+    if "telemetry" in inspect.signature(FastAPI.__init__).parameters:
+        fastapi_kwargs["telemetry"] = {"tracing": False, "metrics": False, "logs": False}
+
+    app = FastAPI(**fastapi_kwargs)
+
+    app.state.job_store = job_store if job_store is not None else InMemoryJobStore()
+    app.state.auth_provider = (
+        auth_provider if auth_provider is not None else LocalAllowAllAuthProvider()
+    )
+
+    @app.exception_handler(APIError)
+    async def _handle_api_error(request: Request, exc: APIError):
+        return error_response(
+            status_code=exc.status_code,
+            code=exc.code,
+            message=exc.message,
+            field=exc.field,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def _handle_request_validation(request: Request, exc: RequestValidationError):
+        errs = exc.errors()
+        field = _extract_validation_field(errs)
+        msg = errs[0].get("msg", "Request validation failed.") if errs else "Request validation failed."
+        return error_response(
+            status_code=422,
+            code="VALIDATION_ERROR",
+            message=f"Validation error{f' on {field}' if field else ''}: {msg}",
+            field=field,
+        )
+
+    @app.exception_handler(ValidationError)
+    async def _handle_pydantic_validation(request: Request, exc: ValidationError):
+        errs = exc.errors()
+        field = _extract_validation_field(errs)
+        msg = errs[0].get("msg", "Validation failed.") if errs else "Validation failed."
+        return error_response(
+            status_code=422,
+            code="VALIDATION_ERROR",
+            message=f"Validation error{f' on {field}' if field else ''}: {msg}",
+            field=field,
+        )
+
+    app.include_router(v1_router)
+    return app
+
+
+def run_server(host: str = "127.0.0.1", port: int = 8000) -> int:
+    """Launch uvicorn serving the PHATPSY 2.0 REST API."""
+    _pin_single_thread_env()
+    import uvicorn
+
+    app = create_app()
+    uvicorn.run(app, host=host, port=port)
+    return 0
