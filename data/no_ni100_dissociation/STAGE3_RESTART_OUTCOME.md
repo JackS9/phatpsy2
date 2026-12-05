@@ -88,14 +88,14 @@ Because `CAS(11e, 12o)` (`392,040` determinants, `~37x` slower than `(9,10)`) is
 ### `TS_tilt` CI-NEB & Sheet-Guard Outcome (`task-33582`, 55 Iters, 0 Guard Halts)
 - **Setup:** 5-image IDPP band (`waypoint_coords = None`), `k_spring = 0.10`, L-BFGS (`climb = True`, `climb_activation_tol = 0.12`, `step_limit = 0.08`, `max_iterations = 55`, `force_tol = 0.003 Ha/Bohr`), `seed_mode = "forward"`, `sheet_guard` ON (`in_sig_threshold = 0.50`, `rev_energy_margin_ev = 0.05`, `max_consecutive_triggers = 3`).
 - **Sheet-guard verdict:** **`0` triggers across all `55` iterations** (`triggers = []`, `stopped_by_guard = false`, `stop_reason = null`). Across every interior image `1–3` and every iteration `1–55`, `in_sig` remained in **`0.0673–0.0925`** (`<< 0.50`) and `|rev_delta_ev|` remained **`<= 0.0010 eV`** (`<< 0.05 eV`). The tilt leg is strictly single-sheet.
-- **Force-gate halt (`iter 55`):** `neb_converged = false`, `neb_final_max_force = 0.033904 Ha/Bohr` (`> 0.003` target; lowest `maxF = 0.03348 Ha/Bohr` at iter 54). Image 1 overtook Image 2 as the climbing image at iteration 44 (`+0.403` vs `+0.396 eV`), finishing with `dE_eV = [-0.0, 0.878, 0.153, -1.397, -2.349]` vs `NO_mol_tilted_S3` (`+0.878 eV` barrier vs tilted, `+3.227 eV` vs η²). P-RFO and `irc_tilt` were not launched per the 55-iteration stop rule.
+- **Force-gate halt (`iter 55`):** `neb_converged = false`, `neb_final_max_force = 0.033904 Ha/Bohr` (`> 0.003` target; lowest `maxF = 0.03348 Ha/Bohr` at iter 54). Image 1 overtook Image 2 as the climbing image at iteration 44 (`+0.403` vs `+0.396 eV`), finishing with `dE_eV = [-0.0, 0.878, 0.078, -1.361, -2.349]` vs `NO_mol_tilted_S3` (`+0.878 eV` barrier vs tilted, `+3.227 eV` vs η²). P-RFO and `irc_tilt` were not launched per the 55-iteration stop rule.
 
 | Image | Geometry / Role | `CAS(11e, 11o)` $E$ (Ha) | $\Delta E$ vs Tilted (eV) | `Ni1` | `Ni2` | `Ni3` | `Ni4` | Total Active Ni Spin |
 | :---: | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | `0` | `NO_mol_tilted_S3` (reactant) | `-19627.72966324` | `0.000` | `+0.9848` | `-1.9188` | `+1.9635` | `+1.0299` | `2.0594` |
 | `1` | Climbing peak (iter 55) | `-19627.69737422` | `+0.878` | `+1.0058` | `-0.5252` | `+1.9860` | `+0.4916` | `2.9582` |
-| `2` | Interior midpoint | `-19627.72680295` | `+0.153` | `+0.7001` | `+0.3178` | `+1.2170` | `+0.8660` | `3.1010` |
-| `3` | Product-side slope | `-19627.77968477` | `-1.397` | `+0.5463` | `+0.5285` | `+0.9904` | `+1.0144` | `3.0795` |
+| `2` | Interior midpoint | `-19627.72680295` | `+0.078` | `+0.7001` | `+0.3178` | `+1.2170` | `+0.8660` | `3.1010` |
+| `3` | Product-side slope | `-19627.77968477` | `-1.361` | `+0.5463` | `+0.5285` | `+0.9904` | `+1.0144` | `3.0795` |
 | `4` | `NO_eta2_precursor` (product) | `-19627.81597708` | `-2.349` | `+0.4412` | `+0.5632` | `+1.0167` | `+1.0392` | `3.0602` |
 
 ### Shelved Downstream Work
