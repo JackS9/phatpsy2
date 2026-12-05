@@ -126,7 +126,7 @@ synchronously.
   `phatpsy/api/` + `Dockerfile` + `phatpsy/cli.py` (the `serve` subcommand
   only) + tests + docs. No engine changes.
 
-### Stage 2 — Job model + core compute endpoints
+### Stage 2 — Job model + core compute endpoints *(PR #49, merged as `34c5984`)*
 - Job model: `POST` returns `202` with `{job_id, status_url, created_at}`;
   `GET /jobs`, `GET /jobs/{id}` (`queued|running|done|failed`, progress,
   `result_url`, `error`), `DELETE /jobs/{id}` (cancel + remove).
