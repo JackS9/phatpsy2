@@ -1,0 +1,122 @@
+"""Stage 1 correlation-remainder tests: Block (a) dataset schema/gates + H2 DZ smoke test."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from phatpsy.correlation_remainder import (
+    BLOCK_A_BASES,
+    BLOCK_A_SPECS,
+    ORACLE_TOL_HA,
+    SUM_RULE_TOL_HA,
+    THRESHOLDS,
+    measure_entry,
+)
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DATASET_PATH = REPO_ROOT / "data" / "diagnostics" / "correlation_remainder.json"
+
+
+def test_block_a_dataset_schema_and_gates() -> None:
+    """Validate the committed Block (a) dataset against the Stage 1 schema and plan §3 gates."""
+    assert DATASET_PATH.is_file(), f"Missing dataset: {DATASET_PATH}"
+    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+
+    assert data["schema_version"] == "1.0"
+    assert data["plan"] == "docs/development/correlation-remainder-measurement-plan.md"
+    assert data["generated_by"] == "tools/measure_correlation_remainder.py"
+    assert data["threads_pinned"] == 1
+    assert "a" in data["blocks"]
+
+    entries = data["entries"]
+    block_a = [e for e in entries if e["block"] == "a"]
+    expected_count = sum(len(spec["r_grid"]) for spec in BLOCK_A_SPECS.values()) * len(BLOCK_A_BASES)
+    assert len(block_a) == expected_count == 56
+
+    seen_keys = set()
+    active_space_by_sys_basis = {}
+
+    for entry in block_a:
+        sys_name = entry["system"]
+        basis = entry["basis"]
+        r_bohr = entry["r_bohr"]
+        key = (sys_name, basis, round(r_bohr, 4))
+        assert key not in seen_keys, f"Duplicate entry {key}"
+        seen_keys.add(key)
+
+        assert sys_name in BLOCK_A_SPECS
+        assert basis in BLOCK_A_BASES
+
+        # Active space consistency across R-grid (same basis / same active space gate)
+        act = entry["active_space"]
+        n_elec = sum(act["nelec_act"])
+        assert act["label"] == f"CAS({n_elec},{act['n_active']})"
+        sb_key = (sys_name, basis)
+        if sb_key in active_space_by_sys_basis:
+            assert act == active_space_by_sys_basis[sb_key], (
+                f"Active space changed along R-curve for {sb_key}"
+            )
+        else:
+            active_space_by_sys_basis[sb_key] = act
+
+        # Energy sign & domain-cost separation
+        assert entry["delta_e_corr_ha"] <= 0.0
+        assert entry["delta_e_domain_ha"] >= 0.0
+        assert entry["delta_e_corr_mha"] >= 0.0
+        assert entry["delta_e_corr_ev"] >= 0.0
+        assert "seed_casci_energy" in entry
+        assert "orbital_relaxation_lowering_ha" in entry
+        assert entry["orbital_relaxation_lowering_ha"] >= -1.0e-8
+
+        # Oracle parity gate (<= 1e-8 Ha)
+        ref = entry["reference"]
+        assert ref["kind"] == "pyscf_casscf_oracle"
+        assert ref["oracle_parity_ha"] <= ORACLE_TOL_HA
+        assert ref["uncertainty_bound_ha"] == pytest.approx(ORACLE_TOL_HA)
+
+        # Attribution (B) sum-rule gate (< 1e-10 Ha) and (A)+(B) cross-check (< 1 mHa)
+        dec = entry["decomposition"]
+        assert dec["vb"]["sum_rule_passed"] is True
+        assert dec["vb"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+        assert dec["casscf"]["sum_rule_passed"] is True
+        assert dec["casscf"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+        assert dec["cross_check_within_1mha"] is True
+        assert dec["cross_check_residual_ha"] * 1000.0 <= THRESHOLDS["attribution_agreement_mha"]
+
+        # Attribution (A) + (C) ablation gate (< 1 mHa) & non-additivity reporting
+        pa = entry["pair_attribution"]
+        assert set(pa["vb_eps_ij_ha"].keys()) == set(pa["casscf_eps_ij_ha"].keys())
+        assert set(pa["delta_eps_ij_ha"].keys()) == set(pa["vb_eps_ij_ha"].keys())
+        assert "vb_nonadd_ha" in pa and "casscf_nonadd_ha" in pa and "delta_nonadd_ha" in pa
+        if act["n_pairs"] <= 2:
+            assert abs(pa["vb_nonadd_ha"]) < 1.0e-12
+            assert abs(pa["casscf_nonadd_ha"]) < 1.0e-12
+        abl = pa["ablation"]
+        assert abl["within_1mha"] is True
+        assert abl["agreement_with_2rdm_mha"] <= THRESHOLDS["attribution_agreement_mha"]
+
+
+def test_measure_entry_h2_dz_smoke() -> None:
+    """End-to-end smoke test of the measurement helper on H2 DZ at equilibrium."""
+    live = measure_entry("H2", "DZ", 1.401, block="a", r_label="eq")
+    assert live["system"] == "H2"
+    assert live["basis"] == "DZ"
+    assert live["active_space"]["label"] == "CAS(2,2)"
+    assert live["reference"]["oracle_parity_ha"] <= ORACLE_TOL_HA
+    assert live["decomposition"]["vb"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+    assert live["decomposition"]["casscf"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+    assert live["decomposition"]["cross_check_within_1mha"] is True
+    assert live["pair_attribution"]["ablation"]["within_1mha"] is True
+
+    # Cross-check against committed Block (a) entry
+    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+    committed = next(
+        e
+        for e in data["entries"]
+        if e["block"] == "a" and e["system"] == "H2" and e["basis"] == "DZ" and abs(e["r_bohr"] - 1.401) < 1e-6
+    )
+    assert live["e_vb_ha"] == pytest.approx(committed["e_vb_ha"], abs=1.0e-10)
+    assert live["e_casscf_ha"] == pytest.approx(committed["e_casscf_ha"], abs=1.0e-10)
