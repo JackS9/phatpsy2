@@ -10,7 +10,8 @@
     "attribution_agreement_mha": 1.0
   },
   "blocks": [
-    "a"
+    "a",
+    "b"
   ],
   "entries": [
     {
@@ -11626,6 +11627,2486 @@
         },
         "delta_1rdm_ha": -1.3323955272426247e-06,
         "cross_check_residual_ha": 4.3630897506030664e-14,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "b",
+      "system": "EO",
+      "path_point": "EO",
+      "deck_path": "examples/EO_localized_vb.yaml",
+      "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.EO",
+      "basis": "DZ",
+      "r_bohr": null,
+      "r_label": "EO",
+      "geometry_bohr": [
+        {
+          "element": "C",
+          "xyz": [
+            1.488906,
+            -0.003636,
+            -0.779441
+          ]
+        },
+        {
+          "element": "C",
+          "xyz": [
+            -1.436771,
+            -0.015781,
+            -0.708476
+          ]
+        },
+        {
+          "element": "O",
+          "xyz": [
+            -0.079694,
+            -0.006428,
+            1.792926
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.537951,
+            1.877029,
+            -1.249768
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.556075,
+            -1.877171,
+            -1.23677
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.535634,
+            1.893426,
+            -1.220333
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.530833,
+            -1.867438,
+            -1.218138
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "e_vb_ha": -152.68136150892485,
+      "e_casscf_ha": -152.70627428748298,
+      "e_deloc_masked_vb_ha": -152.70627428746909,
+      "e_hf_ha": -152.6515707226324,
+      "delta_e_corr_ha": -0.02491277855813223,
+      "delta_e_corr_mha": 24.91277855813223,
+      "delta_e_corr_ev": 0.6779112398061041,
+      "delta_e_domain_ha": 0.02491277855813223,
+      "delta_e_domain_ev": 0.6779112398061041,
+      "seed_casci_energy": -152.54541230435453,
+      "orbital_relaxation_lowering_ha": 0.13594920457032345,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 7.099306209901662e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 1.389821591146756e-11,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.027885989956020162,
+          "reactive_0-reactive_1": -0.20224489710067786,
+          "reactive_1-reactive_1": 0.02905420455588481
+        },
+        "casscf_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.028190471796403823,
+          "reactive_0-reactive_1": -0.20319899055572524,
+          "reactive_1-reactive_1": 0.02951816912171755
+        },
+        "delta_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.0003044818403836608,
+          "reactive_0-reactive_1": -0.0009540934550473779,
+          "reactive_1-reactive_1": 0.00046396456583273904
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "reactive_0-reactive_1",
+        "largest_pair_fraction": 0.5538875915169749,
+        "ablation": {
+          "pair": "reactive_0-reactive_1",
+          "cumulant_ablation_ha": -0.0009540934545567356,
+          "domain_ablation_ha": -5.684341886080802e-14,
+          "agreement_with_2rdm_mha": 4.906422490513762e-10,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -152.53605680633603,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -344.97457193224847
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 142.08912929025252
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.516025568604768
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 1.4210854715202004e-14
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 69.86541140426462
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 69.86541140426463
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.53605680633603
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.010054157018829652
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -152.56078393784583,
+          "sum_rule_residual_ha": 8.526512829121202e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -344.9812869333668
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 142.06605394523652
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.510962353980105
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 1.4210854715202004e-14
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 69.86541140426462
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 69.86541140426463
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.56078393784583
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.010054157018829652
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.02472713150979189,
+        "cross_check_residual_ha": 4.906353101574723e-13,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "b",
+      "system": "EO_to_AA",
+      "path_point": "TS1",
+      "deck_path": "examples/EO_to_Biradical_TS1_localized_vb.yaml",
+      "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.TS1",
+      "basis": "DZ",
+      "r_bohr": null,
+      "r_label": "TS1",
+      "geometry_bohr": [
+        {
+          "element": "C",
+          "xyz": [
+            1.550093,
+            0.001171,
+            -0.797765
+          ]
+        },
+        {
+          "element": "C",
+          "xyz": [
+            -1.425856,
+            -0.012303,
+            -0.576434
+          ]
+        },
+        {
+          "element": "O",
+          "xyz": [
+            -1.98163,
+            -0.061654,
+            2.248968
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.607062,
+            1.934042,
+            -0.653398
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.570316,
+            -1.611754,
+            -1.904975
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.350621,
+            1.853487,
+            -1.517818
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.313269,
+            -1.78134,
+            -1.584682
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "e_vb_ha": -152.65385937161398,
+      "e_casscf_ha": -152.6681456587267,
+      "e_deloc_masked_vb_ha": -152.66814565872627,
+      "e_hf_ha": -152.5138237567984,
+      "delta_e_corr_ha": -0.014286287112724949,
+      "delta_e_corr_mha": 14.286287112724949,
+      "delta_e_corr_ev": 0.3887496766454393,
+      "delta_e_domain_ha": 0.014286287112724949,
+      "delta_e_domain_ev": 0.3887496766454393,
+      "seed_casci_energy": -152.4477375738977,
+      "orbital_relaxation_lowering_ha": 0.20612179771626415,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 7.407022227464011e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 4.263256414560601e-13,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.08621826310226932,
+          "reactive_0-reactive_1": -0.5376896180871861,
+          "reactive_1-reactive_1": 0.07444719650817522
+        },
+        "casscf_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.08704424686728399,
+          "reactive_0-reactive_1": -0.5371340604467776,
+          "reactive_1-reactive_1": 0.07543655541280281
+        },
+        "delta_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.0008259837650146651,
+          "reactive_0-reactive_1": 0.0005555576404084883,
+          "reactive_1-reactive_1": 0.0009893589046275908
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "reactive_1-reactive_1",
+        "largest_pair_fraction": 0.41729249451505435,
+        "ablation": {
+          "pair": "reactive_1-reactive_1",
+          "cumulant_ablation_ha": 0.0009893589048451945,
+          "domain_ablation_ha": 2.842170943040401e-14,
+          "agreement_with_2rdm_mha": 2.1760371282653068e-10,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -152.27683521313708,
+          "sum_rule_residual_ha": 5.684341886080802e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -331.30408699480546
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 135.3855742766897
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.267494519879357
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 7.105427357601002e-15
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 62.90917202485799
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 62.909172024857995
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.27683521313708
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.009044857791835467
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -152.29349240056007,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -331.3217371171955
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 135.38369054032947
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.26461784855207
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 7.105427357601002e-15
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 62.90917202485799
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 62.909172024857995
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.29349240056007
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.009044857791835467
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.016657187422993047,
+        "cross_check_residual_ha": 2.1735391264599002e-13,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "b",
+      "system": "EO_to_AA",
+      "path_point": "BIRAD",
+      "deck_path": "examples/EO_Biradical_localized_vb.yaml",
+      "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.BIRAD",
+      "basis": "DZ",
+      "r_bohr": null,
+      "r_label": "BIRAD",
+      "geometry_bohr": [
+        {
+          "element": "C",
+          "xyz": [
+            1.562997,
+            -0.127643,
+            -0.72037
+          ]
+        },
+        {
+          "element": "C",
+          "xyz": [
+            -1.418615,
+            -0.067548,
+            -0.576527
+          ]
+        },
+        {
+          "element": "O",
+          "xyz": [
+            -2.363898,
+            0.06684,
+            2.120414
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.631048,
+            1.313133,
+            0.578586
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.436311,
+            -0.391657,
+            -2.736244
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.218891,
+            1.783611,
+            -1.689373
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.298648,
+            -1.817175,
+            -1.628928
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "e_vb_ha": -152.6537632267749,
+      "e_casscf_ha": -152.66839421997312,
+      "e_deloc_masked_vb_ha": -152.66839421996553,
+      "e_hf_ha": -152.47598292334368,
+      "delta_e_corr_ha": -0.014630993198210263,
+      "delta_e_corr_mha": 14.630993198210263,
+      "delta_e_corr_ev": 0.3981296070789227,
+      "delta_e_domain_ha": 0.014630993198210263,
+      "delta_e_domain_ev": 0.3981296070789227,
+      "seed_casci_energy": -152.39765038041043,
+      "orbital_relaxation_lowering_ha": 0.2561128463644877,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.285703434585442e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 7.58859641791787e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "reactive_0-reactive_0": -0.16283016228700295,
+          "reactive_0-reactive_1": -0.12230443519048044,
+          "reactive_1-reactive_1": -0.10609689384306817
+        },
+        "casscf_eps_ij_ha": {
+          "reactive_0-reactive_0": -0.1620496549135514,
+          "reactive_0-reactive_1": -0.12150643783778893,
+          "reactive_1-reactive_1": -0.10610256918289127
+        },
+        "delta_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.0007805073734515611,
+          "reactive_0-reactive_1": 0.0007979973526915096,
+          "reactive_1-reactive_1": -5.67533982309687e-06
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "reactive_0-reactive_1",
+        "largest_pair_fraction": 0.503728944603796,
+        "ablation": {
+          "pair": "reactive_0-reactive_1",
+          "cumulant_ablation_ha": 0.0007979973527615924,
+          "domain_ablation_ha": -2.842170943040401e-14,
+          "agreement_with_2rdm_mha": 7.008282842946301e-11,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -152.26253173545436,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -330.8554432430569
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 135.15733691235266
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.256665053488135
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 7.105427357601002e-15
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 62.69223964873807
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 62.692239648738074
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.26253173545436
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.00878158689901179
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -152.27873555803896,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -330.87653581938423
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 135.15767136822143
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.25211075561421
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 7.105427357601002e-15
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 62.69223964873807
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 62.692239648738074
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.27873555803896
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.00878158689901179
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.016203822584600402,
+        "cross_check_residual_ha": 7.016609515630989e-14,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "b",
+      "system": "EO_to_AA",
+      "path_point": "TS2",
+      "deck_path": "examples/EO_to_AA_TS_localized_vb.yaml",
+      "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.TS",
+      "basis": "DZ",
+      "r_bohr": null,
+      "r_label": "TS2",
+      "geometry_bohr": [
+        {
+          "element": "C",
+          "xyz": [
+            1.53672,
+            0.011527,
+            -1.173592
+          ]
+        },
+        {
+          "element": "C",
+          "xyz": [
+            -1.35725,
+            -0.097569,
+            -0.530995
+          ]
+        },
+        {
+          "element": "O",
+          "xyz": [
+            -2.37381,
+            -1.774533,
+            1.3154
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.133724,
+            0.66015,
+            -3.190167
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.886664,
+            -1.291194,
+            -0.021182
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -0.115825,
+            1.971465,
+            0.519959
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.733891,
+            0.73874,
+            -2.048082
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "e_vb_ha": -152.60939347490734,
+      "e_casscf_ha": -152.6307290950162,
+      "e_deloc_masked_vb_ha": -152.6307290950133,
+      "e_hf_ha": -152.54176318914088,
+      "delta_e_corr_ha": -0.021335620108857256,
+      "delta_e_corr_mha": 21.335620108857256,
+      "delta_e_corr_ev": 0.5805717995797833,
+      "delta_e_domain_ha": 0.021335620108857256,
+      "delta_e_domain_ev": 0.5805717995797833,
+      "seed_casci_energy": -152.43620659658043,
+      "orbital_relaxation_lowering_ha": 0.17318687832690216,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 8.005679406769596e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 2.8990143619012088e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.050347195397662,
+          "reactive_0-reactive_1": -0.41025060972907645,
+          "reactive_1-reactive_1": 0.047941002998894144
+        },
+        "casscf_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.05281186483402732,
+          "reactive_0-reactive_1": -0.40632749123951173,
+          "reactive_1-reactive_1": 0.04988721913214793
+        },
+        "delta_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.0024646694363653215,
+          "reactive_0-reactive_1": 0.003923118489564725,
+          "reactive_1-reactive_1": 0.0019462161332537836
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "reactive_0-reactive_1",
+        "largest_pair_fraction": 0.4707363305446873,
+        "ablation": {
+          "pair": "reactive_0-reactive_1",
+          "cumulant_ablation_ha": 0.003923118489446459,
+          "domain_ablation_ha": 2.842170943040401e-14,
+          "agreement_with_2rdm_mha": 1.182665076981948e-10,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -152.2974310635748,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -332.8215152256597
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 136.0914771330103
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.302375048097538
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -1.4210854715202004e-14
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 63.7349820771721
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 63.734982077172084
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.2974310635748
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.011153400281130165
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -152.32710068774273,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -332.8460126031198
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 136.08151472881303
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.29758489060809
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -1.4210854715202004e-14
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 63.7349820771721
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 63.734982077172084
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.32710068774273
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.011153400281130165
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.029669624167922848,
+        "cross_check_residual_ha": 1.1823875212257917e-13,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "b",
+      "system": "AA",
+      "path_point": "AA",
+      "deck_path": "examples/AA_localized_vb.yaml",
+      "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.AA",
+      "basis": "DZ",
+      "r_bohr": null,
+      "r_label": "AA",
+      "geometry_bohr": [
+        {
+          "element": "C",
+          "xyz": [
+            1.467504,
+            -0.0,
+            -0.762119
+          ]
+        },
+        {
+          "element": "C",
+          "xyz": [
+            -1.516771,
+            -0.0,
+            -0.798966
+          ]
+        },
+        {
+          "element": "O",
+          "xyz": [
+            -2.864226,
+            0.0,
+            1.355685
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.292498,
+            1.786669,
+            -1.7538
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.292498,
+            -1.786669,
+            -1.7538
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.197092,
+            -0.0,
+            1.373448
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.588594,
+            0.0,
+            -2.750447
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "e_vb_ha": -152.74497682776826,
+      "e_casscf_ha": -152.77036880082693,
+      "e_deloc_masked_vb_ha": -152.7703688008237,
+      "e_hf_ha": -152.70065031835102,
+      "delta_e_corr_ha": -0.025391973058674466,
+      "delta_e_corr_mha": 25.391973058674466,
+      "delta_e_corr_ev": 0.6909507864473122,
+      "delta_e_domain_ha": 0.025391973058674466,
+      "delta_e_domain_ev": 0.6909507864473122,
+      "seed_casci_energy": -152.6429301986544,
+      "orbital_relaxation_lowering_ha": 0.10204662911385753,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 8.822396303108381e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 3.240074875066057e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.04794095090896594,
+          "reactive_0-reactive_1": -0.29610578636656865,
+          "reactive_1-reactive_1": 0.04766887938905934
+        },
+        "casscf_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.04697040193246528,
+          "reactive_0-reactive_1": -0.2884865360758463,
+          "reactive_1-reactive_1": 0.04645675808402569
+        },
+        "delta_eps_ij_ha": {
+          "reactive_0-reactive_0": -0.0009705489765006597,
+          "reactive_0-reactive_1": 0.007619250290722357,
+          "reactive_1-reactive_1": -0.0012121213050336477
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "reactive_0-reactive_1",
+        "largest_pair_fraction": 0.7773221823779992,
+        "ablation": {
+          "pair": "reactive_0-reactive_1",
+          "cumulant_ablation_ha": 0.007619250290580873,
+          "domain_ablation_ha": -5.684341886080802e-14,
+          "agreement_with_2rdm_mha": 1.4148404670066839e-10,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -152.54448087169982,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -334.5860217298298
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 136.85703985115433
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.466887019918072
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 64.65138802689373
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 64.65138802689373
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.54448087169982
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.009759365387048108
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -152.57530942476754,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -334.61944148059825
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 136.85181801178942
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.459073982852466
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 64.65138802689373
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 64.65138802689373
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.57530942476754
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.009759365387048108
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.030828553067721032,
+        "cross_check_residual_ha": 1.4148404670066839e-13,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "b",
+      "system": "EO",
+      "path_point": "EO",
+      "deck_path": "examples/EO_localized_vb.yaml",
+      "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.EO",
+      "basis": "DZP",
+      "r_bohr": null,
+      "r_label": "EO",
+      "geometry_bohr": [
+        {
+          "element": "C",
+          "xyz": [
+            1.488906,
+            -0.003636,
+            -0.779441
+          ]
+        },
+        {
+          "element": "C",
+          "xyz": [
+            -1.436771,
+            -0.015781,
+            -0.708476
+          ]
+        },
+        {
+          "element": "O",
+          "xyz": [
+            -0.079694,
+            -0.006428,
+            1.792926
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.537951,
+            1.877029,
+            -1.249768
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.556075,
+            -1.877171,
+            -1.23677
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.535634,
+            1.893426,
+            -1.220333
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.530833,
+            -1.867438,
+            -1.218138
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "e_vb_ha": -152.81130439239737,
+      "e_casscf_ha": -152.84225442355338,
+      "e_deloc_masked_vb_ha": -152.84225442354554,
+      "e_hf_ha": -152.79144924378113,
+      "delta_e_corr_ha": -0.030950031156010027,
+      "delta_e_corr_mha": 30.950031156010027,
+      "delta_e_corr_ev": 0.8421932521115513,
+      "delta_e_domain_ha": 0.030950031156010027,
+      "delta_e_domain_ev": 0.8421932521115513,
+      "seed_casci_energy": -152.6322973907803,
+      "orbital_relaxation_lowering_ha": 0.17900700161706595,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 7.402735727557137e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 7.844391802791506e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.02503905192558877,
+          "reactive_0-reactive_1": -0.18645798769524882,
+          "reactive_1-reactive_1": 0.026376042157349792
+        },
+        "casscf_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.025069186432438474,
+          "reactive_0-reactive_1": -0.1865119374663527,
+          "reactive_1-reactive_1": 0.026525447683697856
+        },
+        "delta_eps_ij_ha": {
+          "reactive_0-reactive_0": 3.0134506849705672e-05,
+          "reactive_0-reactive_1": -5.394977110387278e-05,
+          "reactive_1-reactive_1": 0.00014940552634806412
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "reactive_1-reactive_1",
+        "largest_pair_fraction": 0.6398803013901583,
+        "ablation": {
+          "pair": "reactive_1-reactive_1",
+          "cumulant_ablation_ha": 0.00014940552651160344,
+          "domain_ablation_ha": -0.0008243885536103335,
+          "agreement_with_2rdm_mha": 1.635393209742375e-10,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -152.67626149878492,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -346.1811636956636
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 143.33337544673049
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.693884654116474
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 1.4210854715202004e-14
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 69.86541140426462
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 69.86541140426463
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.67626149878492
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.006101105638582443
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -152.7073371202032,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -346.13324355735233
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 143.2384451229231
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.677950090038586
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 1.4210854715202004e-14
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 69.86541140426462
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 69.86541140426463
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.7073371202032
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.006101105638582443
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.031075621418267474,
+        "cross_check_residual_ha": 1.6354972931509337e-13,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "b",
+      "system": "EO_to_AA",
+      "path_point": "TS1",
+      "deck_path": "examples/EO_to_Biradical_TS1_localized_vb.yaml",
+      "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.TS1",
+      "basis": "DZP",
+      "r_bohr": null,
+      "r_label": "TS1",
+      "geometry_bohr": [
+        {
+          "element": "C",
+          "xyz": [
+            1.550093,
+            0.001171,
+            -0.797765
+          ]
+        },
+        {
+          "element": "C",
+          "xyz": [
+            -1.425856,
+            -0.012303,
+            -0.576434
+          ]
+        },
+        {
+          "element": "O",
+          "xyz": [
+            -1.98163,
+            -0.061654,
+            2.248968
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.607062,
+            1.934042,
+            -0.653398
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.570316,
+            -1.611754,
+            -1.904975
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.350621,
+            1.853487,
+            -1.517818
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.313269,
+            -1.78134,
+            -1.584682
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "e_vb_ha": -152.75846050121874,
+      "e_casscf_ha": -152.77804871254062,
+      "e_deloc_masked_vb_ha": -152.77804871253494,
+      "e_hf_ha": -152.6337839402861,
+      "delta_e_corr_ha": -0.019588211321888593,
+      "delta_e_corr_mha": 19.588211321888593,
+      "delta_e_corr_ev": 0.5330223841479457,
+      "delta_e_domain_ha": 0.019588211321888593,
+      "delta_e_domain_ev": 0.5330223841479457,
+      "seed_casci_energy": -152.53023839730312,
+      "orbital_relaxation_lowering_ha": 0.2282221039156127,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 8.744828429652263e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 5.6843418860808015e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.07247964847623355,
+          "reactive_0-reactive_1": -0.5042170189857506,
+          "reactive_1-reactive_1": 0.06125269871366112
+        },
+        "casscf_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.07326406786048642,
+          "reactive_0-reactive_1": -0.5009519696567295,
+          "reactive_1-reactive_1": 0.061592576006666545
+        },
+        "delta_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.000784419384252874,
+          "reactive_0-reactive_1": 0.0032650493290210525,
+          "reactive_1-reactive_1": 0.0003398772930054278
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "reactive_0-reactive_1",
+        "largest_pair_fraction": 0.7438578148886202,
+        "ablation": {
+          "pair": "reactive_0-reactive_1",
+          "cumulant_ablation_ha": 0.003265049329033487,
+          "domain_ablation_ha": -0.0014940497902671268,
+          "agreement_with_2rdm_mha": 1.2434497875801753e-11,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -152.38797582942294,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -332.27333610491513
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 136.40840195739645
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.432213706762255
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 7.105427357601002e-15
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 62.90917202485799
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 62.909172024857995
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.38797582942294
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.0068030016735907365
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -152.41195338675112,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -332.2392665087586
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 136.33979765019632
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.421656553046798
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 7.105427357601002e-15
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 62.90917202485799
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 62.909172024857995
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.41195338675112
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.0068030016735907365
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.02397755732818041,
+        "cross_check_residual_ha": 1.2462253451417382e-14,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "b",
+      "system": "EO_to_AA",
+      "path_point": "BIRAD",
+      "deck_path": "examples/EO_Biradical_localized_vb.yaml",
+      "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.BIRAD",
+      "basis": "DZP",
+      "r_bohr": null,
+      "r_label": "BIRAD",
+      "geometry_bohr": [
+        {
+          "element": "C",
+          "xyz": [
+            1.562997,
+            -0.127643,
+            -0.72037
+          ]
+        },
+        {
+          "element": "C",
+          "xyz": [
+            -1.418615,
+            -0.067548,
+            -0.576527
+          ]
+        },
+        {
+          "element": "O",
+          "xyz": [
+            -2.363898,
+            0.06684,
+            2.120414
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.631048,
+            1.313133,
+            0.578586
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.436311,
+            -0.391657,
+            -2.736244
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.218891,
+            1.783611,
+            -1.689373
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.298648,
+            -1.817175,
+            -1.628928
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "e_vb_ha": -152.7577814561175,
+      "e_casscf_ha": -152.77760162324503,
+      "e_deloc_masked_vb_ha": -152.77760162323275,
+      "e_hf_ha": -152.60188167039638,
+      "delta_e_corr_ha": -0.019820167127534205,
+      "delta_e_corr_mha": 19.820167127534205,
+      "delta_e_corr_ev": 0.5393342231673678,
+      "delta_e_domain_ha": 0.019820167127534205,
+      "delta_e_domain_ev": 0.5393342231673678,
+      "seed_casci_energy": -152.45281439256476,
+      "orbital_relaxation_lowering_ha": 0.3049670635527377,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 8.510315517939115e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 1.2278178473934531e-11,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "reactive_0-reactive_0": -0.16835422026566824,
+          "reactive_0-reactive_1": -0.10897995843200028,
+          "reactive_1-reactive_1": -0.11046988727211501
+        },
+        "casscf_eps_ij_ha": {
+          "reactive_0-reactive_0": -0.1674361906734378,
+          "reactive_0-reactive_1": -0.10759897443936797,
+          "reactive_1-reactive_1": -0.10889920930623836
+        },
+        "delta_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.000918029592230446,
+          "reactive_0-reactive_1": 0.001380983992632312,
+          "reactive_1-reactive_1": 0.001570677965876649
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "reactive_1-reactive_1",
+        "largest_pair_fraction": 0.4058922901946873,
+        "ablation": {
+          "pair": "reactive_1-reactive_1",
+          "cumulant_ablation_ha": 0.0015706779660690784,
+          "domain_ablation_ha": -0.0012362700950063754,
+          "agreement_with_2rdm_mha": 1.9242940574315526e-10,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -152.36997739014765,
+          "sum_rule_residual_ha": 5.684341886080802e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -331.8132163304424
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 136.16962416087915
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.418624869322517
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 7.105427357601002e-15
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 62.69223964873807
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 62.692239648738074
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.36997739014765
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.006869391630275474
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -152.39366724882612,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -331.78812103708617
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 136.10879185679136
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.406577717269393
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 7.105427357601002e-15
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 62.69223964873807
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 62.692239648738074
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.39366724882612
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.006869391630275474
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.02368985867846618,
+        "cross_check_residual_ha": 1.925681836212334e-13,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "b",
+      "system": "EO_to_AA",
+      "path_point": "TS2",
+      "deck_path": "examples/EO_to_AA_TS_localized_vb.yaml",
+      "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.TS",
+      "basis": "DZP",
+      "r_bohr": null,
+      "r_label": "TS2",
+      "geometry_bohr": [
+        {
+          "element": "C",
+          "xyz": [
+            1.53672,
+            0.011527,
+            -1.173592
+          ]
+        },
+        {
+          "element": "C",
+          "xyz": [
+            -1.35725,
+            -0.097569,
+            -0.530995
+          ]
+        },
+        {
+          "element": "O",
+          "xyz": [
+            -2.37381,
+            -1.774533,
+            1.3154
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.133724,
+            0.66015,
+            -3.190167
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.886664,
+            -1.291194,
+            -0.021182
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -0.115825,
+            1.971465,
+            0.519959
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.733891,
+            0.73874,
+            -2.048082
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "e_vb_ha": -152.72116650202494,
+      "e_casscf_ha": -152.74921511837013,
+      "e_deloc_masked_vb_ha": -152.74921511836908,
+      "e_hf_ha": -152.67629446582586,
+      "delta_e_corr_ha": -0.028048616345188293,
+      "delta_e_corr_mha": 28.048616345188293,
+      "delta_e_corr_ev": 0.7632417330344509,
+      "delta_e_domain_ha": 0.028048616345188293,
+      "delta_e_domain_ev": 0.7632417330344509,
+      "seed_casci_energy": -152.5539621901701,
+      "orbital_relaxation_lowering_ha": 0.16720431185484586,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.128713822985862e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 1.0516032489249483e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.04394744986368294,
+          "reactive_0-reactive_1": -0.3633570733181504,
+          "reactive_1-reactive_1": 0.0422072240382735
+        },
+        "casscf_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.046049866884261444,
+          "reactive_0-reactive_1": -0.35540282953827346,
+          "reactive_1-reactive_1": 0.04352806189134453
+        },
+        "delta_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.0021024170205785064,
+          "reactive_0-reactive_1": 0.007954243779876968,
+          "reactive_1-reactive_1": 0.0013208378530710357
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "reactive_0-reactive_1",
+        "largest_pair_fraction": 0.6991206083255841,
+        "ablation": {
+          "pair": "reactive_0-reactive_1",
+          "cumulant_ablation_ha": 0.007954243779738787,
+          "domain_ablation_ha": -0.001542268743492059,
+          "agreement_with_2rdm_mha": 1.3818113320240855e-10,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -152.44396410260882,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -333.8484572477514
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 137.140190476409
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.47067940843851
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -1.4210854715202004e-14
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 63.7349820771721
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 63.734982077172084
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.44396410260882
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.005769994558005345
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -152.4833902176074,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -333.8266845729705
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 137.0686181956468
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.460305917455752
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -1.4210854715202004e-14
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 63.7349820771721
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 63.734982077172084
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.4833902176074
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.005769994558005345
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.03942611499857662,
+        "cross_check_residual_ha": 1.3818113320240855e-13,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "b",
+      "system": "AA",
+      "path_point": "AA",
+      "deck_path": "examples/AA_localized_vb.yaml",
+      "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.AA",
+      "basis": "DZP",
+      "r_bohr": null,
+      "r_label": "AA",
+      "geometry_bohr": [
+        {
+          "element": "C",
+          "xyz": [
+            1.467504,
+            -0.0,
+            -0.762119
+          ]
+        },
+        {
+          "element": "C",
+          "xyz": [
+            -1.516771,
+            -0.0,
+            -0.798966
+          ]
+        },
+        {
+          "element": "O",
+          "xyz": [
+            -2.864226,
+            0.0,
+            1.355685
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.292498,
+            1.786669,
+            -1.7538
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.292498,
+            -1.786669,
+            -1.7538
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            2.197092,
+            -0.0,
+            1.373448
+          ]
+        },
+        {
+          "element": "H",
+          "xyz": [
+            -2.588594,
+            0.0,
+            -2.750447
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "e_vb_ha": -152.86577576285305,
+      "e_casscf_ha": -152.89450488851662,
+      "e_deloc_masked_vb_ha": -152.89450488851327,
+      "e_hf_ha": -152.8323385240379,
+      "delta_e_corr_ha": -0.028729125663573996,
+      "delta_e_corr_mha": 28.729125663573996,
+      "delta_e_corr_ev": 0.7817593349410382,
+      "delta_e_domain_ha": 0.028729125663573996,
+      "delta_e_domain_ev": 0.7817593349410382,
+      "seed_casci_energy": -152.73747877267533,
+      "orbital_relaxation_lowering_ha": 0.12829699017771645,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.967587295223273e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 3.353761712787673e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.043285771697491794,
+          "reactive_0-reactive_1": -0.26886211325993986,
+          "reactive_1-reactive_1": 0.04162260481441337
+        },
+        "casscf_eps_ij_ha": {
+          "reactive_0-reactive_0": 0.04199253121731093,
+          "reactive_0-reactive_1": -0.25941056721614225,
+          "reactive_1-reactive_1": 0.040246710608320746
+        },
+        "delta_eps_ij_ha": {
+          "reactive_0-reactive_0": -0.0012932404801808614,
+          "reactive_0-reactive_1": 0.00945154604379761,
+          "reactive_1-reactive_1": -0.0013758942060926246
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "reactive_0-reactive_1",
+        "largest_pair_fraction": 0.779786734283708,
+        "ablation": {
+          "pair": "reactive_0-reactive_1",
+          "cumulant_ablation_ha": 0.009451546043722323,
+          "domain_ablation_ha": -0.0009147240113804855,
+          "agreement_with_2rdm_mha": 7.528699885739343e-11,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -152.6818220261051,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -335.67875961829225
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 137.9930249263324
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.64747536103898
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 64.65138802689373
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 64.65138802689373
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.6818220261051
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.007171262355601566
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -152.71733356312612,
+          "sum_rule_residual_ha": 2.842170943040401e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -335.68008436143765
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 137.9450358038069
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -19.633673032389066
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 64.65138802689373
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 64.65138802689373
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -152.71733356312612
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.007171262355601566
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.03551153702102283,
+        "cross_check_residual_ha": 7.528699885739343e-14,
         "cross_check_within_1mha": true
       }
     }
