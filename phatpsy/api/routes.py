@@ -95,6 +95,55 @@ class SupercellRequest(BaseModel):
     )
 
 
+class AssembleSlot(BaseModel):
+    index: int = Field(..., ge=0, description="Zero-based valence slot index.")
+    slot_type: str = Field(
+        default="placeholder",
+        description="Slot state: placeholder, bonding, or lone_pair.",
+    )
+    direction: Optional[List[float]] = Field(
+        default=None, description="Unit direction vector of the hybrid slot."
+    )
+    target_atom_id: Optional[str] = Field(
+        default=None, description="Connected partner atom ID when bonded."
+    )
+    target_slot_index: Optional[int] = Field(
+        default=None, description="Connected partner slot index when bonded."
+    )
+    bond_order: int = Field(default=1, ge=1, description="Bond order.")
+    placeholder_pos: Optional[List[float]] = Field(
+        default=None,
+        description="Placeholder coordinate in Angstrom (as held by the interactive assembler).",
+    )
+
+
+class AssembleNode(BaseModel):
+    id: Optional[str] = Field(default=None, description="Atom ID (e.g. 'C1', 'H1').")
+    element: str = Field(..., description="Element symbol (e.g. 'C', 'N', 'O', 'H').")
+    xyz: Optional[List[float]] = Field(
+        default=None, description="Cartesian coordinates in Bohr [x, y, z]."
+    )
+    position: Optional[List[float]] = Field(
+        default=None,
+        description="Cartesian coordinates in Angstrom [x, y, z] (as held by assembler HTML state).",
+    )
+    hybridization: Optional[str] = Field(
+        default=None,
+        description="Hybridization ('sp3', 'sp2', 'sp', 'sp3_pyramidal', 'sp3_bent', 'dsp2', 'd2sp3', 'delta', or None for terminal).",
+    )
+    slots: Optional[List[AssembleSlot]] = Field(
+        default=None, description="Valence slots as held by the interactive assembler."
+    )
+
+
+class AssembleBond(BaseModel):
+    a1: str = Field(..., description="First atom ID.")
+    s1: int = Field(default=0, description="Slot index on a1 (-1 for terminal atom).")
+    a2: str = Field(..., description="Second atom ID.")
+    s2: int = Field(default=-1, description="Slot index on a2 (-1 for terminal atom).")
+    order: int = Field(default=1, ge=1, description="Bond order.")
+
+
 class AssembleRequest(BaseModel):
     root: str = Field(default="C", description="Root atom element symbol.")
     hybridization: str = Field(
@@ -103,6 +152,18 @@ class AssembleRequest(BaseModel):
     cap: Optional[str] = Field(default="H", description="Terminal capping element (None to leave uncapped).")
     localized_vb: bool = Field(
         default=False, description="Export closed-shell Localized VB deck via to_localized_vb_deck()."
+    )
+    basis: Optional[str] = Field(
+        default=None,
+        description="Optional STO basis override (defaults to to_deck()/to_localized_vb_deck() defaults).",
+    )
+    nodes: Optional[List[AssembleNode]] = Field(
+        default=None,
+        description="Optional built-structure nodes from the interactive assembler (replayed through HybridAssembler).",
+    )
+    bonds: Optional[List[AssembleBond]] = Field(
+        default=None,
+        description="Optional bond list [{a1, s1, a2, s2, order}] accompanying nodes.",
     )
 
 
@@ -654,6 +715,141 @@ def post_supercell(
 # ---------------------------------------------------------------------------
 
 
+def _node_xyz_bohr(node: AssembleNode, bohr_per_angstrom: float) -> Optional[List[float]]:
+    if node.xyz is not None:
+        if len(node.xyz) != 3:
+            raise ValueError(f"Node '{node.id or node.element}' xyz must have 3 coordinates.")
+        return [float(c) for c in node.xyz]
+    if node.position is not None:
+        if len(node.position) != 3:
+            raise ValueError(f"Node '{node.id or node.element}' position must have 3 coordinates.")
+        return [float(c) * bohr_per_angstrom for c in node.position]
+    return None
+
+
+def _replay_assembler_nodes(
+    nodes: List[AssembleNode],
+    bonds: Optional[List[AssembleBond]] = None,
+):
+    """Replay interactive-assembler nodes/bonds through HybridAssembler."""
+    import numpy as np
+    from phatpsy.assembler import BOHR_PER_ANGSTROM, HybridAssembler, ValenceSlotType
+
+    if not nodes:
+        raise APIError(
+            status_code=422,
+            code="INVALID_NODES",
+            message="'nodes' must contain at least one atom.",
+            field="nodes",
+        )
+
+    root_in = nodes[0]
+    root_xyz = _node_xyz_bohr(root_in, BOHR_PER_ANGSTROM) or [0.0, 0.0, 0.0]
+    asm = HybridAssembler(
+        root=root_in.element,
+        hybridization=root_in.hybridization,
+        position=tuple(root_xyz),
+        auto_lone_pairs=False,
+    )
+    root_actual = next(iter(asm.nodes.values()))
+    id_map: Dict[str, str] = {root_in.id or root_actual.id: root_actual.id}
+
+    def _apply_lone_pairs(actual_id: str, in_slots: Optional[List[AssembleSlot]]) -> None:
+        if not in_slots:
+            return
+        target_node = asm.get_node(actual_id)
+        for sl in in_slots:
+            if sl.slot_type == "lone_pair" and 0 <= sl.index < len(target_node.slots):
+                if target_node.slots[sl.index].slot_type == ValenceSlotType.PLACEHOLDER:
+                    asm.set_lone_pair(actual_id, sl.index)
+
+    _apply_lone_pairs(root_actual.id, root_in.slots)
+
+    # Collect declared bonds from explicit bonds list + slot target_atom_id links
+    bond_records: List[tuple] = []
+    for b in bonds or []:
+        bond_records.append((b.a1, b.s1, b.a2, b.s2, b.order))
+    for n in nodes:
+        src_id = n.id or ""
+        for sl in n.slots or []:
+            if sl.slot_type == "bonding" and sl.target_atom_id:
+                pair = (src_id, sl.index, sl.target_atom_id, sl.target_slot_index or 0, sl.bond_order)
+                if not any(
+                    (br[0] == pair[0] and br[2] == pair[2]) or (br[0] == pair[2] and br[2] == pair[0])
+                    for br in bond_records
+                ):
+                    bond_records.append(pair)
+
+    used_bonds: set = set()
+
+    for idx_n, node_in in enumerate(nodes[1:], start=1):
+        cur_orig = node_in.id or f"{node_in.element}{idx_n + 1}"
+        xyz_bohr = _node_xyz_bohr(node_in, BOHR_PER_ANGSTROM)
+
+        # Find a bond connecting an already-placed parent node to this node
+        parent_match = None
+        for b_idx, (a1, s1, a2, s2, order) in enumerate(bond_records):
+            if a2 == cur_orig and a1 in id_map:
+                parent_match = (b_idx, id_map[a1], s1, order)
+                break
+            if a1 == cur_orig and a2 in id_map:
+                parent_match = (b_idx, id_map[a2], s2, order)
+                break
+
+        created = None
+        if parent_match is not None:
+            b_idx, p_actual_id, p_slot, order = parent_match
+            p_node = asm.get_node(p_actual_id)
+            if 0 <= p_slot < len(p_node.slots) and p_node.slots[p_slot].slot_type == ValenceSlotType.PLACEHOLDER:
+                if node_in.hybridization is None:
+                    created = asm.cap_slot(p_actual_id, p_slot, element=node_in.element)
+                else:
+                    created = asm.attach(
+                        p_actual_id,
+                        p_slot,
+                        element=node_in.element,
+                        hybridization=node_in.hybridization,
+                        bond_order=order,
+                        auto_lone_pairs=False,
+                    )
+                used_bonds.add(b_idx)
+
+        if created is None:
+            pos_arr = np.array(xyz_bohr if xyz_bohr is not None else [0.0, 0.0, 0.0], dtype=np.float64)
+            created = asm._add_node(
+                element=node_in.element,
+                hybridization=node_in.hybridization,
+                position=pos_arr,
+                rotation_matrix=np.eye(3, dtype=np.float64),
+                auto_lone_pairs=False,
+            )
+
+        if xyz_bohr is not None:
+            created.position = np.array(xyz_bohr, dtype=np.float64)
+
+        id_map[cur_orig] = created.id
+        _apply_lone_pairs(created.id, node_in.slots)
+
+    # Replay any remaining ring-closing or fallback bonds
+    for b_idx, (a1, s1, a2, s2, order) in enumerate(bond_records):
+        if b_idx in used_bonds:
+            continue
+        if a1 in id_map and a2 in id_map:
+            id1, id2 = id_map[a1], id_map[a2]
+            n1, n2 = asm.get_node(id1), asm.get_node(id2)
+            if (
+                0 <= s1 < len(n1.slots)
+                and 0 <= s2 < len(n2.slots)
+                and n1.slots[s1].slot_type == ValenceSlotType.PLACEHOLDER
+                and n2.slots[s2].slot_type == ValenceSlotType.PLACEHOLDER
+            ):
+                asm.form_bond(id1, s1, id2, s2, bond_order=order)
+            else:
+                asm.bonds.append((id1, s1, id2, s2, order))
+
+    return asm
+
+
 @router.post("/assemble", summary="Assemble a hybridized valence-bond structure into a CalculationDeck")
 def post_assemble(
     body: AssembleRequest,
@@ -664,16 +860,28 @@ def post_assemble(
     from phatpsy.assembler import HybridAssembler
 
     try:
-        asm = HybridAssembler(root=body.root, hybridization=body.hybridization)
-        if body.cap:
-            asm.cap_all(body.cap)
-        deck = asm.to_localized_vb_deck() if body.localized_vb else asm.to_deck()
+        if body.nodes is not None:
+            asm = _replay_assembler_nodes(body.nodes, body.bonds)
+        else:
+            asm = HybridAssembler(root=body.root, hybridization=body.hybridization)
+            if body.cap:
+                asm.cap_all(body.cap)
+        if body.localized_vb:
+            deck = (
+                asm.to_localized_vb_deck(basis=body.basis)
+                if body.basis
+                else asm.to_localized_vb_deck()
+            )
+        else:
+            deck = asm.to_deck(basis=body.basis) if body.basis else asm.to_deck()
+    except APIError:
+        raise
     except (ValueError, KeyError, TypeError) as exc:
         raise APIError(
             status_code=422,
             code="ASSEMBLE_FAILED",
             message=str(exc),
-            field="hybridization",
+            field="nodes" if body.nodes is not None else "hybridization",
         ) from exc
 
     payload = {
