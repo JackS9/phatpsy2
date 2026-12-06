@@ -1,6 +1,6 @@
 # Correlation-remainder measurement plan (ROADMAP:242)
 
-**Status: Draft (2026-12-04). Base: master 0adf4cb. Executing PRs: (none yet — linked as they land.)**
+**Status: Draft (2026-12-04). Base: master 0adf4cb. Executing PRs: Stage 1 (PR #56).**
 
 ## §0 Working rules
 
