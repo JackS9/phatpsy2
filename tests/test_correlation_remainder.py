@@ -1,4 +1,4 @@
-"""Stage 1 correlation-remainder tests: Block (a) dataset schema/gates + H2 DZ smoke test."""
+"""Correlation-remainder tests: Block (a) & Block (b) dataset schema/gates + H2 DZ smoke test."""
 
 from __future__ import annotations
 
@@ -10,6 +10,9 @@ import pytest
 from phatpsy.correlation_remainder import (
     BLOCK_A_BASES,
     BLOCK_A_SPECS,
+    BLOCK_B_BASES,
+    BLOCK_B_ORDER,
+    BLOCK_B_SPECS,
     ORACLE_TOL_HA,
     SUM_RULE_TOL_HA,
     THRESHOLDS,
@@ -141,3 +144,98 @@ def test_measure_entry_h2_dz_smoke() -> None:
     )
     assert live["e_vb_ha"] == pytest.approx(committed["e_vb_ha"], abs=1.0e-10)
     assert live["e_casscf_ha"] == pytest.approx(committed["e_casscf_ha"], abs=1.0e-10)
+
+
+def test_block_b_dataset_schema_and_gates() -> None:
+    """Validate the committed Block (b) EO->AA path dataset against plan §3 & Stage 2 gates."""
+    assert DATASET_PATH.is_file(), f"Missing dataset: {DATASET_PATH}"
+    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+
+    assert data["schema_version"] == "1.0"
+    assert data["plan"] == "docs/development/correlation-remainder-measurement-plan.md"
+    assert data["generated_by"] == "tools/measure_correlation_remainder.py"
+    assert data["threads_pinned"] == 1
+    assert "a" in data["blocks"]
+    assert "b" in data["blocks"]
+
+    block_b = [e for e in data["entries"] if e["block"] == "b"]
+    expected_count = len(BLOCK_B_ORDER) * len(BLOCK_B_BASES)
+    assert len(block_b) == expected_count == 10
+
+    seen_keys = set()
+    reference_active_space = None
+
+    for entry in block_b:
+        pt = entry["path_point"]
+        basis = entry["basis"]
+        key = (pt, basis)
+        assert key not in seen_keys, f"Duplicate Block (b) entry {key}"
+        seen_keys.add(key)
+
+        assert pt in BLOCK_B_SPECS
+        spec = BLOCK_B_SPECS[pt]
+        assert entry["system"] == spec["system"]
+        assert basis in BLOCK_B_BASES
+
+        # Provenance fields
+        assert entry["deck_path"] == spec["deck_path"]
+        assert (REPO_ROOT / entry["deck_path"]).is_file(), f"Missing deck {entry['deck_path']}"
+        assert entry["geometry_source"] == spec["geometry_source"]
+
+        # Same active space across all 5 path points and both bases: CAS(4,4)
+        act = entry["active_space"]
+        assert act["label"] == "CAS(4,4)"
+        assert act["n_inactive"] == 10
+        assert act["n_active"] == 4
+        assert act["nelec_act"] == [2, 2]
+        assert act["n_pairs"] == 2
+        if reference_active_space is None:
+            reference_active_space = act
+        else:
+            assert act == reference_active_space, f"Active space mismatch at {key}"
+
+        # Energy sign & domain-cost separation
+        assert entry["delta_e_corr_ha"] <= 0.0
+        assert entry["delta_e_domain_ha"] >= 0.0
+        assert entry["delta_e_corr_mha"] >= 0.0
+        assert entry["delta_e_corr_ev"] >= 0.0
+        assert "seed_casci_energy" in entry
+        assert "orbital_relaxation_lowering_ha" in entry
+        assert entry["orbital_relaxation_lowering_ha"] >= -1.0e-8
+
+        # Strict VB orbital-optimization convergence gate (all 10/10 Block (b) entries)
+        assert entry["vb_converged"] is True, (
+            f"{key}: vb_converged is False (grad={entry['vb_grad_norm_proj']:.3e})"
+        )
+        assert entry["vb_grad_norm_proj"] <= 1.0e-6, (
+            f"{key}: vb_grad_norm_proj={entry['vb_grad_norm_proj']:.3e} > 1e-6"
+        )
+
+        # Oracle parity gate (<= 1e-8 Ha)
+        ref = entry["reference"]
+        assert ref["kind"] == "pyscf_casscf_oracle"
+        assert ref["oracle_parity_ha"] <= ORACLE_TOL_HA
+        assert ref["uncertainty_bound_ha"] == pytest.approx(ORACLE_TOL_HA)
+
+        # Attribution (B) sum-rule gate (< 1e-10 Ha) and (A)+(B) cross-check (< 1 mHa)
+        dec = entry["decomposition"]
+        assert dec["vb"]["sum_rule_passed"] is True
+        assert dec["vb"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+        assert dec["casscf"]["sum_rule_passed"] is True
+        assert dec["casscf"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+        assert dec["cross_check_within_1mha"] is True
+        assert dec["cross_check_residual_ha"] * 1000.0 <= THRESHOLDS["attribution_agreement_mha"]
+
+        # Attribution (A) + (C) ablation gate (< 1 mHa) & non-additivity reporting
+        pa = entry["pair_attribution"]
+        assert set(pa["vb_eps_ij_ha"].keys()) == set(pa["casscf_eps_ij_ha"].keys())
+        assert set(pa["delta_eps_ij_ha"].keys()) == set(pa["vb_eps_ij_ha"].keys())
+        assert "vb_nonadd_ha" in pa and "casscf_nonadd_ha" in pa and "delta_nonadd_ha" in pa
+        assert abs(pa["vb_nonadd_ha"]) < 1.0e-12
+        assert abs(pa["casscf_nonadd_ha"]) < 1.0e-12
+        abl = pa["ablation"]
+        assert abl["within_1mha"] is True
+        assert abl["agreement_with_2rdm_mha"] <= THRESHOLDS["attribution_agreement_mha"]
+
+    expected_keys = {(pt, b) for pt in BLOCK_B_ORDER for b in BLOCK_B_BASES}
+    assert seen_keys == expected_keys

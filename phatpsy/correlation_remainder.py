@@ -67,6 +67,37 @@ BLOCK_A_SPECS: Dict[str, Dict[str, Any]] = {
 
 BLOCK_A_BASES: Tuple[str, ...] = ("DZ", "DZP")
 
+# Block (b) specification (Stage 2 design note §1 — EO -> TS1 -> BIRAD -> TS2 -> AA)
+BLOCK_B_ORDER: Tuple[str, ...] = ("EO", "TS1", "BIRAD", "TS2", "AA")
+BLOCK_B_SPECS: Dict[str, Dict[str, str]] = {
+    "EO": {
+        "system": "EO",
+        "deck_path": "examples/EO_localized_vb.yaml",
+        "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.EO",
+    },
+    "TS1": {
+        "system": "EO_to_AA",
+        "deck_path": "examples/EO_to_Biradical_TS1_localized_vb.yaml",
+        "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.TS1",
+    },
+    "BIRAD": {
+        "system": "EO_to_AA",
+        "deck_path": "examples/EO_Biradical_localized_vb.yaml",
+        "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.BIRAD",
+    },
+    "TS2": {
+        "system": "EO_to_AA",
+        "deck_path": "examples/EO_to_AA_TS_localized_vb.yaml",
+        "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.TS",
+    },
+    "AA": {
+        "system": "AA",
+        "deck_path": "examples/AA_localized_vb.yaml",
+        "geometry_source": "data/eo_to_aa_localized_vb/summary.json::stationary_points.AA",
+    },
+}
+BLOCK_B_BASES: Tuple[str, ...] = ("DZ", "DZP")
+
 
 def pin_single_thread_env() -> None:
     """Pin BLAS/OMP threads to 1 for deterministic measurements."""
@@ -826,6 +857,254 @@ def measure_entry(
         "basis": basis,
         "r_bohr": float(r_bohr),
         "r_label": r_label,
+        "geometry_bohr": [
+            {"element": a.element, "xyz": [float(c) for c in a.xyz]} for a in active_atoms
+        ],
+        "active_space": {
+            "label": f"CAS({sum(nelec_act)},{n_a})",
+            "n_inactive": int(n_i),
+            "n_active": int(n_a),
+            "nelec_act": [int(nelec_act[0]), int(nelec_act[1])],
+            "n_pairs": int(n_pairs),
+            "pair_labels": pair_labels,
+        },
+        "e_vb_ha": e_vb,
+        "e_casscf_ha": e_casscf,
+        "e_deloc_masked_vb_ha": float(deloc_res.fun),
+        "e_hf_ha": e_hf,
+        "delta_e_corr_ha": delta_e_corr_ha,
+        "delta_e_corr_mha": float(abs(delta_e_corr_ha) * HARTREE_TO_MHA),
+        "delta_e_corr_ev": float(abs(delta_e_corr_ha) * HARTREE_TO_EV),
+        "delta_e_domain_ha": delta_e_domain_ha,
+        "delta_e_domain_ev": float(delta_e_domain_ha * HARTREE_TO_EV),
+        "seed_casci_energy": e_seed_casci,
+        "orbital_relaxation_lowering_ha": float(e_seed_casci - e_vb),
+        "vb_converged": bool(vb_res.success),
+        "vb_grad_norm_proj": float(vb_res.grad_norm_proj),
+        "reference": {
+            "kind": "pyscf_casscf_oracle",
+            "oracle_parity_ha": float(oracle_parity_ha),
+            "uncertainty_bound_ha": ORACLE_TOL_HA,
+        },
+        "pair_attribution": {
+            "vb_eps_ij_ha": attr_vb["eps_ij_ha"],
+            "casscf_eps_ij_ha": attr_cas["eps_ij_ha"],
+            "delta_eps_ij_ha": delta_eps_ij,
+            "vb_nonadd_ha": float(attr_vb["nonadd_ha"]),
+            "casscf_nonadd_ha": float(attr_cas["nonadd_ha"]),
+            "delta_nonadd_ha": delta_nonadd_ha,
+            "largest_pair": largest_pair,
+            "largest_pair_fraction": float(largest_pair_fraction),
+            "ablation": {
+                "pair": largest_pair,
+                "cumulant_ablation_ha": cumulant_ablation_ha,
+                "domain_ablation_ha": domain_ablation_ha,
+                "agreement_with_2rdm_mha": float(ablation_agreement_mha),
+                "within_1mha": bool(ablation_agreement_mha <= THRESHOLDS["attribution_agreement_mha"]),
+            },
+        },
+        "decomposition": {
+            "vb": decomp_vb,
+            "casscf": decomp_cas,
+            "delta_1rdm_ha": delta_1rdm_ha,
+            "cross_check_residual_ha": float(cross_check_residual_ha),
+            "cross_check_within_1mha": bool(cross_check_within_1mha),
+        },
+    }
+    if return_vb_orbs:
+        return entry, vb_orbs
+    return entry
+
+
+def measure_block_b_entry(
+    path_point: str,
+    basis: str,
+    *,
+    repo_root: Optional[Path] = None,
+    maxiter: int = 600,
+    gtol: float = 1.0e-6,
+    prev_vb_orbs: Optional[Sequence[np.ndarray]] = None,
+    return_vb_orbs: bool = False,
+) -> Any:
+    """Measure one Block (b) EO->AA stationary-point entry with full (A)/(B)/(C) attribution."""
+    from pyscf import mcscf
+    from phatpsy.schema import CalculationDeck
+
+    pin_single_thread_env()
+    spec = BLOCK_B_SPECS[path_point]
+    root = repo_root if repo_root is not None else Path(__file__).resolve().parents[1]
+    deck_file = root / spec["deck_path"]
+    deck = CalculationDeck.from_yaml(deck_file)
+    deck.ensure_atom_ids()
+    active_atoms = list(deck.geometry)
+    act_Z = [float(_atomic_num(a)) for a in active_atoms]
+    act_xyz = [[float(c) for c in a.xyz] for a in active_atoms]
+    ints = build_sto6g_integrals(active_atoms, basis)
+
+    vb_specs = deck.control.vb_orbital_specs
+    roles, m_vb, nelec_act, x0_seed = _build_general_vb_setup(
+        active_atoms,
+        ints,
+        "bond_local",
+        "all_electron",
+        0,
+        0,
+        vb_orbital_specs=vb_specs,
+        sto_ng_primitives=6,
+    )
+    all_ao = np.arange(int(ints.nao), dtype=int)
+    m_deloc = [all_ao.copy() for _ in range(len(roles))]
+
+    n_i = sum(1 for r in roles if r == "inactive")
+    n_a = sum(1 for r in roles if r == "active")
+    n_pairs = (n_a + 1) // 2
+    pair_of_orb = [i // 2 for i in range(n_a)]
+    pair_labels = [f"reactive_{i}" for i in range(n_pairs)]
+
+    # 1. Single-determinant RHF baseline
+    nelec_tot = (n_i + nelec_act[0], n_i + nelec_act[1])
+    with contextlib.redirect_stdout(io.StringIO()):
+        mf = pyscf_mean_field(ints, nelec_tot, "RHF")
+    e_hf = float(mf.e_tot)
+
+    # 2. VB side: MaskedVB with deck's localized domains and optimized orbitals
+    vb_model = MaskedVB(ints, roles, m_vb, nelec_act)
+    x0_vb = vb_model.pack(x0_seed)
+    vb_res = vb_model.optimize(x0_vb, maxiter=maxiter, gtol=gtol)
+    if not vb_res.success:
+        vb_res = _recover_vb_convergence(
+            vb_model,
+            vb_res,
+            ints=ints,
+            roles=roles,
+            m_bl_lp=m_vb,
+            nelec_act=nelec_act,
+            x0_seed=x0_seed,
+            mf=mf,
+            maxiter=maxiter,
+            gtol=gtol,
+            prev_vb_orbs=prev_vb_orbs,
+        )
+    e_seed_casci = float(vb_res.seed_energy)
+    e_vb = float(vb_res.fun)
+    vb_orbs = vb_model.orbitals(vb_res.x)
+    Xi_vb, Xa_vb = vb_model.spaces(vb_orbs)
+    Ci_vb, Ca_vb = _orthonormalize_spaces(Xi_vb, Xa_vb, ints.S)
+    vb_state = solve_active_rdm12(ints, Ci_vb, Ca_vb, nelec_act)
+
+    # 3. Delocalized MaskedVB + independent PySCF mcscf.CASSCF oracle on identical integrals
+    deloc_model = MaskedVB(ints, roles, m_deloc, nelec_act)
+    deloc_res = deloc_model.optimize(deloc_model.pack(vb_orbs), maxiter=maxiter, gtol=gtol)
+    Xi_d, Xa_d = deloc_model.spaces(deloc_model.orbitals(deloc_res.x))
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        mc = mcscf.CASSCF(mf, n_a, nelec_act)
+        mc.verbose = 0
+        mc.conv_tol = 1.0e-10
+        mc.conv_tol_grad = 1.0e-7
+        mc.kernel(mo_coeff=orthonormal_mo_guess(Xi_d, Xa_d, ints.S))
+    e_casscf = float(mc.e_tot)
+
+    if deloc_res.fun - e_casscf > ORACLE_TOL_HA:
+        mo_c = np.asarray(mc.mo_coeff, dtype=float)
+        orbs_from_mc = [mo_c[:, i] for i in range(n_i + n_a)]
+        deloc_res2 = deloc_model.optimize(deloc_model.pack(orbs_from_mc), maxiter=maxiter, gtol=gtol)
+        if deloc_res2.fun < deloc_res.fun:
+            deloc_res = deloc_res2
+
+    oracle_parity_ha = abs(float(deloc_res.fun) - e_casscf)
+    assert oracle_parity_ha <= ORACLE_TOL_HA, (
+        f"Oracle parity violated for {path_point} {basis}: "
+        f"|E_deloc - E_CASSCF| = {oracle_parity_ha:.3e} Ha > {ORACLE_TOL_HA:.1e} Ha"
+    )
+
+    mo_casscf = np.asarray(mc.mo_coeff, dtype=float)
+    Ci_cas = mo_casscf[:, :n_i]
+    Ca_cas = mo_casscf[:, n_i : n_i + n_a]
+    cas_state_raw = solve_active_rdm12(ints, Ci_cas, Ca_cas, nelec_act)
+    cas_state = align_active_space_procrustes(Ca_vb, cas_state_raw, ints.S)
+
+    # 4. Remainder & domain cost (recorded side by side)
+    delta_e_corr_ha = float(e_casscf - e_vb)
+    if 0.0 < delta_e_corr_ha < 1.0e-9:
+        delta_e_corr_ha = 0.0
+    delta_e_domain_ha = float(e_vb - e_casscf)
+    if -1.0e-9 < delta_e_domain_ha < 0.0:
+        delta_e_domain_ha = 0.0
+
+    # 5. Attribution (A): Nesbet eps_IJ
+    attr_vb = extract_nesbet_pair_energies(
+        vb_state["lambda2"], vb_state["eri_act"], pair_of_orb, pair_labels
+    )
+    attr_cas = extract_nesbet_pair_energies(
+        cas_state["lambda2"], cas_state["eri_act"], pair_of_orb, pair_labels
+    )
+    delta_eps_ij = {
+        k: float(attr_cas["eps_ij_ha"][k] - attr_vb["eps_ij_ha"][k])
+        for k in attr_vb["eps_ij_ha"]
+    }
+    delta_nonadd_ha = float(attr_cas["nonadd_ha"] - attr_vb["nonadd_ha"])
+    largest_pair = max(
+        delta_eps_ij.keys(),
+        key=lambda k: (abs(delta_eps_ij[k]), abs(attr_vb["eps_ij_ha"][k])),
+    )
+    sum_abs_delta_eps = sum(abs(v) for v in delta_eps_ij.values()) + abs(delta_nonadd_ha)
+    largest_pair_fraction = (
+        abs(delta_eps_ij[largest_pair]) / sum_abs_delta_eps
+        if sum_abs_delta_eps > 1.0e-12
+        else (1.0 if n_pairs == 1 else 0.0)
+    )
+
+    # 6. Attribution (B): decompose_total_energy on 1-RDMs
+    decomp_vb = run_1rdm_decomposition(
+        ints, vb_state["Da"], vb_state["Db"], "localized_vb", act_Z, act_xyz
+    )
+    decomp_cas = run_1rdm_decomposition(
+        ints, cas_state["Da"], cas_state["Db"], "casscf_oracle", act_Z, act_xyz
+    )
+    delta_1rdm_ha = float(decomp_cas["e_1rdm_ha"] - decomp_vb["e_1rdm_ha"])
+    reconstructed_delta_e = delta_1rdm_ha + sum(delta_eps_ij.values()) + delta_nonadd_ha
+    cross_check_residual_ha = abs(delta_e_corr_ha - reconstructed_delta_e)
+    cross_check_within_1mha = (cross_check_residual_ha * HARTREE_TO_MHA) <= THRESHOLDS[
+        "attribution_agreement_mha"
+    ]
+
+    # 7. Attribution (C): largest-pair ablation
+    p1_lbl, p2_lbl = largest_pair.split("-")
+    p1_idx = pair_labels.index(p1_lbl)
+    p2_idx = pair_labels.index(p2_lbl)
+    target_groups = (p1_idx,) if p1_idx == p2_idx else (p1_idx, p2_idx)
+
+    vb_cum_abl = _ablate_pair_cumulant(
+        vb_state["lambda2"], vb_state["eri_act"], pair_of_orb, target_groups
+    )
+    cas_cum_abl = _ablate_pair_cumulant(
+        cas_state["lambda2"], cas_state["eri_act"], pair_of_orb, target_groups
+    )
+    delta_e_ablated = delta_1rdm_ha + (cas_cum_abl - vb_cum_abl)
+    cumulant_ablation_ha = float(delta_e_corr_ha - delta_e_ablated)
+    ablation_agreement_mha = abs(cumulant_ablation_ha - delta_eps_ij[largest_pair]) * HARTREE_TO_MHA
+
+    m_abl = [m.copy() for m in m_vb]
+    act_counter = 0
+    for p, role in enumerate(roles):
+        if role == "active":
+            if pair_of_orb[act_counter] in target_groups:
+                m_abl[p] = all_ao.copy()
+            act_counter += 1
+    abl_model = MaskedVB(ints, roles, m_abl, nelec_act)
+    abl_res = abl_model.optimize(abl_model.pack(vb_orbs), maxiter=maxiter, gtol=gtol)
+    domain_ablation_ha = float(abl_res.fun - e_vb)
+
+    entry = {
+        "block": "b",
+        "system": spec["system"],
+        "path_point": path_point,
+        "deck_path": spec["deck_path"],
+        "geometry_source": spec["geometry_source"],
+        "basis": basis,
+        "r_bohr": None,
+        "r_label": path_point,
         "geometry_bohr": [
             {"element": a.element, "xyz": [float(c) for c in a.xyz]} for a in active_atoms
         ],
