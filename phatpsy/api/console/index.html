@@ -188,15 +188,15 @@
         <textarea id="neb-final-editor" style="min-height:110px;" spellcheck="false" placeholder="Paste product YAML deck..."></textarea>
       </div>
 
-      <h3>Live Job Status</h3>
+      <h3>Job History &amp; Live Status</h3>
       <div class="msg" id="job-status-line">Idle.</div>
       <div class="row">
-        <button type="button" class="secondary" id="refresh-jobs-btn">Refresh Jobs (GET /api/v1/jobs)</button>
+        <button type="button" class="secondary" id="refresh-jobs-btn">Refresh History (GET /api/v1/jobs)</button>
         <span style="font-size:0.8rem;color:var(--muted);" id="jobs-count-label"></span>
       </div>
-      <div style="max-height:130px;overflow-y:auto;">
+      <div style="max-height:180px;overflow-y:auto;">
         <table id="jobs-table">
-          <thead><tr><th>Job ID</th><th>Endpoint</th><th>Status</th><th>Action</th></tr></thead>
+          <thead><tr><th>Job ID</th><th>Endpoint</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -232,9 +232,17 @@
           <iframe id="structure-viewer" class="viewer" title="Structure 3D Viewer"></iframe>
         </div>
         <div>
-          <h3>Volumetric Grid Viewer (Three.js <code>visualize_grid</code>)</h3>
-          <iframe id="grid-viewer" class="viewer" title="Volumetric Grid 3D Viewer"></iframe>
+          <h3>
+            Job Output Viewer (<a id="job-viz-link" href="#" target="_blank" rel="noopener" style="color:var(--accent);font-size:0.8rem;" class="hidden">Open standalone</a>)
+          </h3>
+          <iframe id="grid-viewer" class="viewer" title="Job Output 3D Viewer"></iframe>
         </div>
+      </div>
+
+      <div id="pes-plot-container" class="hidden" style="margin-top:0.85rem;">
+        <h3>PES Curve (Client-Side Plot from <code>/api/v1/scan</code> Result)</h3>
+        <div id="pes-plot-meta" class="msg"></div>
+        <svg id="pes-plot-svg" viewBox="0 0 640 240" style="width:100%;max-width:720px;height:240px;background:#020617;border:1px solid var(--border);border-radius:6px;"></svg>
       </div>
     </section>
 

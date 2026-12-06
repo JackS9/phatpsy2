@@ -1,0 +1,498 @@
+# REST API Reference
+
+<!-- Auto-generated from the live FastAPI OpenAPI schema by phatpsy/api/openapi_docs.py. -->
+
+This reference documents all 25 `/api/v1` endpoints exposed by `phatpsy serve`.
+Every response includes a `provenance` block (`engine_version`, `build_commit`,
+and calculation metadata where applicable), and supports content negotiation via
+`?format=json|yaml|html` or the `Accept` header.
+
+## Standard Error Contract
+
+All 4xx/5xx responses return JSON with the uniform error envelope:
+
+```json
+{
+  "error": {
+    "code": "VALIDATION_ERROR",
+    "message": "Human-readable error description",
+    "field": "offending_field_or_null"
+  },
+  "provenance": {
+    "engine_version": "2.0.0-dev",
+    "build_commit": "<git-sha>"
+  },
+}
+```
+
+## Endpoint Summary
+
+| Method | Path | Summary |
+| :--- | :--- | :--- |
+| `POST` | `/api/v1/assemble` | Assemble a hybridized valence-bond structure into a CalculationDeck |
+| `POST` | `/api/v1/build` | Build a CalculationDeck from XYZ text or inline geometry |
+| `POST` | `/api/v1/calculations` | Submit a single-point calculation on the legacy phatpsy_scf driver |
+| `POST` | `/api/v1/chemisorption` | Submit transition-metal chemisorption analysis |
+| `POST` | `/api/v1/convert` | Convert a CalculationDeck between YAML, JSON, stdin, MOL2, CML, and ASE formats |
+| `POST` | `/api/v1/cube` | Evaluate a 3D volumetric Gaussian Cube (job with deck) or serve a stored cube (sync with job_id) |
+| `POST` | `/api/v1/decompose` | Submit total-energy decomposition (ASCII + TeX term table) |
+| `POST` | `/api/v1/dimer` | Submit a Dimer transition-state saddle refinement |
+| `GET` | `/api/v1/elements` | List available elements and basis sets |
+| `GET` | `/api/v1/elements/{symbol}` | Inspect STO basis functions for an element |
+| `POST` | `/api/v1/eom` | Submit Electronic, Optical & Magnetic (EOM) response properties |
+| `GET` | `/api/v1/examples` | List top-level bundled example YAML decks (never backup_yaml) |
+| `POST` | `/api/v1/freq` | Submit harmonic vibrational frequency and RRHO thermochemistry analysis |
+| `GET` | `/api/v1/health` | Server health and Fortran core readiness |
+| `POST` | `/api/v1/irc` | Submit an Intrinsic Reaction Coordinate (IRC) pathway trace |
+| `GET` | `/api/v1/jobs` | List submitted calculation jobs |
+| `GET` | `/api/v1/jobs/{job_id}` | Inspect job status, progress, error, and inline result |
+| `DELETE` | `/api/v1/jobs/{job_id}` | Cancel a queued/running job or delete a finished job |
+| `POST` | `/api/v1/md` | Submit a Born-Oppenheimer Molecular Dynamics (BOMD) simulation |
+| `POST` | `/api/v1/neb` | Submit a Climbing-Image NEB reaction pathway search |
+| `POST` | `/api/v1/opt` | Submit a BFGS ground-state geometry optimization |
+| `POST` | `/api/v1/scan` | Submit a 1D or 2D Potential Energy Surface (PES) scan |
+| `POST` | `/api/v1/supercell` | Generate a periodic bulk supercell or surface slab with optional adsorbate |
+| `POST` | `/api/v1/vb` | Submit a Localized VB / MaskedVB calculation (with optional --cube export) |
+| `GET` | `/api/v1/version` | API version, engine version, and build commit |
+
+## Endpoints
+
+### `POST /api/v1/assemble`
+
+Assemble a hybridized valence-bond structure into a CalculationDeck
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `root` | `string` | no | `'C'` | Root atom element symbol. |
+| `hybridization` | `string` | no | `'sp3'` | Root hybridization (sp3, sp2, sp, sp3_bent, delta, etc.). |
+| `cap` | `string | null` | no | `'H'` | Terminal capping element (None to leave uncapped). |
+| `localized_vb` | `boolean` | no | `False` | Export closed-shell Localized VB deck via to_localized_vb_deck(). |
+| `basis` | `string | null` | no | — | Optional STO basis override (defaults to to_deck()/to_localized_vb_deck() defaults). |
+| `nodes` | `array[AssembleNode] | null` | no | — | Optional built-structure nodes from the interactive assembler (replayed through HybridAssembler). |
+| `bonds` | `array[AssembleBond] | null` | no | — | Optional bond list [{a1, s1, a2, s2, order}] accompanying nodes. |
+
+**Responses:** `200`, `422`
+
+### `POST /api/v1/build`
+
+Build a CalculationDeck from XYZ text or inline geometry
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `xyz` | `string | null` | no | — | XYZ file text. |
+| `geometry` | `array[array[any]] | null` | no | — | Inline geometry list: [[element, [x, y, z]], ...]. |
+| `basis` | `string` | no | `'DZP'` | STO basis set (e.g. DZP, DZ, SZ, ADF-TZP). |
+| `title` | `string | null` | no | — | Calculation title. |
+| `units` | `string` | no | `'angstrom'` | Coordinate units: angstrom or bohr. |
+| `spins` | `array[string] | string | null` | no | — | Per-atom spins (list or comma-separated string). |
+| `net_spin` | `integer | null` | no | — | Total net spin (2S). |
+| `localized_vb` | `boolean` | no | `False` | Build a closed-shell Localized VB deck. |
+
+**Responses:** `200`, `422`
+
+### `POST /api/v1/calculations`
+
+Submit a single-point calculation on the legacy phatpsy_scf driver
+
+**Responses:** `202`
+
+### `POST /api/v1/chemisorption`
+
+Submit transition-metal chemisorption analysis
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `deck` | `object | string` | yes | — | Slab+adsorbate CalculationDeck. |
+| `input_format` | `string` | no | `'yaml'` |  |
+| `mode` | `string` | no | `'energy'` | Chemisorption analysis mode (default: energy). |
+| `site` | `string` | no | `'top'` | Adsorption site (CLI default: top). |
+| `lattice` | `number` | no | `4.71` | Surface lattice constant in Bohr (CLI default: 4.71). |
+| `atom` | `string` | no | `'Ni1'` | Target atom ID for C4v projection (CLI default: Ni1). |
+| `c4v` | `boolean` | no | `False` | Include C4v d-band projection modifier. |
+
+**Responses:** `202`, `422`
+
+### `POST /api/v1/convert`
+
+Convert a CalculationDeck between YAML, JSON, stdin, MOL2, CML, and ASE formats
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `target_format` | query | no | — | Override target format (yaml, json, stdin, mol2, cml, xyz, cif, poscar). |
+| `format` | query | no | — | Response envelope format: json, yaml, html |
+
+**Responses:** `200`, `422`
+
+### `POST /api/v1/cube`
+
+Evaluate a 3D volumetric Gaussian Cube (job with deck) or serve a stored cube (sync with job_id)
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `format` | query | no | — | For job_id downloads: cube, html, json, or yaml. |
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `deck` | `object | string | null` | no | — | CalculationDeck for fresh volumetric grid evaluation (async job). |
+| `job_id` | `string | null` | no | — | Completed /vb (with cube=true) or /cube job_id for sync download/HTML. |
+| `input_format` | `string` | no | `'yaml'` |  |
+| `mo` | `integer | null` | no | — | 1-based MO index. |
+| `ao` | `integer | null` | no | — | 1-based AO index. |
+| `vb_orbital` | `integer | null` | no | — | 1-based localized VB orbital index. |
+| `density` | `boolean` | no | `False` | Evaluate total electron density rho(r). |
+| `spin_density` | `boolean` | no | `False` | Evaluate spin density Delta rho_s(r). |
+| `deformation` | `boolean` | no | `False` | Evaluate deformation density Delta rho(r). |
+| `esp` | `boolean` | no | `False` | Evaluate molecular electrostatic potential (ESP). |
+| `isovalue` | `number | null` | no | — | Optional isosurface contour value. |
+| `spacing` | `number` | no | `0.2` | Grid voxel spacing in Bohr (CLI default: 0.2). |
+| `padding` | `number` | no | `3.0` | Spatial padding in Bohr (CLI default: 3.0). |
+
+**Responses:** `200`, `422`
+
+### `POST /api/v1/decompose`
+
+Submit total-energy decomposition (ASCII + TeX term table)
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `deck` | `object | string | null` | no | — | YAML/JSON CalculationDeck to decompose. |
+| `system_name` | `string | null` | no | — | Named validation system: 'CO/Ni(100)' or 'NO/Ni4Ni9(100)'. |
+| `input_format` | `string` | no | `'yaml'` |  |
+| `method` | `string` | no | `'exact_joint_pk'` | Embedding method (default: exact_joint_pk). |
+| `z_bohr` | `number | null` | no | — | Adsorbate height z in Bohr (required when system_name is given). |
+
+**Responses:** `202`, `422`
+
+### `POST /api/v1/dimer`
+
+Submit a Dimer transition-state saddle refinement
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `deck` | `object | string | null` | no | — | Initial near-TS CalculationDeck. |
+| `neb_job_id` | `string | null` | no | — | Completed /api/v1/neb job_id whose TS image seeds the Dimer search. |
+| `input_format` | `string` | no | `'yaml'` |  |
+| `dimer_dist` | `number` | no | `0.005` | Dimer separation in Bohr (CLI default: 0.005). |
+| `max_cycles` | `integer` | no | `40` | Maximum Dimer cycles (CLI default: 40). |
+| `force_tol` | `number` | no | `0.001` | Force tolerance (CLI default: 1e-3). |
+| `rot_tol` | `number` | no | `0.001` | Rotational tolerance (CLI default: 1e-3). |
+
+**Responses:** `202`, `422`
+
+### `GET /api/v1/elements`
+
+List available elements and basis sets
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Responses:** `200`, `422`
+
+### `GET /api/v1/elements/{symbol}`
+
+Inspect STO basis functions for an element
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `symbol` | path | yes | — |  |
+| `basis` | query | no | — | Basis set name (e.g. DZP, DZ, SZ) |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Responses:** `200`, `422`
+
+### `POST /api/v1/eom`
+
+Submit Electronic, Optical & Magnetic (EOM) response properties
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `deck` | `object | string` | yes | — | CalculationDeck. |
+| `input_format` | `string` | no | `'yaml'` |  |
+| `spacing` | `number` | no | `0.25` | Grid spacing in Bohr (CLI default: 0.25). |
+| `temp` | `number` | no | `298.15` | Temperature in K (CLI default: 298.15). |
+| `probe_wavelengths` | `string | array[number] | null` | no | `'589.3,632.8'` | Probe wavelengths in nm (CLI default: '589.3,632.8'). |
+
+**Responses:** `202`, `422`
+
+### `GET /api/v1/examples`
+
+List top-level bundled example YAML decks (never backup_yaml)
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `name` | query | no | — | Optional example filename (e.g. 'n2.yaml') to include its full deck. |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Responses:** `200`, `422`
+
+### `POST /api/v1/freq`
+
+Submit harmonic vibrational frequency and RRHO thermochemistry analysis
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `deck` | `object | string` | yes | — | CalculationDeck. |
+| `input_format` | `string` | no | `'yaml'` |  |
+| `step` | `number` | no | `0.005` | Finite-difference step in Bohr (CLI default: 0.005). |
+| `method` | `string` | no | `'central'` | Differentiation method (CLI default: central). |
+| `temp` | `number` | no | `298.15` | Thermochemistry temperature in K (CLI default: 298.15). |
+| `pressure` | `number` | no | `1.0` | Thermochemistry pressure in atm (CLI default: 1.0). |
+| `no_project` | `boolean` | no | `False` | Skip translational/rotational mode projection. |
+
+**Responses:** `202`, `422`
+
+### `GET /api/v1/health`
+
+Server health and Fortran core readiness
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Responses:** `200`, `422`
+
+### `POST /api/v1/irc`
+
+Submit an Intrinsic Reaction Coordinate (IRC) pathway trace
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `deck` | `object | string` | yes | — | Transition-state CalculationDeck. |
+| `input_format` | `string` | no | `'yaml'` |  |
+| `step` | `number` | no | `0.1` | IRC step size (CLI default: 0.1). |
+| `max_steps` | `integer` | no | `40` | Max steps per direction (CLI default: 40). |
+| `direction` | `string` | no | `'both'` | IRC trace direction (CLI default: both). |
+| `grad_tol` | `number` | no | `0.001` | Gradient tolerance (CLI default: 1e-3). |
+| `diff_step` | `number` | no | `0.005` | Finite-difference step (CLI default: 0.005). |
+
+**Responses:** `202`, `422`
+
+### `GET /api/v1/jobs`
+
+List submitted calculation jobs
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `limit` | query | no | `100` |  |
+| `offset` | query | no | `0` |  |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Responses:** `200`, `422`
+
+### `GET /api/v1/jobs/{job_id}`
+
+Inspect job status, progress, error, and inline result
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `job_id` | path | yes | — |  |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Responses:** `200`, `422`
+
+### `DELETE /api/v1/jobs/{job_id}`
+
+Cancel a queued/running job or delete a finished job
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `job_id` | path | yes | — |  |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Responses:** `200`, `422`
+
+### `POST /api/v1/md`
+
+Submit a Born-Oppenheimer Molecular Dynamics (BOMD) simulation
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `deck` | `object | string` | yes | — | Initial CalculationDeck. |
+| `input_format` | `string` | no | `'yaml'` |  |
+| `steps` | `integer` | no | `50` | Number of MD steps (CLI default: 50). |
+| `dt` | `number` | no | `0.5` | Time step in fs (CLI default: 0.5). |
+| `temp` | `number` | no | `300.0` | Target temperature in K (CLI default: 300). |
+| `thermostat` | `string` | no | `'nve'` | Thermostat ensemble (CLI default: nve). |
+| `tau` | `number` | no | `50.0` | Thermostat coupling time in fs (CLI default: 50). |
+| `no_com_removal` | `boolean` | no | `False` | Disable COM drift removal. |
+| `warm_restart` | `boolean` | no | `True` | Reuse converged densities. |
+
+**Responses:** `202`, `422`
+
+### `POST /api/v1/neb`
+
+Submit a Climbing-Image NEB reaction pathway search
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `initial` | `object | string` | yes | — | Reactant CalculationDeck. |
+| `final` | `object | string` | yes | — | Product CalculationDeck. |
+| `input_format` | `string` | no | `'yaml'` |  |
+| `images` | `integer` | no | `7` | Number of NEB images (CLI default: 7). |
+| `spring` | `number` | no | `0.1` | Spring constant k (CLI default: 0.1). |
+| `max_iter` | `integer` | no | `40` | Maximum NEB iterations (CLI default: 40). |
+| `force_tol` | `number` | no | `0.003` | Force tolerance (CLI default: 0.003). |
+| `climb` | `boolean` | no | `True` | Enable Climbing-Image NEB (CLI default: True). |
+| `warm_restart` | `boolean` | no | `True` | Reuse converged densities (CLI default: True). |
+
+**Responses:** `202`, `422`
+
+### `POST /api/v1/opt`
+
+Submit a BFGS ground-state geometry optimization
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `deck` | `object | string` | yes | — | CalculationDeck as a dict, YAML string, or JSON string. |
+| `input_format` | `string` | no | `'yaml'` |  |
+| `max_steps` | `integer` | no | `20` | Maximum BFGS optimization steps. |
+| `grad_tol` | `number` | no | `0.001` | Gradient norm tolerance (Ha/Bohr). |
+| `energy_tol` | `number` | no | `1e-05` | Energy change tolerance (Ha). |
+| `warm_restart` | `boolean` | no | `True` | Reuse converged densities between steps. |
+
+**Responses:** `202`, `422`
+
+### `POST /api/v1/scan`
+
+Submit a 1D or 2D Potential Energy Surface (PES) scan
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `deck` | `object | string` | yes | — | CalculationDeck as a dict, YAML string, or JSON string. |
+| `input_format` | `string` | no | `'yaml'` |  |
+| `bond` | `string | null` | no | — | Bond indices (e.g. '0,1' or '0-1'). |
+| `angle` | `string | null` | no | — | Angle indices (e.g. '0,1,2'). |
+| `coord` | `any | null` | no | — | Coordinate tuple/name for 1D scan. |
+| `range` | `string | null` | no | — | Scan range 'start:stop:step' (mirrors CLI --range). |
+| `values` | `array[number] | null` | no | — | Explicit list of coordinate values (alternative to `range`). |
+| `bond2` | `string | null` | no | — | Second bond indices for 2D scan. |
+| `coord2` | `any | null` | no | — | Second coordinate for 2D scan. |
+| `range2` | `string | null` | no | — | Second range 'start:stop:step' for 2D scan. |
+| `values2` | `array[number] | null` | no | — | Explicit list of second-coordinate values for 2D scan. |
+| `warm_restart` | `boolean` | no | `True` | Reuse converged densities between scan points. |
+
+**Responses:** `202`, `422`
+
+### `POST /api/v1/supercell`
+
+Generate a periodic bulk supercell or surface slab with optional adsorbate
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `element` | `string` | no | `'Ni'` | Metal/crystal element symbol. |
+| `crystal` | `string` | no | `'fcc'` | Crystal structure (fcc, bcc, hcp, sc). |
+| `lattice_constant` | `number | null` | no | — | Lattice constant in Bohr (defaults to library value). |
+| `bulk` | `boolean` | no | `False` | Build a 3D bulk supercell instead of a slab. |
+| `miller` | `string` | no | `'1,0,0'` | Miller index for slab (e.g. '1,0,0' or '111'). |
+| `layers` | `integer` | no | `3` | Number of slab layers. |
+| `vacuum` | `number` | no | `15.0` | Vacuum gap in Bohr. |
+| `repeat` | `string | null` | no | — | Supercell repeat (e.g. '2,2' for slab or '2,2,2' for bulk). |
+| `fixed_layers` | `integer` | no | `1` | Number of bottom fixed layers. |
+| `virtual_perimeter` | `boolean` | no | `False` | Add virtual perimeter atoms. |
+| `auto_spin` | `boolean` | no | `False` | Assign alternating spins on bulk supercell. |
+| `adsorbate` | `string | null` | no | — | Optional adsorbate (e.g. 'CO', 'NO'). |
+| `site` | `string` | no | `'top'` | Adsorption site (top, bridge, hollow). |
+| `height` | `number` | no | `3.5` | Adsorbate height above surface in Bohr. |
+| `tilt` | `number` | no | `0.0` | Adsorbate tilt angle in degrees. |
+| `basis` | `string` | no | `'DZP'` | STO basis set for deck export. |
+| `output_format` | `string` | no | `'yaml'` | Export format: yaml, json, stdin, poscar, cif, xyz. |
+
+**Responses:** `200`, `422`
+
+### `POST /api/v1/vb`
+
+Submit a Localized VB / MaskedVB calculation (with optional --cube export)
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `deck` | `object | string` | yes | — | CalculationDeck as a dict, YAML string, or JSON string. |
+| `input_format` | `string` | no | `'yaml'` |  |
+| `basis` | `string | null` | no | — | Override STO basis set. |
+| `method` | `string | null` | no | — | Localized VB variant: localized_vb or masked_vb. |
+| `wavefunction` | `string | null` | no | — | Active-space VB wavefunction model (only 'cas' on masked_vb). |
+| `domain` | `string | null` | no | — | Per-orbital AO domain mode. |
+| `core_embedding` | `string | null` | no | — | Core embedding treatment. |
+| `environment_embedding` | `string | null` | no | — | Frozen spectator environment embedding. |
+| `compare_regimes` | `boolean` | no | `False` | Evaluate domain regime ladder. |
+| `cube` | `boolean` | no | `False` | Export total electron density Gaussian Cube (.cube) under job results. |
+
+**Responses:** `202`, `422`
+
+### `GET /api/v1/version`
+
+API version, engine version, and build commit
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Responses:** `200`, `422`

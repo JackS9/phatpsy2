@@ -32,6 +32,7 @@ class JobRecord:
     progress: Optional[Dict[str, Any]] = None
     result_path: Optional[str] = None
     error: Optional[Dict[str, Any]] = None
+    request_json: Optional[Dict[str, Any]] = None
 
 
 class JobStore(ABC):
@@ -121,10 +122,17 @@ class SQLiteJobStore(JobStore):
                     deck_hash TEXT NOT NULL,
                     progress TEXT,
                     result_path TEXT,
-                    error TEXT
+                    error TEXT,
+                    request_json TEXT
                 )
                 """
             )
+            cols = {
+                row["name"]
+                for row in self._conn.execute("PRAGMA table_info(jobs)").fetchall()
+            }
+            if "request_json" not in cols:
+                self._conn.execute("ALTER TABLE jobs ADD COLUMN request_json TEXT")
             self._conn.commit()
 
     def close(self) -> None:
@@ -133,6 +141,7 @@ class SQLiteJobStore(JobStore):
 
     @staticmethod
     def _row_to_record(row: sqlite3.Row) -> JobRecord:
+        req_raw = row["request_json"] if "request_json" in row.keys() else None
         return JobRecord(
             job_id=row["job_id"],
             endpoint=row["endpoint"],
@@ -143,6 +152,7 @@ class SQLiteJobStore(JobStore):
             progress=json.loads(row["progress"]) if row["progress"] is not None else None,
             result_path=row["result_path"],
             error=json.loads(row["error"]) if row["error"] is not None else None,
+            request_json=json.loads(req_raw) if req_raw is not None else None,
         )
 
     def create(self, record: JobRecord) -> JobRecord:
@@ -152,8 +162,8 @@ class SQLiteJobStore(JobStore):
                     """
                     INSERT INTO jobs (
                         job_id, endpoint, status, created_at,
-                        deck_yaml, deck_hash, progress, result_path, error
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        deck_yaml, deck_hash, progress, result_path, error, request_json
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         record.job_id,
@@ -165,6 +175,9 @@ class SQLiteJobStore(JobStore):
                         json.dumps(record.progress) if record.progress is not None else None,
                         record.result_path,
                         json.dumps(record.error) if record.error is not None else None,
+                        json.dumps(record.request_json, default=str)
+                        if record.request_json is not None
+                        else None,
                     ),
                 )
                 self._conn.commit()
@@ -200,7 +213,8 @@ class SQLiteJobStore(JobStore):
                 """
                 UPDATE jobs
                 SET endpoint = ?, status = ?, created_at = ?, deck_yaml = ?,
-                    deck_hash = ?, progress = ?, result_path = ?, error = ?
+                    deck_hash = ?, progress = ?, result_path = ?, error = ?,
+                    request_json = ?
                 WHERE job_id = ?
                 """,
                 (
@@ -212,6 +226,9 @@ class SQLiteJobStore(JobStore):
                     json.dumps(updated.progress) if updated.progress is not None else None,
                     updated.result_path,
                     json.dumps(updated.error) if updated.error is not None else None,
+                    json.dumps(updated.request_json, default=str)
+                    if updated.request_json is not None
+                    else None,
                     job_id,
                 ),
             )

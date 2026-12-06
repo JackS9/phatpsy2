@@ -409,16 +409,169 @@
     }
   }
 
+  const ENDPOINT_VIZ_KIND = {
+    "/api/v1/cube": "grid",
+    "/api/v1/neb": "pathway",
+    "/api/v1/md": "trajectory",
+    "/api/v1/freq": "vibrations",
+  };
+  const MULTI_INPUT_ENDPOINTS = new Set(["/api/v1/neb", "/api/v1/dimer", "/api/v1/cube"]);
+
+  function renderPesPlot(result) {
+    const wrap = $("pes-plot-container");
+    const svg = $("pes-plot-svg");
+    const meta = $("pes-plot-meta");
+    if (!result || !Array.isArray(result.energies) || result.energies.length === 0) {
+      wrap.classList.add("hidden");
+      svg.innerHTML = "";
+      return;
+    }
+
+    // 1D scan: result.values + result.energies (1D list)
+    if (Array.isArray(result.values) && typeof result.energies[0] === "number") {
+      const xs = result.values.map(Number);
+      const ys = result.energies.map(Number);
+      const minX = Math.min(...xs);
+      const maxX = Math.max(...xs);
+      const minY = Math.min(...ys);
+      const maxY = Math.max(...ys);
+      const padL = 62, padR = 20, padT = 20, padB = 34;
+      const w = 640 - padL - padR;
+      const h = 240 - padT - padB;
+      const sx = (v) => padL + (maxX > minX ? ((v - minX) / (maxX - minX)) * w : w / 2);
+      const sy = (v) => padT + h - (maxY > minY ? ((v - minY) / (maxY - minY)) * h : h / 2);
+      const pts = xs.map((x, i) => `${sx(x).toFixed(1)},${sy(ys[i]).toFixed(1)}`).join(" ");
+      const circles = xs
+        .map((x, i) => `<circle cx="${sx(x).toFixed(1)}" cy="${sy(ys[i]).toFixed(1)}" r="4" fill="#38bdf8"><title>${x}: ${ys[i]} Ha</title></circle>`)
+        .join("");
+      svg.innerHTML =
+        `<line x1="${padL}" y1="${padT + h}" x2="${padL + w}" y2="${padT + h}" stroke="#475569" />` +
+        `<line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + h}" stroke="#475569" />` +
+        `<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="${pts}" />` +
+        circles +
+        `<text x="${padL + w / 2}" y="232" fill="#94a3b8" font-size="11" text-anchor="middle">${result.coordinate_name || "Coordinate"}</text>` +
+        `<text x="12" y="${padT + h / 2}" fill="#94a3b8" font-size="11" transform="rotate(-90 12 ${padT + h / 2})" text-anchor="middle">Energy (Ha)</text>`;
+      meta.textContent = `1D PES (${result.coordinate_name || "q"}): ${xs.length} points | min = ${result.min_energy} Ha at ${result.min_value}`;
+      wrap.classList.remove("hidden");
+      return;
+    }
+
+    // 2D scan: result.values1 + result.values2 + result.energies (2D grid)
+    if (Array.isArray(result.values1) && Array.isArray(result.values2) && Array.isArray(result.energies[0])) {
+      const flat = result.energies.flat().map(Number);
+      const minE = Math.min(...flat);
+      const maxE = Math.max(...flat);
+      const nx = result.values1.length;
+      const ny = result.values2.length;
+      const cw = 540 / Math.max(1, nx);
+      const ch = 180 / Math.max(1, ny);
+      let rects = "";
+      for (let i = 0; i < nx; i++) {
+        for (let j = 0; j < ny; j++) {
+          const e = Number(result.energies[i][j]);
+          const t = maxE > minE ? (e - minE) / (maxE - minE) : 0.5;
+          const hue = Math.round(220 - t * 200);
+          rects += `<rect x="${(50 + i * cw).toFixed(1)}" y="${(20 + j * ch).toFixed(1)}" width="${cw.toFixed(1)}" height="${ch.toFixed(1)}" fill="hsl(${hue},75%,45%)"><title>(${result.values1[i]}, ${result.values2[j]}): ${e} Ha</title></rect>`;
+        }
+      }
+      svg.innerHTML = rects;
+      meta.textContent = `2D PES (${result.coord1_name || "q1"} x ${result.coord2_name || "q2"}): ${nx}x${ny} grid | min = ${result.min_energy} Ha`;
+      wrap.classList.remove("hidden");
+      return;
+    }
+    wrap.classList.add("hidden");
+  }
+
+  function attachJobVisualization(jobId, endpoint, result) {
+    const link = $("job-viz-link");
+    const iframe = $("grid-viewer");
+    const kind = ENDPOINT_VIZ_KIND[endpoint];
+    if (kind) {
+      const vizUrl = `/console/job-viz?job_id=${encodeURIComponent(jobId)}&kind=${encodeURIComponent(kind)}`;
+      iframe.removeAttribute("srcdoc");
+      iframe.src = vizUrl;
+      link.href = vizUrl;
+      link.textContent = `Open ${kind} viewer`;
+      link.classList.remove("hidden");
+    } else if (result && result.viewer_html) {
+      iframe.removeAttribute("src");
+      iframe.srcdoc = result.viewer_html;
+      link.classList.add("hidden");
+    } else {
+      link.classList.add("hidden");
+    }
+
+    if (endpoint === "/api/v1/scan") {
+      renderPesPlot(result);
+    } else {
+      $("pes-plot-container").classList.add("hidden");
+    }
+  }
+
+  async function rerunJob(job) {
+    let payload = job.request_json;
+    if (!payload) {
+      if (MULTI_INPUT_ENDPOINTS.has(job.endpoint)) {
+        $("job-status-line").textContent = `Cannot re-run ${job.job_id} (${job.endpoint}): predates stored request_json.`;
+        $("job-status-line").className = "msg err";
+        return;
+      }
+      payload = { deck: job.deck_yaml, input_format: "yaml" };
+    }
+    setSentRequest("POST", job.endpoint, payload, `# Re-run of job ${job.job_id} via POST ${job.endpoint}`);
+    const res = await fetch(job.endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    if (res.status === 202) {
+      const sub = await res.json();
+      activeJobId = sub.job_id;
+      activeJobResult = null;
+      $("download-json-btn").disabled = true;
+      $("download-yaml-btn").disabled = true;
+      $("cancel-job-btn").disabled = false;
+      $("job-status-line").textContent = `Re-ran ${job.job_id} as ${sub.job_id} -> polling ${sub.status_url}...`;
+      $("job-status-line").className = "msg";
+      if (pollTimer) clearInterval(pollTimer);
+      await pollJobOnce(sub.job_id);
+      if (!activeJobResult) {
+        pollTimer = setInterval(() => pollJobOnce(sub.job_id), 1000);
+      }
+      refreshJobs();
+    } else {
+      const err = await res.json();
+      $("job-status-line").textContent = `Re-run failed (${res.status}): ${err.error?.message || "error"}`;
+      $("job-status-line").className = "msg err";
+    }
+  }
+
   async function refreshJobs() {
     const res = await fetch("/api/v1/jobs");
     const data = await res.json();
     $("jobs-count-label").textContent = `${data.count || 0} job(s)`;
     const tbody = $("jobs-table").querySelector("tbody");
     tbody.innerHTML = "";
-    for (const j of data.jobs || []) {
+    for (const j of (data.jobs || []).slice().reverse()) {
       const tr = document.createElement("tr");
-      tr.innerHTML = `<td><code>${j.job_id}</code></td><td>${j.endpoint}</td><td>${j.status}</td><td><button type="button" class="secondary" data-inspect="${j.job_id}">View</button></td>`;
-      tr.querySelector("button").addEventListener("click", () => pollJobOnce(j.job_id));
+      const canRerun = Boolean(j.request_json) || !MULTI_INPUT_ENDPOINTS.has(j.endpoint);
+      const rerunTitle = canRerun
+        ? `Re-run ${j.endpoint} with stored request`
+        : "Predates stored request_json; cannot re-run multi-deck/stored-cube job";
+      tr.innerHTML =
+        `<td><code>${j.job_id}</code></td>` +
+        `<td>${j.endpoint}</td>` +
+        `<td>${j.status}</td>` +
+        `<td>${j.created_at || ""}</td>` +
+        `<td style="display:flex;gap:0.3rem;">` +
+        `<button type="button" class="secondary" data-action="inspect">Inspect</button>` +
+        `<button type="button" class="secondary" data-action="rerun" ${canRerun ? "" : "disabled"} title="${rerunTitle}">Re-run</button>` +
+        `</td>`;
+      tr.querySelector('[data-action="inspect"]').addEventListener("click", () => {
+        if (j.deck_yaml) $("deck-editor").value = j.deck_yaml;
+        pollJobOnce(j.job_id);
+      });
+      tr.querySelector('[data-action="rerun"]').addEventListener("click", () => rerunJob(j));
       tbody.appendChild(tr);
     }
   }
@@ -440,9 +593,7 @@
       renderResultsTable(data.result);
       $("download-json-btn").disabled = false;
       $("download-yaml-btn").disabled = false;
-      if (data.result && data.result.viewer_html) {
-        $("grid-viewer").srcdoc = data.result.viewer_html;
-      }
+      attachJobVisualization(jobId, data.endpoint, data.result);
       refreshJobs();
     } else if (data.status === "failed" || data.status === "cancelled") {
       clearInterval(pollTimer);

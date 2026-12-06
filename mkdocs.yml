@@ -106,6 +106,10 @@ nav:
           - user/cli/index.md
           - user/cli/recipes.md
           - user/cli/reference.md
+      - REST API:
+          - user/api/getting-started.md
+          - user/api/examples.md
+          - user/api/reference.md
       - Python API:
           - user/python/setup-and-run.md
           - user/python/assembler.md

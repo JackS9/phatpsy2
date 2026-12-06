@@ -231,6 +231,7 @@ def post_neb(
         deck_hash=init_hash,
         runner=_run,
         background_tasks=background_tasks,
+        request_json=body.model_dump(),
     )
     return _accepted_202(rec)
 
@@ -279,6 +280,7 @@ def post_md(
         deck_hash=deck_hash,
         runner=_run,
         background_tasks=background_tasks,
+        request_json=body.model_dump(),
     )
     return _accepted_202(rec)
 
@@ -328,6 +330,7 @@ def post_freq(
         deck_hash=deck_hash,
         runner=_run,
         background_tasks=background_tasks,
+        request_json=body.model_dump(),
     )
     return _accepted_202(rec)
 
@@ -377,6 +380,7 @@ def post_irc(
         deck_hash=deck_hash,
         runner=_run,
         background_tasks=background_tasks,
+        request_json=body.model_dump(),
     )
     return _accepted_202(rec)
 
@@ -462,6 +466,7 @@ def post_dimer(
         deck_hash=deck_hash,
         runner=_run,
         background_tasks=background_tasks,
+        request_json=body.model_dump(),
     )
     return _accepted_202(rec)
 
@@ -526,6 +531,7 @@ def post_eom(
         deck_hash=deck_hash,
         runner=_run,
         background_tasks=background_tasks,
+        request_json=body.model_dump(),
     )
     return _accepted_202(rec)
 
@@ -588,6 +594,7 @@ def post_chemisorption(
         deck_hash=deck_hash,
         runner=_run,
         background_tasks=background_tasks,
+        request_json=body.model_dump(),
     )
     return _accepted_202(rec)
 
@@ -794,6 +801,7 @@ def post_cube(
         deck_hash=deck_hash,
         runner=_run,
         background_tasks=background_tasks,
+        request_json=body.model_dump(),
     )
     return _accepted_202(rec)
 
@@ -1018,5 +1026,6 @@ def post_decompose(
         deck_hash=deck_hash or f"system:{body.system_name}:{body.z_bohr}",
         runner=_run,
         background_tasks=background_tasks,
+        request_json=body.model_dump(),
     )
     return _accepted_202(rec)

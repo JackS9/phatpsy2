@@ -58,6 +58,7 @@ class JobManager:
         deck_hash: str,
         runner: Callable[[str], Dict[str, Any]],
         background_tasks: BackgroundTasks,
+        request_json: Optional[Dict[str, Any]] = None,
     ) -> JobRecord:
         job_id = uuid.uuid4().hex[:16]
         created_at = datetime.datetime.now(datetime.timezone.utc).strftime(
@@ -71,6 +72,7 @@ class JobManager:
             deck_yaml=deck_yaml,
             deck_hash=deck_hash,
             progress={"stage": "queued"},
+            request_json=request_json,
         )
         self.store.create(rec)
         background_tasks.add_task(self.execute, job_id, runner)
