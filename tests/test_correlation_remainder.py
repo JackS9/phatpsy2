@@ -19,6 +19,14 @@ from phatpsy.correlation_remainder import (
 REPO_ROOT = Path(__file__).resolve().parents[1]
 DATASET_PATH = REPO_ROOT / "data" / "diagnostics" / "correlation_remainder.json"
 
+# Explicit upper-bound convergence exceptions (see docs/development/correlation-remainder-stage1-design-note.md §5).
+# H2O DZP R=3.2 Bohr: non-nested overlapping bond-pair domains {O, H1} and {O, H2} develop
+# inter-domain active-space near-collinearity on the shared O atom (eig(Ga)[0] ~ 1e-4),
+# capping ||g_proj||_inf at 2.88e-03 while |Delta E_corr| <= 0.0047 mHa (0.0001 eV).
+CONVERGENCE_UPPER_BOUND_EXCEPTIONS = {
+    ("H2O", "DZP", 3.2): 5.0e-3,
+}
+
 
 def test_block_a_dataset_schema_and_gates() -> None:
     """Validate the committed Block (a) dataset against the Stage 1 schema and plan §3 gates."""
@@ -70,6 +78,19 @@ def test_block_a_dataset_schema_and_gates() -> None:
         assert "seed_casci_energy" in entry
         assert "orbital_relaxation_lowering_ha" in entry
         assert entry["orbital_relaxation_lowering_ha"] >= -1.0e-8
+
+        # VB orbital-optimization convergence gate (55/56 strictly <= 1e-6; 1 explicitly excepted upper bound)
+        if key in CONVERGENCE_UPPER_BOUND_EXCEPTIONS:
+            assert entry["vb_grad_norm_proj"] <= CONVERGENCE_UPPER_BOUND_EXCEPTIONS[key], (
+                f"{key}: gradient {entry['vb_grad_norm_proj']:.3e} exceeded documented upper bound"
+            )
+        else:
+            assert entry["vb_converged"] is True, (
+                f"{key}: vb_converged is False (grad={entry['vb_grad_norm_proj']:.3e})"
+            )
+            assert entry["vb_grad_norm_proj"] <= 1.0e-6, (
+                f"{key}: vb_grad_norm_proj={entry['vb_grad_norm_proj']:.3e} > 1e-6"
+            )
 
         # Oracle parity gate (<= 1e-8 Ha)
         ref = entry["reference"]

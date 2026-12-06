@@ -42,9 +42,10 @@ def run_block_a(
     for basis in bases:
         for system in systems:
             r_grid = BLOCK_A_SPECS[system]["r_grid"]
+            prev_vb_orbs = None
             for idx, r_bohr in enumerate(r_grid):
                 r_label = "eq" if idx == 0 else f"stretch_{idx}"
-                entry = measure_entry(
+                entry, prev_vb_orbs = measure_entry(
                     system,
                     basis,
                     float(r_bohr),
@@ -52,10 +53,13 @@ def run_block_a(
                     r_label=r_label,
                     maxiter=maxiter,
                     gtol=gtol,
+                    prev_vb_orbs=prev_vb_orbs,
+                    return_vb_orbs=True,
                 )
                 entries.append(entry)
                 print(
                     f"[block a] {system:3s} {basis:3s} R={r_bohr:6.4f} ({r_label:9s}) | "
+                    f"ok={str(entry['vb_converged']):5s} |g|={entry['vb_grad_norm_proj']:.2e} | "
                     f"dE_corr={entry['delta_e_corr_mha']:7.4f} mHa ({entry['delta_e_corr_ev']:6.4f} eV) | "
                     f"oracle={entry['reference']['oracle_parity_ha']:.2e} | "
                     f"xchk={entry['decomposition']['cross_check_residual_ha']:.2e} | "

@@ -32,6 +32,7 @@ from phatpsy.localized_vb import (
     atom_basis,
     orthonormal_mo_guess,
     pyscf_mean_field,
+    riemannian_lbfgs_optimize,
 )
 from phatpsy.multicenter_integrals import sto_ng_ao_integrals
 from phatpsy.schema import ControlConfig
@@ -437,6 +438,190 @@ def run_1rdm_decomposition(
     }
 
 
+def _localize_active_to_masks(
+    Ca_cas: np.ndarray,
+    S: np.ndarray,
+    act_masks: Sequence[np.ndarray],
+) -> List[np.ndarray]:
+    """Rotate orthonormal active orbitals ``Ca_cas`` to align with two overlapping bond masks."""
+    n = S.shape[0]
+    n_a = Ca_cas.shape[1]
+    uniq: List[Tuple[int, ...]] = []
+    for m in act_masks:
+        t = tuple(int(i) for i in m)
+        if t not in uniq:
+            uniq.append(t)
+    if len(uniq) != 2:
+        return [Ca_cas[:, i] for i in range(n_a)]
+
+    ws, vs = np.linalg.eigh(0.5 * (S + S.T))
+    S_half = (vs * np.sqrt(np.maximum(ws, 0.0))[None, :]) @ vs.T
+    only0 = sorted(set(uniq[0]) - set(uniq[1]))
+    only1 = sorted(set(uniq[1]) - set(uniq[0]))
+    D = np.zeros(n, dtype=float)
+    D[only0] = 1.0
+    D[only1] = -1.0
+    C_low = S_half @ Ca_cas
+    A = C_low.T @ (D[:, None] * C_low)
+    evals, evecs = np.linalg.eigh(0.5 * (A + A.T))
+    order = np.argsort(evals)[::-1]
+    Ca_loc = Ca_cas @ evecs[:, order]
+    cols: Dict[Tuple[int, ...], List[np.ndarray]] = {uniq[0]: [], uniq[1]: []}
+    n0 = sum(1 for m in act_masks if tuple(int(i) for i in m) == uniq[0])
+    for i in range(n0):
+        cols[uniq[0]].append(Ca_loc[:, i])
+    for i in range(n0, n_a):
+        cols[uniq[1]].append(Ca_loc[:, i])
+    return [cols[tuple(int(i) for i in m)].pop(0) for m in act_masks]
+
+
+def _optimize_without_post_retract(
+    model: MaskedVB,
+    x0: np.ndarray,
+    *,
+    maxiter: int = 2000,
+    gtol: float = 1.0e-6,
+    m_history: int = 80,
+    theta_max: float = 0.25,
+):
+    """Run ``riemannian_lbfgs_optimize`` without ``post_retract_fn`` to avoid line-search
+    stalls on non-nested overlapping bond-pair domains."""
+    B_list, _, F_list, _ = model.domain_bases()
+    u0_parts = model.pack_u(x0, normalize=True)
+    ci_state: List[Optional[np.ndarray]] = [None]
+    precond_apply = model._build_fock_preconditioner(u0_parts, F_list)
+
+    def _eval_u(u_parts: List[np.ndarray]):
+        x_cur = model.unpack_u(u_parts)
+        ts = model.horizontal_tangent_space(x_cur)
+        e, gx = model.energy_and_grad(x_cur, ci_state=ci_state)
+        if e >= 1.0e7 or not np.isfinite(e):
+            return float(e), [np.zeros_like(u) for u in u_parts], ts.Q_T_list
+        g_u_proj_parts: List[np.ndarray] = []
+        for p, Bp in enumerate(B_list):
+            s0, s1 = int(model.off[p]), int(model.off[p + 1])
+            gu_p = Bp.T @ gx[s0:s1]
+            Q_T = ts.Q_T_list[p]
+            if Q_T.shape[1] > 0:
+                g_u_proj_parts.append(Q_T @ (Q_T.T @ gu_p))
+            else:
+                g_u_proj_parts.append(np.zeros_like(gu_p))
+        return float(e), g_u_proj_parts, ts.Q_T_list
+
+    res, u_opt = riemannian_lbfgs_optimize(
+        u0_parts,
+        _eval_u,
+        maxiter=int(maxiter),
+        gtol=float(gtol),
+        m_history=int(m_history),
+        theta_max=float(theta_max),
+        enable_lanczos=False,
+        precond_apply=precond_apply,
+        post_retract_fn=None,
+    )
+    res.x = model.unpack_u(u_opt)
+    return res
+
+
+def _recover_vb_convergence(
+    vb_model: MaskedVB,
+    vb_res,
+    *,
+    ints,
+    roles: Sequence[str],
+    m_bl_lp: Sequence[np.ndarray],
+    nelec_act: Tuple[int, int],
+    x0_seed: Sequence[np.ndarray],
+    mf,
+    maxiter: int,
+    gtol: float,
+    prev_vb_orbs: Optional[Sequence[np.ndarray]] = None,
+):
+    """Recovery path invoked ONLY when initial ``vb_model.optimize`` does not converge.
+
+    Tries in order: (1) L-BFGS warm-restart, (2) R-curve continuation + un-post-retracted
+    Riemannian L-BFGS polish, (3) Löwdin mask-projector localization of the CASSCF active
+    space + Riemannian L-BFGS + un-post-retracted polish. Picks the strictly best converged
+    (or lowest-energy) stationary point while preserving the original ``seed_energy``.
+    """
+    from pyscf import mcscf
+
+    seed_e = float(vb_res.seed_energy)
+    best = vb_res
+
+    def _consider(cand) -> None:
+        nonlocal best
+        cand.seed_energy = seed_e
+        if cand.success and not best.success:
+            best = cand
+        elif cand.success == best.success:
+            if cand.fun < best.fun - 1.0e-9 or (
+                abs(cand.fun - best.fun) <= 1.0e-9 and cand.grad_norm_proj < best.grad_norm_proj
+            ):
+                best = cand
+
+    # 1. Warm-restart L-BFGS from current point (clears stalled curvature history)
+    r1 = vb_model.optimize(best.x, maxiter=max(1000, maxiter), gtol=gtol)
+    _consider(r1)
+    if best.success:
+        return best
+
+    # 2. R-curve continuation (stays on adiabatic covalent dissociation sheet at stretched R)
+    if prev_vb_orbs is not None:
+        r_cont = vb_model.optimize(vb_model.pack(prev_vb_orbs), maxiter=1000, gtol=gtol)
+        _consider(r_cont)
+        if not best.success:
+            r_cont_p = _optimize_without_post_retract(
+                vb_model, r_cont.x, maxiter=2000, gtol=gtol
+            )
+            _consider(r_cont_p)
+        if best.success:
+            return best
+
+    # 3. Löwdin mask-projector localization of the CASSCF active space
+    n_i = sum(1 for r in roles if r == "inactive")
+    n_a = sum(1 for r in roles if r == "active")
+    Xi_s = (
+        np.column_stack([x0_seed[p] for p, r in enumerate(roles) if r == "inactive"])
+        if n_i > 0
+        else np.zeros((ints.nao, 0), dtype=float)
+    )
+    Xa_s = np.column_stack([x0_seed[p] for p, r in enumerate(roles) if r == "active"])
+    with contextlib.redirect_stdout(io.StringIO()):
+        mc_tmp = mcscf.CASSCF(mf, n_a, nelec_act)
+        mc_tmp.verbose = 0
+        mc_tmp.conv_tol = 1.0e-10
+        mc_tmp.conv_tol_grad = 1.0e-7
+        mc_tmp.kernel(mo_coeff=orthonormal_mo_guess(Xi_s, Xa_s, ints.S))
+    mo_c = np.asarray(mc_tmp.mo_coeff, dtype=float)
+    if n_i > 0:
+        Ci_ref, _ = _orthonormalize_spaces(Xi_s, np.zeros((ints.nao, 0)), ints.S)
+        Ci_c = mo_c[:, :n_i]
+        U, _, Vt = np.linalg.svd(Ci_ref.T @ ints.S @ Ci_c)
+        Ci_al = Ci_c @ (Vt.T @ U.T)
+        inact_list = [Ci_al[:, k] for k in range(n_i)]
+    else:
+        inact_list = []
+    act_masks = [m_bl_lp[p] for p, r in enumerate(roles) if r == "active"]
+    act_list = _localize_active_to_masks(mo_c[:, n_i : n_i + n_a], ints.S, act_masks)
+    seed_loc = inact_list + act_list
+
+    r_loc = vb_model.optimize(vb_model.pack(seed_loc), maxiter=1000, gtol=gtol)
+    _consider(r_loc)
+    if not best.success:
+        r_loc_p = _optimize_without_post_retract(
+            vb_model, vb_model.pack(seed_loc), maxiter=2000, gtol=gtol
+        )
+        _consider(r_loc_p)
+        if not best.success:
+            r_loc_p2 = _optimize_without_post_retract(
+                vb_model, r_loc_p.x, maxiter=2000, gtol=gtol
+            )
+            _consider(r_loc_p2)
+
+    return best
+
+
 def measure_entry(
     system: str,
     basis: str,
@@ -449,7 +634,9 @@ def measure_entry(
     topology_override: Optional[
         Tuple[List[str], Tuple[int, int], List[np.ndarray], List[np.ndarray], List[np.ndarray]]
     ] = None,
-) -> Dict[str, Any]:
+    prev_vb_orbs: Optional[Sequence[np.ndarray]] = None,
+    return_vb_orbs: bool = False,
+) -> Any:
     """Measure one ``(system, basis, r_bohr)`` entry with full (A)/(B)/(C) attribution."""
     from pyscf import mcscf
 
@@ -497,6 +684,20 @@ def measure_entry(
     vb_model = MaskedVB(ints, roles, m_bl_lp, nelec_act)
     x0_vb = vb_model.pack(x0_seed)
     vb_res = vb_model.optimize(x0_vb, maxiter=maxiter, gtol=gtol)
+    if not vb_res.success:
+        vb_res = _recover_vb_convergence(
+            vb_model,
+            vb_res,
+            ints=ints,
+            roles=roles,
+            m_bl_lp=m_bl_lp,
+            nelec_act=nelec_act,
+            x0_seed=x0_seed,
+            mf=mf,
+            maxiter=maxiter,
+            gtol=gtol,
+            prev_vb_orbs=prev_vb_orbs,
+        )
     e_seed_casci = float(vb_res.seed_energy)
     e_vb = float(vb_res.fun)
     vb_orbs = vb_model.orbitals(vb_res.x)
@@ -619,7 +820,7 @@ def measure_entry(
     abl_res = abl_model.optimize(abl_model.pack(vb_orbs), maxiter=maxiter, gtol=gtol)
     domain_ablation_ha = float(abl_res.fun - e_vb)
 
-    return {
+    entry = {
         "block": block,
         "system": system,
         "basis": basis,
@@ -679,3 +880,6 @@ def measure_entry(
             "cross_check_within_1mha": bool(cross_check_within_1mha),
         },
     }
+    if return_vb_orbs:
+        return entry, vb_orbs
+    return entry

@@ -161,3 +161,28 @@ The measurement tool writes full float64 precision JSON with top-level keys:
   - `reference`: `{"kind": "pyscf_casscf_oracle", "oracle_parity_ha": float, "uncertainty_bound_ha": 1e-8}`
   - `pair_attribution`: `{"vb_eps_ij_ha", "casscf_eps_ij_ha", "delta_eps_ij_ha", "vb_nonadd_ha", "casscf_nonadd_ha", "delta_nonadd_ha", "largest_pair", "largest_pair_fraction", "ablation"}`
   - `decomposition`: `{"vb", "casscf", "delta_1rdm_ha", "cross_check_residual_ha", "cross_check_within_1mha"}`
+
+---
+
+## 5. Convergence Qualification (Block (a) Upper-Bound Disclosure)
+
+Of the 56 Block (a) entries, **55 satisfy `vb_converged = True` with
+`vb_grad_norm_proj <= 1.0e-6`** under `MaskedVB.optimize` (using the staged
+recovery path in `phatpsy/correlation_remainder.py` — L-BFGS warm-restart,
+R-curve continuation, and Löwdin mask-projector localization of the CASSCF
+active space — invoked only when initial `MaskedVB.optimize` does not converge).
+
+One entry remains explicitly qualified under the plan §3 "VB side at optimized
+orbitals" gate as a conservative **upper bound** on $|\Delta E_{\text{corr}}|$:
+
+- **`H2O` `DZP` `R = 3.2 Bohr` (`stretch_2`):** `vb_converged = False`,
+  `vb_grad_norm_proj = 2.88e-03`, $|\Delta E_{\text{corr}}| \le 0.0047\text{ mHa}$
+  (`0.0001 eV`). At stretched O–H = 3.2 Bohr in `DZP`, the two non-nested
+  overlapping bond-pair domains `{O, H1}` and `{O, H2}` develop inter-domain
+  active-space near-collinearity on the shared O atom ($\lambda_{\min}(G_a) \sim 10^{-4}$),
+  amplifying the raw projected gradient norm even though the VB energy is
+  converged within `0.0047 mHa` of the exact `CASSCF` oracle (`oracle_parity = 0.00e+00 Ha`).
+  This entry is excepted by name in `tests/test_correlation_remainder.py`
+  (`CONVERGENCE_UPPER_BOUND_EXCEPTIONS`); all other 55 entries are strictly
+  asserted at `vb_converged is True` and `vb_grad_norm_proj <= 1e-6`.
+
