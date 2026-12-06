@@ -151,6 +151,186 @@ def create_app(
                 ) from exc
             return HTMLResponse(content=html_str)
 
+        @app.get("/console/job-viz", include_in_schema=False)
+        async def _render_console_job_viz(
+            job_id: str = Query(..., description="Completed job ID."),
+            kind: str = Query(
+                ..., description="Visualization kind: grid, pathway, trajectory, or vibrations."
+            ),
+            principal: Principal = Depends(require_principal),
+        ):
+            from types import SimpleNamespace
+            from phatpsy.api.routes_stage3 import _resolve_cube_path
+            from phatpsy.schema import AtomConfig, CalculationDeck, ControlConfig
+            from phatpsy.visualizer import (
+                visualize_grid,
+                visualize_pathway,
+                visualize_trajectory,
+                visualize_vibrations,
+            )
+
+            mgr: JobManager = app.state.job_manager
+            rec = mgr.store.get(job_id)
+            if rec is None:
+                raise APIError(
+                    status_code=404,
+                    code="JOB_NOT_FOUND",
+                    message=f"Job '{job_id}' not found.",
+                    field="job_id",
+                )
+            if rec.status != "done":
+                raise APIError(
+                    status_code=409,
+                    code="JOB_NOT_DONE",
+                    message=f"Job '{job_id}' is '{rec.status}', not 'done'.",
+                    field="job_id",
+                )
+            result = mgr.load_result(rec)
+            if not isinstance(result, dict):
+                raise APIError(
+                    status_code=422,
+                    code="VISUALIZATION_UNAVAILABLE",
+                    message=f"No result payload found for job '{job_id}'.",
+                    field="job_id",
+                )
+
+            k = kind.strip().lower()
+            if k == "grid":
+                cube_file = result.get("cube_file")
+                if cube_file:
+                    cube_path = _resolve_cube_path(mgr, str(cube_file))
+                    if cube_path.is_file():
+                        from phatpsy.volumetric import VolumetricGrid
+
+                        grid = VolumetricGrid.from_cube(str(cube_path))
+                        html_str = visualize_grid(grid, output_path=None, auto_open=False)
+                        return HTMLResponse(content=html_str)
+                if isinstance(result.get("viewer_html"), str) and result["viewer_html"]:
+                    return HTMLResponse(content=result["viewer_html"])
+                raise APIError(
+                    status_code=422,
+                    code="VISUALIZATION_UNAVAILABLE",
+                    message=f"Job '{job_id}' has no volumetric cube file or viewer_html.",
+                    field="kind",
+                )
+
+            if k == "pathway":
+                raw_images = result.get("images")
+                raw_energies = result.get("energies_hartree")
+                if not raw_images or not raw_energies:
+                    raise APIError(
+                        status_code=422,
+                        code="VISUALIZATION_UNAVAILABLE",
+                        message=f"Job '{job_id}' does not contain NEB images/energies.",
+                        field="kind",
+                    )
+                base_ctrl = ControlConfig(spin_unrestricted=False)
+                images = [
+                    CalculationDeck(
+                        control=base_ctrl,
+                        geometry=[
+                            AtomConfig(
+                                element=str(a["element"]),
+                                xyz=[float(c) for c in a["xyz"]],
+                                fixed=bool(a.get("fixed", False)),
+                                virtual=bool(a.get("virtual", False)),
+                            )
+                            for a in img.get("atoms", [])
+                        ],
+                    )
+                    for img in raw_images
+                ]
+                energies = [float(e) for e in raw_energies]
+                ts_idx = next(
+                    (i for i, img in enumerate(raw_images) if img.get("is_transition_state")),
+                    int(max(range(len(energies)), key=lambda i: energies[i])),
+                )
+                adapter = SimpleNamespace(
+                    images=images,
+                    energies=energies,
+                    transition_state_index=ts_idx,
+                    barrier_forward_kcal=float(
+                        result.get(
+                            "barrier_forward_kcal", (energies[ts_idx] - energies[0]) * 627.509474
+                        )
+                    ),
+                    reaction_energy_kcal=float(
+                        result.get(
+                            "reaction_energy_kcal", (energies[-1] - energies[0]) * 627.509474
+                        )
+                    ),
+                )
+                return HTMLResponse(
+                    content=visualize_pathway(adapter, output_path=None, open_browser=False)
+                )
+
+            if k == "trajectory":
+                raw_traj = result.get("trajectory")
+                if not raw_traj:
+                    raise APIError(
+                        status_code=422,
+                        code="VISUALIZATION_UNAVAILABLE",
+                        message=f"Job '{job_id}' does not contain MD trajectory frames.",
+                        field="kind",
+                    )
+                if rec.deck_yaml:
+                    final_deck = CalculationDeck.from_yaml(rec.deck_yaml)
+                else:
+                    final_deck = CalculationDeck(
+                        control=ControlConfig(spin_unrestricted=False),
+                        geometry=[
+                            AtomConfig(
+                                element=str(a["element"]),
+                                xyz=[float(c) for c in a.get("xyz", [0.0, 0.0, 0.0])],
+                            )
+                            for a in result.get("atoms", [])
+                        ],
+                    )
+                steps = [
+                    SimpleNamespace(
+                        step=int(s["step"]),
+                        time_fs=float(s["time_fs"]),
+                        potential_energy=float(s["potential_energy"]),
+                        kinetic_energy=float(s["kinetic_energy"]),
+                        total_energy=float(s["total_energy"]),
+                        temperature=float(s["temperature"]),
+                        virial_ratio=float(s["virial_ratio"]),
+                        coordinates=s["coordinates_bohr"],
+                    )
+                    for s in raw_traj
+                ]
+                adapter = SimpleNamespace(
+                    trajectory=steps,
+                    final_deck=final_deck,
+                    ensemble=str(result.get("ensemble", "nve")),
+                    time_step_fs=float(result.get("time_step_fs", 0.5)),
+                    total_time_fs=float(result.get("total_time_fs", 0.0)),
+                    average_temperature=float(result.get("average_temperature_k", 0.0)),
+                    energy_drift=float(result.get("energy_drift_hartree", 0.0)),
+                )
+                return HTMLResponse(
+                    content=visualize_trajectory(adapter, output_path=None, open_browser=False)
+                )
+
+            if k == "vibrations":
+                if not result.get("modes") or not result.get("atoms"):
+                    raise APIError(
+                        status_code=422,
+                        code="VISUALIZATION_UNAVAILABLE",
+                        message=f"Job '{job_id}' does not contain vibrational modes/atoms.",
+                        field="kind",
+                    )
+                return HTMLResponse(
+                    content=visualize_vibrations(result, output_path=None, open_browser=False)
+                )
+
+            raise APIError(
+                status_code=422,
+                code="INVALID_VIZ_KIND",
+                message=f"Unsupported visualization kind '{kind}'. Expected grid, pathway, trajectory, or vibrations.",
+                field="kind",
+            )
+
     return app
 
 

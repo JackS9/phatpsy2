@@ -204,6 +204,8 @@ def _job_summary_dict(rec: JobRecord) -> Dict[str, Any]:
         "progress": rec.progress,
         "result_url": status_url if rec.status == "done" else None,
         "error": rec.error,
+        "deck_yaml": rec.deck_yaml,
+        "request_json": rec.request_json,
     }
 
 
@@ -343,6 +345,7 @@ async def post_calculations(
         deck_hash=deck_hash,
         runner=_run,
         background_tasks=background_tasks,
+        request_json={"deck": deck_yaml, "input_format": "yaml"},
     )
     return _accepted_202(rec)
 
@@ -419,6 +422,7 @@ def post_vb(
         deck_hash=deck_hash,
         runner=_run,
         background_tasks=background_tasks,
+        request_json=body.model_dump(),
     )
     return _accepted_202(rec)
 
@@ -514,6 +518,7 @@ def post_scan(
         deck_hash=deck_hash,
         runner=_run,
         background_tasks=background_tasks,
+        request_json=body.model_dump(),
     )
     return _accepted_202(rec)
 
@@ -562,5 +567,6 @@ def post_opt(
         deck_hash=deck_hash,
         runner=_run,
         background_tasks=background_tasks,
+        request_json=body.model_dump(),
     )
     return _accepted_202(rec)

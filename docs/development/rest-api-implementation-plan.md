@@ -1,6 +1,6 @@
 # REST API + WebMO-like Front End — Implementation Plan
 
-**Status: Draft (2026-12-03)**
+**Status: COMPLETED (2026-12-05 — Stages 1–6: `ac6af33`, `34c5984`, `dfd20b8`, `056ef0d`, `22dbd15`, Stage 6 SHA recorded on merge)**
 **Implements:** the approved API design note
 (`~/workspace/goals/rest-api-and-webmo-like-front-end-for-phatpsy-2-0/files/api-design-note.md`,
 approved Dec 3, 2026 with rulings on all seven open questions — see §6).
@@ -171,7 +171,7 @@ synchronously.
   `make_build_test.sh` green; `lint_docs.py` 0 issues; diff confined to
   `phatpsy/api/` (console static files) + tests + docs.
 
-### Stage 5 — Phase 2 builders
+### Stage 5 — Phase 2 builders *(PR #53, merged as `22dbd15`)*
 - **Hybridized VB builder**: the web-facing incarnation of the graphical
   builder subgoal (goal_bee84a65390d) — click-to-build from hybridized atoms,
   embedding the interaction the CLI's `assemble --interactive` already
@@ -189,7 +189,7 @@ synchronously.
   the same inputs; `make_build_test.sh` green; `lint_docs.py` 0 issues; diff
   confined to `phatpsy/api/` + tests + docs.
 
-### Stage 6 — Phase 2 output visualization + job history + docs + closeout
+### Stage 6 — Phase 2 output visualization + job history + docs + closeout *(this PR — SHA recorded on merge)*
 - Output visualization: cube isosurfaces, PES curves, NEB profiles, MD
   trajectories, normal modes — embedding the five standalone HTML
   generators already in `visualizer.py` against job results. Feeds from the
