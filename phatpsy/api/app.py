@@ -7,13 +7,13 @@ import os
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from phatpsy.api.auth import AuthProvider, LocalAllowAllAuthProvider
+from phatpsy.api.auth import AuthProvider, LocalAllowAllAuthProvider, Principal, require_principal
 from phatpsy.api.jobs import DEFAULT_DATA_DIR, JobManager
 from phatpsy.api.responses import API_VERSION, ENGINE_VERSION, APIError, error_response
 from phatpsy.api.routes import router as v1_router
@@ -114,7 +114,10 @@ def create_app(
             return FileResponse(str(console_dir / "index.html"), media_type="text/html")
 
         @app.post("/console/viewer", include_in_schema=False)
-        async def _render_console_structure_viewer(request: Request):
+        async def _render_console_structure_viewer(
+            request: Request,
+            principal: Principal = Depends(require_principal),
+        ):
             from phatpsy.api.routes import _parse_deck_from_payload
             from phatpsy.visualizer import visualize_deck
 
@@ -123,6 +126,29 @@ def create_app(
                 body.get("deck", ""), str(body.get("input_format", "yaml"))
             )
             html_str = visualize_deck(deck, output_path=None, auto_open=False)
+            return HTMLResponse(content=html_str)
+
+        @app.get("/console/assembler", include_in_schema=False)
+        async def _render_console_assembler(
+            root: str = Query(default="C", description="Root atom element symbol."),
+            hybridization: str = Query(
+                default="sp3", description="Root hybridization (e.g. sp3, sp2, sp, sp3_bent)."
+            ),
+            principal: Principal = Depends(require_principal),
+        ):
+            from phatpsy.assembler import HybridAssembler
+            from phatpsy.visualizer import visualize_assembler
+
+            try:
+                asm = HybridAssembler(root=root, hybridization=hybridization)
+                html_str = visualize_assembler(asm, output_path=None, auto_open=False)
+            except (ValueError, KeyError, TypeError) as exc:
+                raise APIError(
+                    status_code=422,
+                    code="ASSEMBLE_FAILED",
+                    message=str(exc),
+                    field="hybridization",
+                ) from exc
             return HTMLResponse(content=html_str)
 
     return app

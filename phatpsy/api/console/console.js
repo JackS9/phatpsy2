@@ -513,6 +513,203 @@
     }
   }
 
+  const BOHR_PER_ANGSTROM = 1.8897261246257702;
+
+  function seedAssemblerIframe() {
+    const root = ($("vb-root").value || "C").trim();
+    const hyb = $("vb-hybridization").value || "sp3";
+    const url = `/console/assembler?root=${encodeURIComponent(root)}&hybridization=${encodeURIComponent(hyb)}`;
+    $("assembler-iframe").src = url;
+    $("vb-builder-status").textContent = `Loaded interactive assembler seeded with ${root} (${hyb}).`;
+    $("vb-builder-status").className = "msg ok";
+  }
+
+  async function quickStartAssemble() {
+    const root = ($("vb-root").value || "C").trim();
+    const hyb = $("vb-hybridization").value || "sp3";
+    const basis = ($("vb-basis").value || "").trim();
+    const localizedVb = $("vb-localized").checked;
+    const body = { root, hybridization: hyb, cap: "H", localized_vb: localizedVb };
+    if (basis) body.basis = basis;
+    const cli = `phatpsy assemble --root ${root} --hybridization ${hyb} --cap H${localizedVb ? " --localized-vb" : ""}`;
+    setSentRequest("POST", "/api/v1/assemble", body, cli);
+    const res = await fetch("/api/v1/assemble", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    const el = $("vb-builder-status");
+    if (res.ok && data.yaml) {
+      $("deck-editor").value = data.yaml;
+      el.textContent = `Assembled ${data.num_atoms} atoms into Deck Editor (hash=${data.provenance?.deck_hash || "ok"}).`;
+      el.className = "msg ok";
+      renderResultsTable(data);
+      await validateDeck();
+    } else {
+      el.textContent = `Assemble failed (${res.status}): ${data.error?.message || "error"}`;
+      el.className = "msg err";
+    }
+  }
+
+  async function exportBuiltStructure() {
+    const iframe = $("assembler-iframe");
+    const el = $("vb-builder-status");
+    let builtState = null;
+    try {
+      builtState = iframe.contentWindow && iframe.contentWindow.eval("state");
+    } catch (err) {
+      el.textContent = `Could not read iframe state (${err}). Use 'Export Deck (YAML)' inside the assembler and 'Import YAML' in the Deck Editor.`;
+      el.className = "msg err";
+      return;
+    }
+    if (!builtState || !Array.isArray(builtState.nodes) || builtState.nodes.length === 0) {
+      el.textContent = "Assembler has no nodes yet. Wait for the 3D view to load, then retry.";
+      el.className = "msg err";
+      return;
+    }
+
+    const nodes = builtState.nodes.map((n) => ({
+      id: n.id,
+      element: n.element,
+      xyz: Array.isArray(n.position)
+        ? n.position.map((c) => Number(c) * BOHR_PER_ANGSTROM)
+        : undefined,
+      position: Array.isArray(n.position) ? n.position.map(Number) : undefined,
+      hybridization: n.hybridization || null,
+      slots: (n.slots || []).map((s) => ({
+        index: Number(s.index),
+        slot_type: s.slot_type || "placeholder",
+        direction: Array.isArray(s.direction) ? s.direction.map(Number) : undefined,
+        target_atom_id: s.target_atom_id || null,
+        target_slot_index: s.target_slot_index ?? null,
+        bond_order: Number(s.bond_order || 1),
+        placeholder_pos: Array.isArray(s.placeholder_pos) ? s.placeholder_pos.map(Number) : null,
+      })),
+    }));
+    const bonds = (builtState.bonds || []).map((b) => ({
+      a1: b.a1,
+      s1: Number(b.s1 || 0),
+      a2: b.a2,
+      s2: Number(b.s2 || 0),
+      order: Number(b.order || 1),
+    }));
+
+    const root = ($("vb-root").value || nodes[0].element || "C").trim();
+    const hyb = $("vb-hybridization").value || nodes[0].hybridization || "sp3";
+    const basis = ($("vb-basis").value || "").trim();
+    const localizedVb = $("vb-localized").checked;
+    const body = {
+      root,
+      hybridization: hyb,
+      cap: null,
+      localized_vb: localizedVb,
+      nodes,
+      bonds,
+    };
+    if (basis) body.basis = basis;
+
+    const cli = `phatpsy assemble --root ${root} --hybridization ${hyb} --interactive`;
+    setSentRequest("POST", "/api/v1/assemble", body, cli);
+    const res = await fetch("/api/v1/assemble", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    if (res.ok && data.yaml) {
+      $("deck-editor").value = data.yaml;
+      el.textContent = `Exported ${data.num_atoms} atoms from interactive assembler via POST /api/v1/assemble (hash=${data.provenance?.deck_hash || "ok"}).`;
+      el.className = "msg ok";
+      renderResultsTable(data);
+      await validateDeck();
+    } else {
+      el.textContent = `Export failed (${res.status}): ${data.error?.message || "error"}`;
+      el.className = "msg err";
+    }
+  }
+
+  async function buildSlabDeck() {
+    const body = {
+      element: ($("slab-element").value || "Ni").trim(),
+      crystal: $("slab-crystal").value || "fcc",
+      miller: ($("slab-miller").value || "1,0,0").trim(),
+      layers: Number($("slab-layers").value || 3),
+      vacuum: Number($("slab-vacuum").value || 15.0),
+      fixed_layers: Number($("slab-fixed-layers").value || 1),
+      virtual_perimeter: $("slab-virtual-perimeter").checked,
+      auto_spin: $("slab-auto-spin").checked,
+      site: $("slab-site").value || "top",
+      height: Number($("slab-height").value || 3.5),
+      tilt: Number($("slab-tilt").value || 0.0),
+      basis: ($("slab-basis").value || "DZP").trim(),
+      output_format: "yaml",
+    };
+    const rep = ($("slab-repeat").value || "").trim();
+    if (rep) body.repeat = rep;
+    const ads = ($("slab-adsorbate").value || "").trim();
+    if (ads) body.adsorbate = ads;
+
+    let cli = `phatpsy supercell --element ${body.element} --crystal ${body.crystal} --miller ${body.miller} --layers ${body.layers}`;
+    if (body.repeat) cli += ` --repeat ${body.repeat}`;
+    if (body.adsorbate) cli += ` --adsorbate ${body.adsorbate} --site ${body.site} --height ${body.height} --tilt ${body.tilt}`;
+    cli += ` --basis ${body.basis}`;
+
+    setSentRequest("POST", "/api/v1/supercell", body, cli);
+    const res = await fetch("/api/v1/supercell", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    const el = $("slab-builder-status");
+    if (res.ok && data.content) {
+      $("deck-editor").value = data.content;
+      el.textContent = `Built ${data.num_atoms}-atom slab deck via POST /api/v1/supercell (hash=${data.provenance?.deck_hash || "ok"}).`;
+      el.className = "msg ok";
+      renderResultsTable(data);
+      await validateDeck();
+    } else {
+      el.textContent = `Slab build failed (${res.status}): ${data.error?.message || "error"}`;
+      el.className = "msg err";
+    }
+  }
+
+  async function runChemisorptionOnBuiltDeck() {
+    const deckText = $("deck-editor").value;
+    const body = {
+      deck: deckText,
+      mode: $("slab-chem-mode").value || "energy",
+      site: $("slab-site").value || "top",
+      lattice: Number($("slab-chem-lattice").value || 4.71),
+      atom: ($("slab-chem-atom").value || "Ni1").trim(),
+      c4v: $("slab-chem-c4v").checked,
+    };
+    const cli = `phatpsy chemisorption slab.yaml --site ${body.site} --lattice ${body.lattice}`;
+    setSentRequest("POST", "/api/v1/chemisorption", body, cli);
+    const res = await fetch("/api/v1/chemisorption", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const el = $("slab-builder-status");
+    if (res.status === 202) {
+      const data = await res.json();
+      activeJobId = data.job_id;
+      $("cancel-job-btn").disabled = false;
+      $("job-status-line").textContent = `Submitted chemisorption job ${activeJobId} (queued)...`;
+      $("job-status-line").className = "msg";
+      el.textContent = `Submitted POST /api/v1/chemisorption job ${activeJobId} (mode=${body.mode}). Polling live status above.`;
+      el.className = "msg ok";
+      refreshJobs();
+      pollJob(activeJobId);
+    } else {
+      const err = await res.json();
+      el.textContent = `Chemisorption submit failed (${res.status}): ${err.error?.message || "error"}`;
+      el.className = "msg err";
+    }
+  }
+
   function triggerDownload(filename, text, mime) {
     const blob = new Blob([text], { type: mime });
     const url = URL.createObjectURL(blob);
@@ -580,7 +777,24 @@
       }
     });
 
+    // Stage 5: Deck file import fallback + Hybridized VB Builder + Chemisorption Model Builder
+    const fileInput = $("deck-file-input");
+    if (fileInput) {
+      fileInput.addEventListener("change", async (ev) => {
+        const file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        $("deck-editor").value = await file.text();
+        await validateDeck();
+      });
+    }
+    $("vb-seed-btn").addEventListener("click", seedAssemblerIframe);
+    $("vb-quickstart-btn").addEventListener("click", quickStartAssemble);
+    $("vb-export-btn").addEventListener("click", exportBuiltStructure);
+    $("slab-build-btn").addEventListener("click", buildSlabDeck);
+    $("slab-run-chemisorption-btn").addEventListener("click", runChemisorptionOnBuiltDeck);
+
     initChrome();
+    seedAssemblerIframe();
     refreshJobs();
   });
 })();

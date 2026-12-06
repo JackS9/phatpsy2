@@ -151,6 +151,10 @@
         <button type="button" class="secondary" id="load-example-btn">Load Example</button>
         <button type="button" id="validate-deck-btn">Validate Deck</button>
         <button type="button" class="secondary" id="preview-structure-btn">Preview 3D Structure</button>
+        <label class="secondary" style="font-size:0.78rem;color:var(--muted);display:inline-flex;align-items:center;gap:0.35rem;">
+          Import YAML:
+          <input type="file" id="deck-file-input" accept=".yaml,.yml" style="max-width:170px;" />
+        </label>
       </div>
       <div class="msg" id="validate-status">Load an example or paste a YAML CalculationDeck, then click Validate.</div>
       <textarea id="deck-editor" spellcheck="false" aria-label="YAML CalculationDeck editor" placeholder="Paste YAML CalculationDeck here..."></textarea>
@@ -232,6 +236,105 @@
           <iframe id="grid-viewer" class="viewer" title="Volumetric Grid 3D Viewer"></iframe>
         </div>
       </div>
+    </section>
+
+    <!-- Phase 2: Hybridized VB Builder Panel -->
+    <section class="card full" id="vb-builder-panel">
+      <h2>4. Hybridized VB Builder (Interactive Assembler)</h2>
+      <div class="row">
+        <label style="font-size:0.82rem;color:var(--muted);">
+          Root:
+          <input type="text" id="vb-root" value="C" style="width:60px;" />
+        </label>
+        <label style="font-size:0.82rem;color:var(--muted);">
+          Hybridization:
+          <select id="vb-hybridization">
+            <option value="sp3" selected>sp3</option>
+            <option value="sp2">sp2</option>
+            <option value="sp">sp</option>
+            <option value="sp3_pyramidal">sp3_pyramidal</option>
+            <option value="sp3_bent">sp3_bent</option>
+            <option value="dsp2">dsp2</option>
+            <option value="d2sp3">d2sp3</option>
+            <option value="delta">delta</option>
+          </select>
+        </label>
+        <label style="font-size:0.82rem;color:var(--muted);">
+          Basis (optional):
+          <input type="text" id="vb-basis" value="" placeholder="default" style="width:90px;" />
+        </label>
+        <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:0.35rem;">
+          <input type="checkbox" id="vb-localized" checked />
+          localized_vb
+        </label>
+        <button type="button" class="secondary" id="vb-seed-btn">Seed Assembler</button>
+        <button type="button" class="secondary" id="vb-quickstart-btn">Quick-Start (Cap H)</button>
+        <button type="button" id="vb-export-btn">Export Built Structure via POST /api/v1/assemble</button>
+      </div>
+      <div class="msg" id="vb-builder-status">
+        Click translucent (+) spheres in the 3D assembler below to attach atoms or cap with H, then export into the Deck Editor.
+      </div>
+      <iframe id="assembler-iframe" class="viewer" style="height:460px;" title="Hybridized VB Molecular Assembler"></iframe>
+    </section>
+
+    <!-- Phase 2: Chemisorption Model Builder Panel -->
+    <section class="card full" id="slab-builder-panel">
+      <h2>5. Chemisorption Model Builder (Slab + Adsorbate)</h2>
+      <div class="form-grid" id="slab-builder-fields">
+        <label>--element <input type="text" id="slab-element" value="Ni" /></label>
+        <label>--crystal
+          <select id="slab-crystal">
+            <option value="fcc" selected>fcc</option>
+            <option value="bcc">bcc</option>
+            <option value="hcp">hcp</option>
+            <option value="sc">sc</option>
+          </select>
+        </label>
+        <label>--miller <input type="text" id="slab-miller" value="1,0,0" /></label>
+        <label>--layers <input type="number" id="slab-layers" value="3" min="1" /></label>
+        <label>--repeat <input type="text" id="slab-repeat" value="2,2" /></label>
+        <label>--vacuum (Bohr) <input type="number" step="any" id="slab-vacuum" value="15.0" /></label>
+        <label>--fixed-layers <input type="number" id="slab-fixed-layers" value="1" min="0" /></label>
+        <label>--basis <input type="text" id="slab-basis" value="DZP" /></label>
+        <label style="flex-direction:row;align-items:center;gap:0.4rem;">
+          <input type="checkbox" id="slab-virtual-perimeter" /> --virtual-perimeter
+        </label>
+        <label style="flex-direction:row;align-items:center;gap:0.4rem;">
+          <input type="checkbox" id="slab-auto-spin" /> --auto-spin
+        </label>
+      </div>
+      <h3>Adsorbate &amp; Chemisorption Analysis</h3>
+      <div class="form-grid" id="adsorbate-builder-fields">
+        <label>--adsorbate <input type="text" id="slab-adsorbate" value="CO" placeholder="e.g. CO, NO (empty for bare slab)" /></label>
+        <label>--site
+          <select id="slab-site">
+            <option value="top" selected>top</option>
+            <option value="bridge">bridge</option>
+            <option value="hollow">hollow</option>
+          </select>
+        </label>
+        <label>--height (Bohr) <input type="number" step="any" id="slab-height" value="3.5" /></label>
+        <label>--tilt (deg) <input type="number" step="any" id="slab-tilt" value="0.0" /></label>
+        <label>chemisorption mode
+          <select id="slab-chem-mode">
+            <option value="energy" selected>energy</option>
+            <option value="sites">sites</option>
+            <option value="vib">vib</option>
+            <option value="scls">scls</option>
+            <option value="all">all</option>
+          </select>
+        </label>
+        <label>--lattice (Bohr) <input type="number" step="any" id="slab-chem-lattice" value="4.71" /></label>
+        <label>--atom (SCLS) <input type="text" id="slab-chem-atom" value="Ni1" /></label>
+        <label style="flex-direction:row;align-items:center;gap:0.4rem;">
+          <input type="checkbox" id="slab-chem-c4v" /> --c4v
+        </label>
+      </div>
+      <div class="row">
+        <button type="button" id="slab-build-btn">Build Slab Deck (POST /api/v1/supercell)</button>
+        <button type="button" class="secondary" id="slab-run-chemisorption-btn">Run Chemisorption on Built Deck (POST /api/v1/chemisorption)</button>
+      </div>
+      <div class="msg" id="slab-builder-status">Configure slab and adsorbate parameters, build the deck via /api/v1/supercell, then run /api/v1/chemisorption.</div>
     </section>
   </main>
 

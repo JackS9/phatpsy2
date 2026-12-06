@@ -155,7 +155,7 @@ synchronously.
   for MD/NEB); `make_build_test.sh` green; `lint_docs.py` 0 issues; diff
   confined to `phatpsy/api/` + tests + docs.
 
-### Stage 4 — Console, phase 1 (test console)
+### Stage 4 — Console, phase 1 (test console) *(PR #52, merged as `056ef0d`)*
 - Single page, served by the API app from inside the repo: deck editor (YAML
   text area + examples dropdown from `GET /examples` + validate button that
   parses and schema-checks without calculating); run panel (endpoint picker
