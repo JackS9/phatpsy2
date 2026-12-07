@@ -22,8 +22,14 @@ from phatpsy.correlation_remainder import (
     BLOCK_A_SPECS,
     BLOCK_B_BASES,
     BLOCK_B_ORDER,
+    BLOCK_C_BASES,
+    BLOCK_C_FRAG_REFS,
+    BLOCK_C_ORDER,
+    BLOCK_C_SPECS,
     THRESHOLDS,
     measure_block_b_entry,
+    measure_block_c_entry,
+    measure_block_c_fragment_ref,
     measure_entry,
     pin_single_thread_env,
 )
@@ -136,11 +142,121 @@ def run_block_b(
     }
 
 
+def run_block_c(
+    *,
+    pairs: Sequence[str] = BLOCK_C_ORDER,
+    bases: Sequence[str] = BLOCK_C_BASES,
+    existing_path: Path = DEFAULT_OUTPUT,
+    maxiter: int = 600,
+    gtol: float = 1.0e-6,
+) -> Dict[str, Any]:
+    """Run Block (c) weak-pair R-curves + isolated fragment refs and append to existing dataset."""
+    pin_single_thread_env()
+    pairs_set = set(pairs)
+    bases_set = set(bases)
+    if existing_path.is_file():
+        existing = json.loads(existing_path.read_text(encoding="utf-8"))
+        kept_non_c = [e for e in existing.get("entries", []) if e.get("block") != "c"]
+        existing_c_pairs = [
+            e
+            for e in existing.get("entries", [])
+            if e.get("block") == "c"
+            and e.get("entry_kind") == "pair"
+            and not (e.get("pair") in pairs_set and e.get("basis") in bases_set)
+        ]
+        blocks = list(existing.get("blocks", ["a", "b"]))
+        if "c" not in blocks:
+            blocks.append("c")
+    else:
+        kept_non_c = []
+        existing_c_pairs = []
+        blocks = ["c"]
+
+    # Gather Block (a) equilibrium molecular fragment references (HF, H2O)
+    frag_refs_by_basis: Dict[str, Dict[str, Dict[str, Any]]] = {b: {} for b in bases}
+    for e in kept_non_c:
+        if e.get("block") == "a" and e.get("r_label") == "eq" and e.get("basis") in frag_refs_by_basis:
+            sys_name = e["system"]
+            if sys_name in ("HF", "H2O"):
+                frag_refs_by_basis[e["basis"]][sys_name] = {
+                    "source": f"data/diagnostics/correlation_remainder.json::block=a,system={sys_name},basis={e['basis']},r_label=eq",
+                    "e_vb_ha": float(e["e_vb_ha"]),
+                    "e_casscf_ha": float(e["e_casscf_ha"]),
+                }
+
+    new_ref_entries: List[Dict[str, Any]] = []
+    # 1. Isolated fragment CAS(2,2) references (He, Ne, Ar, H2 at true r_HH=1.401 Bohr)
+    for basis in bases:
+        for el in BLOCK_C_FRAG_REFS:
+            ref_entry = measure_block_c_fragment_ref(el, basis, maxiter=maxiter, gtol=gtol)
+            new_ref_entries.append(ref_entry)
+            frag_refs_by_basis[basis][el] = {
+                "source": f"data/diagnostics/correlation_remainder.json::block=c,entry_kind=fragment_reference,system={el},basis={basis}",
+                "e_vb_ha": float(ref_entry["e_vb_ha"]),
+                "e_casscf_ha": float(ref_entry["e_casscf_ha"]),
+            }
+            print(
+                f"[block c ref] {el:7s} {basis:3s} | "
+                f"ok={str(ref_entry['vb_converged']):5s} |g|={ref_entry['vb_grad_norm_proj']:.2e} | "
+                f"E_CAS={ref_entry['e_casscf_ha']:12.6f} | "
+                f"oracle={ref_entry['reference']['oracle_parity_ha']:.2e}",
+                flush=True,
+            )
+
+    # 2. Weak-pair R-curves
+    new_pair_entries: List[Dict[str, Any]] = []
+    for basis in bases:
+        for pair in pairs:
+            r_grid = list(BLOCK_C_SPECS[pair]["r_grid"])
+            prev_vb_orbs = None
+            for r_bohr in r_grid:
+                entry, prev_vb_orbs = measure_block_c_entry(
+                    pair,
+                    basis,
+                    float(r_bohr),
+                    frag_refs=frag_refs_by_basis[basis],
+                    maxiter=maxiter,
+                    gtol=gtol,
+                    prev_vb_orbs=prev_vb_orbs,
+                    return_vb_orbs=True,
+                )
+                new_pair_entries.append(entry)
+                ie = entry["interaction_energy"]
+                print(
+                    f"[block c] {pair:7s} {basis:3s} R={r_bohr:4.1f} | "
+                    f"ok={str(entry['vb_converged']):5s} |g|={entry['vb_grad_norm_proj']:.2e} | "
+                    f"dE_corr={entry['delta_e_corr_mha']:7.4f} mHa | "
+                    f"dE_corr_int={ie['delta_e_corr_int_mha']:+8.4f} mHa | "
+                    f"oracle={entry['reference']['oracle_parity_ha']:.2e} | "
+                    f"xchk={entry['decomposition']['cross_check_residual_ha']:.2e} | "
+                    f"abl_diff={entry['pair_attribution']['ablation']['agreement_with_2rdm_mha']:.2e} mHa",
+                    flush=True,
+                )
+
+    # Order all Block (c) pair entries canonically by (basis, pair order, r_bohr)
+    all_c_pairs = existing_c_pairs + new_pair_entries
+    pair_rank = {p: i for i, p in enumerate(BLOCK_C_ORDER)}
+    basis_rank = {b: i for i, b in enumerate(BLOCK_C_BASES)}
+    all_c_pairs.sort(
+        key=lambda e: (basis_rank.get(e["basis"], 99), pair_rank.get(e["pair"], 99), float(e["r_bohr"]))
+    )
+
+    return {
+        "schema_version": "1.0",
+        "plan": "docs/development/correlation-remainder-measurement-plan.md",
+        "generated_by": "tools/measure_correlation_remainder.py",
+        "threads_pinned": 1,
+        "thresholds": THRESHOLDS,
+        "blocks": blocks,
+        "entries": kept_non_c + new_ref_entries + all_c_pairs,
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Measure correlation remainder Delta E_corr = E_CASSCF - E_VB (ROADMAP:242)"
     )
-    parser.add_argument("--block", choices=["a", "b"], default="a", help="Dataset block to run")
+    parser.add_argument("--block", choices=["a", "b", "c"], default="a", help="Dataset block to run")
     parser.add_argument(
         "--systems",
         nargs="+",
@@ -152,6 +268,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         nargs="+",
         default=list(BLOCK_B_ORDER),
         help="Block (b) EO->AA stationary points to measure",
+    )
+    parser.add_argument(
+        "--pairs",
+        nargs="+",
+        default=list(BLOCK_C_ORDER),
+        help="Block (c) weak pairs to measure",
     )
     parser.add_argument(
         "--bases",
@@ -176,9 +298,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             maxiter=args.maxiter,
             gtol=args.gtol,
         )
-    else:
+    elif args.block == "b":
         payload = run_block_b(
             path_points=args.path_points,
+            bases=args.bases,
+            existing_path=args.output,
+            maxiter=args.maxiter,
+            gtol=args.gtol,
+        )
+    else:
+        payload = run_block_c(
+            pairs=args.pairs,
             bases=args.bases,
             existing_path=args.output,
             maxiter=args.maxiter,

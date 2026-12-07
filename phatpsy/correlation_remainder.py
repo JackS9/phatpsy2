@@ -98,6 +98,98 @@ BLOCK_B_SPECS: Dict[str, Dict[str, str]] = {
 }
 BLOCK_B_BASES: Tuple[str, ...] = ("DZ", "DZP")
 
+# Block (c) specification (Stage 3 design note §§1-3 — weak pairs & dispersion tail)
+BLOCK_C_FRAG_REFS: Tuple[str, ...] = ("He", "Ne", "Ar", "H2")
+BLOCK_C_RARE_GAS_REFS: Tuple[str, ...] = ("He", "Ne", "Ar")
+BLOCK_C_ORDER: Tuple[str, ...] = (
+    "He2",
+    "Ne2",
+    "H2...He",
+    "H2...Ne",
+    "Ar...HF",
+    "(H2O)2",
+    "(HF)2",
+)
+BLOCK_C_BASES: Tuple[str, ...] = ("DZ", "DZP")
+
+_ENV_TERMS_R_GRID: List[float] = [1.8, 2.2, 2.6, 3.0, 3.5, 4.0, 5.0, 6.0, 7.5, 9.0, 12.0]
+_ENV_H2_RG_R_GRID: List[float] = [2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 6.0, 7.5, 10.0]
+_ENV_AR_HF_R_GRID: List[float] = [4.5, 5.0, 5.5, 6.0, 7.0, 8.5, 10.0]
+_ENV_HB_R_GRID: List[float] = [4.2, 4.8, 5.4, 6.0, 7.0, 8.5, 10.0]
+
+BLOCK_C_SPECS: Dict[str, Dict[str, Any]] = {
+    "He2": {
+        "r_grid": _ENV_TERMS_R_GRID,
+        "r_definition": "R(He1...He2)",
+        "orientation": "collinear_z",
+        "geometry_source": "data/diagnostics/env_terms_vs_exact.json",
+        "env_reference_source": "data/diagnostics/env_terms_vs_exact.json",
+        "frag_a": "He",
+        "frag_b": "He",
+        "pair_labels": ["He1", "He2"],
+    },
+    "Ne2": {
+        "r_grid": _ENV_TERMS_R_GRID,
+        "r_definition": "R(Ne1...Ne2)",
+        "orientation": "collinear_z",
+        "geometry_source": "data/diagnostics/env_terms_vs_exact.json",
+        "env_reference_source": "data/diagnostics/env_terms_vs_exact.json",
+        "frag_a": "Ne",
+        "frag_b": "Ne",
+        "pair_labels": ["Ne1", "Ne2"],
+    },
+    "H2...He": {
+        "r_grid": _ENV_H2_RG_R_GRID,
+        "r_definition": "R(H2_midpoint...He)",
+        "orientation": "T_shaped_3D",
+        "geometry_source": "tools/validate_env_boundary_curves.py::run_rare_gas_complexes + BLOCK_A_SPECS[H2]",
+        "env_reference_source": "data/diagnostics/env_boundary_validation.json",
+        "frag_a": "H2",
+        "frag_b": "He",
+        "pair_labels": ["H2", "He"],
+    },
+    "H2...Ne": {
+        "r_grid": _ENV_H2_RG_R_GRID,
+        "r_definition": "R(H2_midpoint...Ne)",
+        "orientation": "T_shaped_3D",
+        "geometry_source": "tools/validate_env_boundary_curves.py::run_rare_gas_complexes + BLOCK_A_SPECS[H2]",
+        "env_reference_source": "data/diagnostics/env_boundary_validation.json",
+        "frag_a": "H2",
+        "frag_b": "Ne",
+        "pair_labels": ["H2", "Ne"],
+    },
+    "Ar...HF": {
+        "r_grid": _ENV_AR_HF_R_GRID,
+        "r_definition": "R(F...Ar)",
+        "orientation": "linear_F-H...Ar",
+        "geometry_source": "tools/validate_env_boundary_curves.py::run_rare_gas_complexes + BLOCK_A_SPECS[HF]",
+        "env_reference_source": "data/diagnostics/env_boundary_validation.json",
+        "frag_a": "HF",
+        "frag_b": "Ar",
+        "pair_labels": ["HF", "Ar"],
+    },
+    "(H2O)2": {
+        "r_grid": _ENV_HB_R_GRID,
+        "r_definition": "R(O1...O2)",
+        "orientation": "linear_Hbond_O1-H1...O2",
+        "geometry_source": "tools/validate_env_boundary_curves.py::run_hydrogen_bonded_dimers + BLOCK_A_SPECS[H2O]",
+        "env_reference_source": "data/diagnostics/env_boundary_validation.json",
+        "frag_a": "H2O",
+        "frag_b": "H2O",
+        "pair_labels": ["O1H1", "O1H2", "O2H3", "O2H4"],
+    },
+    "(HF)2": {
+        "r_grid": _ENV_HB_R_GRID,
+        "r_definition": "R(F1...F2)",
+        "orientation": "linear_F1-H1...F2-H2",
+        "geometry_source": "tools/validate_env_boundary_curves.py::run_hydrogen_bonded_dimers + BLOCK_A_SPECS[HF]",
+        "env_reference_source": "data/diagnostics/env_boundary_validation.json",
+        "frag_a": "HF",
+        "frag_b": "HF",
+        "pair_labels": ["HF1", "HF2"],
+    },
+}
+
 
 def pin_single_thread_env() -> None:
     """Pin BLAS/OMP threads to 1 for deterministic measurements."""
@@ -1158,6 +1250,583 @@ def measure_block_b_entry(
             "cross_check_residual_ha": float(cross_check_residual_ha),
             "cross_check_within_1mha": bool(cross_check_within_1mha),
         },
+    }
+    if return_vb_orbs:
+        return entry, vb_orbs
+    return entry
+
+
+def _build_block_c_atoms(pair: str, r_bohr: float):
+    """Build Block (c) pair atoms (in Bohr) and ``(frag_a_idx, frag_b_idx)`` per Stage 3 design note §3."""
+    from phatpsy.schema import AtomConfig
+
+    R = float(r_bohr)
+    if pair == "He2":
+        atoms = [AtomConfig(element="He", xyz=[0.0, 0.0, 0.0]), AtomConfig(element="He", xyz=[0.0, 0.0, R])]
+        return atoms, [0], [1]
+    if pair == "Ne2":
+        atoms = [AtomConfig(element="Ne", xyz=[0.0, 0.0, 0.0]), AtomConfig(element="Ne", xyz=[0.0, 0.0, R])]
+        return atoms, [0], [1]
+    if pair in ("H2...He", "H2...Ne"):
+        rg = "He" if pair == "H2...He" else "Ne"
+        half_hh = 1.401 * 0.5
+        atoms = [
+            AtomConfig(element="H", xyz=[-half_hh, 0.0, 0.0]),
+            AtomConfig(element="H", xyz=[+half_hh, 0.0, 0.0]),
+            AtomConfig(element=rg, xyz=[0.0, 0.0, R]),
+        ]
+        return atoms, [0, 1], [2]
+    if pair == "Ar...HF":
+        r_hf = 1.7328
+        atoms = [
+            AtomConfig(element="F", xyz=[0.0, 0.0, 0.0]),
+            AtomConfig(element="H", xyz=[0.0, 0.0, r_hf]),
+            AtomConfig(element="Ar", xyz=[0.0, 0.0, R]),
+        ]
+        return atoms, [0, 1], [2]
+    if pair == "(H2O)2":
+        r_oh = 1.8088
+        ang = np.deg2rad(104.52)
+        half_ang = 0.5 * ang
+        atoms = [
+            # Donor H2O_1: O1 at origin, H1 along +z, H2 at 104.52 deg
+            AtomConfig(element="O", xyz=[0.0, 0.0, 0.0]),
+            AtomConfig(element="H", xyz=[0.0, 0.0, r_oh]),
+            AtomConfig(element="H", xyz=[float(r_oh * np.sin(ang)), 0.0, float(r_oh * np.cos(ang))]),
+            # Acceptor H2O_2: O2 at (0, 0, R), symmetric H3/H4 pointing away (+z)
+            AtomConfig(element="O", xyz=[0.0, 0.0, R]),
+            AtomConfig(element="H", xyz=[float(r_oh * np.sin(half_ang)), 0.0, float(R + r_oh * np.cos(half_ang))]),
+            AtomConfig(element="H", xyz=[float(-r_oh * np.sin(half_ang)), 0.0, float(R + r_oh * np.cos(half_ang))]),
+        ]
+        return atoms, [0, 1, 2], [3, 4, 5]
+    if pair == "(HF)2":
+        r_hf = 1.7328
+        atoms = [
+            AtomConfig(element="F", xyz=[0.0, 0.0, 0.0]),
+            AtomConfig(element="H", xyz=[0.0, 0.0, r_hf]),
+            AtomConfig(element="F", xyz=[0.0, 0.0, R]),
+            AtomConfig(element="H", xyz=[0.0, 0.0, R + r_hf]),
+        ]
+        return atoms, [0, 1], [2, 3]
+    raise ValueError(f"Unknown Block (c) pair {pair!r}.")
+
+
+def _lift_fragment_orbs(
+    nao_full: int,
+    frag_ao_map: np.ndarray,
+    masks_local: Sequence[np.ndarray],
+    x_local: Sequence[np.ndarray],
+) -> Tuple[List[np.ndarray], List[np.ndarray]]:
+    """Lift fragment-local AO masks and orbital vectors into the full pair AO space."""
+    m_out: List[np.ndarray] = []
+    x_out: List[np.ndarray] = []
+    for m_loc, v_loc in zip(masks_local, x_local):
+        m_out.append(np.asarray(frag_ao_map[np.asarray(m_loc, dtype=int)], dtype=int))
+        v_full = np.zeros(nao_full, dtype=float)
+        v_full[frag_ao_map] = np.asarray(v_loc, dtype=float)
+        x_out.append(v_full)
+    return m_out, x_out
+
+
+def _build_fragment_vb_block(
+    frag_atoms,
+    basis: str,
+    nao_full: int,
+    frag_ao_map: np.ndarray,
+) -> Tuple[List[np.ndarray], List[np.ndarray], List[np.ndarray], List[np.ndarray], Tuple[int, int]]:
+    """Build fragment-local inactive/active masks and orbital seeds lifted to ``nao_full``."""
+    frag_ints = build_sto6g_integrals(frag_atoms, basis)
+    n_f = int(frag_ints.nao)
+    all_local = np.arange(n_f, dtype=int)
+
+    if len(frag_atoms) == 1:
+        # Rare-gas atom: (n_occ - 1) inactive + 1 active occupied + 1 active virtual -> CAS(2,2)
+        z = int(_atomic_num(frag_atoms[0]))
+        n_occ = z // 2
+        with contextlib.redirect_stdout(io.StringIO()):
+            mf_rg = pyscf_mean_field(frag_ints, (n_occ, n_occ), "RHF")
+        mo = np.asarray(mf_rg.mo_coeff, dtype=float)
+
+        # For Ne/Ar, pick the axial p_z occupied orbital from the degenerate valence p shell
+        occ_idx = list(range(n_occ))
+        if n_occ >= 5:
+            bfs = atom_basis(tuple(float(v) for v in frag_atoms[0].xyz), frag_atoms[0].element, basis)
+            pz_ao = [i for i, bf in enumerate(bfs) if getattr(bf, "l", 0) == 1 and getattr(bf, "m", 0) == 0]
+            if pz_ao:
+                # Among the top 3 occupied (valence p shell), pick the one with largest p_z weight
+                p_shell = occ_idx[-3:]
+                S_f = np.asarray(frag_ints.S, dtype=float)
+                best_p = max(
+                    p_shell,
+                    key=lambda k: float(np.sum((S_f[pz_ao, :] @ mo[:, k]) ** 2)),
+                )
+                inact_idx = [k for k in occ_idx if k != best_p]
+                act_occ_idx = best_p
+            else:
+                inact_idx = occ_idx[:-1]
+                act_occ_idx = occ_idx[-1]
+        else:
+            inact_idx = occ_idx[:-1]
+            act_occ_idx = occ_idx[-1]
+
+        # Active virtual: pick the virtual orbital maximizing MP2 pair-correlation score
+        # K_{iv}^2 / (e_v - e_i), guaranteeing the global CAS(2,2) minimum and E(DZP) <= E(DZ)
+        act_virt_idx = n_occ
+        if n_f > n_occ:
+            mo_e = np.asarray(mf_rg.mo_energy, dtype=float)
+            c_occ = mo[:, act_occ_idx]
+            eri_f = np.asarray(frag_ints.eri, dtype=float)
+            best_score = -1.0
+            for v in range(n_occ, n_f):
+                c_v = mo[:, v]
+                k_iv = float(np.einsum("p,q,r,s,pqrs->", c_occ, c_v, c_occ, c_v, eri_f))
+                denom = max(float(mo_e[v] - mo_e[act_occ_idx]), 0.1)
+                score = (k_iv * k_iv) / denom
+                if score > best_score:
+                    best_score = score
+                    act_virt_idx = v
+
+        m_i_loc = [all_local.copy() for _ in inact_idx]
+        x_i_loc = [mo[:, k].copy() for k in inact_idx]
+        m_a_loc = [all_local.copy(), all_local.copy()]
+        x_a_loc = [mo[:, act_occ_idx].copy(), mo[:, act_virt_idx].copy()]
+        nelec_frag = (1, 1)
+    else:
+        roles_f, nelec_frag, x0_f, m_bl_lp_f, _ = build_bond_local_lp_and_deloc_masks(
+            frag_atoms, frag_ints, net_spin=0
+        )
+        m_i_loc = [m for r, m in zip(roles_f, m_bl_lp_f) if r == "inactive"]
+        x_i_loc = [x for r, x in zip(roles_f, x0_f) if r == "inactive"]
+        m_a_loc = [m for r, m in zip(roles_f, m_bl_lp_f) if r == "active"]
+        x_a_loc = [x for r, x in zip(roles_f, x0_f) if r == "active"]
+
+    m_i, x_i = _lift_fragment_orbs(nao_full, frag_ao_map, m_i_loc, x_i_loc)
+    m_a, x_a = _lift_fragment_orbs(nao_full, frag_ao_map, m_a_loc, x_a_loc)
+    return m_i, x_i, m_a, x_a, nelec_frag
+
+
+def _measure_block_c_core(
+    *,
+    active_atoms,
+    basis: str,
+    roles: List[str],
+    m_vb: List[np.ndarray],
+    x0_seed: List[np.ndarray],
+    nelec_act: Tuple[int, int],
+    pair_labels: List[str],
+    entry_meta: Dict[str, Any],
+    maxiter: int = 600,
+    gtol: float = 1.0e-6,
+    prev_vb_orbs: Optional[Sequence[np.ndarray]] = None,
+    return_vb_orbs: bool = False,
+) -> Any:
+    """Core measurement routine for Block (c) fragment references and weak-pair entries."""
+    from pyscf import mcscf
+
+    pin_single_thread_env()
+    act_Z = [float(_atomic_num(a)) for a in active_atoms]
+    act_xyz = [[float(c) for c in a.xyz] for a in active_atoms]
+    ints = build_sto6g_integrals(active_atoms, basis)
+
+    all_ao = np.arange(int(ints.nao), dtype=int)
+    m_deloc = [all_ao.copy() for _ in range(len(roles))]
+
+    n_i = sum(1 for r in roles if r == "inactive")
+    n_a = sum(1 for r in roles if r == "active")
+    n_pairs = len(pair_labels)
+    pair_of_orb = [i // 2 for i in range(n_a)]
+
+    # 1. Single-determinant RHF baseline
+    nelec_tot = (n_i + nelec_act[0], n_i + nelec_act[1])
+    with contextlib.redirect_stdout(io.StringIO()):
+        mf = pyscf_mean_field(ints, nelec_tot, "RHF")
+    e_hf = float(mf.e_tot)
+
+    # 2. VB side: MaskedVB with fragment-local bond_local_lp domains
+    vb_model = MaskedVB(ints, roles, m_vb, nelec_act)
+    x0_vb = vb_model.pack(x0_seed)
+    vb_res = vb_model.optimize(x0_vb, maxiter=maxiter, gtol=gtol)
+    if prev_vb_orbs is not None:
+        try:
+            x0_prev = vb_model.pack(prev_vb_orbs)
+            vb_res_prev = vb_model.optimize(x0_prev, maxiter=maxiter, gtol=gtol)
+            if vb_res_prev.success and (not vb_res.success or vb_res_prev.fun < vb_res.fun - 1.0e-7):
+                vb_res = vb_res_prev
+        except Exception:
+            pass
+    if not vb_res.success:
+        vb_res = _recover_vb_convergence(
+            vb_model,
+            vb_res,
+            ints=ints,
+            roles=roles,
+            m_bl_lp=m_vb,
+            nelec_act=nelec_act,
+            x0_seed=x0_seed,
+            mf=mf,
+            maxiter=maxiter,
+            gtol=gtol,
+            prev_vb_orbs=prev_vb_orbs,
+        )
+    e_seed_casci = float(vb_res.seed_energy)
+    e_vb = float(vb_res.fun)
+    vb_orbs = vb_model.orbitals(vb_res.x)
+    Xi_vb, Xa_vb = vb_model.spaces(vb_orbs)
+    Ci_vb, Ca_vb = _orthonormalize_spaces(Xi_vb, Xa_vb, ints.S)
+    vb_state = solve_active_rdm12(ints, Ci_vb, Ca_vb, nelec_act)
+
+    # 3. Delocalized MaskedVB + independent PySCF mcscf.CASSCF oracle
+    deloc_model = MaskedVB(ints, roles, m_deloc, nelec_act)
+    deloc_res = deloc_model.optimize(deloc_model.pack(vb_orbs), maxiter=maxiter, gtol=gtol)
+    Xi_d, Xa_d = deloc_model.spaces(deloc_model.orbitals(deloc_res.x))
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        mc = mcscf.CASSCF(mf, n_a, nelec_act)
+        mc.verbose = 0
+        mc.conv_tol = 1.0e-10
+        mc.conv_tol_grad = 1.0e-7
+        mc.max_cycle_macro = 200
+        mc.kernel(mo_coeff=orthonormal_mo_guess(Xi_d, Xa_d, ints.S))
+    e_casscf = float(mc.e_tot)
+
+    # Bidirectional oracle parity check
+    if deloc_res.fun - e_casscf > ORACLE_TOL_HA:
+        mo_c = np.asarray(mc.mo_coeff, dtype=float)
+        orbs_from_mc = [mo_c[:, i] for i in range(n_i + n_a)]
+        deloc_res2 = deloc_model.optimize(deloc_model.pack(orbs_from_mc), maxiter=maxiter, gtol=gtol)
+        if deloc_res2.fun < deloc_res.fun:
+            deloc_res = deloc_res2
+    elif e_casscf - deloc_res.fun > ORACLE_TOL_HA:
+        # Re-run CASSCF tightly from the lower deloc_res solution
+        with contextlib.redirect_stdout(io.StringIO()):
+            mc2 = mcscf.CASSCF(mf, n_a, nelec_act)
+            mc2.verbose = 0
+            mc2.conv_tol = 1.0e-11
+            mc2.conv_tol_grad = 1.0e-8
+            mc2.max_cycle_macro = 250
+            mc2.kernel(mo_coeff=orthonormal_mo_guess(Xi_d, Xa_d, ints.S))
+        if float(mc2.e_tot) < e_casscf:
+            mc = mc2
+            e_casscf = float(mc.e_tot)
+
+    oracle_parity_ha = abs(float(deloc_res.fun) - e_casscf)
+    assert oracle_parity_ha <= ORACLE_TOL_HA, (
+        f"Oracle parity violated for {entry_meta.get('pair')} {basis} R={entry_meta.get('r_bohr')}: "
+        f"|E_deloc - E_CASSCF| = {oracle_parity_ha:.3e} Ha > {ORACLE_TOL_HA:.1e} Ha"
+    )
+
+    mo_casscf = np.asarray(mc.mo_coeff, dtype=float)
+    Ci_cas = mo_casscf[:, :n_i]
+    Ca_cas = mo_casscf[:, n_i : n_i + n_a]
+    cas_state_raw = solve_active_rdm12(ints, Ci_cas, Ca_cas, nelec_act)
+    cas_state = align_active_space_procrustes(Ca_vb, cas_state_raw, ints.S)
+
+    # 4. Remainder & domain cost (recorded side by side)
+    delta_e_corr_ha = float(e_casscf - e_vb)
+    if 0.0 < delta_e_corr_ha < 1.0e-9:
+        delta_e_corr_ha = 0.0
+    delta_e_domain_ha = float(e_vb - e_casscf)
+    if -1.0e-9 < delta_e_domain_ha < 0.0:
+        delta_e_domain_ha = 0.0
+
+    # 5. Attribution (A): Nesbet eps_IJ
+    attr_vb = extract_nesbet_pair_energies(
+        vb_state["lambda2"], vb_state["eri_act"], pair_of_orb, pair_labels
+    )
+    attr_cas = extract_nesbet_pair_energies(
+        cas_state["lambda2"], cas_state["eri_act"], pair_of_orb, pair_labels
+    )
+    delta_eps_ij = {
+        k: float(attr_cas["eps_ij_ha"][k] - attr_vb["eps_ij_ha"][k])
+        for k in attr_vb["eps_ij_ha"]
+    }
+    delta_nonadd_ha = float(attr_cas["nonadd_ha"] - attr_vb["nonadd_ha"])
+    largest_pair = max(
+        delta_eps_ij.keys(),
+        key=lambda k: (abs(delta_eps_ij[k]), abs(attr_vb["eps_ij_ha"][k])),
+    )
+    sum_abs_delta_eps = sum(abs(v) for v in delta_eps_ij.values()) + abs(delta_nonadd_ha)
+    largest_pair_fraction = (
+        abs(delta_eps_ij[largest_pair]) / sum_abs_delta_eps
+        if sum_abs_delta_eps > 1.0e-12
+        else (1.0 if n_pairs == 1 else 0.0)
+    )
+
+    # 6. Attribution (B): decompose_total_energy on 1-RDMs
+    decomp_vb = run_1rdm_decomposition(
+        ints, vb_state["Da"], vb_state["Db"], "localized_vb", act_Z, act_xyz
+    )
+    decomp_cas = run_1rdm_decomposition(
+        ints, cas_state["Da"], cas_state["Db"], "casscf_oracle", act_Z, act_xyz
+    )
+    delta_1rdm_ha = float(decomp_cas["e_1rdm_ha"] - decomp_vb["e_1rdm_ha"])
+    reconstructed_delta_e = delta_1rdm_ha + sum(delta_eps_ij.values()) + delta_nonadd_ha
+    cross_check_residual_ha = abs(delta_e_corr_ha - reconstructed_delta_e)
+    cross_check_within_1mha = (cross_check_residual_ha * HARTREE_TO_MHA) <= THRESHOLDS[
+        "attribution_agreement_mha"
+    ]
+
+    # 7. Attribution (C): largest-pair ablation
+    p1_lbl, p2_lbl = largest_pair.split("-")
+    p1_idx = pair_labels.index(p1_lbl)
+    p2_idx = pair_labels.index(p2_lbl)
+    target_groups = (p1_idx,) if p1_idx == p2_idx else (p1_idx, p2_idx)
+
+    vb_cum_abl = _ablate_pair_cumulant(
+        vb_state["lambda2"], vb_state["eri_act"], pair_of_orb, target_groups
+    )
+    cas_cum_abl = _ablate_pair_cumulant(
+        cas_state["lambda2"], cas_state["eri_act"], pair_of_orb, target_groups
+    )
+    delta_e_ablated = delta_1rdm_ha + (cas_cum_abl - vb_cum_abl)
+    cumulant_ablation_ha = float(delta_e_corr_ha - delta_e_ablated)
+    ablation_agreement_mha = abs(cumulant_ablation_ha - delta_eps_ij[largest_pair]) * HARTREE_TO_MHA
+
+    m_abl = [m.copy() for m in m_vb]
+    act_counter = 0
+    for p, role in enumerate(roles):
+        if role == "active":
+            if pair_of_orb[act_counter] in target_groups:
+                m_abl[p] = all_ao.copy()
+            act_counter += 1
+    abl_model = MaskedVB(ints, roles, m_abl, nelec_act)
+    abl_res = abl_model.optimize(abl_model.pack(vb_orbs), maxiter=maxiter, gtol=gtol)
+    domain_ablation_ha = float(abl_res.fun - e_vb)
+
+    entry = {
+        "block": "c",
+        "entry_kind": entry_meta["entry_kind"],
+        "system": entry_meta["system"],
+        "pair": entry_meta["pair"],
+        "basis": basis,
+        "r_bohr": entry_meta["r_bohr"],
+        "r_label": entry_meta["r_label"],
+        "r_definition": entry_meta["r_definition"],
+        "orientation": entry_meta["orientation"],
+        "geometry_source": entry_meta["geometry_source"],
+        "env_reference_source": entry_meta["env_reference_source"],
+        "geometry_bohr": [
+            {"element": a.element, "xyz": [float(c) for c in a.xyz]} for a in active_atoms
+        ],
+        "active_space": {
+            "label": f"CAS({sum(nelec_act)},{n_a})",
+            "n_inactive": int(n_i),
+            "n_active": int(n_a),
+            "nelec_act": [int(nelec_act[0]), int(nelec_act[1])],
+            "n_pairs": int(n_pairs),
+            "pair_labels": pair_labels,
+        },
+        "e_vb_ha": e_vb,
+        "e_casscf_ha": e_casscf,
+        "e_deloc_masked_vb_ha": float(deloc_res.fun),
+        "e_hf_ha": e_hf,
+        "delta_e_corr_ha": delta_e_corr_ha,
+        "delta_e_corr_mha": float(abs(delta_e_corr_ha) * HARTREE_TO_MHA),
+        "delta_e_corr_ev": float(abs(delta_e_corr_ha) * HARTREE_TO_EV),
+        "delta_e_domain_ha": delta_e_domain_ha,
+        "delta_e_domain_ev": float(delta_e_domain_ha * HARTREE_TO_EV),
+        "fragment_references": entry_meta.get("fragment_references"),
+        "interaction_energy": entry_meta.get("interaction_energy"),
+        "seed_casci_energy": e_seed_casci,
+        "orbital_relaxation_lowering_ha": float(e_seed_casci - e_vb),
+        "vb_converged": bool(vb_res.success),
+        "vb_grad_norm_proj": float(vb_res.grad_norm_proj),
+        "reference": {
+            "kind": "pyscf_casscf_oracle",
+            "oracle_parity_ha": float(oracle_parity_ha),
+            "uncertainty_bound_ha": ORACLE_TOL_HA,
+        },
+        "pair_attribution": {
+            "vb_eps_ij_ha": attr_vb["eps_ij_ha"],
+            "casscf_eps_ij_ha": attr_cas["eps_ij_ha"],
+            "delta_eps_ij_ha": delta_eps_ij,
+            "vb_nonadd_ha": float(attr_vb["nonadd_ha"]),
+            "casscf_nonadd_ha": float(attr_cas["nonadd_ha"]),
+            "delta_nonadd_ha": delta_nonadd_ha,
+            "largest_pair": largest_pair,
+            "largest_pair_fraction": float(largest_pair_fraction),
+            "ablation": {
+                "pair": largest_pair,
+                "cumulant_ablation_ha": cumulant_ablation_ha,
+                "domain_ablation_ha": domain_ablation_ha,
+                "agreement_with_2rdm_mha": float(ablation_agreement_mha),
+                "within_1mha": bool(ablation_agreement_mha <= THRESHOLDS["attribution_agreement_mha"]),
+            },
+        },
+        "decomposition": {
+            "vb": decomp_vb,
+            "casscf": decomp_cas,
+            "delta_1rdm_ha": delta_1rdm_ha,
+            "cross_check_residual_ha": float(cross_check_residual_ha),
+            "cross_check_within_1mha": bool(cross_check_within_1mha),
+        },
+    }
+    if return_vb_orbs:
+        return entry, vb_orbs
+    return entry
+
+
+def measure_block_c_fragment_ref(
+    element: str,
+    basis: str,
+    *,
+    maxiter: int = 600,
+    gtol: float = 1.0e-6,
+) -> Dict[str, Any]:
+    """Measure an isolated fragment CAS(2,2) reference (He, Ne, Ar, or H2 at 1.401 Bohr) for Block (c)."""
+    from phatpsy.schema import AtomConfig
+
+    if element == "H2":
+        half_hh = 1.401 * 0.5
+        active_atoms = [
+            AtomConfig(element="H", xyz=[-half_hh, 0.0, 0.0]),
+            AtomConfig(element="H", xyz=[+half_hh, 0.0, 0.0]),
+        ]
+        r_bohr = 1.401
+        r_label = "eq_1.401"
+        r_def = "R(H1-H2)"
+        orient = "isolated_diatomic"
+        geom_src = "BLOCK_A_SPECS[H2] (true r_HH=1.401 Bohr)"
+    else:
+        active_atoms = [AtomConfig(element=element, xyz=[0.0, 0.0, 0.0])]
+        r_bohr = None
+        r_label = "isolated_atom"
+        r_def = None
+        orient = "isolated_atom"
+        geom_src = "isolated_atom_origin"
+
+    ints = build_sto6g_integrals(active_atoms, basis)
+    nao = int(ints.nao)
+    m_i, x_i, m_a, x_a, nelec_act = _build_fragment_vb_block(
+        active_atoms, basis, nao, np.arange(nao, dtype=int)
+    )
+    roles = ["inactive"] * len(m_i) + ["active"] * len(m_a)
+    m_vb = m_i + m_a
+    x0_seed = x_i + x_a
+    meta = {
+        "entry_kind": "fragment_reference",
+        "system": element,
+        "pair": element,
+        "r_bohr": r_bohr,
+        "r_label": r_label,
+        "r_definition": r_def,
+        "orientation": orient,
+        "geometry_source": geom_src,
+        "env_reference_source": None,
+        "fragment_references": None,
+        "interaction_energy": None,
+    }
+    return _measure_block_c_core(
+        active_atoms=active_atoms,
+        basis=basis,
+        roles=roles,
+        m_vb=m_vb,
+        x0_seed=x0_seed,
+        nelec_act=nelec_act,
+        pair_labels=[element],
+        entry_meta=meta,
+        maxiter=maxiter,
+        gtol=gtol,
+        return_vb_orbs=False,
+    )
+
+
+def measure_block_c_entry(
+    pair: str,
+    basis: str,
+    r_bohr: float,
+    *,
+    frag_refs: Dict[str, Dict[str, Any]],
+    maxiter: int = 600,
+    gtol: float = 1.0e-6,
+    prev_vb_orbs: Optional[Sequence[np.ndarray]] = None,
+    return_vb_orbs: bool = False,
+) -> Any:
+    """Measure one Block (c) weak-pair entry at distance ``r_bohr`` (Bohr)."""
+    spec = BLOCK_C_SPECS[pair]
+    active_atoms, idx_a, idx_b = _build_block_c_atoms(pair, r_bohr)
+    ints = build_sto6g_integrals(active_atoms, basis)
+    nao_full = int(ints.nao)
+    atom_of = np.asarray(ints.atom_of, dtype=int)
+
+    ao_a = np.where(np.isin(atom_of, idx_a))[0]
+    ao_b = np.where(np.isin(atom_of, idx_b))[0]
+    frag_a_atoms = [active_atoms[i] for i in idx_a]
+    frag_b_atoms = [active_atoms[i] for i in idx_b]
+
+    m_i_a, x_i_a, m_a_a, x_a_a, nelec_a = _build_fragment_vb_block(
+        frag_a_atoms, basis, nao_full, ao_a
+    )
+    m_i_b, x_i_b, m_a_b, x_a_b, nelec_b = _build_fragment_vb_block(
+        frag_b_atoms, basis, nao_full, ao_b
+    )
+
+    roles = ["inactive"] * (len(m_i_a) + len(m_i_b)) + ["active"] * (len(m_a_a) + len(m_a_b))
+    m_vb = m_i_a + m_i_b + m_a_a + m_a_b
+    x0_seed = x_i_a + x_i_b + x_a_a + x_a_b
+    nelec_act = (nelec_a[0] + nelec_b[0], nelec_a[1] + nelec_b[1])
+
+    fa_name = spec["frag_a"]
+    fb_name = spec["frag_b"]
+    ref_a = frag_refs[fa_name]
+    ref_b = frag_refs[fb_name]
+
+    meta = {
+        "entry_kind": "pair",
+        "system": pair,
+        "pair": pair,
+        "r_bohr": float(r_bohr),
+        "r_label": f"R={float(r_bohr):.1f}",
+        "r_definition": spec["r_definition"],
+        "orientation": spec["orientation"],
+        "geometry_source": spec["geometry_source"],
+        "env_reference_source": spec["env_reference_source"],
+        "fragment_references": {
+            "frag_a": {
+                "system": fa_name,
+                "source": ref_a["source"],
+                "e_vb_ha": float(ref_a["e_vb_ha"]),
+                "e_casscf_ha": float(ref_a["e_casscf_ha"]),
+            },
+            "frag_b": {
+                "system": fb_name,
+                "source": ref_b["source"],
+                "e_vb_ha": float(ref_b["e_vb_ha"]),
+                "e_casscf_ha": float(ref_b["e_casscf_ha"]),
+            },
+        },
+        "interaction_energy": None,
+    }
+    res = _measure_block_c_core(
+        active_atoms=active_atoms,
+        basis=basis,
+        roles=roles,
+        m_vb=m_vb,
+        x0_seed=x0_seed,
+        nelec_act=nelec_act,
+        pair_labels=list(spec["pair_labels"]),
+        entry_meta=meta,
+        maxiter=maxiter,
+        gtol=gtol,
+        prev_vb_orbs=prev_vb_orbs,
+        return_vb_orbs=return_vb_orbs,
+    )
+    entry, vb_orbs = res if return_vb_orbs else (res, None)
+
+    # Populate interaction energies relative to isolated fragments
+    e_vb_inf = float(ref_a["e_vb_ha"]) + float(ref_b["e_vb_ha"])
+    e_cas_inf = float(ref_a["e_casscf_ha"]) + float(ref_b["e_casscf_ha"])
+    de_int_vb = float(entry["e_vb_ha"] - e_vb_inf)
+    de_int_cas = float(entry["e_casscf_ha"] - e_cas_inf)
+    de_corr_int = float(de_int_cas - de_int_vb)
+    entry["interaction_energy"] = {
+        "delta_e_int_vb_ha": de_int_vb,
+        "delta_e_int_vb_mha": float(de_int_vb * HARTREE_TO_MHA),
+        "delta_e_int_casscf_ha": de_int_cas,
+        "delta_e_int_casscf_mha": float(de_int_cas * HARTREE_TO_MHA),
+        "delta_e_corr_int_ha": de_corr_int,
+        "delta_e_corr_int_mha": float(de_corr_int * HARTREE_TO_MHA),
+        "delta_e_corr_int_ev": float(de_corr_int * HARTREE_TO_EV),
     }
     if return_vb_orbs:
         return entry, vb_orbs

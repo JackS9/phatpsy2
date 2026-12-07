@@ -1,4 +1,4 @@
-"""Correlation-remainder tests: Block (a) & Block (b) dataset schema/gates + H2 DZ smoke test."""
+"""Correlation-remainder tests: Block (a), (b), & (c) dataset schema/gates + H2 DZ smoke test."""
 
 from __future__ import annotations
 
@@ -13,6 +13,10 @@ from phatpsy.correlation_remainder import (
     BLOCK_B_BASES,
     BLOCK_B_ORDER,
     BLOCK_B_SPECS,
+    BLOCK_C_BASES,
+    BLOCK_C_FRAG_REFS,
+    BLOCK_C_ORDER,
+    BLOCK_C_SPECS,
     ORACLE_TOL_HA,
     SUM_RULE_TOL_HA,
     THRESHOLDS,
@@ -239,3 +243,139 @@ def test_block_b_dataset_schema_and_gates() -> None:
 
     expected_keys = {(pt, b) for pt in BLOCK_B_ORDER for b in BLOCK_B_BASES}
     assert seen_keys == expected_keys
+
+
+def test_block_c_dataset_schema_and_gates() -> None:
+    """Validate the committed Block (c) weak-pair dataset against plan §3 & Stage 3 gates."""
+    assert DATASET_PATH.is_file(), f"Missing dataset: {DATASET_PATH}"
+    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+
+    assert data["schema_version"] == "1.0"
+    assert data["plan"] == "docs/development/correlation-remainder-measurement-plan.md"
+    assert data["generated_by"] == "tools/measure_correlation_remainder.py"
+    assert data["threads_pinned"] == 1
+    assert "a" in data["blocks"]
+    assert "b" in data["blocks"]
+    assert "c" in data["blocks"]
+
+    block_c = [e for e in data["entries"] if e["block"] == "c"]
+    frag_entries = [e for e in block_c if e["entry_kind"] == "fragment_reference"]
+    pair_entries = [e for e in block_c if e["entry_kind"] == "pair"]
+
+    expected_frags = len(BLOCK_C_FRAG_REFS) * len(BLOCK_C_BASES)
+    expected_pairs = sum(len(BLOCK_C_SPECS[p]["r_grid"]) for p in BLOCK_C_ORDER) * len(BLOCK_C_BASES)
+    assert len(frag_entries) == expected_frags == 8
+    assert len(pair_entries) == expected_pairs == 122
+    assert len(block_c) == expected_frags + expected_pairs == 130
+
+    seen_frags = set()
+    for entry in frag_entries:
+        key = (entry["system"], entry["basis"])
+        assert key not in seen_frags
+        seen_frags.add(key)
+        assert entry["system"] in BLOCK_C_FRAG_REFS
+        assert entry["basis"] in BLOCK_C_BASES
+        assert entry["active_space"]["label"] == "CAS(2,2)"
+        assert entry["vb_converged"] is True
+        assert entry["vb_grad_norm_proj"] <= 1.0e-6
+        assert entry["reference"]["oracle_parity_ha"] <= ORACLE_TOL_HA
+        assert entry["decomposition"]["vb"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+        assert entry["decomposition"]["casscf"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+
+    seen_pairs = set()
+    active_space_by_pair_basis = {}
+    for entry in pair_entries:
+        pair = entry["pair"]
+        basis = entry["basis"]
+        r_bohr = entry["r_bohr"]
+        key = (pair, basis, round(float(r_bohr), 4))
+        assert key not in seen_pairs, f"Duplicate Block (c) entry {key}"
+        seen_pairs.add(key)
+
+        assert pair in BLOCK_C_SPECS
+        assert entry["system"] == pair
+        assert basis in BLOCK_C_BASES
+        spec = BLOCK_C_SPECS[pair]
+
+        # Provenance & interaction-energy schema fields
+        assert entry["r_definition"] == spec["r_definition"]
+        assert entry["orientation"] == spec["orientation"]
+        assert entry["geometry_source"] == spec["geometry_source"]
+        assert entry["env_reference_source"] == spec["env_reference_source"]
+        assert (REPO_ROOT / entry["env_reference_source"]).is_file()
+        assert "frag_a" in entry["fragment_references"] and "frag_b" in entry["fragment_references"]
+        ie = entry["interaction_energy"]
+        for k in (
+            "delta_e_int_vb_ha",
+            "delta_e_int_vb_mha",
+            "delta_e_int_casscf_ha",
+            "delta_e_int_casscf_mha",
+            "delta_e_corr_int_ha",
+            "delta_e_corr_int_mha",
+            "delta_e_corr_int_ev",
+        ):
+            assert k in ie
+
+        # Same active space across R-curve for each (pair, basis)
+        act = entry["active_space"]
+        n_elec = sum(act["nelec_act"])
+        assert act["label"] == f"CAS({n_elec},{act['n_active']})"
+        pb_key = (pair, basis)
+        if pb_key in active_space_by_pair_basis:
+            assert act == active_space_by_pair_basis[pb_key], (
+                f"Active space changed along R-curve for {pb_key}"
+            )
+        else:
+            active_space_by_pair_basis[pb_key] = act
+
+        # Energy sign & domain-cost separation
+        assert entry["delta_e_corr_ha"] <= 0.0
+        assert entry["delta_e_domain_ha"] >= 0.0
+        assert entry["delta_e_corr_mha"] >= 0.0
+        assert entry["delta_e_corr_ev"] >= 0.0
+        assert "seed_casci_energy" in entry
+        assert "orbital_relaxation_lowering_ha" in entry
+        assert entry["orbital_relaxation_lowering_ha"] >= -1.0e-8
+
+        # Strict VB orbital-optimization convergence gate (all 130/130 Block (c) entries)
+        assert entry["vb_converged"] is True, (
+            f"{key}: vb_converged is False (grad={entry['vb_grad_norm_proj']:.3e})"
+        )
+        assert entry["vb_grad_norm_proj"] <= 1.0e-6, (
+            f"{key}: vb_grad_norm_proj={entry['vb_grad_norm_proj']:.3e} > 1e-6"
+        )
+
+        # Oracle parity gate (<= 1e-8 Ha)
+        ref = entry["reference"]
+        assert ref["kind"] == "pyscf_casscf_oracle"
+        assert ref["oracle_parity_ha"] <= ORACLE_TOL_HA
+        assert ref["uncertainty_bound_ha"] == pytest.approx(ORACLE_TOL_HA)
+
+        # Attribution (B) sum-rule gate (< 1e-10 Ha) and (A)+(B) cross-check (<= 1 mHa)
+        dec = entry["decomposition"]
+        assert dec["vb"]["sum_rule_passed"] is True
+        assert dec["vb"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+        assert dec["casscf"]["sum_rule_passed"] is True
+        assert dec["casscf"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+        assert dec["cross_check_within_1mha"] is True
+        assert dec["cross_check_residual_ha"] * 1000.0 <= THRESHOLDS["attribution_agreement_mha"]
+
+        # Attribution (A) + (C) ablation gate (<= 1 mHa) & non-additivity reporting
+        pa = entry["pair_attribution"]
+        assert set(pa["vb_eps_ij_ha"].keys()) == set(pa["casscf_eps_ij_ha"].keys())
+        assert set(pa["delta_eps_ij_ha"].keys()) == set(pa["vb_eps_ij_ha"].keys())
+        assert "vb_nonadd_ha" in pa and "casscf_nonadd_ha" in pa and "delta_nonadd_ha" in pa
+        if act["n_pairs"] <= 2:
+            assert abs(pa["vb_nonadd_ha"]) < 1.0e-12
+            assert abs(pa["casscf_nonadd_ha"]) < 1.0e-12
+        abl = pa["ablation"]
+        assert abl["within_1mha"] is True
+        assert abl["agreement_with_2rdm_mha"] <= THRESHOLDS["attribution_agreement_mha"]
+
+    expected_pair_keys = {
+        (p, b, round(float(r), 4))
+        for p in BLOCK_C_ORDER
+        for b in BLOCK_C_BASES
+        for r in BLOCK_C_SPECS[p]["r_grid"]
+    }
+    assert seen_pairs == expected_pair_keys
