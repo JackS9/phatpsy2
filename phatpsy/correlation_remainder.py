@@ -113,6 +113,78 @@ BLOCK_C_ORDER: Tuple[str, ...] = (
 )
 BLOCK_C_BASES: Tuple[str, ...] = ("DZ", "DZP")
 
+# Block (d) specification (Stage 4 design note §§1-4 — slab & engine-CASSCF reference)
+BLOCK_D_CROSS_CHECK_SYSTEMS: Tuple[str, ...] = ("N2", "NO")
+BLOCK_D_CROSS_CHECK_BASES: Tuple[str, ...] = ("SZ", "DZ", "DZP")
+BLOCK_D_ORDER: Tuple[str, ...] = (
+    "Ni_bulk",
+    "Ni_slab",
+    "NO_mol_tilted_S3",
+    "NO_eta2_precursor",
+    "N_hollow_O_bridge",
+    "N_bridge_O_hollow",
+    "NO_mol_C4v_S3",
+)
+BLOCK_D_BASIS: str = "SZ"
+BLOCK_D_SPECS: Dict[str, Dict[str, Any]] = {
+    "Ni_bulk": {
+        "system": "Ni_bulk",
+        "slab_system": "Ni_bulk",
+        "stationary_point_status": "cluster_model",
+        "geometry_source": "examples/ni13.yaml (Ni1, Ni2 active; Ni3..Ni13 spectators)",
+        "net_spin": 4,
+        "pair_labels": ["Ni1", "Ni2"],
+    },
+    "Ni_slab": {
+        "system": "Ni_slab",
+        "slab_system": "Ni_slab",
+        "stationary_point_status": "cluster_model",
+        "geometry_source": "examples/ni16_100.yaml (Ni_surf_1, Ni_sub_1 active; 14 virtual spectators)",
+        "net_spin": 4,
+        "pair_labels": ["Ni_surf_1", "Ni_sub_1"],
+    },
+    "NO_mol_tilted_S3": {
+        "system": "NO_Ni100",
+        "slab_system": "NO_mol_tilted_S3",
+        "stationary_point_status": "relaxed_minimum",
+        "geometry_source": "data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json::stationary_points.NO_mol_tilted_S3",
+        "net_spin": 3,
+        "pair_labels": ["Ni1_NO", "Ni2_NO", "Ni3_NO", "Ni4_NO", "NO_rxn"],
+    },
+    "NO_eta2_precursor": {
+        "system": "NO_Ni100",
+        "slab_system": "NO_eta2_precursor",
+        "stationary_point_status": "relaxed_minimum",
+        "geometry_source": "data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json::stationary_points.NO_eta2_precursor",
+        "net_spin": 3,
+        "pair_labels": ["Ni1_NO", "Ni2_NO", "Ni3_NO", "Ni4_NO", "NO_rxn"],
+    },
+    "N_hollow_O_bridge": {
+        "system": "NO_Ni100",
+        "slab_system": "N_hollow_O_bridge",
+        "stationary_point_status": "relaxed_minimum",
+        "geometry_source": "data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json::stationary_points.N_hollow_O_bridge",
+        "net_spin": 3,
+        "pair_labels": ["Ni1_NO", "Ni2_NO", "Ni3_NO", "Ni4_NO", "NO_rxn"],
+    },
+    "N_bridge_O_hollow": {
+        "system": "NO_Ni100",
+        "slab_system": "N_bridge_O_hollow",
+        "stationary_point_status": "relaxed_minimum",
+        "geometry_source": "data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json::stationary_points.N_bridge_O_hollow",
+        "net_spin": 3,
+        "pair_labels": ["Ni1_NO", "Ni2_NO", "Ni3_NO", "Ni4_NO", "NO_rxn"],
+    },
+    "NO_mol_C4v_S3": {
+        "system": "NO_Ni100",
+        "slab_system": "NO_mol_C4v_S3",
+        "stationary_point_status": "unrelaxed",
+        "geometry_source": "data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json::stationary_points.NO_mol_C4v_S3",
+        "net_spin": 3,
+        "pair_labels": ["Ni1_NO", "Ni2_NO", "Ni3_NO", "Ni4_NO", "NO_rxn"],
+    },
+}
+
 _ENV_TERMS_R_GRID: List[float] = [1.8, 2.2, 2.6, 3.0, 3.5, 4.0, 5.0, 6.0, 7.5, 9.0, 12.0]
 _ENV_H2_RG_R_GRID: List[float] = [2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 6.0, 7.5, 10.0]
 _ENV_AR_HF_R_GRID: List[float] = [4.5, 5.0, 5.5, 6.0, 7.0, 8.5, 10.0]
@@ -1834,6 +1906,569 @@ def measure_block_c_entry(
         "delta_e_corr_int_ha": de_corr_int,
         "delta_e_corr_int_mha": float(de_corr_int * HARTREE_TO_MHA),
         "delta_e_corr_int_ev": float(de_corr_int * HARTREE_TO_EV),
+    }
+    if return_vb_orbs:
+        return entry, vb_orbs
+    return entry
+
+
+def measure_block_d_cross_check(
+    *,
+    systems: Sequence[str] = BLOCK_D_CROSS_CHECK_SYSTEMS,
+    bases: Sequence[str] = BLOCK_D_CROSS_CHECK_BASES,
+    maxiter: int = 600,
+    gtol: float = 1.0e-6,
+) -> Dict[str, Any]:
+    """Part 1 of Stage 4: bound |E_engine_CASSCF - E_PySCF_CASSCF| on N2 and NO."""
+    from pyscf import mcscf
+
+    pin_single_thread_env()
+    records: List[Dict[str, Any]] = []
+    max_diff_ha = 0.0
+
+    for basis in bases:
+        for system in systems:
+            spec = BLOCK_A_SPECS[system]
+            r_eq = float(spec["r_grid"][0])
+            net_spin = int(spec["net_spin"])
+            deck = build_block_a_deck(system, basis, r_eq)
+            deck.ensure_atom_ids()
+            active_atoms = _resolve_active_atoms(deck.geometry)
+            ints = build_sto6g_integrals(active_atoms, basis)
+            roles, nelec_act, x0_seed, _, m_deloc = build_bond_local_lp_and_deloc_masks(
+                active_atoms, ints, net_spin=net_spin
+            )
+            n_i = sum(1 for r in roles if r == "inactive")
+            n_a = sum(1 for r in roles if r == "active")
+            nelec_tot = (n_i + nelec_act[0], n_i + nelec_act[1])
+
+            with contextlib.redirect_stdout(io.StringIO()):
+                mf = pyscf_mean_field(ints, nelec_tot, "RHF" if net_spin == 0 else "ROHF")
+
+            # Engine CASSCF = delocalized MaskedVB (PHATPSY Riemannian L-BFGS + active FCI)
+            eng_model = MaskedVB(ints, roles, m_deloc, nelec_act)
+            eng_res = eng_model.optimize(eng_model.pack(x0_seed), maxiter=maxiter, gtol=gtol)
+            if not eng_res.success:
+                eng_res = _recover_vb_convergence(
+                    eng_model,
+                    eng_res,
+                    ints=ints,
+                    roles=roles,
+                    m_bl_lp=m_deloc,
+                    nelec_act=nelec_act,
+                    x0_seed=x0_seed,
+                    mf=mf,
+                    maxiter=maxiter,
+                    gtol=gtol,
+                )
+            Xi_e, Xa_e = eng_model.spaces(eng_model.orbitals(eng_res.x))
+
+            # Independent PySCF CASSCF oracle on the identical integral tensor
+            with contextlib.redirect_stdout(io.StringIO()):
+                mc = mcscf.CASSCF(mf, n_a, nelec_act)
+                mc.verbose = 0
+                mc.conv_tol = 1.0e-10
+                mc.conv_tol_grad = 1.0e-7
+                mc.max_cycle_macro = 200
+                mc.kernel(mo_coeff=orthonormal_mo_guess(Xi_e, Xa_e, ints.S))
+            e_pyscf = float(mc.e_tot)
+
+            # If engine landed slightly above PySCF, re-optimize from PySCF orbitals to verify parity
+            if float(eng_res.fun) - e_pyscf > ORACLE_TOL_HA:
+                mo_c = np.asarray(mc.mo_coeff, dtype=float)
+                orbs_mc = [mo_c[:, i] for i in range(n_i + n_a)]
+                eng_res2 = eng_model.optimize(eng_model.pack(orbs_mc), maxiter=maxiter, gtol=gtol)
+                if float(eng_res2.fun) < float(eng_res.fun):
+                    eng_res = eng_res2
+
+            e_engine = float(eng_res.fun)
+            abs_diff_ha = abs(e_engine - e_pyscf)
+            max_diff_ha = max(max_diff_ha, abs_diff_ha)
+
+            rec = {
+                "system": system,
+                "basis": basis,
+                "r_bohr": r_eq,
+                "net_spin": net_spin,
+                "active_space": f"CAS({sum(nelec_act)},{n_a})",
+                "n_inactive": int(n_i),
+                "n_active": int(n_a),
+                "nelec_act": [int(nelec_act[0]), int(nelec_act[1])],
+                "e_engine_casscf_ha": e_engine,
+                "e_pyscf_casscf_ha": e_pyscf,
+                "abs_diff_ha": float(abs_diff_ha),
+                "abs_diff_mha": float(abs_diff_ha * HARTREE_TO_MHA),
+                "engine_converged": bool(eng_res.success),
+                "engine_grad_norm_proj": float(eng_res.grad_norm_proj),
+            }
+            records.append(rec)
+
+    bound_mha = float(max_diff_ha * HARTREE_TO_MHA)
+    return {
+        "systems": list(systems),
+        "bases": list(bases),
+        "bound_ha": float(max_diff_ha),
+        "bound_mha": bound_mha,
+        "within_1mha": bool(bound_mha <= THRESHOLDS["attribution_agreement_mha"]),
+        "within_oracle_tol": bool(max_diff_ha <= ORACLE_TOL_HA),
+        "records": records,
+    }
+
+
+def _build_embedded_slab_integrals(
+    active_atoms,
+    spectator_atoms,
+    basis: str = "SZ",
+):
+    """Build exact_backprojected STO-6G embedded AO integrals matching LocalizedVBDriver."""
+    from phatpsy.embedding import FrozenEnvironmentAtom, embed_from_full_integrals
+
+    active_bases = [
+        atom_basis(tuple(float(v) for v in a.xyz), a.element, basis) for a in active_atoms
+    ]
+    spec_bases = [
+        atom_basis(tuple(float(v) for v in s.xyz), s.element, basis) for s in spectator_atoms
+    ]
+    n_act_ao = sum(len(b) for b in active_bases)
+    all_specs = [
+        (float(_atomic_num(a)), tuple(float(v) for v in a.xyz), b)
+        for a, b in zip(active_atoms, active_bases)
+    ] + [
+        (float(_atomic_num(s)), tuple(float(v) for v in s.xyz), b)
+        for s, b in zip(spectator_atoms, spec_bases)
+    ]
+    n_total_ao = sum(len(b) for b in active_bases) + sum(len(b) for b in spec_bases)
+    ab_ints, pyscf_ctx_ab = sto_ng_ao_integrals(
+        all_specs,
+        n_prim=6,
+        return_pyscf_context=True,
+        build_eri=(n_total_ao <= 30),
+    )
+
+    env_cols: List[np.ndarray] = []
+    # Active-atom frozen cores
+    offset = 0
+    for a, b_a in zip(active_atoms, active_bases):
+        z_a = int(_atomic_num(a))
+        nc_a = _core_shells_count(z_a)
+        if nc_a > 0:
+            c_a = (float(a.xyz[0]), float(a.xyz[1]), float(a.xyz[2]))
+            f_env = FrozenEnvironmentAtom.from_atomic_rhf(float(z_a), c_a, b_a, n_occ=nc_a)
+            for ck in range(nc_a):
+                v = np.zeros(n_total_ao, dtype=float)
+                v[offset : offset + len(b_a)] = f_env.C_occ[:, ck]
+                env_cols.append(v)
+        offset += len(b_a)
+
+    # Spectator-atom frozen occupied orbitals (atomic RHF, matching LocalizedVBDriver)
+    spec_offset = n_act_ao
+    for s, b_s in zip(spectator_atoms, spec_bases):
+        z_s = int(_atomic_num(s))
+        c_s = (float(s.xyz[0]), float(s.xyz[1]), float(s.xyz[2]))
+        se = FrozenEnvironmentAtom.from_atomic_rhf(float(z_s), c_s, b_s, n_occ=z_s // 2)
+        for ck in range(se.C_occ.shape[1]):
+            v = np.zeros(n_total_ao, dtype=float)
+            v[spec_offset : spec_offset + len(b_s)] = se.C_occ[:, ck]
+            env_cols.append(v)
+        spec_offset += len(b_s)
+
+    C_env_all = np.column_stack(env_cols) if env_cols else np.zeros((n_total_ao, 0), dtype=float)
+    ints = embed_from_full_integrals(
+        ab_ints,
+        C_env_all,
+        active_ao_idx=np.arange(n_act_ao, dtype=int),
+        mode="exact_backprojected",
+        pyscf_ctx=pyscf_ctx_ab,
+    )
+    return ints
+
+
+def _build_block_d_system(
+    slab_system: str,
+    *,
+    basis: str = BLOCK_D_BASIS,
+    repo_root: Optional[Path] = None,
+):
+    """Load Block (d) active/spectator atoms, vb_orbital_specs, net_spin, and pair mapping."""
+    import json
+    import math
+    from phatpsy.schema import AtomConfig, CalculationDeck
+    from phatpsy.vb_driver import build_surface_reaction_vb_specs
+
+    root = repo_root if repo_root is not None else Path(__file__).resolve().parents[1]
+    spec = BLOCK_D_SPECS[slab_system]
+
+    if slab_system == "Ni_bulk":
+        deck = CalculationDeck.from_yaml(root / "examples" / "ni13.yaml")
+        deck.ensure_atom_ids()
+        atoms_all = _resolve_active_atoms(deck.geometry)
+        active_atoms = [
+            AtomConfig(id=a.id, element="Ni", xyz=list(a.xyz), active=True, fixed=True, basis=basis)
+            for a in atoms_all[:2]
+        ]
+        spectator_atoms = [
+            AtomConfig(id=a.id, element="Ni", xyz=list(a.xyz), active=False, fixed=True, basis=basis)
+            for a in atoms_all[2:]
+        ]
+        vb_specs = (
+            [{"role": "inactive", "atoms": ["Ni1"]} for _ in range(3)]
+            + [{"role": "inactive", "atoms": ["Ni2"]} for _ in range(3)]
+            + [{"role": "active", "atoms": ["Ni1"]} for _ in range(3)]
+            + [{"role": "active", "atoms": ["Ni2"]} for _ in range(3)]
+        )
+        pair_of_orb = [0, 0, 0, 1, 1, 1]
+        pair_labels = list(spec["pair_labels"])
+        return active_atoms, spectator_atoms, vb_specs, int(spec["net_spin"]), pair_of_orb, pair_labels, None
+
+    if slab_system == "Ni_slab":
+        deck = CalculationDeck.from_yaml(root / "examples" / "ni16_100.yaml")
+        deck.ensure_atom_ids()
+        atoms_all = _resolve_active_atoms(deck.geometry)
+        active_raw = [a for a in atoms_all if not getattr(a, "virtual", False)]
+        spec_raw = [a for a in atoms_all if getattr(a, "virtual", False)]
+        active_atoms = [
+            AtomConfig(id=a.id, element="Ni", xyz=list(a.xyz), active=True, fixed=True, basis=basis)
+            for a in active_raw
+        ]
+        spectator_atoms = [
+            AtomConfig(id=a.id, element="Ni", xyz=list(a.xyz), active=False, fixed=True, basis=basis)
+            for a in spec_raw
+        ]
+        a0, a1 = active_atoms[0].id, active_atoms[1].id
+        vb_specs = (
+            [{"role": "inactive", "atoms": [a0]} for _ in range(3)]
+            + [{"role": "inactive", "atoms": [a1]} for _ in range(3)]
+            + [{"role": "active", "atoms": [a0]} for _ in range(3)]
+            + [{"role": "active", "atoms": [a1]} for _ in range(3)]
+        )
+        pair_of_orb = [0, 0, 0, 1, 1, 1]
+        pair_labels = list(spec["pair_labels"])
+        return active_atoms, spectator_atoms, vb_specs, int(spec["net_spin"]), pair_of_orb, pair_labels, None
+
+    # NO/Ni4/Ni9(100) stationary points from Phase 18 Stage 3 record
+    s3_path = root / "data" / "no_ni100_dissociation" / "stage3_no_dissociation_cas11_11.json"
+    s3_data = json.loads(s3_path.read_text(encoding="utf-8"))
+    sp = s3_data["stationary_points"][slab_system]
+    ads_xyz = sp["adsorbate_xyz_bohr"]
+
+    a_nn = 4.71
+    h = 0.5 * a_nn
+    z2 = -a_nn / math.sqrt(2.0)
+    active_ni = [
+        AtomConfig(id="Ni1", element="Ni", xyz=[h, h, 0.0], active=True, fixed=True, basis=basis),
+        AtomConfig(id="Ni2", element="Ni", xyz=[-h, h, 0.0], active=True, fixed=True, basis=basis),
+        AtomConfig(id="Ni3", element="Ni", xyz=[-h, -h, 0.0], active=True, fixed=True, basis=basis),
+        AtomConfig(id="Ni4", element="Ni", xyz=[h, -h, 0.0], active=True, fixed=True, basis=basis),
+    ]
+    ads_atoms = [
+        AtomConfig(id="N1", element="N", xyz=[float(c) for c in ads_xyz["N1"]], active=True, fixed=False, basis=basis),
+        AtomConfig(id="O1", element="O", xyz=[float(c) for c in ads_xyz["O1"]], active=True, fixed=False, basis=basis),
+    ]
+    spec_coords = [
+        ("Ni5", [0.0, 0.0, z2]),
+        ("Ni6", [3.0 * h, h, 0.0]),
+        ("Ni7", [3.0 * h, -h, 0.0]),
+        ("Ni8", [-3.0 * h, h, 0.0]),
+        ("Ni9", [-3.0 * h, -h, 0.0]),
+        ("Ni10", [h, 3.0 * h, 0.0]),
+        ("Ni11", [-h, 3.0 * h, 0.0]),
+        ("Ni12", [h, -3.0 * h, 0.0]),
+        ("Ni13", [-h, -3.0 * h, 0.0]),
+    ]
+    spectator_atoms = [
+        AtomConfig(id=sid, element="Ni", xyz=c, active=False, fixed=True, basis=basis)
+        for sid, c in spec_coords
+    ]
+    active_atoms = active_ni + ads_atoms
+    vb_specs = build_surface_reaction_vb_specs(
+        active_atoms + spectator_atoms,
+        "no_dissociation_cas11_11",
+        include_cores=False,
+    )
+    # Active orbitals: 2 on Ni1+NO, 2 on Ni2+NO, 2 on Ni3+NO, 2 on Ni4+NO, 3 on NO_rxn
+    pair_of_orb = [0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 4]
+    pair_labels = list(spec["pair_labels"])
+    sp_ref_energy = float(sp["total_energy_ha"])
+    return active_atoms, spectator_atoms, vb_specs, int(spec["net_spin"]), pair_of_orb, pair_labels, sp_ref_energy
+
+
+def measure_block_d_entry(
+    slab_system: str,
+    *,
+    cross_check: Dict[str, Any],
+    basis: str = BLOCK_D_BASIS,
+    repo_root: Optional[Path] = None,
+    maxiter: int = 350,
+    gtol: float = 1.0e-6,
+    prev_vb_orbs: Optional[Sequence[np.ndarray]] = None,
+    return_vb_orbs: bool = False,
+) -> Any:
+    """Measure one Block (d) slab entry against the engine CASSCF (delocalized MaskedVB) reference."""
+    from phatpsy.vb_driver import build_surface_reaction_vb_specs
+
+    pin_single_thread_env()
+    spec = BLOCK_D_SPECS[slab_system]
+    active_atoms, spectator_atoms, vb_specs, net_spin, pair_of_orb, pair_labels, sp_ref_energy = (
+        _build_block_d_system(slab_system, basis=basis, repo_root=repo_root)
+    )
+    act_Z = [float(_atomic_num(a)) for a in active_atoms]
+    act_xyz = [[float(c) for c in a.xyz] for a in active_atoms]
+    ints = _build_embedded_slab_integrals(active_atoms, spectator_atoms, basis=basis)
+
+    roles, m_vb, nelec_act, x0_seed = _build_general_vb_setup(
+        active_atoms,
+        ints,
+        "custom",
+        "exact_backprojected",
+        net_spin,
+        0,
+        vb_orbital_specs=vb_specs,
+        sto_ng_primitives=6,
+    )
+    all_ao = np.arange(int(ints.nao), dtype=int)
+    m_deloc = [all_ao.copy() for _ in range(len(roles))]
+
+    n_i = sum(1 for r in roles if r == "inactive")
+    n_a = sum(1 for r in roles if r == "active")
+    n_pairs = len(pair_labels)
+
+    # For NO/Ni4/Ni9(100) CAS(11,11), warm-seed from CAS(9,10) (matching tools/run_no_ni100_dissociation.py)
+    if spec["system"] == "NO_Ni100":
+        specs_910 = build_surface_reaction_vb_specs(
+            active_atoms + spectator_atoms, "no_dissociation", include_cores=False
+        )
+        roles_910, m_910, nelec_910, x0_910 = _build_general_vb_setup(
+            active_atoms,
+            ints,
+            "custom",
+            "exact_backprojected",
+            net_spin,
+            0,
+            vb_orbital_specs=specs_910,
+            sto_ng_primitives=6,
+        )
+        m910 = MaskedVB(ints, roles_910, m_910, nelec_910)
+        r910 = m910.optimize(m910.pack(x0_910), maxiter=250, gtol=1.0e-5)
+        orbs_910 = m910.orbitals(r910.x)
+        # Promote the last dom_rxn inactive orbital from CAS(9,10) to active in CAS(11,11)
+        dom_rxn_set = {a.id for a in active_atoms}
+        idx_prom = max(
+            i
+            for i, sp_i in enumerate(specs_910)
+            if sp_i["role"] == "inactive" and set(sp_i["atoms"]) == dom_rxn_set
+        )
+        orbs_prom = [orbs_910[i] for i in range(len(orbs_910)) if i != idx_prom] + [orbs_910[idx_prom]]
+        if len(orbs_prom) == len(roles):
+            x0_seed = orbs_prom
+
+    # 1. Single-determinant mean-field baseline
+    nelec_tot = (n_i + nelec_act[0], n_i + nelec_act[1])
+    with contextlib.redirect_stdout(io.StringIO()):
+        mf = pyscf_mean_field(ints, nelec_tot, "RHF" if net_spin == 0 else "ROHF")
+    e_hf = float(mf.e_tot)
+
+    # 2. VB side: MaskedVB with localized slab domains
+    vb_model = MaskedVB(ints, roles, m_vb, nelec_act)
+    x0_vb = vb_model.pack(x0_seed)
+    vb_res = vb_model.optimize(x0_vb, maxiter=maxiter, gtol=gtol)
+    if not vb_res.success:
+        vb_res = _recover_vb_convergence(
+            vb_model,
+            vb_res,
+            ints=ints,
+            roles=roles,
+            m_bl_lp=m_vb,
+            nelec_act=nelec_act,
+            x0_seed=x0_seed,
+            mf=mf,
+            maxiter=maxiter,
+            gtol=gtol,
+            prev_vb_orbs=prev_vb_orbs,
+        )
+    e_seed_casci = float(vb_res.seed_energy)
+    e_vb = float(vb_res.fun)
+    vb_orbs = vb_model.orbitals(vb_res.x)
+    Xi_vb, Xa_vb = vb_model.spaces(vb_orbs)
+    Ci_vb, Ca_vb = _orthonormalize_spaces(Xi_vb, Xa_vb, ints.S)
+    vb_state = solve_active_rdm12(ints, Ci_vb, Ca_vb, nelec_act)
+
+    # 3. Engine CASSCF reference: delocalized MaskedVB on identical embedded integrals & active space
+    eng_model = MaskedVB(ints, roles, m_deloc, nelec_act)
+    eng_res = eng_model.optimize(eng_model.pack(vb_orbs), maxiter=maxiter, gtol=gtol)
+    if not eng_res.success:
+        eng_res = _recover_vb_convergence(
+            eng_model,
+            eng_res,
+            ints=ints,
+            roles=roles,
+            m_bl_lp=m_deloc,
+            nelec_act=nelec_act,
+            x0_seed=vb_orbs,
+            mf=mf,
+            maxiter=maxiter,
+            gtol=gtol,
+        )
+    e_casscf = float(eng_res.fun)
+    eng_orbs = eng_model.orbitals(eng_res.x)
+    Xi_cas, Xa_cas = eng_model.spaces(eng_orbs)
+    Ci_cas, Ca_cas = _orthonormalize_spaces(Xi_cas, Xa_cas, ints.S)
+    cas_state_raw = solve_active_rdm12(ints, Ci_cas, Ca_cas, nelec_act)
+    cas_state = align_active_space_procrustes(Ca_vb, cas_state_raw, ints.S)
+
+    # 4. Remainder & domain cost (recorded side by side)
+    delta_e_corr_ha = float(e_casscf - e_vb)
+    if 0.0 < delta_e_corr_ha < 1.0e-9:
+        delta_e_corr_ha = 0.0
+    delta_e_domain_ha = float(e_vb - e_casscf)
+    if -1.0e-9 < delta_e_domain_ha < 0.0:
+        delta_e_domain_ha = 0.0
+
+    delta_e_corr_mha = float(abs(delta_e_corr_ha) * HARTREE_TO_MHA)
+    delta_e_corr_per_pair_mha = float(delta_e_corr_mha / n_pairs)
+    delta_e_corr_per_pair_kcal = float(abs(delta_e_corr_ha) * HARTREE_TO_KCAL / n_pairs)
+
+    # 5. Attribution (A): Nesbet eps_IJ + non-additivity
+    attr_vb = extract_nesbet_pair_energies(
+        vb_state["lambda2"], vb_state["eri_act"], pair_of_orb, pair_labels
+    )
+    attr_cas = extract_nesbet_pair_energies(
+        cas_state["lambda2"], cas_state["eri_act"], pair_of_orb, pair_labels
+    )
+    delta_eps_ij = {
+        k: float(attr_cas["eps_ij_ha"][k] - attr_vb["eps_ij_ha"][k])
+        for k in attr_vb["eps_ij_ha"]
+    }
+    delta_nonadd_ha = float(attr_cas["nonadd_ha"] - attr_vb["nonadd_ha"])
+    largest_pair = max(
+        delta_eps_ij.keys(),
+        key=lambda k: (abs(delta_eps_ij[k]), abs(attr_vb["eps_ij_ha"][k])),
+    )
+    sum_abs_delta_eps = sum(abs(v) for v in delta_eps_ij.values()) + abs(delta_nonadd_ha)
+    largest_pair_fraction = (
+        abs(delta_eps_ij[largest_pair]) / sum_abs_delta_eps
+        if sum_abs_delta_eps > 1.0e-12
+        else (1.0 if n_pairs == 1 else 0.0)
+    )
+
+    # 6. Attribution (B): decompose_total_energy on 1-RDMs
+    decomp_vb = run_1rdm_decomposition(
+        ints, vb_state["Da"], vb_state["Db"], "localized_vb", act_Z, act_xyz
+    )
+    decomp_cas = run_1rdm_decomposition(
+        ints, cas_state["Da"], cas_state["Db"], "engine_casscf", act_Z, act_xyz
+    )
+    delta_1rdm_ha = float(decomp_cas["e_1rdm_ha"] - decomp_vb["e_1rdm_ha"])
+    reconstructed_delta_e = delta_1rdm_ha + sum(delta_eps_ij.values()) + delta_nonadd_ha
+    cross_check_residual_ha = abs(delta_e_corr_ha - reconstructed_delta_e)
+    cross_check_within_1mha = (cross_check_residual_ha * HARTREE_TO_MHA) <= THRESHOLDS[
+        "attribution_agreement_mha"
+    ]
+
+    # 7. Attribution (C): largest-pair ablation
+    p1_lbl, p2_lbl = largest_pair.split("-")
+    p1_idx = pair_labels.index(p1_lbl)
+    p2_idx = pair_labels.index(p2_lbl)
+    target_groups = (p1_idx,) if p1_idx == p2_idx else (p1_idx, p2_idx)
+
+    vb_cum_abl = _ablate_pair_cumulant(
+        vb_state["lambda2"], vb_state["eri_act"], pair_of_orb, target_groups
+    )
+    cas_cum_abl = _ablate_pair_cumulant(
+        cas_state["lambda2"], cas_state["eri_act"], pair_of_orb, target_groups
+    )
+    delta_e_ablated = delta_1rdm_ha + (cas_cum_abl - vb_cum_abl)
+    cumulant_ablation_ha = float(delta_e_corr_ha - delta_e_ablated)
+    ablation_agreement_mha = abs(cumulant_ablation_ha - delta_eps_ij[largest_pair]) * HARTREE_TO_MHA
+
+    m_abl = [m.copy() for m in m_vb]
+    act_counter = 0
+    for p, role in enumerate(roles):
+        if role == "active":
+            if pair_of_orb[act_counter] in target_groups:
+                m_abl[p] = all_ao.copy()
+            act_counter += 1
+    abl_model = MaskedVB(ints, roles, m_abl, nelec_act)
+    abl_res = abl_model.optimize(abl_model.pack(vb_orbs), maxiter=maxiter, gtol=gtol)
+    domain_ablation_ha = float(abl_res.fun - e_vb)
+
+    bound_ha = float(cross_check["bound_ha"])
+    entry = {
+        "block": "d",
+        "system": spec["system"],
+        "slab_system": slab_system,
+        "stationary_point_status": spec["stationary_point_status"],
+        "geometry_source": spec["geometry_source"],
+        "basis": basis,
+        "r_bohr": None,
+        "r_label": slab_system,
+        "n_active_atoms": len(active_atoms),
+        "n_spectator_atoms": len(spectator_atoms),
+        "geometry_bohr": [
+            {"id": a.id, "element": a.element, "xyz": [float(c) for c in a.xyz], "active": True}
+            for a in active_atoms
+        ],
+        "spectator_geometry_bohr": [
+            {"id": s.id, "element": s.element, "xyz": [float(c) for c in s.xyz], "active": False}
+            for s in spectator_atoms
+        ],
+        "active_space": {
+            "label": f"CAS({sum(nelec_act)},{n_a})",
+            "n_inactive": int(n_i),
+            "n_active": int(n_a),
+            "nelec_act": [int(nelec_act[0]), int(nelec_act[1])],
+            "n_pairs": int(n_pairs),
+            "pair_labels": pair_labels,
+        },
+        "e_vb_ha": e_vb,
+        "e_casscf_ha": e_casscf,
+        "e_deloc_masked_vb_ha": e_casscf,
+        "e_hf_ha": e_hf,
+        "phase18_reference_e_vb_ha": sp_ref_energy,
+        "delta_e_corr_ha": delta_e_corr_ha,
+        "delta_e_corr_mha": delta_e_corr_mha,
+        "delta_e_corr_ev": float(abs(delta_e_corr_ha) * HARTREE_TO_EV),
+        "delta_e_corr_per_pair_mha": delta_e_corr_per_pair_mha,
+        "delta_e_corr_per_pair_kcal_mol": delta_e_corr_per_pair_kcal,
+        "per_pair_below_1kcal": bool(delta_e_corr_per_pair_kcal < THRESHOLDS["small_kcal_mol"]),
+        "delta_e_domain_ha": delta_e_domain_ha,
+        "delta_e_domain_ev": float(delta_e_domain_ha * HARTREE_TO_EV),
+        "seed_casci_energy": e_seed_casci,
+        "orbital_relaxation_lowering_ha": float(e_seed_casci - e_vb),
+        "vb_converged": bool(vb_res.success),
+        "vb_grad_norm_proj": float(vb_res.grad_norm_proj),
+        "engine_casscf_converged": bool(eng_res.success),
+        "engine_casscf_grad_norm_proj": float(eng_res.grad_norm_proj),
+        "reference": {
+            "kind": "engine_casscf_delocalized_masked_vb",
+            "cross_check_bound_ha": bound_ha,
+            "uncertainty_bound_ha": bound_ha,
+            "cross_check_systems": list(cross_check["systems"]),
+            "cross_check_bases": list(cross_check["bases"]),
+        },
+        "pair_attribution": {
+            "vb_eps_ij_ha": attr_vb["eps_ij_ha"],
+            "casscf_eps_ij_ha": attr_cas["eps_ij_ha"],
+            "delta_eps_ij_ha": delta_eps_ij,
+            "vb_nonadd_ha": float(attr_vb["nonadd_ha"]),
+            "casscf_nonadd_ha": float(attr_cas["nonadd_ha"]),
+            "delta_nonadd_ha": delta_nonadd_ha,
+            "largest_pair": largest_pair,
+            "largest_pair_fraction": float(largest_pair_fraction),
+            "ablation": {
+                "pair": largest_pair,
+                "cumulant_ablation_ha": cumulant_ablation_ha,
+                "domain_ablation_ha": domain_ablation_ha,
+                "agreement_with_2rdm_mha": float(ablation_agreement_mha),
+                "within_1mha": bool(ablation_agreement_mha <= THRESHOLDS["attribution_agreement_mha"]),
+            },
+        },
+        "decomposition": {
+            "vb": decomp_vb,
+            "casscf": decomp_cas,
+            "delta_1rdm_ha": delta_1rdm_ha,
+            "cross_check_residual_ha": float(cross_check_residual_ha),
+            "cross_check_within_1mha": bool(cross_check_within_1mha),
+        },
     }
     if return_vb_orbs:
         return entry, vb_orbs

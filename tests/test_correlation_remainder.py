@@ -19,6 +19,11 @@ from phatpsy.correlation_remainder import (
     BLOCK_C_FRAG_REFS,
     BLOCK_C_ORDER,
     BLOCK_C_SPECS,
+    BLOCK_D_BASIS,
+    BLOCK_D_CROSS_CHECK_BASES,
+    BLOCK_D_CROSS_CHECK_SYSTEMS,
+    BLOCK_D_ORDER,
+    BLOCK_D_SPECS,
     ORACLE_TOL_HA,
     SUM_RULE_TOL_HA,
     THRESHOLDS,
@@ -434,3 +439,118 @@ def test_homonuclear_symmetry_expansion_regression() -> None:
         1.401, abs=1.0e-9
     )
     assert live_h2["e_vb_ha"] == pytest.approx(-1.1063578, abs=1.0e-6)
+
+
+def test_block_d_dataset_schema_and_gates() -> None:
+    """Validate Block (d) Part 1 cross-check + 7 slab entries against plan §3 & Stage 4 gates."""
+    assert DATASET_PATH.is_file(), f"Missing dataset: {DATASET_PATH}"
+    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+
+    assert data["schema_version"] == "1.0"
+    assert data["plan"] == "docs/development/correlation-remainder-measurement-plan.md"
+    assert data["generated_by"] == "tools/measure_correlation_remainder.py"
+    assert data["threads_pinned"] == 1
+    assert data["blocks"] == ["a", "b", "c", "d"]
+
+    # Part 1: engine-vs-oracle cross-check bound (<= 1 mHa)
+    xchk = data["block_d_cross_check"]
+    assert xchk["systems"] == list(BLOCK_D_CROSS_CHECK_SYSTEMS)
+    assert xchk["bases"] == list(BLOCK_D_CROSS_CHECK_BASES)
+    assert xchk["within_1mha"] is True
+    assert xchk["bound_mha"] <= THRESHOLDS["attribution_agreement_mha"]
+    assert xchk["bound_ha"] <= ORACLE_TOL_HA
+    assert len(xchk["records"]) == len(BLOCK_D_CROSS_CHECK_SYSTEMS) * len(BLOCK_D_CROSS_CHECK_BASES) == 6
+    for rec in xchk["records"]:
+        assert rec["engine_converged"] is True
+        assert rec["abs_diff_ha"] <= ORACLE_TOL_HA
+
+    # Load Phase 18 Stage 3 stationary points for geometry verification (Lesson §8)
+    s3_path = REPO_ROOT / "data" / "no_ni100_dissociation" / "stage3_no_dissociation_cas11_11.json"
+    s3_sp = json.loads(s3_path.read_text(encoding="utf-8"))["stationary_points"]
+
+    block_d = [e for e in data["entries"] if e["block"] == "d"]
+    assert len(block_d) == len(BLOCK_D_ORDER) == 7
+
+    seen = []
+    for entry in block_d:
+        ss = entry["slab_system"]
+        seen.append(ss)
+        assert ss in BLOCK_D_SPECS
+        spec = BLOCK_D_SPECS[ss]
+        assert entry["system"] == spec["system"]
+        assert entry["stationary_point_status"] == spec["stationary_point_status"]
+        assert entry["geometry_source"] == spec["geometry_source"]
+        assert entry["basis"] == BLOCK_D_BASIS
+
+        # Geometry verification (Lesson §8)
+        geom = entry["geometry_bohr"]
+        if ss == "Ni_bulk":
+            assert entry["n_active_atoms"] == 2 and entry["n_spectator_atoms"] == 11
+            assert math.dist(geom[0]["xyz"], geom[1]["xyz"]) == pytest.approx(4.71, abs=1.0e-6)
+        elif ss == "Ni_slab":
+            assert entry["n_active_atoms"] == 2 and entry["n_spectator_atoms"] == 14
+            assert math.dist(geom[0]["xyz"], geom[1]["xyz"]) == pytest.approx(4.71, abs=1.0e-3)
+        else:
+            assert entry["n_active_atoms"] == 6 and entry["n_spectator_atoms"] == 9
+            # Active Ni1..Ni4 square nearest-neighbor distance == 4.71 Bohr
+            assert math.dist(geom[0]["xyz"], geom[1]["xyz"]) == pytest.approx(4.71, abs=1.0e-6)
+            assert math.dist(geom[1]["xyz"], geom[2]["xyz"]) == pytest.approx(4.71, abs=1.0e-6)
+            assert math.dist(geom[2]["xyz"], geom[3]["xyz"]) == pytest.approx(4.71, abs=1.0e-6)
+            assert math.dist(geom[3]["xyz"], geom[0]["xyz"]) == pytest.approx(4.71, abs=1.0e-6)
+            # Adsorbate N1/O1 coordinates match Phase 18 verified record
+            ads_ref = s3_sp[ss]["adsorbate_xyz_bohr"]
+            n1_xyz = next(a["xyz"] for a in geom if a["id"] == "N1")
+            o1_xyz = next(a["xyz"] for a in geom if a["id"] == "O1")
+            assert n1_xyz == pytest.approx(ads_ref["N1"], abs=1.0e-6)
+            assert o1_xyz == pytest.approx(ads_ref["O1"], abs=1.0e-6)
+
+        # Active space & pair list
+        act = entry["active_space"]
+        if ss in ("Ni_bulk", "Ni_slab"):
+            assert act["label"] == "CAS(8,6)"
+            assert act["n_pairs"] == 2
+        else:
+            assert act["label"] == "CAS(11,11)"
+            assert act["n_pairs"] == 5
+        assert act["pair_labels"] == spec["pair_labels"]
+
+        # Energy sign, domain cost, and per-pair bar fields
+        assert entry["delta_e_corr_ha"] <= 0.0
+        assert entry["delta_e_domain_ha"] >= 0.0
+        assert entry["delta_e_corr_mha"] >= 0.0
+        assert entry["delta_e_corr_ev"] >= 0.0
+        assert "delta_e_corr_per_pair_mha" in entry
+        assert "delta_e_corr_per_pair_kcal_mol" in entry
+        assert "per_pair_below_1kcal" in entry
+        assert "seed_casci_energy" in entry
+        assert "orbital_relaxation_lowering_ha" in entry
+
+        # Strict convergence on both VB and engine CASSCF (all 7/7 Block (d) entries)
+        assert entry["vb_converged"] is True
+        assert entry["vb_grad_norm_proj"] <= 1.0e-6
+        assert entry["engine_casscf_converged"] is True
+
+        # Reference uncertainty explicitly carried
+        ref = entry["reference"]
+        assert ref["kind"] == "engine_casscf_delocalized_masked_vb"
+        assert ref["cross_check_bound_ha"] == pytest.approx(xchk["bound_ha"], abs=1.0e-15)
+        assert ref["uncertainty_bound_ha"] == pytest.approx(xchk["bound_ha"], abs=1.0e-15)
+
+        # Sum-rule (< 1e-10 Ha) and Attribution (A)/(B)/(C) agreement (<= 1.0 mHa — plan §3)
+        dec = entry["decomposition"]
+        assert dec["vb"]["sum_rule_passed"] is True
+        assert dec["vb"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+        assert dec["casscf"]["sum_rule_passed"] is True
+        assert dec["casscf"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+        assert dec["cross_check_within_1mha"] is True
+        assert dec["cross_check_residual_ha"] * 1000.0 <= THRESHOLDS["attribution_agreement_mha"]
+
+        pa = entry["pair_attribution"]
+        assert set(pa["vb_eps_ij_ha"].keys()) == set(pa["casscf_eps_ij_ha"].keys())
+        assert set(pa["delta_eps_ij_ha"].keys()) == set(pa["vb_eps_ij_ha"].keys())
+        assert "vb_nonadd_ha" in pa and "casscf_nonadd_ha" in pa and "delta_nonadd_ha" in pa
+        abl = pa["ablation"]
+        assert abl["within_1mha"] is True
+        assert abl["agreement_with_2rdm_mha"] <= THRESHOLDS["attribution_agreement_mha"]
+
+    assert seen == list(BLOCK_D_ORDER)

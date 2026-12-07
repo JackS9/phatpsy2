@@ -12,8 +12,140 @@
   "blocks": [
     "a",
     "b",
-    "c"
+    "c",
+    "d"
   ],
+  "block_d_cross_check": {
+    "systems": [
+      "N2",
+      "NO"
+    ],
+    "bases": [
+      "SZ",
+      "DZ",
+      "DZP"
+    ],
+    "bound_ha": 1.4779288903810084e-12,
+    "bound_mha": 1.4779288903810084e-09,
+    "within_1mha": true,
+    "within_oracle_tol": true,
+    "records": [
+      {
+        "system": "N2",
+        "basis": "SZ",
+        "r_bohr": 2.0744,
+        "net_spin": 0,
+        "active_space": "CAS(6,6)",
+        "n_inactive": 4,
+        "n_active": 6,
+        "nelec_act": [
+          3,
+          3
+        ],
+        "e_engine_casscf_ha": -108.66112720139577,
+        "e_pyscf_casscf_ha": -108.6611272013958,
+        "abs_diff_ha": 2.842170943040401e-14,
+        "abs_diff_mha": 2.8421709430404007e-11,
+        "engine_converged": true,
+        "engine_grad_norm_proj": 8.968263046106166e-07
+      },
+      {
+        "system": "NO",
+        "basis": "SZ",
+        "r_bohr": 2.175,
+        "net_spin": 1,
+        "active_space": "CAS(7,6)",
+        "n_inactive": 4,
+        "n_active": 6,
+        "nelec_act": [
+          4,
+          3
+        ],
+        "e_engine_casscf_ha": -128.86893863627657,
+        "e_pyscf_casscf_ha": -128.8689386362751,
+        "abs_diff_ha": 1.4779288903810084e-12,
+        "abs_diff_mha": 1.4779288903810084e-09,
+        "engine_converged": true,
+        "engine_grad_norm_proj": 3.381671123346336e-07
+      },
+      {
+        "system": "N2",
+        "basis": "DZ",
+        "r_bohr": 2.0744,
+        "net_spin": 0,
+        "active_space": "CAS(6,6)",
+        "n_inactive": 4,
+        "n_active": 6,
+        "nelec_act": [
+          3,
+          3
+        ],
+        "e_engine_casscf_ha": -108.97926904683973,
+        "e_pyscf_casscf_ha": -108.97926904683973,
+        "abs_diff_ha": 0.0,
+        "abs_diff_mha": 0.0,
+        "engine_converged": true,
+        "engine_grad_norm_proj": 8.676932434724591e-07
+      },
+      {
+        "system": "NO",
+        "basis": "DZ",
+        "r_bohr": 2.175,
+        "net_spin": 1,
+        "active_space": "CAS(7,6)",
+        "n_inactive": 4,
+        "n_active": 6,
+        "nelec_act": [
+          4,
+          3
+        ],
+        "e_engine_casscf_ha": -129.26249037087862,
+        "e_pyscf_casscf_ha": -129.26249037087965,
+        "abs_diff_ha": 1.0231815394945443e-12,
+        "abs_diff_mha": 1.0231815394945443e-09,
+        "engine_converged": true,
+        "engine_grad_norm_proj": 5.111615887717631e-07
+      },
+      {
+        "system": "N2",
+        "basis": "DZP",
+        "r_bohr": 2.0744,
+        "net_spin": 0,
+        "active_space": "CAS(6,6)",
+        "n_inactive": 4,
+        "n_active": 6,
+        "nelec_act": [
+          3,
+          3
+        ],
+        "e_engine_casscf_ha": -109.07438763020455,
+        "e_pyscf_casscf_ha": -109.07438763020454,
+        "abs_diff_ha": 1.4210854715202004e-14,
+        "abs_diff_mha": 1.4210854715202004e-11,
+        "engine_converged": true,
+        "engine_grad_norm_proj": 2.5351376047094225e-07
+      },
+      {
+        "system": "NO",
+        "basis": "DZP",
+        "r_bohr": 2.175,
+        "net_spin": 1,
+        "active_space": "CAS(7,6)",
+        "n_inactive": 4,
+        "n_active": 6,
+        "nelec_act": [
+          4,
+          3
+        ],
+        "e_engine_casscf_ha": -129.34819116901056,
+        "e_pyscf_casscf_ha": -129.34819116901068,
+        "abs_diff_ha": 1.1368683772161603e-13,
+        "abs_diff_mha": 1.1368683772161603e-10,
+        "engine_converged": true,
+        "engine_grad_norm_proj": 2.870256407272148e-07
+      }
+    ]
+  },
   "entries": [
     {
       "block": "a",
@@ -45650,6 +45782,2718 @@
         },
         "delta_1rdm_ha": -7.922528112658256e-06,
         "cross_check_residual_ha": 1.8994497679369546e-13,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "d",
+      "system": "Ni_bulk",
+      "slab_system": "Ni_bulk",
+      "stationary_point_status": "cluster_model",
+      "geometry_source": "examples/ni13.yaml (Ni1, Ni2 active; Ni3..Ni13 spectators)",
+      "basis": "SZ",
+      "r_bohr": null,
+      "r_label": "Ni_bulk",
+      "n_active_atoms": 2,
+      "n_spectator_atoms": 11,
+      "geometry_bohr": [
+        {
+          "id": "Ni1",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni2",
+          "element": "Ni",
+          "xyz": [
+            4.71,
+            0.0,
+            0.0
+          ],
+          "active": true
+        }
+      ],
+      "spectator_geometry_bohr": [
+        {
+          "id": "Ni3",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            4.71,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni4",
+          "element": "Ni",
+          "xyz": [
+            -4.71,
+            0.0,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni5",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            -4.71,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni6",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            2.355,
+            3.33
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni7",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            2.355,
+            3.33
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni8",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -2.355,
+            3.33
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni9",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -2.355,
+            3.33
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni10",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -2.355,
+            -3.33
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni11",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            2.355,
+            -3.33
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni12",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            2.355,
+            -3.33
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni13",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -2.355,
+            -3.33
+          ],
+          "active": false
+        }
+      ],
+      "active_space": {
+        "label": "CAS(8,6)",
+        "n_inactive": 6,
+        "n_active": 6,
+        "nelec_act": [
+          6,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "Ni1",
+          "Ni2"
+        ]
+      },
+      "e_vb_ha": -19493.845822520587,
+      "e_casscf_ha": -19493.845822520587,
+      "e_deloc_masked_vb_ha": -19493.845822520587,
+      "e_hf_ha": -19492.927747525402,
+      "phase18_reference_e_vb_ha": null,
+      "delta_e_corr_ha": 0.0,
+      "delta_e_corr_mha": 0.0,
+      "delta_e_corr_ev": 0.0,
+      "delta_e_corr_per_pair_mha": 0.0,
+      "delta_e_corr_per_pair_kcal_mol": 0.0,
+      "per_pair_below_1kcal": true,
+      "delta_e_domain_ha": 0.0,
+      "delta_e_domain_ev": 0.0,
+      "seed_casci_energy": -19493.804160602554,
+      "orbital_relaxation_lowering_ha": 0.041661918032332323,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 3.972054311035017e-07,
+      "engine_casscf_converged": true,
+      "engine_casscf_grad_norm_proj": 2.132416096166771e-07,
+      "reference": {
+        "kind": "engine_casscf_delocalized_masked_vb",
+        "cross_check_bound_ha": 1.4779288903810084e-12,
+        "uncertainty_bound_ha": 1.4779288903810084e-12,
+        "cross_check_systems": [
+          "N2",
+          "NO"
+        ],
+        "cross_check_bases": [
+          "SZ",
+          "DZ",
+          "DZP"
+        ]
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "Ni1-Ni1": -5.33389377533537e-08,
+          "Ni1-Ni2": 5.0854692161675424e-08,
+          "Ni2-Ni2": -5.246475047985172e-08
+        },
+        "casscf_eps_ij_ha": {
+          "Ni1-Ni1": -5.3338935745600164e-08,
+          "Ni1-Ni2": 5.085469231195416e-08,
+          "Ni2-Ni2": -5.246474900392009e-08
+        },
+        "delta_eps_ij_ha": {
+          "Ni1-Ni1": 2.0077535350959165e-15,
+          "Ni1-Ni2": 1.5027873261728585e-16,
+          "Ni2-Ni2": 1.4759316304194586e-15
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "Ni1-Ni1",
+        "largest_pair_fraction": 0.0,
+        "ablation": {
+          "pair": "Ni1-Ni1",
+          "cumulant_ablation_ha": -1.6262093249250757e-15,
+          "domain_ablation_ha": 0.0,
+          "agreement_with_2rdm_mha": 3.6339628600209922e-12,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -19493.845822465635,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -183.3838450440689
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 102.28514367063991
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -11.137228932884186
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -19568.064244600937
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 166.4543524416136
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -19401.609892159322
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -19493.845822465635
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.5178536870303617
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -19493.845822465635,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -183.38384504408836
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 102.28514367065928
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -11.13722893288547
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -19568.064244600937
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 166.4543524416136
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -19401.609892159322
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -19493.845822465635
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.5178536870303617
+            }
+          ]
+        },
+        "delta_1rdm_ha": 0.0,
+        "cross_check_residual_ha": 3.633963898132661e-15,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "d",
+      "system": "Ni_slab",
+      "slab_system": "Ni_slab",
+      "stationary_point_status": "cluster_model",
+      "geometry_source": "examples/ni16_100.yaml (Ni_surf_1, Ni_sub_1 active; 14 virtual spectators)",
+      "basis": "SZ",
+      "r_bohr": null,
+      "r_label": "Ni_slab",
+      "n_active_atoms": 2,
+      "n_spectator_atoms": 14,
+      "geometry_bohr": [
+        {
+          "id": "Ni_surf_1",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            0.0,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni_sub_1",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -2.355,
+            -3.33
+          ],
+          "active": true
+        }
+      ],
+      "spectator_geometry_bohr": [
+        {
+          "id": "Ni_surf_2",
+          "element": "Ni",
+          "xyz": [
+            4.71,
+            0.0,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_surf_3",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            4.71,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_surf_4",
+          "element": "Ni",
+          "xyz": [
+            -4.71,
+            0.0,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_surf_5",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            -4.71,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_surf_6",
+          "element": "Ni",
+          "xyz": [
+            -4.71,
+            -4.71,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_sub_2",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -2.355,
+            -3.33
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_sub_3",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            2.355,
+            -3.33
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_sub_4",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            2.355,
+            -3.33
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_sub_5",
+          "element": "Ni",
+          "xyz": [
+            -7.065,
+            -2.355,
+            -3.33
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_sub_6",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -7.065,
+            -3.33
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_bulk_1",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            0.0,
+            -6.66
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_bulk_2",
+          "element": "Ni",
+          "xyz": [
+            -4.71,
+            0.0,
+            -6.66
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_bulk_3",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            -4.71,
+            -6.66
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni_bulk_4",
+          "element": "Ni",
+          "xyz": [
+            -4.71,
+            -4.71,
+            -6.66
+          ],
+          "active": false
+        }
+      ],
+      "active_space": {
+        "label": "CAS(8,6)",
+        "n_inactive": 6,
+        "n_active": 6,
+        "nelec_act": [
+          6,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "Ni_surf_1",
+          "Ni_sub_1"
+        ]
+      },
+      "e_vb_ha": -23991.262400971336,
+      "e_casscf_ha": -23991.26240097146,
+      "e_deloc_masked_vb_ha": -23991.26240097146,
+      "e_hf_ha": -23987.995540141448,
+      "phase18_reference_e_vb_ha": null,
+      "delta_e_corr_ha": -1.2369127944111824e-10,
+      "delta_e_corr_mha": 1.2369127944111824e-07,
+      "delta_e_corr_ev": 3.365811180132703e-09,
+      "delta_e_corr_per_pair_mha": 6.184563972055912e-08,
+      "delta_e_corr_per_pair_kcal_mol": 3.880872485024156e-08,
+      "per_pair_below_1kcal": true,
+      "delta_e_domain_ha": 1.2369127944111824e-10,
+      "delta_e_domain_ev": 3.365811180132703e-09,
+      "seed_casci_energy": -23991.215659104815,
+      "orbital_relaxation_lowering_ha": 0.04674186652118806,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 5.991567751520781e-07,
+      "engine_casscf_converged": true,
+      "engine_casscf_grad_norm_proj": 3.993294589815107e-07,
+      "reference": {
+        "kind": "engine_casscf_delocalized_masked_vb",
+        "cross_check_bound_ha": 1.4779288903810084e-12,
+        "uncertainty_bound_ha": 1.4779288903810084e-12,
+        "cross_check_systems": [
+          "N2",
+          "NO"
+        ],
+        "cross_check_bases": [
+          "SZ",
+          "DZ",
+          "DZP"
+        ]
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "Ni_surf_1-Ni_surf_1": -6.116446024537807e-08,
+          "Ni_surf_1-Ni_sub_1": 5.8831234653347145e-08,
+          "Ni_sub_1-Ni_sub_1": -6.175559192794254e-08
+        },
+        "casscf_eps_ij_ha": {
+          "Ni_surf_1-Ni_surf_1": -6.116437360848397e-08,
+          "Ni_surf_1-Ni_sub_1": 5.8831211495157233e-08,
+          "Ni_sub_1-Ni_sub_1": -6.175550313332613e-08
+        },
+        "delta_eps_ij_ha": {
+          "Ni_surf_1-Ni_surf_1": 8.663689409941408e-14,
+          "Ni_surf_1-Ni_sub_1": -2.3158189911871095e-14,
+          "Ni_sub_1-Ni_sub_1": 8.879461640600815e-14
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "Ni_sub_1-Ni_sub_1",
+        "largest_pair_fraction": 0.0,
+        "ablation": {
+          "pair": "Ni_sub_1-Ni_sub_1",
+          "cumulant_ablation_ha": -6.347870075639781e-14,
+          "domain_ablation_ha": 0.0,
+          "agreement_with_2rdm_mha": 1.5227331716240596e-10,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -23991.262400907246,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -183.37567245149916
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 102.35215840692146
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -11.139843785774588
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -24065.565214502727
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 166.46617142583094
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -23899.099043076894
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -23991.262400907246
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.5076184903471684
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -23991.26240090737,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -183.37567245414726
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 102.35215840971289
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -11.139843786041741
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -24065.565214502727
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 166.46617142583094
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -23899.099043076894
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -23991.26240090737
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.5076184903471684
+            }
+          ]
+        },
+        "delta_1rdm_ha": -1.2369127944111824e-10,
+        "cross_check_residual_ha": 1.5227332059355114e-13,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "d",
+      "system": "NO_Ni100",
+      "slab_system": "NO_mol_tilted_S3",
+      "stationary_point_status": "relaxed_minimum",
+      "geometry_source": "data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json::stationary_points.NO_mol_tilted_S3",
+      "basis": "SZ",
+      "r_bohr": null,
+      "r_label": "NO_mol_tilted_S3",
+      "n_active_atoms": 6,
+      "n_spectator_atoms": 9,
+      "geometry_bohr": [
+        {
+          "id": "Ni1",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni2",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni3",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni4",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "N1",
+          "element": "N",
+          "xyz": [
+            0.76978,
+            0.000859,
+            0.9612
+          ],
+          "active": true
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            0.578827,
+            -0.027851,
+            3.739243
+          ],
+          "active": true
+        }
+      ],
+      "spectator_geometry_bohr": [
+        {
+          "id": "Ni5",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            0.0,
+            -3.3304729393886388
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni6",
+          "element": "Ni",
+          "xyz": [
+            7.0649999999999995,
+            2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni7",
+          "element": "Ni",
+          "xyz": [
+            7.0649999999999995,
+            -2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni8",
+          "element": "Ni",
+          "xyz": [
+            -7.0649999999999995,
+            2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni9",
+          "element": "Ni",
+          "xyz": [
+            -7.0649999999999995,
+            -2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni10",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni11",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni12",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni13",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        }
+      ],
+      "active_space": {
+        "label": "CAS(11,11)",
+        "n_inactive": 20,
+        "n_active": 11,
+        "nelec_act": [
+          7,
+          4
+        ],
+        "n_pairs": 5,
+        "pair_labels": [
+          "Ni1_NO",
+          "Ni2_NO",
+          "Ni3_NO",
+          "Ni4_NO",
+          "NO_rxn"
+        ]
+      },
+      "e_vb_ha": -19627.72964313609,
+      "e_casscf_ha": -19627.766348717334,
+      "e_deloc_masked_vb_ha": -19627.766348717334,
+      "e_hf_ha": -19627.37856951955,
+      "phase18_reference_e_vb_ha": -19627.72966324,
+      "delta_e_corr_ha": -0.03670558124576928,
+      "delta_e_corr_mha": 36.70558124576928,
+      "delta_e_corr_ev": 0.9988097486621212,
+      "delta_e_corr_per_pair_mha": 7.341116249153856,
+      "delta_e_corr_per_pair_kcal_mol": 4.606619996079389,
+      "per_pair_below_1kcal": false,
+      "delta_e_domain_ha": 0.03670558124576928,
+      "delta_e_domain_ev": 0.9988097486621212,
+      "seed_casci_energy": -19627.714906588877,
+      "orbital_relaxation_lowering_ha": 0.014736547211214202,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 8.618885882637885e-07,
+      "engine_casscf_converged": true,
+      "engine_casscf_grad_norm_proj": 8.424123193408033e-07,
+      "reference": {
+        "kind": "engine_casscf_delocalized_masked_vb",
+        "cross_check_bound_ha": 1.4779288903810084e-12,
+        "uncertainty_bound_ha": 1.4779288903810084e-12,
+        "cross_check_systems": [
+          "N2",
+          "NO"
+        ],
+        "cross_check_bases": [
+          "SZ",
+          "DZ",
+          "DZP"
+        ]
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": 0.011807472421134873,
+          "Ni1_NO-Ni2_NO": -1.9194163199086297e-05,
+          "Ni1_NO-Ni3_NO": 0.00010466750412436619,
+          "Ni1_NO-Ni4_NO": -0.0001330762705194198,
+          "Ni1_NO-NO_rxn": -0.12308385148054195,
+          "Ni2_NO-Ni2_NO": -0.015197660306562622,
+          "Ni2_NO-Ni3_NO": 3.3121976867711784e-08,
+          "Ni2_NO-Ni4_NO": -1.8325999320023472e-05,
+          "Ni2_NO-NO_rxn": -1.673902786518275e-05,
+          "Ni3_NO-Ni3_NO": -9.434674856163063e-05,
+          "Ni3_NO-Ni4_NO": 1.592558920059577e-05,
+          "Ni3_NO-NO_rxn": -0.000102108206331645,
+          "Ni4_NO-Ni4_NO": -0.01975387961415149,
+          "Ni4_NO-NO_rxn": -0.011575838658513225,
+          "NO_rxn-NO_rxn": -0.0001360371685309213
+        },
+        "casscf_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": 0.008685741163450719,
+          "Ni1_NO-Ni2_NO": -0.0021120730330255804,
+          "Ni1_NO-Ni3_NO": -0.0008741914597079334,
+          "Ni1_NO-Ni4_NO": -0.0004307360376816221,
+          "Ni1_NO-NO_rxn": -0.11936474849620299,
+          "Ni2_NO-Ni2_NO": -0.5695235201538607,
+          "Ni2_NO-Ni3_NO": -3.960979673955044e-06,
+          "Ni2_NO-Ni4_NO": -0.00013683978569286709,
+          "Ni2_NO-NO_rxn": -0.0007539058526712313,
+          "Ni3_NO-Ni3_NO": -0.14800807035512648,
+          "Ni3_NO-Ni4_NO": -7.838056806092471e-05,
+          "Ni3_NO-NO_rxn": -0.002025135619054911,
+          "Ni4_NO-Ni4_NO": -0.08459562517972612,
+          "Ni4_NO-NO_rxn": -0.01917176988747897,
+          "NO_rxn-NO_rxn": -0.18864261535396284
+        },
+        "delta_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.0031217312576841544,
+          "Ni1_NO-Ni2_NO": -0.002092878869826494,
+          "Ni1_NO-Ni3_NO": -0.0009788589638322995,
+          "Ni1_NO-Ni4_NO": -0.0002976597671622023,
+          "Ni1_NO-NO_rxn": 0.0037191029843389595,
+          "Ni2_NO-Ni2_NO": -0.554325859847298,
+          "Ni2_NO-Ni3_NO": -3.9941016508227556e-06,
+          "Ni2_NO-Ni4_NO": -0.00011851378637284361,
+          "Ni2_NO-NO_rxn": -0.0007371668248060486,
+          "Ni3_NO-Ni3_NO": -0.14791372360656485,
+          "Ni3_NO-Ni4_NO": -9.430615726152048e-05,
+          "Ni3_NO-NO_rxn": -0.001923027412723266,
+          "Ni4_NO-Ni4_NO": -0.06484174556557462,
+          "Ni4_NO-NO_rxn": -0.007595931228965746,
+          "NO_rxn-NO_rxn": -0.18850657818543193
+        },
+        "vb_nonadd_ha": -0.005777566202770858,
+        "casscf_nonadd_ha": -0.005442195040660394,
+        "delta_nonadd_ha": 0.00033537116211046405,
+        "largest_pair": "Ni2_NO-Ni2_NO",
+        "largest_pair_fraction": 0.5676041357348363,
+        "ablation": {
+          "pair": "Ni2_NO-Ni2_NO",
+          "cumulant_ablation_ha": -0.5544959294003722,
+          "domain_ablation_ha": -2.0115257939323783e-05,
+          "agreement_with_2rdm_mha": 0.17006955307419247,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -19627.565657502633,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -779.8402963302457
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 408.32775988142413
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -27.443342370446253
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -20556.545432798976
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 1327.9356541156085
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -19228.609778683367
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -19627.565657502633
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.2931895178979879
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -19626.633695512897,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -780.093923576408
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 408.51461206794755
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -26.444605321068906
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -20556.545432798976
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 1327.9356541156085
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -19228.609778683367
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -19626.633695512897
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.2931895178979879
+            }
+          ]
+        },
+        "delta_1rdm_ha": 0.9319619897360099,
+        "cross_check_residual_ha": 0.00017006955307374838,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "d",
+      "system": "NO_Ni100",
+      "slab_system": "NO_eta2_precursor",
+      "stationary_point_status": "relaxed_minimum",
+      "geometry_source": "data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json::stationary_points.NO_eta2_precursor",
+      "basis": "SZ",
+      "r_bohr": null,
+      "r_label": "NO_eta2_precursor",
+      "n_active_atoms": 6,
+      "n_spectator_atoms": 9,
+      "geometry_bohr": [
+        {
+          "id": "Ni1",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni2",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni3",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni4",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "N1",
+          "element": "N",
+          "xyz": [
+            0.029631,
+            0.607518,
+            0.451162
+          ],
+          "active": true
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            0.990761,
+            -1.179893,
+            2.350912
+          ],
+          "active": true
+        }
+      ],
+      "spectator_geometry_bohr": [
+        {
+          "id": "Ni5",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            0.0,
+            -3.3304729393886388
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni6",
+          "element": "Ni",
+          "xyz": [
+            7.0649999999999995,
+            2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni7",
+          "element": "Ni",
+          "xyz": [
+            7.0649999999999995,
+            -2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni8",
+          "element": "Ni",
+          "xyz": [
+            -7.0649999999999995,
+            2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni9",
+          "element": "Ni",
+          "xyz": [
+            -7.0649999999999995,
+            -2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni10",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni11",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni12",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni13",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        }
+      ],
+      "active_space": {
+        "label": "CAS(11,11)",
+        "n_inactive": 20,
+        "n_active": 11,
+        "nelec_act": [
+          7,
+          4
+        ],
+        "n_pairs": 5,
+        "pair_labels": [
+          "Ni1_NO",
+          "Ni2_NO",
+          "Ni3_NO",
+          "Ni4_NO",
+          "NO_rxn"
+        ]
+      },
+      "e_vb_ha": -19627.81993844967,
+      "e_casscf_ha": -19627.853418889586,
+      "e_deloc_masked_vb_ha": -19627.853418889586,
+      "e_hf_ha": -19627.35715118659,
+      "phase18_reference_e_vb_ha": -19627.81597707,
+      "delta_e_corr_ha": -0.03348043991718441,
+      "delta_e_corr_mha": 33.48043991718441,
+      "delta_e_corr_ev": 0.9110491822720995,
+      "delta_e_corr_per_pair_mha": 6.6960879834368825,
+      "delta_e_corr_per_pair_kcal_mol": 4.201858648344198,
+      "per_pair_below_1kcal": false,
+      "delta_e_domain_ha": 0.03348043991718441,
+      "delta_e_domain_ev": 0.9110491822720995,
+      "seed_casci_energy": -19627.798517997326,
+      "orbital_relaxation_lowering_ha": 0.021420452343591023,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.362301036813346e-07,
+      "engine_casscf_converged": true,
+      "engine_casscf_grad_norm_proj": 7.797441197782022e-07,
+      "reference": {
+        "kind": "engine_casscf_delocalized_masked_vb",
+        "cross_check_bound_ha": 1.4779288903810084e-12,
+        "uncertainty_bound_ha": 1.4779288903810084e-12,
+        "cross_check_systems": [
+          "N2",
+          "NO"
+        ],
+        "cross_check_bases": [
+          "SZ",
+          "DZ",
+          "DZP"
+        ]
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.25650185847040713,
+          "Ni1_NO-Ni2_NO": -0.003139766393368051,
+          "Ni1_NO-Ni3_NO": -2.5672287114395997e-05,
+          "Ni1_NO-Ni4_NO": -0.002492028951125174,
+          "Ni1_NO-NO_rxn": -0.002656757930446733,
+          "Ni2_NO-Ni2_NO": -0.07369835598748088,
+          "Ni2_NO-Ni3_NO": -0.002660679746896178,
+          "Ni2_NO-Ni4_NO": 0.0007844390360920907,
+          "Ni2_NO-NO_rxn": -0.11115700143097987,
+          "Ni3_NO-Ni3_NO": -0.5066520173737576,
+          "Ni3_NO-Ni4_NO": -0.0001927592133636263,
+          "Ni3_NO-NO_rxn": -0.008853762951825255,
+          "Ni4_NO-Ni4_NO": -0.0212908777477478,
+          "Ni4_NO-NO_rxn": -0.015140835565928403,
+          "NO_rxn-NO_rxn": -0.019097659056425978
+        },
+        "casscf_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.3131744591926306,
+          "Ni1_NO-Ni2_NO": -0.00443852513303258,
+          "Ni1_NO-Ni3_NO": 2.785657540416849e-05,
+          "Ni1_NO-Ni4_NO": -0.002369450616372743,
+          "Ni1_NO-NO_rxn": -0.00580931006805101,
+          "Ni2_NO-Ni2_NO": -0.01397341492381897,
+          "Ni2_NO-Ni3_NO": -0.003170601059189744,
+          "Ni2_NO-Ni4_NO": 0.0011816732734239745,
+          "Ni2_NO-NO_rxn": -0.10801294980586258,
+          "Ni3_NO-Ni3_NO": -0.44124972002834073,
+          "Ni3_NO-Ni4_NO": -0.0001881754816791461,
+          "Ni3_NO-NO_rxn": -0.006169410541592291,
+          "Ni4_NO-Ni4_NO": -0.026886739021717974,
+          "Ni4_NO-NO_rxn": -0.01872727697467791,
+          "NO_rxn-NO_rxn": -0.020386005539486024
+        },
+        "delta_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.056672600722223465,
+          "Ni1_NO-Ni2_NO": -0.0012987587396645294,
+          "Ni1_NO-Ni3_NO": 5.3528862518564485e-05,
+          "Ni1_NO-Ni4_NO": 0.000122578334752431,
+          "Ni1_NO-NO_rxn": -0.003152552137604277,
+          "Ni2_NO-Ni2_NO": 0.05972494106366191,
+          "Ni2_NO-Ni3_NO": -0.000509921312293566,
+          "Ni2_NO-Ni4_NO": 0.00039723423733188374,
+          "Ni2_NO-NO_rxn": 0.003144051625117286,
+          "Ni3_NO-Ni3_NO": 0.06540229734541692,
+          "Ni3_NO-Ni4_NO": 4.583731684480209e-06,
+          "Ni3_NO-NO_rxn": 0.002684352410232964,
+          "Ni4_NO-Ni4_NO": -0.0055958612739701735,
+          "Ni4_NO-NO_rxn": -0.0035864414087495057,
+          "NO_rxn-NO_rxn": -0.001288346483060046
+        },
+        "vb_nonadd_ha": -0.007106743173136818,
+        "casscf_nonadd_ha": -0.008466566688695536,
+        "delta_nonadd_ha": -0.0013598235155587186,
+        "largest_pair": "Ni3_NO-Ni3_NO",
+        "largest_pair_fraction": 0.3190389067128701,
+        "ablation": {
+          "pair": "Ni3_NO-Ni3_NO",
+          "cumulant_ablation_ha": 0.06538837371575545,
+          "domain_ablation_ha": 1.7280399333685637e-09,
+          "agreement_with_2rdm_mha": 0.013923629661460879,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -19626.79003672873,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -803.4128921999429
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 418.77443401385284
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -26.421567658146408
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -20592.04024801423
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 1376.3102371297339
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -19215.730010884494
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -19626.79003672873
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.2887897053206767
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -19626.881572507034,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -803.8425882054423
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 419.16406597211454
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -26.473039389213113
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -20592.04024801423
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 1376.3102371297339
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -19215.730010884494
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -19626.881572507034
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.2887897053206767
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.09153577830511495,
+        "cross_check_residual_ha": 1.3923629661627412e-05,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "d",
+      "system": "NO_Ni100",
+      "slab_system": "N_hollow_O_bridge",
+      "stationary_point_status": "relaxed_minimum",
+      "geometry_source": "data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json::stationary_points.N_hollow_O_bridge",
+      "basis": "SZ",
+      "r_bohr": null,
+      "r_label": "N_hollow_O_bridge",
+      "n_active_atoms": 6,
+      "n_spectator_atoms": 9,
+      "geometry_bohr": [
+        {
+          "id": "Ni1",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni2",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni3",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni4",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "N1",
+          "element": "N",
+          "xyz": [
+            -0.604802,
+            -0.001598,
+            0.367915
+          ],
+          "active": true
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            2.711231,
+            -0.000209,
+            1.631641
+          ],
+          "active": true
+        }
+      ],
+      "spectator_geometry_bohr": [
+        {
+          "id": "Ni5",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            0.0,
+            -3.3304729393886388
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni6",
+          "element": "Ni",
+          "xyz": [
+            7.0649999999999995,
+            2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni7",
+          "element": "Ni",
+          "xyz": [
+            7.0649999999999995,
+            -2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni8",
+          "element": "Ni",
+          "xyz": [
+            -7.0649999999999995,
+            2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni9",
+          "element": "Ni",
+          "xyz": [
+            -7.0649999999999995,
+            -2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni10",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni11",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni12",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni13",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        }
+      ],
+      "active_space": {
+        "label": "CAS(11,11)",
+        "n_inactive": 20,
+        "n_active": 11,
+        "nelec_act": [
+          7,
+          4
+        ],
+        "n_pairs": 5,
+        "pair_labels": [
+          "Ni1_NO",
+          "Ni2_NO",
+          "Ni3_NO",
+          "Ni4_NO",
+          "NO_rxn"
+        ]
+      },
+      "e_vb_ha": -19627.79858050352,
+      "e_casscf_ha": -19627.838768957634,
+      "e_deloc_masked_vb_ha": -19627.838768957634,
+      "e_hf_ha": -19627.563938872318,
+      "phase18_reference_e_vb_ha": -19627.79858573,
+      "delta_e_corr_ha": -0.04018845411337679,
+      "delta_e_corr_mha": 40.18845411337679,
+      "delta_e_corr_ev": 1.0935835475082611,
+      "delta_e_corr_per_pair_mha": 8.037690822675359,
+      "delta_e_corr_per_pair_kcal_mol": 5.043727140311641,
+      "per_pair_below_1kcal": false,
+      "delta_e_domain_ha": 0.04018845411337679,
+      "delta_e_domain_ev": 1.0935835475082611,
+      "seed_casci_energy": -19627.793666134487,
+      "orbital_relaxation_lowering_ha": 0.004914369033940602,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.076843696886985e-07,
+      "engine_casscf_converged": true,
+      "engine_casscf_grad_norm_proj": 5.101415869822895e-07,
+      "reference": {
+        "kind": "engine_casscf_delocalized_masked_vb",
+        "cross_check_bound_ha": 1.4779288903810084e-12,
+        "uncertainty_bound_ha": 1.4779288903810084e-12,
+        "cross_check_systems": [
+          "N2",
+          "NO"
+        ],
+        "cross_check_bases": [
+          "SZ",
+          "DZ",
+          "DZP"
+        ]
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.19202230751808502,
+          "Ni1_NO-Ni2_NO": -0.0028579089179315586,
+          "Ni1_NO-Ni3_NO": -0.0011825296976832207,
+          "Ni1_NO-Ni4_NO": -0.004654998731942889,
+          "Ni1_NO-NO_rxn": 0.020087149876241106,
+          "Ni2_NO-Ni2_NO": -0.02054090041145285,
+          "Ni2_NO-Ni3_NO": 0.022116408907233848,
+          "Ni2_NO-Ni4_NO": -0.0019599647803055236,
+          "Ni2_NO-NO_rxn": -0.03394131308855973,
+          "Ni3_NO-Ni3_NO": -0.04606382127447871,
+          "Ni3_NO-Ni4_NO": -0.002972203654951749,
+          "Ni3_NO-NO_rxn": -0.0323312418462963,
+          "Ni4_NO-Ni4_NO": -0.22814178782134928,
+          "Ni4_NO-NO_rxn": 0.02228505011900859,
+          "NO_rxn-NO_rxn": -0.1531622361391401
+        },
+        "casscf_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.1951653096662311,
+          "Ni1_NO-Ni2_NO": -0.003520127790165194,
+          "Ni1_NO-Ni3_NO": -0.0004744220257068215,
+          "Ni1_NO-Ni4_NO": -0.004563955787467322,
+          "Ni1_NO-NO_rxn": 0.01724587575371882,
+          "Ni2_NO-Ni2_NO": -0.031385408127517604,
+          "Ni2_NO-Ni3_NO": 0.025693539875751105,
+          "Ni2_NO-Ni4_NO": -0.0025974977541205935,
+          "Ni2_NO-NO_rxn": -0.024670528922234973,
+          "Ni3_NO-Ni3_NO": -0.06701351092344685,
+          "Ni3_NO-Ni4_NO": -0.002077362977708051,
+          "Ni3_NO-NO_rxn": -0.03153028742021628,
+          "Ni4_NO-Ni4_NO": -0.24859313621779822,
+          "Ni4_NO-NO_rxn": 0.019212939311118025,
+          "NO_rxn-NO_rxn": -0.14743233776070724
+        },
+        "delta_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.0031430021481460846,
+          "Ni1_NO-Ni2_NO": -0.0006622188722336356,
+          "Ni1_NO-Ni3_NO": 0.0007081076719763992,
+          "Ni1_NO-Ni4_NO": 9.104294447556671e-05,
+          "Ni1_NO-NO_rxn": -0.0028412741225222853,
+          "Ni2_NO-Ni2_NO": -0.010844507716064756,
+          "Ni2_NO-Ni3_NO": 0.0035771309685172573,
+          "Ni2_NO-Ni4_NO": -0.0006375329738150699,
+          "Ni2_NO-NO_rxn": 0.009270784166324757,
+          "Ni3_NO-Ni3_NO": -0.020949689648968137,
+          "Ni3_NO-Ni4_NO": 0.0008948406772436982,
+          "Ni3_NO-NO_rxn": 0.000800954426080018,
+          "Ni4_NO-Ni4_NO": -0.020451348396448937,
+          "Ni4_NO-NO_rxn": -0.003072110807890563,
+          "NO_rxn-NO_rxn": 0.005729898378432852
+        },
+        "vb_nonadd_ha": 0.006995097812325293,
+        "casscf_nonadd_ha": 0.00518576533340289,
+        "delta_nonadd_ha": -0.001809332478922403,
+        "largest_pair": "Ni3_NO-Ni3_NO",
+        "largest_pair_fraction": 0.24507211229665546,
+        "ablation": {
+          "pair": "Ni3_NO-Ni3_NO",
+          "cumulant_ablation_ha": -0.020949610570454857,
+          "domain_ablation_ha": -3.637978807091713e-12,
+          "agreement_with_2rdm_mha": 7.907851327926263e-05,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -19627.150220376916,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -804.537983329548
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 418.5621218241501
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -26.556654594133633
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -20599.47795108947
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 1384.8602468120848
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -19214.617704277385
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -19627.150220376916
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.2870318581575708
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -19627.147070652176,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -805.3515208395402
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 419.36527315492316
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -26.54311869017296
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -20599.47795108947
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 1384.8602468120848
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -19214.617704277385
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -19627.147070652176
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.2870318581575708
+            }
+          ]
+        },
+        "delta_1rdm_ha": 0.0031497247400693595,
+        "cross_check_residual_ha": 7.907851517358067e-08,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "d",
+      "system": "NO_Ni100",
+      "slab_system": "N_bridge_O_hollow",
+      "stationary_point_status": "relaxed_minimum",
+      "geometry_source": "data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json::stationary_points.N_bridge_O_hollow",
+      "basis": "SZ",
+      "r_bohr": null,
+      "r_label": "N_bridge_O_hollow",
+      "n_active_atoms": 6,
+      "n_spectator_atoms": 9,
+      "geometry_bohr": [
+        {
+          "id": "Ni1",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni2",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni3",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni4",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "N1",
+          "element": "N",
+          "xyz": [
+            -2.764032,
+            -0.001238,
+            1.842804
+          ],
+          "active": true
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            0.843263,
+            0.004149,
+            0.261588
+          ],
+          "active": true
+        }
+      ],
+      "spectator_geometry_bohr": [
+        {
+          "id": "Ni5",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            0.0,
+            -3.3304729393886388
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni6",
+          "element": "Ni",
+          "xyz": [
+            7.0649999999999995,
+            2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni7",
+          "element": "Ni",
+          "xyz": [
+            7.0649999999999995,
+            -2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni8",
+          "element": "Ni",
+          "xyz": [
+            -7.0649999999999995,
+            2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni9",
+          "element": "Ni",
+          "xyz": [
+            -7.0649999999999995,
+            -2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni10",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni11",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni12",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni13",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        }
+      ],
+      "active_space": {
+        "label": "CAS(11,11)",
+        "n_inactive": 20,
+        "n_active": 11,
+        "nelec_act": [
+          7,
+          4
+        ],
+        "n_pairs": 5,
+        "pair_labels": [
+          "Ni1_NO",
+          "Ni2_NO",
+          "Ni3_NO",
+          "Ni4_NO",
+          "NO_rxn"
+        ]
+      },
+      "e_vb_ha": -19627.785814911895,
+      "e_casscf_ha": -19627.82530123729,
+      "e_deloc_masked_vb_ha": -19627.82530123729,
+      "e_hf_ha": -19619.898973412342,
+      "phase18_reference_e_vb_ha": -19627.79771207,
+      "delta_e_corr_ha": -0.03948632539686514,
+      "delta_e_corr_mha": 39.48632539686514,
+      "delta_e_corr_ev": 1.0744776518088628,
+      "delta_e_corr_per_pair_mha": 7.897265079373028,
+      "delta_e_corr_per_pair_kcal_mol": 4.9556086559959365,
+      "per_pair_below_1kcal": false,
+      "delta_e_domain_ha": 0.03948632539686514,
+      "delta_e_domain_ev": 1.0744776518088628,
+      "seed_casci_energy": -19627.76852487346,
+      "orbital_relaxation_lowering_ha": 0.017290038435021415,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 8.507892629456967e-07,
+      "engine_casscf_converged": true,
+      "engine_casscf_grad_norm_proj": 8.899890575537407e-07,
+      "reference": {
+        "kind": "engine_casscf_delocalized_masked_vb",
+        "cross_check_bound_ha": 1.4779288903810084e-12,
+        "uncertainty_bound_ha": 1.4779288903810084e-12,
+        "cross_check_systems": [
+          "N2",
+          "NO"
+        ],
+        "cross_check_bases": [
+          "SZ",
+          "DZ",
+          "DZP"
+        ]
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.031069691294104793,
+          "Ni1_NO-Ni2_NO": -0.0004900692612887491,
+          "Ni1_NO-Ni3_NO": 0.00036979291815305334,
+          "Ni1_NO-Ni4_NO": -0.004781781875937601,
+          "Ni1_NO-NO_rxn": 0.013481830979916962,
+          "Ni2_NO-Ni2_NO": -0.05238433740835051,
+          "Ni2_NO-Ni3_NO": 0.04508616741579197,
+          "Ni2_NO-Ni4_NO": 0.0007958505134181311,
+          "Ni2_NO-NO_rxn": -0.013885198033772451,
+          "Ni3_NO-Ni3_NO": -0.3680627585206071,
+          "Ni3_NO-Ni4_NO": -0.0011406265219319062,
+          "Ni3_NO-NO_rxn": -0.00934323171953979,
+          "Ni4_NO-Ni4_NO": -0.0317514383631962,
+          "Ni4_NO-NO_rxn": 0.016644004065950374,
+          "NO_rxn-NO_rxn": -0.2240394771912146
+        },
+        "casscf_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.10468627836594163,
+          "Ni1_NO-Ni2_NO": -0.0005974216296032971,
+          "Ni1_NO-Ni3_NO": 0.00040027767098404197,
+          "Ni1_NO-Ni4_NO": -0.004050325209133003,
+          "Ni1_NO-NO_rxn": 0.009285151145193803,
+          "Ni2_NO-Ni2_NO": -0.13796028943342825,
+          "Ni2_NO-Ni3_NO": 0.0451802361301734,
+          "Ni2_NO-Ni4_NO": 0.0005862862576953672,
+          "Ni2_NO-NO_rxn": -0.0107768538544804,
+          "Ni3_NO-Ni3_NO": -0.38481899788828233,
+          "Ni3_NO-Ni4_NO": -0.0009639822094929207,
+          "Ni3_NO-NO_rxn": -0.00979918974009627,
+          "Ni4_NO-Ni4_NO": -0.05951682699623051,
+          "Ni4_NO-NO_rxn": 0.01288833187960999,
+          "NO_rxn-NO_rxn": -0.19405626042008242
+        },
+        "delta_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.07361658707183684,
+          "Ni1_NO-Ni2_NO": -0.00010735236831454803,
+          "Ni1_NO-Ni3_NO": 3.048475283098863e-05,
+          "Ni1_NO-Ni4_NO": 0.0007314566668045978,
+          "Ni1_NO-NO_rxn": -0.004196679834723159,
+          "Ni2_NO-Ni2_NO": -0.08557595202507774,
+          "Ni2_NO-Ni3_NO": 9.406871438143172e-05,
+          "Ni2_NO-Ni4_NO": -0.0002095642557227639,
+          "Ni2_NO-NO_rxn": 0.0031083441792920507,
+          "Ni3_NO-Ni3_NO": -0.01675623936767523,
+          "Ni3_NO-Ni4_NO": 0.0001766443124389855,
+          "Ni3_NO-NO_rxn": -0.00045595802055648123,
+          "Ni4_NO-Ni4_NO": -0.027765388633034307,
+          "Ni4_NO-NO_rxn": -0.003755672186340384,
+          "NO_rxn-NO_rxn": 0.029983216771132165
+        },
+        "vb_nonadd_ha": 0.0010536208530189325,
+        "casscf_nonadd_ha": 0.001108975349136466,
+        "delta_nonadd_ha": 5.535449611753342e-05,
+        "largest_pair": "Ni2_NO-Ni2_NO",
+        "largest_pair_fraction": 0.346996641119406,
+        "ablation": {
+          "pair": "Ni2_NO-Ni2_NO",
+          "cumulant_ablation_ha": -0.08590938703754991,
+          "domain_ablation_ha": 3.637978807091713e-12,
+          "agreement_with_2rdm_mha": 0.3334350124721691,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -19627.12617064772,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -803.7062391326606
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 418.1800609346018
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -26.675527457639998
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -20598.310406975135
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 1383.385941983115
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -19214.924464992022
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -19627.12617064772
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.2814096023415383
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -19626.987063714234,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -804.2769680932021
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 418.7183627865041
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -26.50399341551576
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -20598.310406975135
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 1383.385941983115
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -19214.924464992022
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -19626.987063714234
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.2814096023415383
+            }
+          ]
+        },
+        "delta_1rdm_ha": 0.1391069334858912,
+        "cross_check_residual_ha": 0.0003334350124726479,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "d",
+      "system": "NO_Ni100",
+      "slab_system": "NO_mol_C4v_S3",
+      "stationary_point_status": "unrelaxed",
+      "geometry_source": "data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json::stationary_points.NO_mol_C4v_S3",
+      "basis": "SZ",
+      "r_bohr": null,
+      "r_label": "NO_mol_C4v_S3",
+      "n_active_atoms": 6,
+      "n_spectator_atoms": 9,
+      "geometry_bohr": [
+        {
+          "id": "Ni1",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni2",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni3",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "Ni4",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -2.355,
+            0.0
+          ],
+          "active": true
+        },
+        {
+          "id": "N1",
+          "element": "N",
+          "xyz": [
+            0.011789,
+            0.011789,
+            0.680486
+          ],
+          "active": true
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            -0.005406,
+            -0.005406,
+            3.421859
+          ],
+          "active": true
+        }
+      ],
+      "spectator_geometry_bohr": [
+        {
+          "id": "Ni5",
+          "element": "Ni",
+          "xyz": [
+            0.0,
+            0.0,
+            -3.3304729393886388
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni6",
+          "element": "Ni",
+          "xyz": [
+            7.0649999999999995,
+            2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni7",
+          "element": "Ni",
+          "xyz": [
+            7.0649999999999995,
+            -2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni8",
+          "element": "Ni",
+          "xyz": [
+            -7.0649999999999995,
+            2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni9",
+          "element": "Ni",
+          "xyz": [
+            -7.0649999999999995,
+            -2.355,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni10",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni11",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni12",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        },
+        {
+          "id": "Ni13",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -7.0649999999999995,
+            0.0
+          ],
+          "active": false
+        }
+      ],
+      "active_space": {
+        "label": "CAS(11,11)",
+        "n_inactive": 20,
+        "n_active": 11,
+        "nelec_act": [
+          7,
+          4
+        ],
+        "n_pairs": 5,
+        "pair_labels": [
+          "Ni1_NO",
+          "Ni2_NO",
+          "Ni3_NO",
+          "Ni4_NO",
+          "NO_rxn"
+        ]
+      },
+      "e_vb_ha": -19627.650025172556,
+      "e_casscf_ha": -19627.732507340086,
+      "e_deloc_masked_vb_ha": -19627.732507340086,
+      "e_hf_ha": -19627.27179058658,
+      "phase18_reference_e_vb_ha": -19627.65002517,
+      "delta_e_corr_ha": -0.08248216753054294,
+      "delta_e_corr_mha": 82.48216753054294,
+      "delta_e_corr_ev": 2.244454119079894,
+      "delta_e_corr_per_pair_mha": 16.496433506108588,
+      "delta_e_corr_per_pair_kcal_mol": 10.351668312294175,
+      "per_pair_below_1kcal": false,
+      "delta_e_domain_ha": 0.08248216753054294,
+      "delta_e_domain_ev": 2.244454119079894,
+      "seed_casci_energy": -19627.650004478193,
+      "orbital_relaxation_lowering_ha": 2.0694362319773063e-05,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.265969381062999e-07,
+      "engine_casscf_converged": true,
+      "engine_casscf_grad_norm_proj": 8.291144599896608e-07,
+      "reference": {
+        "kind": "engine_casscf_delocalized_masked_vb",
+        "cross_check_bound_ha": 1.4779288903810084e-12,
+        "uncertainty_bound_ha": 1.4779288903810084e-12,
+        "cross_check_systems": [
+          "N2",
+          "NO"
+        ],
+        "cross_check_bases": [
+          "SZ",
+          "DZ",
+          "DZP"
+        ]
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.1795998958457744,
+          "Ni1_NO-Ni2_NO": -0.009498610269123518,
+          "Ni1_NO-Ni3_NO": 0.004219112098145336,
+          "Ni1_NO-Ni4_NO": -0.00954413746652594,
+          "Ni1_NO-NO_rxn": 0.01449075538143104,
+          "Ni2_NO-Ni2_NO": -0.2893810880544961,
+          "Ni2_NO-Ni3_NO": -0.009544145735442263,
+          "Ni2_NO-Ni4_NO": 0.004013920663512095,
+          "Ni2_NO-NO_rxn": 0.012621934491369752,
+          "Ni3_NO-Ni3_NO": -0.18958678851099756,
+          "Ni3_NO-Ni4_NO": -0.009733103872092337,
+          "Ni3_NO-NO_rxn": 0.011002260324059522,
+          "Ni4_NO-Ni4_NO": -0.3134032502651618,
+          "Ni4_NO-NO_rxn": 0.012154857886677901,
+          "NO_rxn-NO_rxn": -0.09288772550593496
+        },
+        "casscf_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.2711912483778973,
+          "Ni1_NO-Ni2_NO": -0.006762606222022444,
+          "Ni1_NO-Ni3_NO": 0.0010772927316535699,
+          "Ni1_NO-Ni4_NO": -0.006921565714983906,
+          "Ni1_NO-NO_rxn": 0.01161491257165283,
+          "Ni2_NO-Ni2_NO": -0.25312086139409773,
+          "Ni2_NO-Ni3_NO": -0.007044612695735405,
+          "Ni2_NO-Ni4_NO": 0.0011082953580018491,
+          "Ni2_NO-NO_rxn": 0.00989037190468933,
+          "Ni3_NO-Ni3_NO": -0.27348835476737265,
+          "Ni3_NO-Ni4_NO": -0.0073274251860595795,
+          "Ni3_NO-NO_rxn": 0.00455456719586231,
+          "Ni4_NO-Ni4_NO": -0.24950070878069303,
+          "Ni4_NO-NO_rxn": 0.00513818300683009,
+          "NO_rxn-NO_rxn": -0.090588845817869
+        },
+        "delta_eps_ij_ha": {
+          "Ni1_NO-Ni1_NO": -0.09159135253212292,
+          "Ni1_NO-Ni2_NO": 0.002736004047101074,
+          "Ni1_NO-Ni3_NO": -0.0031418193664917663,
+          "Ni1_NO-Ni4_NO": 0.002622571751542035,
+          "Ni1_NO-NO_rxn": -0.0028758428097782097,
+          "Ni2_NO-Ni2_NO": 0.036260226660398354,
+          "Ni2_NO-Ni3_NO": 0.0024995330397068584,
+          "Ni2_NO-Ni4_NO": -0.002905625305510246,
+          "Ni2_NO-NO_rxn": -0.002731562586680421,
+          "Ni3_NO-Ni3_NO": -0.0839015662563751,
+          "Ni3_NO-Ni4_NO": 0.002405678686032758,
+          "Ni3_NO-NO_rxn": -0.006447693128197212,
+          "Ni4_NO-Ni4_NO": 0.06390254148446878,
+          "Ni4_NO-NO_rxn": -0.0070166748798478114,
+          "NO_rxn-NO_rxn": 0.002298879688065969
+        },
+        "vb_nonadd_ha": 9.536593285513848e-05,
+        "casscf_nonadd_ha": 5.4575741055480486e-06,
+        "delta_nonadd_ha": -8.990835874959043e-05,
+        "largest_pair": "Ni1_NO-Ni1_NO",
+        "largest_pair_fraction": 0.29222502239535597,
+        "ablation": {
+          "pair": "Ni1_NO-Ni1_NO",
+          "cumulant_ablation_ha": -0.09145492849378334,
+          "domain_ablation_ha": 1.0913936421275139e-11,
+          "agreement_with_2rdm_mha": 0.1364240383395776,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -19626.60529791377,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -784.9602901769131
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 409.80446367303773
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -26.10397932884269
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -20565.27172622929
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 1339.9262341482358
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -19225.345492081055
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -19626.60529791377
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.2946319150960213
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -19626.599939895474,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -785.9532954957867
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 410.8068777904728
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -26.108030109104014
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -20565.27172622929
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 1339.9262341482358
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": -19225.345492081055
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -19626.599939895474
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.2946319150960213
+            }
+          ]
+        },
+        "delta_1rdm_ha": 0.005358018297556555,
+        "cross_check_residual_ha": 0.0001364240383379539,
         "cross_check_within_1mha": true
       }
     }
