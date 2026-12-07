@@ -26,10 +26,14 @@ from phatpsy.correlation_remainder import (
     BLOCK_C_FRAG_REFS,
     BLOCK_C_ORDER,
     BLOCK_C_SPECS,
+    BLOCK_D_BASIS,
+    BLOCK_D_ORDER,
     THRESHOLDS,
     measure_block_b_entry,
     measure_block_c_entry,
     measure_block_c_fragment_ref,
+    measure_block_d_cross_check,
+    measure_block_d_entry,
     measure_entry,
     pin_single_thread_env,
 )
@@ -319,13 +323,92 @@ def run_block_c(
     }
 
 
+def run_block_d(
+    *,
+    slab_systems: Sequence[str] = BLOCK_D_ORDER,
+    basis: str = BLOCK_D_BASIS,
+    existing_path: Path = DEFAULT_OUTPUT,
+    maxiter: int = 350,
+    gtol: float = 1.0e-6,
+    cross_check_only: bool = False,
+) -> Dict[str, Any]:
+    """Run Block (d): Part 1 cross-check (N2, NO) first, then Part 2 slab entries."""
+    pin_single_thread_env()
+    print("=== [block d / Part 1] Engine CASSCF vs PySCF CASSCF cross-check (N2, NO) ===", flush=True)
+    cross_check = measure_block_d_cross_check(maxiter=600, gtol=gtol)
+    for rec in cross_check["records"]:
+        print(
+            f"[block d xchk] {rec['system']:2s} {rec['basis']:3s} ({rec['active_space']}) | "
+            f"E_eng={rec['e_engine_casscf_ha']:12.6f} E_pyscf={rec['e_pyscf_casscf_ha']:12.6f} | "
+            f"|diff|={rec['abs_diff_ha']:.2e} Ha ({rec['abs_diff_mha']:.2e} mHa) | "
+            f"ok={rec['engine_converged']}",
+            flush=True,
+        )
+    print(
+        f"[block d xchk] Bound = {cross_check['bound_ha']:.3e} Ha ({cross_check['bound_mha']:.3e} mHa) | "
+        f"within_1mha={cross_check['within_1mha']}",
+        flush=True,
+    )
+    if not cross_check["within_1mha"]:
+        raise RuntimeError(
+            f"STOP GATE (plan §2): Block (d) Part 1 cross-check bound {cross_check['bound_mha']:.4f} mHa "
+            f"> 1.0 mHa. Aborting before any slab entry is measured."
+        )
+    if cross_check_only:
+        return {"block_d_cross_check": cross_check}
+
+    if existing_path.is_file():
+        existing = json.loads(existing_path.read_text(encoding="utf-8"))
+        kept_entries = [e for e in existing.get("entries", []) if e.get("block") != "d"]
+        blocks = list(existing.get("blocks", ["a", "b", "c"]))
+        if "d" not in blocks:
+            blocks.append("d")
+    else:
+        kept_entries = []
+        blocks = ["d"]
+
+    print("=== [block d / Part 2] Slab remainder measurements (THREADS=1) ===", flush=True)
+    new_entries: List[Dict[str, Any]] = []
+    for slab_sys in slab_systems:
+        entry = measure_block_d_entry(
+            slab_sys,
+            cross_check=cross_check,
+            basis=basis,
+            repo_root=REPO_ROOT,
+            maxiter=maxiter,
+            gtol=gtol,
+            return_vb_orbs=False,
+        )
+        new_entries.append(entry)
+        print(
+            f"[block d] {slab_sys:18s} {basis:2s} ({entry['active_space']['label']}) | "
+            f"vb_ok={str(entry['vb_converged']):5s} |g|={entry['vb_grad_norm_proj']:.2e} | "
+            f"eng_ok={str(entry['engine_casscf_converged']):5s} | "
+            f"dE_corr={entry['delta_e_corr_mha']:8.4f} mHa ({entry['delta_e_corr_per_pair_mha']:7.4f} mHa/pair) | "
+            f"xchk={entry['decomposition']['cross_check_residual_ha']:.2e} | "
+            f"abl_diff={entry['pair_attribution']['ablation']['agreement_with_2rdm_mha']:.2e} mHa",
+            flush=True,
+        )
+
+    return {
+        "schema_version": "1.0",
+        "plan": "docs/development/correlation-remainder-measurement-plan.md",
+        "generated_by": "tools/measure_correlation_remainder.py",
+        "threads_pinned": 1,
+        "thresholds": THRESHOLDS,
+        "blocks": blocks,
+        "block_d_cross_check": cross_check,
+        "entries": kept_entries + new_entries,
+    }
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Measure correlation remainder Delta E_corr = E_CASSCF - E_VB (ROADMAP:242)"
     )
     parser.add_argument(
         "--block",
-        choices=["a", "a-erratum", "b", "c"],
+        choices=["a", "a-erratum", "b", "c", "d"],
         default="a",
         help="Dataset block to run",
     )
@@ -346,6 +429,17 @@ def main(argv: Sequence[str] | None = None) -> int:
         nargs="+",
         default=list(BLOCK_C_ORDER),
         help="Block (c) weak pairs to measure",
+    )
+    parser.add_argument(
+        "--slab-systems",
+        nargs="+",
+        default=list(BLOCK_D_ORDER),
+        help="Block (d) slab systems to measure",
+    )
+    parser.add_argument(
+        "--cross-check-only",
+        action="store_true",
+        help="Block (d) only: run Part 1 cross-check and print bound without running slab entries",
     )
     parser.add_argument(
         "--bases",
@@ -387,7 +481,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             maxiter=args.maxiter,
             gtol=args.gtol,
         )
-    else:
+    elif args.block == "c":
         payload = run_block_c(
             pairs=args.pairs,
             bases=args.bases,
@@ -395,6 +489,17 @@ def main(argv: Sequence[str] | None = None) -> int:
             maxiter=args.maxiter,
             gtol=args.gtol,
         )
+    else:
+        payload = run_block_d(
+            slab_systems=args.slab_systems,
+            basis=BLOCK_D_BASIS,
+            existing_path=args.output,
+            maxiter=min(args.maxiter, 350),
+            gtol=args.gtol,
+            cross_check_only=args.cross_check_only,
+        )
+        if args.cross_check_only:
+            return 0
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {len(payload['entries'])} entries to {args.output}")
