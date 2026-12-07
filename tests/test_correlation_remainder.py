@@ -24,6 +24,9 @@ from phatpsy.correlation_remainder import (
     BLOCK_D_CROSS_CHECK_SYSTEMS,
     BLOCK_D_ORDER,
     BLOCK_D_SPECS,
+    BLOCK_E_BASES,
+    BLOCK_E_ORDER,
+    BLOCK_E_SPECS,
     ORACLE_TOL_HA,
     SUM_RULE_TOL_HA,
     THRESHOLDS,
@@ -450,7 +453,7 @@ def test_block_d_dataset_schema_and_gates() -> None:
     assert data["plan"] == "docs/development/correlation-remainder-measurement-plan.md"
     assert data["generated_by"] == "tools/measure_correlation_remainder.py"
     assert data["threads_pinned"] == 1
-    assert data["blocks"] == ["a", "b", "c", "d"]
+    assert "d" in data["blocks"]
 
     # Part 1: engine-vs-oracle cross-check bound (<= 1 mHa)
     xchk = data["block_d_cross_check"]
@@ -565,8 +568,8 @@ def test_stage5_assessment_numbers() -> None:
     data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
     entries = data["entries"]
     assert data["schema_version"] == "1.0"
-    assert data["blocks"] == ["a", "b", "c", "d"]
-    assert len(entries) == 203
+    assert data["blocks"] == ["a", "b", "c", "d", "e"]
+    assert len(entries) == 207
     assert data["block_d_cross_check"]["bound_mha"] <= THRESHOLDS["attribution_agreement_mha"]
 
     # Every entry records seed_casci_energy and orbital_relaxation_lowering_ha
@@ -633,6 +636,136 @@ def test_stage5_assessment_numbers() -> None:
     assert f"{tilted['delta_e_corr_per_pair_mha']:.4f}" in doc
     assert f"{tilted['delta_e_corr_mha'] / 15.0:.4f}" in doc
 
-    # Explicit gaps documented (Test 5 unmeasured, Test 3 partial)
-    assert "Not measured" in doc
+    # Test 2 OLS log-log slope range (R >= 5.0 Bohr, |dE_corr_int| >= 1e-3 mHa)
+    import numpy as np
+
+    slopes_ols = []
+    for basis in BLOCK_C_BASES:
+        for pair in BLOCK_C_ORDER:
+            sub = sorted(
+                [e for e in bc_pairs if e["basis"] == basis and e["pair"] == pair],
+                key=lambda x: x["r_bohr"],
+            )
+            pts = [
+                (e["r_bohr"], abs(e["interaction_energy"]["delta_e_corr_int_mha"]))
+                for e in sub
+                if e["r_bohr"] >= 5.0 and abs(e["interaction_energy"]["delta_e_corr_int_mha"]) >= 1.0e-3
+            ]
+            if len(pts) >= 2:
+                slope = float(np.polyfit(np.log([p[0] for p in pts]), np.log([p[1] for p in pts]), 1)[0])
+                slopes_ols.append(slope)
+    assert len(slopes_ols) == 12
+    assert f"{max(slopes_ols):.2f}" in doc  # -8.07
+    assert f"{min(slopes_ols):.2f}" in doc  # -11.80
+
+    # Block (e) conjugated-pi probe headlines recomputed and asserted against assessment doc
+    be = [e for e in entries if e["block"] == "e"]
+    assert len(be) == 4
+    for e in be:
+        d1 = e["decomposition"]["delta_1rdm_ha"] * 1e3
+        pa = e["pair_attribution"]
+        d2 = (sum(pa["delta_eps_ij_ha"].values()) + pa["delta_nonadd_ha"]) * 1e3
+        assert f"{e['delta_e_corr_mha']:.4f}" in doc
+        assert f"{e['delta_e_corr_per_pair_mha']:.4f}" in doc
+        assert f"{d1:+.4f}" in doc
+        assert f"{d2:+.4f}" in doc
+        assert f"{pa['largest_pair_fraction']:.4f}" in doc
+
+    # Explicit remaining gap documented (Test 3 BOVB leg unmeasured; ROADMAP:243 stays unscoped)
     assert "BOVB breathing energy was never measured" in doc
+    assert "remains unscoped until Jack rules" in doc
+
+
+def test_block_e_dataset_schema_and_gates() -> None:
+    """Validate Block (e) conjugated-pi probe (butadiene, benzene) against plan §3 & probe gates."""
+    assert DATASET_PATH.is_file(), f"Missing dataset: {DATASET_PATH}"
+    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+
+    assert data["schema_version"] == "1.0"
+    assert data["plan"] == "docs/development/correlation-remainder-measurement-plan.md"
+    assert data["generated_by"] == "tools/measure_correlation_remainder.py"
+    assert data["threads_pinned"] == 1
+    assert "e" in data["blocks"]
+
+    block_e = [e for e in data["entries"] if e["block"] == "e"]
+    assert len(block_e) == len(BLOCK_E_ORDER) * len(BLOCK_E_BASES) == 4
+
+    seen = set()
+    for entry in block_e:
+        sys_name = entry["system"]
+        basis = entry["basis"]
+        key = (sys_name, basis)
+        assert key not in seen, f"Duplicate Block (e) entry {key}"
+        seen.add(key)
+
+        assert sys_name in BLOCK_E_SPECS
+        assert basis in BLOCK_E_BASES
+        spec = BLOCK_E_SPECS[sys_name]
+
+        assert entry["formula"] == spec["formula"]
+        assert entry["point_group"] == spec["point_group"]
+        assert entry["geometry_source"] == spec["geometry_source"]
+        assert entry["kekule_structure"] == spec["kekule_structure"]
+
+        # Geometry consistency gate (Lesson §8): planar z=0 + NIST CCCBDB bond lengths
+        by_id = {a["id"]: a["xyz"] for a in entry["geometry_bohr"]}
+        for xyz in by_id.values():
+            assert abs(xyz[2]) < 1.0e-12
+        if sys_name == "butadiene":
+            assert math.dist(by_id["C1"], by_id["C2"]) == pytest.approx(spec["r_cc_double_bohr"], abs=1.0e-5)
+            assert math.dist(by_id["C3"], by_id["C4"]) == pytest.approx(spec["r_cc_double_bohr"], abs=1.0e-5)
+            assert math.dist(by_id["C2"], by_id["C3"]) == pytest.approx(spec["r_cc_single_bohr"], abs=1.0e-5)
+            for c_id, h_id in (("C1", "H1"), ("C1", "H2"), ("C2", "H3"), ("C3", "H4"), ("C4", "H5"), ("C4", "H6")):
+                assert math.dist(by_id[c_id], by_id[h_id]) == pytest.approx(spec["r_ch_bohr"], abs=1.0e-5)
+        else:
+            for a_id, b_id in (("C1", "C2"), ("C2", "C3"), ("C3", "C4"), ("C4", "C5"), ("C5", "C6"), ("C6", "C1")):
+                assert math.dist(by_id[a_id], by_id[b_id]) == pytest.approx(spec["r_cc_bohr"], abs=1.0e-5)
+            for k in range(1, 7):
+                assert math.dist(by_id[f"C{k}"], by_id[f"H{k}"]) == pytest.approx(spec["r_ch_bohr"], abs=1.0e-5)
+
+        # Active space & pair list
+        act = entry["active_space"]
+        if sys_name == "butadiene":
+            assert act["label"] == "CAS(4,4)"
+            assert act["n_inactive"] == 13 and act["n_active"] == 4 and act["n_pairs"] == 2
+        else:
+            assert act["label"] == "CAS(6,6)"
+            assert act["n_inactive"] == 18 and act["n_active"] == 6 and act["n_pairs"] == 3
+        assert act["pair_labels"] == spec["pair_labels"]
+
+        # Energy sign, domain cost, and seed-error separation
+        assert entry["delta_e_corr_ha"] <= 0.0
+        assert entry["delta_e_domain_ha"] >= 0.0
+        assert entry["delta_e_corr_mha"] >= 0.0
+        assert entry["delta_e_corr_ev"] >= 0.0
+        assert "seed_casci_energy" in entry and "orbital_relaxation_lowering_ha" in entry
+
+        # Strict convergence (all 4/4 Block (e) entries)
+        assert entry["vb_converged"] is True
+        assert entry["vb_grad_norm_proj"] <= 1.0e-6
+
+        # PySCF oracle parity gate (<= 1e-8 Ha)
+        ref = entry["reference"]
+        assert ref["kind"] == "pyscf_casscf_oracle"
+        assert ref["oracle_parity_ha"] <= ORACLE_TOL_HA
+        assert ref["uncertainty_bound_ha"] == pytest.approx(ORACLE_TOL_HA)
+
+        # Sum-rule (< 1e-10 Ha) and Attribution (A)/(B)/(C) agreement (<= 1.0 mHa)
+        dec = entry["decomposition"]
+        assert dec["vb"]["sum_rule_passed"] is True
+        assert dec["vb"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+        assert dec["casscf"]["sum_rule_passed"] is True
+        assert dec["casscf"]["sum_rule_residual_ha"] < SUM_RULE_TOL_HA
+        assert dec["cross_check_within_1mha"] is True
+        assert dec["cross_check_residual_ha"] * 1000.0 <= THRESHOLDS["attribution_agreement_mha"]
+
+        pa = entry["pair_attribution"]
+        assert set(pa["vb_eps_ij_ha"].keys()) == set(pa["casscf_eps_ij_ha"].keys())
+        assert set(pa["delta_eps_ij_ha"].keys()) == set(pa["vb_eps_ij_ha"].keys())
+        assert "vb_nonadd_ha" in pa and "casscf_nonadd_ha" in pa and "delta_nonadd_ha" in pa
+        abl = pa["ablation"]
+        assert abl["within_1mha"] is True
+        assert abl["agreement_with_2rdm_mha"] <= THRESHOLDS["attribution_agreement_mha"]
+
+    expected_keys = {(s, b) for s in BLOCK_E_ORDER for b in BLOCK_E_BASES}
+    assert seen == expected_keys

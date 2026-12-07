@@ -13,7 +13,8 @@
     "a",
     "b",
     "c",
-    "d"
+    "d",
+    "e"
   ],
   "block_d_cross_check": {
     "systems": [
@@ -48494,6 +48495,1202 @@
         },
         "delta_1rdm_ha": 0.005358018297556555,
         "cross_check_residual_ha": 0.0001364240383379539,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "e",
+      "system": "butadiene",
+      "formula": "C4H6",
+      "point_group": "C2h",
+      "geometry_source": "NIST CCCBDB experimental s-trans-1,3-butadiene (Herzberg 1966: C=C=1.337 A, C-C=1.476 A, <CCC=122.9 deg, C-H=1.090 A)",
+      "kekule_structure": "C1=C2, C3=C4",
+      "basis": "DZ",
+      "r_bohr": null,
+      "r_label": "eq",
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            -2.766982797852276,
+            2.1213531795273806,
+            0.0
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.3946178799738183,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "C3",
+          "element": "C",
+          "xyz": [
+            1.3946178799738183,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "C4",
+          "element": "C",
+          "xyz": [
+            2.766982797852276,
+            -2.1213531795273806,
+            -0.0
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            -1.8286507256203324,
+            3.9550148282789044,
+            0.0
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            -4.824146403732326,
+            2.0171417668901754,
+            0.0
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.3790495118442623,
+            -1.809330396045494,
+            0.0
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            2.3790495118442623,
+            1.809330396045494,
+            -0.0
+          ]
+        },
+        {
+          "id": "H5",
+          "element": "H",
+          "xyz": [
+            1.8286507256203324,
+            -3.9550148282789044,
+            -0.0
+          ]
+        },
+        {
+          "id": "H6",
+          "element": "H",
+          "xyz": [
+            4.824146403732326,
+            -2.0171417668901754,
+            -0.0
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 13,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "C1C2_pi",
+          "C3C4_pi"
+        ]
+      },
+      "e_vb_ha": -154.72073078737424,
+      "e_casscf_ha": -154.75616107688754,
+      "e_deloc_masked_vb_ha": -154.75616107688685,
+      "e_hf_ha": -154.6945005000399,
+      "delta_e_corr_ha": -0.035430289513300295,
+      "delta_e_corr_mha": 35.430289513300295,
+      "delta_e_corr_ev": 0.9641072927535925,
+      "delta_e_corr_per_pair_mha": 17.715144756650147,
+      "delta_e_corr_per_pair_kcal_mol": 11.116421168079391,
+      "delta_e_domain_ha": 0.035430289513300295,
+      "delta_e_domain_ev": 0.9641072927535925,
+      "seed_casci_energy": -144.7031036042163,
+      "orbital_relaxation_lowering_ha": 10.017627183157941,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 6.885487136990488e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 6.821210263296962e-13,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "C1C2_pi-C1C2_pi": -0.08809246734133161,
+          "C1C2_pi-C3C4_pi": -0.0018875799725202294,
+          "C3C4_pi-C3C4_pi": -0.08809247644996673
+        },
+        "casscf_eps_ij_ha": {
+          "C1C2_pi-C1C2_pi": -0.0874570996678136,
+          "C1C2_pi-C3C4_pi": -0.0017915267739064221,
+          "C3C4_pi-C3C4_pi": -0.08745709976615318
+        },
+        "delta_eps_ij_ha": {
+          "C1C2_pi-C1C2_pi": 0.000635367673518003,
+          "C1C2_pi-C3C4_pi": 9.605319861380728e-05,
+          "C3C4_pi-C3C4_pi": 0.0006353766838135544
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "C3C4_pi-C3C4_pi",
+        "largest_pair_fraction": 0.46486524727071754,
+        "ablation": {
+          "pair": "C3C4_pi-C3C4_pi",
+          "cumulant_ablation_ha": 0.0006353766837711994,
+          "domain_ablation_ha": -0.001003690895828413,
+          "agreement_with_2rdm_mha": 4.235500838944972e-11,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -154.54265826361052,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -410.3250359750436
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 174.64041809504818
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -22.38045743422075
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -2.842170943040401e-14
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 103.52241705060568
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 103.52241705060565
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -154.54265826361052
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.005904720150289819
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -154.57945535067972,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -410.55302526056465
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 174.86204155556675
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -22.410888696287486
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -2.842170943040401e-14
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 103.52241705060568
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 103.52241705060565
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -154.57945535067972
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.005904720150289819
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.03679708706920337,
+        "cross_check_residual_ha": 4.228561945041065e-14,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "e",
+      "system": "benzene",
+      "formula": "C6H6",
+      "point_group": "D6h",
+      "geometry_source": "NIST CCCBDB experimental benzene D6h (C-C=1.397 A, C-H=1.084 A)",
+      "kekule_structure": "C1=C2, C3=C4, C5=C6",
+      "basis": "DZ",
+      "r_bohr": null,
+      "r_label": "eq",
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            2.639947396102201,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            1.3199736980511008,
+            2.286261509679086,
+            0.0
+          ]
+        },
+        {
+          "id": "C3",
+          "element": "C",
+          "xyz": [
+            -1.3199736980510999,
+            2.2862615096790866,
+            0.0
+          ]
+        },
+        {
+          "id": "C4",
+          "element": "C",
+          "xyz": [
+            -2.639947396102201,
+            3.2330031285539504e-16,
+            0.0
+          ]
+        },
+        {
+          "id": "C5",
+          "element": "C",
+          "xyz": [
+            -1.3199736980511017,
+            -2.2862615096790853,
+            0.0
+          ]
+        },
+        {
+          "id": "C6",
+          "element": "C",
+          "xyz": [
+            1.3199736980511005,
+            -2.286261509679086,
+            0.0
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            4.688410515196536,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.3442052575982686,
+            4.060282609530288,
+            0.0
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.3442052575982673,
+            4.060282609530289,
+            0.0
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -4.688410515196536,
+            5.741646930524231e-16,
+            0.0
+          ]
+        },
+        {
+          "id": "H5",
+          "element": "H",
+          "xyz": [
+            -2.3442052575982704,
+            -4.0602826095302875,
+            0.0
+          ]
+        },
+        {
+          "id": "H6",
+          "element": "H",
+          "xyz": [
+            2.344205257598268,
+            -4.060282609530288,
+            0.0
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(6,6)",
+        "n_inactive": 18,
+        "n_active": 6,
+        "nelec_act": [
+          3,
+          3
+        ],
+        "n_pairs": 3,
+        "pair_labels": [
+          "C1C2_pi",
+          "C3C4_pi",
+          "C5C6_pi"
+        ]
+      },
+      "e_vb_ha": -230.4394775271965,
+      "e_casscf_ha": -230.498067030588,
+      "e_deloc_masked_vb_ha": -230.49806703058726,
+      "e_hf_ha": -230.41934941353264,
+      "delta_e_corr_ha": -0.05858950339151647,
+      "delta_e_corr_mha": 58.58950339151647,
+      "delta_e_corr_ev": 1.5943016067471785,
+      "delta_e_corr_per_pair_mha": 19.529834463838824,
+      "delta_e_corr_per_pair_kcal_mol": 12.255156151710572,
+      "delta_e_domain_ha": 0.05858950339151647,
+      "delta_e_domain_ev": 1.5943016067471785,
+      "seed_casci_energy": -211.58365944443912,
+      "orbital_relaxation_lowering_ha": 18.855818082757366,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 7.826281755356763e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 7.389644451905042e-13,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "C1C2_pi-C1C2_pi": -0.09259072157782196,
+          "C1C2_pi-C3C4_pi": 0.01562529045748049,
+          "C1C2_pi-C5C6_pi": 0.01562529051601329,
+          "C3C4_pi-C3C4_pi": -0.0925907208198073,
+          "C3C4_pi-C5C6_pi": 0.015625290368653028,
+          "C5C6_pi-C5C6_pi": -0.09259072120997783
+        },
+        "casscf_eps_ij_ha": {
+          "C1C2_pi-C1C2_pi": -0.09068507822539777,
+          "C1C2_pi-C3C4_pi": 0.014797556138215366,
+          "C1C2_pi-C5C6_pi": 0.014797556128416125,
+          "C3C4_pi-C3C4_pi": -0.09068507839528177,
+          "C3C4_pi-C5C6_pi": 0.014797556211683776,
+          "C5C6_pi-C5C6_pi": -0.09068507822897483
+        },
+        "delta_eps_ij_ha": {
+          "C1C2_pi-C1C2_pi": 0.0019056433524241856,
+          "C1C2_pi-C3C4_pi": -0.0008277343192651249,
+          "C1C2_pi-C5C6_pi": -0.0008277343875971663,
+          "C3C4_pi-C3C4_pi": 0.0019056424245255388,
+          "C3C4_pi-C5C6_pi": -0.0008277341569692519,
+          "C5C6_pi-C5C6_pi": 0.0019056429810030001
+        },
+        "vb_nonadd_ha": -0.0010873098678549531,
+        "casscf_nonadd_ha": -0.001089563987869972,
+        "delta_nonadd_ha": -2.254120015018901e-06,
+        "largest_pair": "C1C2_pi-C1C2_pi",
+        "largest_pair_fraction": 0.23232793633601545,
+        "ablation": {
+          "pair": "C1C2_pi-C1C2_pi",
+          "cumulant_ablation_ha": 0.0019056433526599137,
+          "domain_ablation_ha": -0.0020749592602271605,
+          "agreement_with_2rdm_mha": 2.3572810370353636e-10,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -230.20749392506298,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -709.7297974183522
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 309.0290630521283
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -32.73109231842036
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 203.22433275958122
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 203.22433275958122
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -230.20749392506298
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.0029935901336410075
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -230.26931490022884,
+          "sum_rule_residual_ha": 5.684341886080802e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -710.1220842080046
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 309.4088683302592
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -32.780431782064724
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 203.22433275958122
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 203.22433275958122
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -230.26931490022884
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.0029935901336410075
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.06182097516585827,
+        "cross_check_residual_ha": 2.3563789808278557e-13,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "e",
+      "system": "butadiene",
+      "formula": "C4H6",
+      "point_group": "C2h",
+      "geometry_source": "NIST CCCBDB experimental s-trans-1,3-butadiene (Herzberg 1966: C=C=1.337 A, C-C=1.476 A, <CCC=122.9 deg, C-H=1.090 A)",
+      "kekule_structure": "C1=C2, C3=C4",
+      "basis": "DZP",
+      "r_bohr": null,
+      "r_label": "eq",
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            -2.766982797852276,
+            2.1213531795273806,
+            0.0
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.3946178799738183,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "C3",
+          "element": "C",
+          "xyz": [
+            1.3946178799738183,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "C4",
+          "element": "C",
+          "xyz": [
+            2.766982797852276,
+            -2.1213531795273806,
+            -0.0
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            -1.8286507256203324,
+            3.9550148282789044,
+            0.0
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            -4.824146403732326,
+            2.0171417668901754,
+            0.0
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.3790495118442623,
+            -1.809330396045494,
+            0.0
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            2.3790495118442623,
+            1.809330396045494,
+            -0.0
+          ]
+        },
+        {
+          "id": "H5",
+          "element": "H",
+          "xyz": [
+            1.8286507256203324,
+            -3.9550148282789044,
+            -0.0
+          ]
+        },
+        {
+          "id": "H6",
+          "element": "H",
+          "xyz": [
+            4.824146403732326,
+            -2.0171417668901754,
+            -0.0
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 13,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "C1C2_pi",
+          "C3C4_pi"
+        ]
+      },
+      "e_vb_ha": -154.89129111779164,
+      "e_casscf_ha": -154.93114343074336,
+      "e_deloc_masked_vb_ha": -154.9311434307414,
+      "e_hf_ha": -154.87592310855507,
+      "delta_e_corr_ha": -0.03985231295172298,
+      "delta_e_corr_mha": 39.85231295172298,
+      "delta_e_corr_ev": 1.084436680525324,
+      "delta_e_corr_per_pair_mha": 19.92615647586149,
+      "delta_e_corr_per_pair_kcal_mol": 12.503851969009537,
+      "delta_e_domain_ha": 0.03985231295172298,
+      "delta_e_domain_ev": 1.084436680525324,
+      "seed_casci_energy": -136.63122911752092,
+      "orbital_relaxation_lowering_ha": 18.26006200027072,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 5.319102872719995e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 1.9610979506978765e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "C1C2_pi-C1C2_pi": -0.07991963413471839,
+          "C1C2_pi-C3C4_pi": -0.001758298697904311,
+          "C3C4_pi-C3C4_pi": -0.07991962491375541
+        },
+        "casscf_eps_ij_ha": {
+          "C1C2_pi-C1C2_pi": -0.0788559084986538,
+          "C1C2_pi-C3C4_pi": -0.0017778069892092697,
+          "C3C4_pi-C3C4_pi": -0.07885590834781685
+        },
+        "delta_eps_ij_ha": {
+          "C1C2_pi-C1C2_pi": 0.0010637256360645914,
+          "C1C2_pi-C3C4_pi": -1.9508291304958566e-05,
+          "C3C4_pi-C3C4_pi": 0.0010637165659385661
+        },
+        "vb_nonadd_ha": 0.0,
+        "casscf_nonadd_ha": 0.0,
+        "delta_nonadd_ha": 0.0,
+        "largest_pair": "C1C2_pi-C1C2_pi",
+        "largest_pair_fraction": 0.49545885635469683,
+        "ablation": {
+          "pair": "C1C2_pi-C1C2_pi",
+          "cumulant_ablation_ha": 0.0010637256359886382,
+          "domain_ablation_ha": -0.00277516998204419,
+          "agreement_with_2rdm_mha": 7.595313267216852e-11,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -154.72969356004523,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -411.949690295922
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 176.36211167259484
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -22.66453198732377
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -2.842170943040401e-14
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 103.52241705060568
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 103.52241705060565
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -154.72969356004523
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.002717151686486974
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -154.77165380690758,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -412.07846781147555
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 176.46180716798597
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -22.677410214023688
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": -2.842170943040401e-14
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 103.52241705060568
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 103.52241705060565
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -154.77165380690758
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.002717151686486974
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.04196024686234523,
+        "cross_check_residual_ha": 7.594619377826461e-14,
+        "cross_check_within_1mha": true
+      }
+    },
+    {
+      "block": "e",
+      "system": "benzene",
+      "formula": "C6H6",
+      "point_group": "D6h",
+      "geometry_source": "NIST CCCBDB experimental benzene D6h (C-C=1.397 A, C-H=1.084 A)",
+      "kekule_structure": "C1=C2, C3=C4, C5=C6",
+      "basis": "DZP",
+      "r_bohr": null,
+      "r_label": "eq",
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            2.639947396102201,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            1.3199736980511008,
+            2.286261509679086,
+            0.0
+          ]
+        },
+        {
+          "id": "C3",
+          "element": "C",
+          "xyz": [
+            -1.3199736980510999,
+            2.2862615096790866,
+            0.0
+          ]
+        },
+        {
+          "id": "C4",
+          "element": "C",
+          "xyz": [
+            -2.639947396102201,
+            3.2330031285539504e-16,
+            0.0
+          ]
+        },
+        {
+          "id": "C5",
+          "element": "C",
+          "xyz": [
+            -1.3199736980511017,
+            -2.2862615096790853,
+            0.0
+          ]
+        },
+        {
+          "id": "C6",
+          "element": "C",
+          "xyz": [
+            1.3199736980511005,
+            -2.286261509679086,
+            0.0
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            4.688410515196536,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.3442052575982686,
+            4.060282609530288,
+            0.0
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.3442052575982673,
+            4.060282609530289,
+            0.0
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -4.688410515196536,
+            5.741646930524231e-16,
+            0.0
+          ]
+        },
+        {
+          "id": "H5",
+          "element": "H",
+          "xyz": [
+            -2.3442052575982704,
+            -4.0602826095302875,
+            0.0
+          ]
+        },
+        {
+          "id": "H6",
+          "element": "H",
+          "xyz": [
+            2.344205257598268,
+            -4.060282609530288,
+            0.0
+          ]
+        }
+      ],
+      "active_space": {
+        "label": "CAS(6,6)",
+        "n_inactive": 18,
+        "n_active": 6,
+        "nelec_act": [
+          3,
+          3
+        ],
+        "n_pairs": 3,
+        "pair_labels": [
+          "C1C2_pi",
+          "C3C4_pi",
+          "C5C6_pi"
+        ]
+      },
+      "e_vb_ha": -230.6486184001236,
+      "e_casscf_ha": -230.71339380007348,
+      "e_deloc_masked_vb_ha": -230.71339380006947,
+      "e_hf_ha": -230.63975975939053,
+      "delta_e_corr_ha": -0.06477539994986614,
+      "delta_e_corr_mha": 64.77539994986614,
+      "delta_e_corr_ev": 1.7626284272741592,
+      "delta_e_corr_per_pair_mha": 21.591799983288713,
+      "delta_e_corr_per_pair_kcal_mol": 13.54905905022671,
+      "delta_e_domain_ha": 0.06477539994986614,
+      "delta_e_domain_ev": 1.7626284272741592,
+      "seed_casci_energy": -204.18140270679908,
+      "orbital_relaxation_lowering_ha": 26.467215693324533,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.97781699436032e-07,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 4.007461029686965e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "pair_attribution": {
+        "vb_eps_ij_ha": {
+          "C1C2_pi-C1C2_pi": -0.08656370106608015,
+          "C1C2_pi-C3C4_pi": 0.01643435629710208,
+          "C1C2_pi-C5C6_pi": 0.016434356317499472,
+          "C3C4_pi-C3C4_pi": -0.08656370097310155,
+          "C3C4_pi-C5C6_pi": 0.016434356221209204,
+          "C5C6_pi-C5C6_pi": -0.0865637007873068
+        },
+        "casscf_eps_ij_ha": {
+          "C1C2_pi-C1C2_pi": -0.0848256507040461,
+          "C1C2_pi-C3C4_pi": 0.01506360408574782,
+          "C1C2_pi-C5C6_pi": 0.015063604065048145,
+          "C3C4_pi-C3C4_pi": -0.08482565084068441,
+          "C3C4_pi-C5C6_pi": 0.015063604086939169,
+          "C5C6_pi-C5C6_pi": -0.08482565070375303
+        },
+        "delta_eps_ij_ha": {
+          "C1C2_pi-C1C2_pi": 0.0017380503620340465,
+          "C1C2_pi-C3C4_pi": -0.0013707522113542599,
+          "C1C2_pi-C5C6_pi": -0.0013707522524513266,
+          "C3C4_pi-C3C4_pi": 0.0017380501324171377,
+          "C3C4_pi-C5C6_pi": -0.0013707521342700354,
+          "C5C6_pi-C5C6_pi": 0.001738050083553766
+        },
+        "vb_nonadd_ha": -0.0015170176376769259,
+        "casscf_nonadd_ha": -0.0016238663850540397,
+        "delta_nonadd_ha": -0.00010684874737711385,
+        "largest_pair": "C1C2_pi-C1C2_pi",
+        "largest_pair_fraction": 0.18424713334788628,
+        "ablation": {
+          "pair": "C1C2_pi-C1C2_pi",
+          "cumulant_ablation_ha": 0.0017380503620814114,
+          "domain_ablation_ha": -0.004598138738288071,
+          "agreement_with_2rdm_mha": 4.736488978807074e-11,
+          "within_1mha": true
+        }
+      },
+      "decomposition": {
+        "vb": {
+          "e_1rdm_ha": -230.43671334849523,
+          "sum_rule_residual_ha": 5.684341886080802e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -712.0136631884823
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 311.4133287352857
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -33.060711654879825
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 203.22433275958122
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 203.22433275958122
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -230.43671334849523
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.0016018540989928079
+            }
+          ]
+        },
+        "casscf": {
+          "e_1rdm_ha": -230.5024837936777,
+          "sum_rule_residual_ha": 5.684341886080802e-14,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "E_1e",
+              "label": "E_1e = Tr(Dt * h~)",
+              "value_ha": -712.2577518392493
+            },
+            {
+              "key": "E_J",
+              "label": "E_J = 1/2 Tr(Dt * J(Dt))",
+              "value_ha": 311.61433206178634
+            },
+            {
+              "key": "E_K",
+              "label": "E_K = -1/2 sum_s Tr(D^s * K(D^s))",
+              "value_ha": -33.08339677579589
+            },
+            {
+              "key": "E_core_B",
+              "label": "E_core(B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_AA",
+              "label": "V_nn(A-A)",
+              "value_ha": 203.22433275958122
+            },
+            {
+              "key": "V_nn_AB",
+              "label": "V_nn(A-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "V_nn_BB",
+              "label": "V_nn(B-B)",
+              "value_ha": 0.0
+            },
+            {
+              "key": "vnn_total",
+              "label": "v_nn = E_core(B) + V_nn",
+              "value_ha": 203.22433275958122
+            },
+            {
+              "key": "E_tot",
+              "label": "E_tot = E_1e + E_J + E_K + v_nn",
+              "value_ha": -230.5024837936777
+            },
+            {
+              "key": "lambda_min_S_eff",
+              "label": "lambda_min(S_eff)",
+              "value_ha": 0.0016018540989928079
+            }
+          ]
+        },
+        "delta_1rdm_ha": -0.06577044518246566,
+        "cross_check_residual_ha": 4.730937863683948e-14,
         "cross_check_within_1mha": true
       }
     }
