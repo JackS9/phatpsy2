@@ -2,7 +2,7 @@
 
 **Status: Completed (2026-12-07). Base: master 0adf4cb. Executing PRs: Stage 1 (PR #56, 4a48dde); Stage 2 (PR #57, 1d75774); Stage 3 (PR #58, 661b076); Block (a) erratum (PR #59, b9e2c60); Stage 4 (PR #60, 07deacc); Stage 5 (PR #61, f4e80bc).**
 
-**Addendum (2026-12-07):** Test 5 conjugated-π probe (Block (e), PR #62).
+**Addendum (2026-12-07):** Test 5 conjugated-π probe (Block (e), PR #62, 2c1f959).
 
 ## §0 Working rules
 
