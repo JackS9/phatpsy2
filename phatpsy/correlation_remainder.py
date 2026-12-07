@@ -18,6 +18,7 @@ No correlation correction or model is built here — this module measures only.
 from __future__ import annotations
 
 import contextlib
+import copy
 import io
 import os
 from pathlib import Path
@@ -35,7 +36,7 @@ from phatpsy.localized_vb import (
     riemannian_lbfgs_optimize,
 )
 from phatpsy.multicenter_integrals import sto_ng_ao_integrals
-from phatpsy.schema import ControlConfig
+from phatpsy.schema import ControlConfig, resolve_atom_coordinates
 from phatpsy.vb_driver import _atomic_num, _build_general_vb_setup, _core_shells_count
 
 HARTREE_TO_EV = 27.211386245988
@@ -244,15 +245,21 @@ def build_block_a_deck(system: str, basis: str, r_bohr: float):
     )
 
 
+def _resolve_active_atoms(active_atoms):
+    """Return a deep copy of ``active_atoms`` with symmetry-equivalent coordinates expanded."""
+    return resolve_atom_coordinates(copy.deepcopy(list(active_atoms)))
+
+
 def build_sto6g_integrals(active_atoms, basis: str):
-    """Build exact all-electron STO-6G AO integrals for ``active_atoms``."""
+    """Build exact all-electron STO-6G AO integrals for ``active_atoms`` (expanding symmetry partners)."""
+    resolved = _resolve_active_atoms(active_atoms)
     specs = [
         (
             float(_atomic_num(a)),
             tuple(float(v) for v in a.xyz),
             atom_basis(tuple(float(v) for v in a.xyz), a.element, basis),
         )
-        for a in active_atoms
+        for a in resolved
     ]
     return sto_ng_ao_integrals(specs, n_prim=6)
 
@@ -769,7 +776,7 @@ def measure_entry(
 
     deck = build_block_a_deck(system, basis, r_bohr)
     deck.ensure_atom_ids()
-    active_atoms = list(deck.geometry)
+    active_atoms = _resolve_active_atoms(deck.geometry)
     act_Z = [float(_atomic_num(a)) for a in active_atoms]
     act_xyz = [[float(c) for c in a.xyz] for a in active_atoms]
     ints = build_sto6g_integrals(active_atoms, basis)
@@ -781,7 +788,7 @@ def measure_entry(
         if abs(r_bohr - r_eq) > 1.0e-9:
             eq_deck = build_block_a_deck(system, basis, r_eq)
             eq_deck.ensure_atom_ids()
-            eq_atoms = list(eq_deck.geometry)
+            eq_atoms = _resolve_active_atoms(eq_deck.geometry)
             eq_ints = build_sto6g_integrals(eq_atoms, basis)
             roles, nelec_act, x0_seed, m_bl_lp, m_deloc = build_bond_local_lp_and_deloc_masks(
                 eq_atoms, eq_ints, net_spin=net_spin

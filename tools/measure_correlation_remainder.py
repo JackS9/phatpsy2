@@ -87,6 +87,73 @@ def run_block_a(
     }
 
 
+def run_block_a_erratum(
+    *,
+    systems: Sequence[str] = ("H2", "N2"),
+    bases: Sequence[str] = BLOCK_A_BASES,
+    existing_path: Path = DEFAULT_OUTPUT,
+    maxiter: int = 600,
+    gtol: float = 1.0e-6,
+) -> Dict[str, Any]:
+    """Re-measure affected Block (a) homonuclear entries (H2, N2) in place, preserving all others."""
+    pin_single_thread_env()
+    if not existing_path.is_file():
+        raise FileNotFoundError(f"Existing dataset required for erratum mode: {existing_path}")
+    existing = json.loads(existing_path.read_text(encoding="utf-8"))
+    replacements: Dict[tuple, Dict[str, Any]] = {}
+    for basis in bases:
+        for system in systems:
+            r_grid = BLOCK_A_SPECS[system]["r_grid"]
+            prev_vb_orbs = None
+            for idx, r_bohr in enumerate(r_grid):
+                r_label = "eq" if idx == 0 else f"stretch_{idx}"
+                entry, prev_vb_orbs = measure_entry(
+                    system,
+                    basis,
+                    float(r_bohr),
+                    block="a",
+                    r_label=r_label,
+                    maxiter=maxiter,
+                    gtol=gtol,
+                    prev_vb_orbs=prev_vb_orbs,
+                    return_vb_orbs=True,
+                )
+                replacements[(system, basis, r_label)] = entry
+                print(
+                    f"[block a erratum] {system:3s} {basis:3s} R={r_bohr:6.4f} ({r_label:9s}) | "
+                    f"ok={str(entry['vb_converged']):5s} |g|={entry['vb_grad_norm_proj']:.2e} | "
+                    f"E_VB={entry['e_vb_ha']:12.6f} | "
+                    f"dE_corr={entry['delta_e_corr_mha']:7.4f} mHa ({entry['delta_e_corr_ev']:6.4f} eV) | "
+                    f"oracle={entry['reference']['oracle_parity_ha']:.2e} | "
+                    f"xchk={entry['decomposition']['cross_check_residual_ha']:.2e} | "
+                    f"abl_diff={entry['pair_attribution']['ablation']['agreement_with_2rdm_mha']:.2e} mHa",
+                    flush=True,
+                )
+
+    updated_entries: List[Dict[str, Any]] = []
+    replaced_count = 0
+    for old_entry in existing["entries"]:
+        key = (old_entry.get("system"), old_entry.get("basis"), old_entry.get("r_label"))
+        if old_entry.get("block") == "a" and key in replacements:
+            updated_entries.append(replacements[key])
+            replaced_count += 1
+        else:
+            updated_entries.append(old_entry)
+    assert replaced_count == len(replacements), (
+        f"Expected to replace {len(replacements)} entries, replaced {replaced_count}"
+    )
+
+    return {
+        "schema_version": existing.get("schema_version", "1.0"),
+        "plan": existing.get("plan", "docs/development/correlation-remainder-measurement-plan.md"),
+        "generated_by": existing.get("generated_by", "tools/measure_correlation_remainder.py"),
+        "threads_pinned": 1,
+        "thresholds": existing.get("thresholds", THRESHOLDS),
+        "blocks": list(existing.get("blocks", ["a", "b", "c"])),
+        "entries": updated_entries,
+    }
+
+
 def run_block_b(
     *,
     path_points: Sequence[str] = BLOCK_B_ORDER,
@@ -256,7 +323,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Measure correlation remainder Delta E_corr = E_CASSCF - E_VB (ROADMAP:242)"
     )
-    parser.add_argument("--block", choices=["a", "b", "c"], default="a", help="Dataset block to run")
+    parser.add_argument(
+        "--block",
+        choices=["a", "a-erratum", "b", "c"],
+        default="a",
+        help="Dataset block to run",
+    )
     parser.add_argument(
         "--systems",
         nargs="+",
@@ -295,6 +367,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         payload = run_block_a(
             systems=args.systems,
             bases=args.bases,
+            maxiter=args.maxiter,
+            gtol=args.gtol,
+        )
+    elif args.block == "a-erratum":
+        err_systems = [s for s in args.systems if s in ("H2", "N2")] or ["H2", "N2"]
+        payload = run_block_a_erratum(
+            systems=err_systems,
+            bases=args.bases,
+            existing_path=args.output,
             maxiter=args.maxiter,
             gtol=args.gtol,
         )

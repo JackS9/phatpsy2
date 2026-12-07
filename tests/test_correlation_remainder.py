@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 
 import pytest
 
+from phatpsy.builder import build_diatomic
 from phatpsy.correlation_remainder import (
     BLOCK_A_BASES,
     BLOCK_A_SPECS,
@@ -20,6 +22,7 @@ from phatpsy.correlation_remainder import (
     ORACLE_TOL_HA,
     SUM_RULE_TOL_HA,
     THRESHOLDS,
+    build_sto6g_integrals,
     measure_entry,
 )
 
@@ -64,6 +67,14 @@ def test_block_a_dataset_schema_and_gates() -> None:
 
         assert sys_name in BLOCK_A_SPECS
         assert basis in BLOCK_A_BASES
+
+        # Geometry consistency gate: recorded bond length must equal labeled r_bohr
+        geom = entry["geometry_bohr"]
+        if sys_name == "H2O":
+            assert math.dist(geom[0]["xyz"], geom[1]["xyz"]) == pytest.approx(r_bohr, abs=1.0e-6)
+            assert math.dist(geom[0]["xyz"], geom[2]["xyz"]) == pytest.approx(r_bohr, abs=1.0e-6)
+        else:
+            assert math.dist(geom[0]["xyz"], geom[1]["xyz"]) == pytest.approx(r_bohr, abs=1.0e-6)
 
         # Active space consistency across R-grid (same basis / same active space gate)
         act = entry["active_space"]
@@ -379,3 +390,47 @@ def test_block_c_dataset_schema_and_gates() -> None:
         for r in BLOCK_C_SPECS[p]["r_grid"]
     }
     assert seen_pairs == expected_pair_keys
+
+
+def test_homonuclear_symmetry_expansion_regression() -> None:
+    """Regression test: homonuclear decks from build_diatomic expand to full R on the Python path."""
+    # 1. Verify build_sto6g_integrals expands symmetry-equivalent atom 2 to -R/2 without mutating deck
+    for sym, r_bohr in (("H", 1.401), ("N", 2.0744)):
+        deck = build_diatomic(sym, sym, r_bohr, basis="DZ", units="bohr", spin_unrestricted=False, net_spin=0)
+        assert deck.geometry[1].xyz == [0.0, 0.0, 0.0]
+        assert deck.geometry[1].equivalent_to == f"{sym}1"
+        ints = build_sto6g_integrals(deck.geometry, "DZ")
+        # Nuclear repulsion V_nn = Z^2 / R verifies full-R separation directly on the integral tensor
+        z = 1.0 if sym == "H" else 7.0
+        assert ints.vnn == pytest.approx((z * z) / r_bohr, rel=1.0e-12)
+        # Deck itself must remain unmutated (Fortran symmetry contract preserved)
+        assert deck.geometry[1].xyz == [0.0, 0.0, 0.0]
+
+    # 2. Verify committed Block (a) H2 eq matches Block (c) isolated H2 fragment ref in DZ and DZP
+    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+    for basis in ("DZ", "DZP"):
+        h2_a = next(
+            e
+            for e in data["entries"]
+            if e["block"] == "a" and e["system"] == "H2" and e["basis"] == basis and e["r_label"] == "eq"
+        )
+        h2_c = next(
+            e
+            for e in data["entries"]
+            if e["block"] == "c"
+            and e["entry_kind"] == "fragment_reference"
+            and e["system"] == "H2"
+            and e["basis"] == basis
+        )
+        assert math.dist(h2_a["geometry_bohr"][0]["xyz"], h2_a["geometry_bohr"][1]["xyz"]) == pytest.approx(
+            1.401, abs=1.0e-9
+        )
+        assert abs(h2_a["e_vb_ha"] - h2_c["e_vb_ha"]) <= ORACLE_TOL_HA
+        assert abs(h2_a["e_casscf_ha"] - h2_c["e_casscf_ha"]) <= ORACLE_TOL_HA
+
+    # 3. Live measure_entry("H2", "DZ", 1.401) agrees with Block (c) fragment reference
+    live_h2 = measure_entry("H2", "DZ", 1.401, block="a", r_label="eq")
+    assert math.dist(live_h2["geometry_bohr"][0]["xyz"], live_h2["geometry_bohr"][1]["xyz"]) == pytest.approx(
+        1.401, abs=1.0e-9
+    )
+    assert live_h2["e_vb_ha"] == pytest.approx(-1.1063578, abs=1.0e-6)
