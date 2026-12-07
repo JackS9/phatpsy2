@@ -554,3 +554,85 @@ def test_block_d_dataset_schema_and_gates() -> None:
         assert abl["agreement_with_2rdm_mha"] <= THRESHOLDS["attribution_agreement_mha"]
 
     assert seen == list(BLOCK_D_ORDER)
+
+
+def test_stage5_assessment_numbers() -> None:
+    """Verify Stage 5 dataset completeness and recompute every headline number in the assessment doc."""
+    assessment_path = REPO_ROOT / "docs" / "development" / "correlation-remainder-assessment.md"
+    assert assessment_path.is_file(), f"Missing assessment document: {assessment_path}"
+    doc = assessment_path.read_text(encoding="utf-8")
+
+    data = json.loads(DATASET_PATH.read_text(encoding="utf-8"))
+    entries = data["entries"]
+    assert data["schema_version"] == "1.0"
+    assert data["blocks"] == ["a", "b", "c", "d"]
+    assert len(entries) == 203
+    assert data["block_d_cross_check"]["bound_mha"] <= THRESHOLDS["attribution_agreement_mha"]
+
+    # Every entry records seed_casci_energy and orbital_relaxation_lowering_ha
+    for e in entries:
+        assert "seed_casci_energy" in e and "orbital_relaxation_lowering_ha" in e
+
+    ha_to_kcal = 627.509474
+
+    # Block (a) max
+    ba = [e for e in entries if e["block"] == "a"]
+    assert len(ba) == 56
+    max_a = max(e["delta_e_corr_mha"] for e in ba)
+    assert f"{max_a:.4f}" in doc  # 0.0531
+
+    # Block (b) range, (A)/(B) split, lpf count, and EO->TS1 barrier shifts
+    bb = [e for e in entries if e["block"] == "b"]
+    assert len(bb) == 10
+    min_b = min(e["delta_e_corr_mha"] for e in bb)
+    max_b = max(e["delta_e_corr_mha"] for e in bb)
+    assert f"{min_b:.4f}" in doc and f"{max_b:.4f}" in doc
+    assert sum(1 for e in bb if e["pair_attribution"]["largest_pair_fraction"] > 0.5) == 7
+    assert "7/10" in doc
+    for basis in ("DZ", "DZP"):
+        pts = {e["path_point"]: e for e in bb if e["basis"] == basis}
+        ts1_vb = (pts["TS1"]["e_vb_ha"] - pts["EO"]["e_vb_ha"]) * ha_to_kcal
+        ts1_cas = (pts["TS1"]["e_casscf_ha"] - pts["EO"]["e_casscf_ha"]) * ha_to_kcal
+        shift = ts1_vb - ts1_cas
+        assert f"{ts1_vb:+.3f}" in doc
+        assert f"{ts1_cas:+.3f}" in doc
+        assert f"{shift:+.3f}" in doc
+
+    # Block (c) max, non-additivity max, and R >= 10 decay
+    bc_pairs = [e for e in entries if e["block"] == "c" and e["entry_kind"] == "pair"]
+    assert len(bc_pairs) == 122
+    max_c = max(e["delta_e_corr_mha"] for e in bc_pairs)
+    max_na_c = max(abs(e["pair_attribution"]["delta_nonadd_ha"]) * 1e3 for e in bc_pairs)
+    max_r10_int = max(
+        abs(e["interaction_energy"]["delta_e_corr_int_mha"])
+        for e in bc_pairs
+        if e["r_bohr"] >= 10.0
+    )
+    assert f"{max_c:.4f}" in doc
+    assert f"{max_na_c:.4f}" in doc
+    assert f"{max_r10_int:.4f}" in doc
+
+    # Block (d) maxima, (A)/(B) split on NO_mol_tilted_S3, non-additivity max, closure max, and per-pair figures
+    bd = [e for e in entries if e["block"] == "d"]
+    assert len(bd) == 7
+    max_d = max(e["delta_e_corr_mha"] for e in bd)
+    max_na_d = max(abs(e["pair_attribution"]["delta_nonadd_ha"]) * 1e3 for e in bd)
+    max_xchk_d = max(e["decomposition"]["cross_check_residual_ha"] * 1e3 for e in bd)
+    assert f"{max_d:.4f}" in doc
+    assert f"{max_na_d:.4f}" in doc
+    assert f"{max_xchk_d:.4f}" in doc
+
+    tilted = next(e for e in bd if e["slab_system"] == "NO_mol_tilted_S3")
+    tilted_b = tilted["decomposition"]["delta_1rdm_ha"] * 1e3
+    tilted_a = (
+        sum(tilted["pair_attribution"]["delta_eps_ij_ha"].values())
+        + tilted["pair_attribution"]["delta_nonadd_ha"]
+    ) * 1e3
+    assert f"{tilted_b:+.4f}" in doc
+    assert f"{tilted_a:+.4f}" in doc
+    assert f"{tilted['delta_e_corr_per_pair_mha']:.4f}" in doc
+    assert f"{tilted['delta_e_corr_mha'] / 15.0:.4f}" in doc
+
+    # Explicit gaps documented (Test 5 unmeasured, Test 3 partial)
+    assert "Not measured" in doc
+    assert "BOVB breathing energy was never measured" in doc

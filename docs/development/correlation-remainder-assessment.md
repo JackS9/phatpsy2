@@ -1,0 +1,131 @@
+# Correlation-Remainder Functional-Form Assessment (ROADMAP:242)
+
+**Status: Assessment (2026-12-07). Plan:** `docs/development/correlation-remainder-measurement-plan.md` (PR #55, `5b605dc`).
+**Dataset:** `data/diagnostics/correlation_remainder.json` (**203 entries**, `blocks: ["a", "b", "c", "d"]`, `schema_version: "1.0"`, `threads_pinned: 1`).
+**Executing PRs (merged):** Stage 1 (PR #56, `4a48dde`); Stage 2 (PR #57, `1d75774`); Stage 3 (PR #58, `661b076`); Block (a) erratum (PR #59, `b9e2c60`); Stage 4 (PR #60, `07deacc`).
+**Governance:** This assessment reports what the completed dataset shows against the ruled thresholds in plan §4 and the conditional consequences of the decision table. It does **not** select a correction method and does **not** recommend a build order; Jack rules the build order from this assessment (plan §5).
+
+---
+
+## §1 Ruled Thresholds and Reporting Conventions
+
+The three thresholds from plan §4 (Jack, Dec 4, 2026, 21:31 CST) are inputs, not findings:
+
+- **Small (null bar):** $|\Delta E_{\text{corr}}| < 1.0\text{ kcal/mol} \approx 1.5936\text{ mHa}$ per system for molecular blocks (a)–(c), and **per pair** for slab block (d).
+- **Concentrated:** largest pair carries $> 50\%$ (`0.50`) of the remainder.
+- **Attribution agreement:** $\le 1.0\text{ mHa}$ between the `(A)` 2-RDM Nesbet extraction, `(B)` 1-RDM `decompose_total_energy` rows, and `(C)` largest-pair ablation.
+
+!!! note "Operational Conventions (Read Before Interpreting Tables)"
+    1. **Sign convention (known wart, unchanged across all 203 entries):** `delta_e_corr_ha` is defined as $E_{\text{CASSCF}} - E_{\text{VB}} \le 0.0$, whereas `delta_e_corr_mha` and `delta_e_corr_ev` store the non-negative magnitude $|E_{\text{CASSCF}} - E_{\text{VB}}| = E_{\text{VB}} - E_{\text{CASSCF}} \ge 0.0$. Interaction-energy fields (`delta_e_corr_int_ha/mha/ev` in Block (c)) are signed consistently ($\le 0$).
+    2. **`(A)/(B)` split:** Every entry decomposes $\Delta E_{\text{corr}} = \Delta E_{(B)} + \Delta E_{(A)}$, where `(B)` is `delta_1rdm_ha` (1-RDM energy difference from `decompose_total_energy`) and `(A)` is $\sum_{I \le J} \Delta \varepsilon_{IJ} + \Delta E_{\text{nonadd}}$ (2-RDM cumulant difference after Procrustes active-orbital alignment).
+    3. **"Concentrated" operational reading:** `largest_pair_fraction` in the dataset is $|\Delta \varepsilon_{\text{largest}}| / (\sum |\Delta \varepsilon_{IJ}| + |\Delta E_{\text{nonadd}}|)$ — the largest pair's share of the **`(A)` magnitude**, not a ratio to $\Delta E_{\text{corr}}$. Because `(A)` and `(B)` have opposite signs and nearly cancel on the slab (e.g. `NO_mol_tilted_S3`: `(A) = -968.5 mHa`, `(B) = +932.0 mHa`, total `-36.7 mHa`), the ratio $\Delta \varepsilon_{\text{largest}} / \Delta E_{\text{corr}}$ exceeds $100\%$ and is not meaningful. All concentration checks below use the recorded `(A)`-magnitude fraction.
+    4. **"Per-pair" denominator on Block (d):** `delta_e_corr_per_pair_mha` divides total $|\Delta E_{\text{corr}}|$ by the number of active **groups** (`n_pairs = 5` for `NO/Ni4/Ni9(100)`, `2` for `Ni_bulk`/`Ni_slab`). For `NO/Ni4/Ni9(100)`, §2 reports total/5 (groups), total/15 (pair terms), and the largest `(A)` pair term side by side; the per-pair bar conclusion (`> 1.5936 mHa`) is identical under all three.
+
+---
+
+## §2 Per-Block Summary and `(A)/(B)` Structure
+
+All numbers below are recomputed directly from `data/diagnostics/correlation_remainder.json` and verified by `tests/test_correlation_remainder.py::test_stage5_assessment_numbers`.
+
+### Table 1 — Cross-Block Overview (203 Entries)
+
+| Block | Entries | Systems / Basis | `\|ΔE_corr\|` Range (mHa) | Max `\|ΔE_corr\|` Entry | `(B)` `Δ1RDM` Range (mHa) | `(A)` `Δ2RDM` Range (mHa) | Max `\|Δnonadd\|` (mHa) | Max `(A)+(B)` Closure (mHa) | `lpf > 0.50` | `>= 1.5936 mHa` |
+| :--- | ---: | :--- | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
+| **(a)** | 56 | 7 small mols (`DZ`, `DZP`, 4 $R$) | `0.0000 – 0.0531` | `N2 DZ eq` (`0.0531`) | `-0.0870` to `+0.0315` | `-0.0384` to `+0.0451` | `0.0231` | `2.70e-08` | `30/56` | `0/56` |
+| **(b)** | 10 | `EO -> AA` path (`DZ`, `DZP`, 5 pts) | `14.2863 – 30.9500` | `EO DZP` (`30.9500`) | `-39.4261` to `-16.2038` | `-0.1856` to `+11.3775` | `0.0000` | `4.91e-10` | `7/10` | `10/10` |
+| **(c)** | 130 (122 pairs + 8 refs) | 7 weak pairs (`DZ`, `DZP`, $R$-curves) | `0.0000 – 46.1867` | `Ne2 DZP R=1.8` (`46.1867`) | `-15.4584` to `+7.2221` | `-30.7283` to `+0.1946` | `0.6688` | `2.69e-08` | `43/122` | `42/122` |
+| **(d)** | 7 | `Ni_bulk`, `Ni_slab`, 5 `NO/Ni` (`SZ`) | `0.0000 – 82.4822` | `NO_mol_C4v_S3` (`82.4822`) | `-91.5358` to `+931.9620` | `-968.4975` to `+58.0693` | `1.8093` | `0.3334` | `1/7` | `5/7` |
+
+**Central `(A)/(B)` structural finding:** The physical origin of $\Delta E_{\text{corr}}$ is not uniform across blocks:
+- **Block (a)** (small molecules with `bond_local_lp` domains): Both `(A)` and `(B)` are tiny ($\le 0.09\text{ mHa}$), and the total remainder is $\le 0.0531\text{ mHa}$ (`0.0014 eV`) on all 56 entries.
+- **Block (b)** (`EO -> AA`, 10 inactive spectator orbitals + `CAS(4,4)` reactive core): `(B)` carries the dominant negative orbital-domain relaxation penalty (`-16.2` to `-39.4 mHa`), partially offset along the ring-opening/H-transfer path by positive `(A)` (`-0.19` to `+11.38 mHa`, peaking at `TS2`).
+- **Block (c)** (weak pairs): Both `(B)` (`-15.5` to `+7.2 mHa`) and `(A)` (`-30.7` to `+0.2 mHa`) contribute in the short-range overlap regime, decaying together to $\le 0.0254\text{ mHa}$ total ($\le 0.0193\text{ mHa}$ interaction) by $R = 10\text{ Bohr}$.
+- **Block (d)** (`NO/Ni4/Ni9(100)`, `CAS(11,11)`): On `NO_mol_tilted_S3` and `N_bridge_O_hollow`, `(A)` (`-968.5`, `-178.3 mHa`) and `(B)` (`+932.0`, `+139.1 mHa`) are individually an order of magnitude larger than the net remainder (`-36.7`, `-39.5 mHa`) and largely cancel; on `NO_eta2_precursor` the signs invert (`(B) = -91.5 mHa`, `(A) = +58.1 mHa`, net `-33.5 mHa`).
+
+### Table 2 — Block (b) `EO -> AA` Path Profile (kcal/mol Relative to `EO`)
+
+| Point | `DZ`: `\|ΔE_corr\|` (mHa) | `DZ`: `ΔE_VB` | `DZ`: `ΔE_CAS` | `DZ`: `VB − CAS` | `DZP`: `\|ΔE_corr\|` (mHa) | `DZP`: `ΔE_VB` | `DZP`: `ΔE_CAS` | `DZP`: `VB − CAS` |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `EO` | `24.9128` | `+0.000` | `+0.000` | `+0.000` | `30.9500` | `+0.000` | `+0.000` | `+0.000` |
+| `TS1` | `14.2863` | `+17.258` | `+23.926` | `-6.668` | `19.5882` | `+33.160` | `+40.290` | `-7.130` |
+| `BIRAD` | `14.6310` | `+17.318` | `+23.770` | `-6.452` | `19.8202` | `+33.586` | `+40.570` | `-6.984` |
+| `TS2` | `21.3356` | `+45.161` | `+47.405` | `-2.245` | `28.0486` | `+56.562` | `+58.383` | `-1.821` |
+| `AA` | `25.3920` | `-39.919` | `-40.220` | `+0.301` | `28.7291` | `-34.181` | `-32.788` | `-1.394` |
+
+Because $|\Delta E_{\text{corr}}|$ is larger at the closed-shell ring/carbonyl minima (`EO`, `AA`) than at the ring-opened diradicaloid points (`TS1`, `BIRAD`), localized VB understates the `EO -> TS1` ring-opening barrier relative to `CASSCF(4,4)` by **`-6.67 kcal/mol` (`DZ`)** and **`-7.13 kcal/mol` (`DZP`)**.
+
+### Table 3 — Block (d) Slab Per-Pair Breakdown & Flagship Remainder Status (`SZ`)
+
+| Slab System | Active Space | Total `\|ΔE_corr\|` (mHa) | Per-Group (`/5` or `/2`, mHa) | Per-Pair-Term (`/15`, mHa) | Max `(A)` Pair (mHa) | Max `\|Ni–Ni\|` (mHa) | `(B)` `Δ1RDM` (mHa) | `(A)` `Δ2RDM` (mHa) | `Δnonadd` (mHa) | `lpf` | `BO(N–O)` |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| `Ni_bulk` | `CAS(8,6)` | `0.0000` | `0.0000` | — | `0.000` | `0.000` | `+0.0000` | `+0.0000` | `+0.0000` | `0.0000` | — |
+| `Ni_slab` | `CAS(8,6)` | `0.0000` | `0.0000` | — | `0.000` | `0.000` | `-0.0000` | `+0.0000` | `+0.0000` | `0.0000` | — |
+| `NO_mol_tilted_S3` | `CAS(11,11)` | `36.7056` | `7.3411` | `2.4470` | `554.326` | `2.093` | `+931.9620` | `-968.4975` | `+0.3354` | `0.5676` | `0.9360` |
+| `NO_eta2_precursor` | `CAS(11,11)` | `33.4804` | `6.6961` | `2.2320` | `65.402` | `1.299` | `-91.5358` | `+58.0693` | `-1.3598` | `0.3190` | `0.8856` |
+| `N_hollow_O_bridge` | `CAS(11,11)` | `40.1885` | `8.0377` | `2.6792` | `20.950` | `3.577` | `+3.1497` | `-43.3383` | `-1.8093` | `0.2451` | `0.2448` |
+| `N_bridge_O_hollow` | `CAS(11,11)` | `39.4863` | `7.8973` | `2.6324` | `85.576` | `0.731` | `+139.1069` | `-178.2598` | `+0.0554` | `0.3470` | `0.0353` |
+| `NO_mol_C4v_S3` | `CAS(11,11)` | `82.4822` | `16.4964` | `5.4988` | `91.591` | `3.142` | `+5.3580` | `-87.9766` | `-0.0899` | `0.2922` | `0.9203` |
+
+**Flagship remainder status (`NO/Ni(100)`):** The remainder on the flagship `NO/Ni4/Ni9(100)` pathway is **large (`33.5–40.2 mHa` = `0.91–1.09 eV` on the four relaxed minima; `82.5 mHa` = `2.24 eV` on unrelaxed `NO_mol_C4v_S3`)**, exceeds the ruled `1 kcal/mol/pair` (`1.5936 mHa`) bar under every denominator (`6.70–16.50 mHa/group`, `2.23–5.50 mHa/pair-term`, `20.95–554.33 mHa` largest `(A)` pair), and resides predominantly on the **`Ni_k_NO` intra-group pairs** rather than the six `Ni–Ni` inter-group pairs (`<= 3.58 mHa`). Across the four relaxed minima, the near-constant magnitude (`0.91–1.09 eV`) produces modest relative-energy shifts of `-0.095` to `+0.088 eV` (`~2 kcal/mol`) between localized VB and Engine CASSCF.
+
+---
+
+## §3 The Five Functional-Form Tests (Design Note §4)
+
+### Test 1 — Extensivity (Remainder vs System Size / Pair Count)
+- **Data:**
+  - Block (a) (2–3 atoms, 1–3 pairs, 0–4 inactive spectator orbitals): `<= 0.0531 mHa`.
+  - Block (b) (7 atoms, 2 active pairs + 10 localized inactive spectator orbitals): `14.29–30.95 mHa`.
+  - Block (c) (2–6 atoms, 2–4 active pairs, 0–12 localized inactive orbitals, short range): `2.59–46.19 mHa` (`(H2O)2` 4-pair `CAS(8,8)` reaches `22.17 mHa` DZ / `15.92 mHa` DZP at `R=4.2`; `Ne2` 2-pair `CAS(4,4)` reaches `46.19 mHa` DZP at `R=1.8`).
+  - Block (d) (`Ni_bulk`/`Ni_slab` 2 active Ni `CAS(8,6)`: `0.0000 mHa`; `NO/Ni4/Ni9(100)` 6 active atoms, 5 active groups + 20 inactive orbitals: `33.48–40.19 mHa` relaxed, `82.48 mHa` unrelaxed).
+- **Verdict:** **Not a simple linear function of active-pair count.** The remainder is governed primarily by the number of **domain-constrained inter-fragment / spectator orbital interfaces** (zero when `bond_local_lp` spans the full molecule in Block (a) or when two ferromagnetic Ni atoms are uncoupled in `CAS(8,6)`; `14–46 mHa` when 8–12 spectator orbitals sit across a constrained boundary in Blocks (b)–(c); `33–82 mHa` across 20 inactive + 11 active orbitals in `NO/Ni(100)`). No scaling law is fitted beyond what the data shows.
+
+### Test 2 — Distance Dependence (Block (c) Weak-Pair $R$-Curves)
+- **Data:** Across all 122 Block (c) pair entries (`He2`, `Ne2`, `H2...He`, `H2...Ne`, `Ar...HF`, `(H2O)2`, `(HF)2` in `DZ` and `DZP`), $|\Delta E_{\text{corr,int}}(R)|$ spans `2.59–46.19 mHa` at $R_{\min}$ (`1.8–4.5` Bohr) and decays to **`<= 0.0193 mHa` interaction (`<= 0.0254 mHa` total)** at $R \ge 10.0\text{ Bohr}$ across every pair. Effective log-log decay slopes at long range ($R = 5.0\text{--}10.0\text{ Bohr}$) are **`-8.69` to `-15.82`**, characteristic of exponential orbital-overlap decay rather than a power-law $-6$ tail.
+- **Verdict:** **Exponential short-range overlap decay; no $R^{-6}$ dispersion tail is present in the same-active-space remainder.** (Excitations inside the shared active space cancel between VB and CASSCF at long range, while dynamic $R^{-6}$ dispersion outside the active space is absent from both sides of the same-active-space comparison.)
+
+### Test 3 — Bond-Order / Charge Dependence (**PARTIAL**)
+- **Data (what is testable):**
+  - On `NO/Ni4/Ni9(100)`, Mayer `BO(N–O)` drops from `0.9360` (`NO_mol_tilted_S3`) and `0.8856` (`NO_eta2_precursor`) to `0.2448` (`N_hollow_O_bridge`) and `0.0353` (`N_bridge_O_hollow`), while total $|\Delta E_{\text{corr}}|$ remains nearly flat across the four relaxed minima (`36.71`, `33.48`, `40.19`, `39.49 mHa`). The unrelaxed `NO_mol_C4v_S3` (`BO = 0.9203`) has `82.48 mHa`, indicating sensitivity to orbital-domain mismatch / geometry rather than a monotone function of `BO(N–O)`.
+  - On Block (b) (`EO -> AA`), $|\Delta E_{\text{corr}}|$ is larger at the closed-shell covalent minima (`EO`: `30.95 mHa`, `AA`: `28.73 mHa` DZP) than at the bond-cleaving diradicaloid points (`TS1`: `19.59 mHa`, `BIRAD`: `19.82 mHa` DZP), tracking spectator-domain delocalization in the strained ring/carbonyl vs localized radical character.
+- **Unmeasured leg (stated plainly):** **BOVB breathing energy was never measured** (no BOVB code exists in PHATPSY) and **ionic-structure weights are not recorded in the dataset**. Therefore the BOVB breathing-energy / ionic-weight correlation leg of Test 3 **cannot be run** from this dataset; the verdict of Test 3 is **partial by construction**.
+
+### Test 4 — Additivity (Pair-Sum Ansatz)
+- **Data:**
+  - **Within-`(A)` non-additivity (`delta_nonadd_ha`):** Identically `0.0000 mHa` on all 1- and 2-pair systems (Block (a) `H2`/`LiH`/`HF`/`H2O`, all of Block (b), 6 of 7 Block (c) pairs, `Ni_bulk`/`Ni_slab`). On multi-pair systems ($n_{\text{pairs}} \ge 3$): `<= 0.0231 mHa` in Block (a) (`N2`, `CO`, `NO`), `0.5584 mHa` (`DZ`) / `0.6688 mHa` (`DZP`) on 4-pair `(H2O)2` in Block (c), and `0.0554–1.8093 mHa` on 5-group `NO/Ni4/Ni9(100)` in Block (d).
+  - **`(A)+(B)` closure:** `<= 2.70e-08 mHa` across Blocks (a)–(c) and `<= 0.3334 mHa` across Block (d) (within the ruled `1.0 mHa` gate on all 203 entries).
+- **Verdict:** **Additive within `(A)`, but NOT purely pair-additive in total $\Delta E_{\text{corr}}$.** The 2-RDM pair-sum ansatz ($\sum \Delta \varepsilon_{IJ}$) holds to $\le 0.67\text{ mHa}$ on molecules and $\le 1.81\text{ mHa}$ on the slab, but the total remainder includes a large `(B)` 1-RDM orbital-domain relaxation term (`-39.4 mHa` on `EO -> AA`, `+932.0 mHa` on `NO_mol_tilted_S3`) that is not pair-decomposed. Consequently, any pair-sum correlation method (such as pair-domain PT2) targets the `(A)` 2-RDM channel and does not by itself address the `(B)` 1-RDM orbital-delocalization channel.
+
+### Test 5 — Conjugated-Systems Probe (**UNMEASURED**)
+- **Verdict:** **Not measured.** Blocks (a)–(d) contain no conjugated $\pi$ system (no butadiene, benzene, or polyene; `EO` and `AA` are saturated/carbonyl isomers, not conjugated $\pi$ systems).
+- **What measuring it would require:** A dedicated follow-on block measuring at least trans-1,3-butadiene and benzene in `DZ`/`DZP` with bond-local $\pi$ domains against the PySCF CASSCF oracle using the existing `phatpsy/correlation_remainder.py` machinery.
+- **Contingent item (`ROADMAP:243`):** The PPP-type nonlocal $\pi$-correlation model remains **unscoped** until Test 5 is measured.
+
+---
+
+## §4 Decision-Table Reading (Design Note §5 — Conditional Only)
+
+Each row below states whether the dataset shows that outcome and what the table's conditional consequence would be for the build order. Multiple rows apply simultaneously across different chemical regimes; no correction is selected here.
+
+| # | Decision-Table Outcome | Shown by Dataset? | Supporting Numbers | Conditional Build-Order Consequence (If Ruled) |
+| :-: | :--- | :--- | :--- | :--- |
+| 1 | **Null / Small** ($\|\Delta E_{\text{corr}}\| < 1\text{ kcal/mol}$) | **Yes on Block (a) & pure Ni; No on Blocks (b), (c) overlap, and `NO/Ni`** | Block (a) max `0.0531 mHa`; `Ni_bulk`/`Ni_slab` `0.0000 mHa`; Block (b) `14.3–31.0 mHa`; Block (c) overlap `2.6–46.2 mHa`; `NO/Ni` `33.5–82.5 mHa` | No universal null: bond-local VB is already within `1 kcal/mol` on small molecules with `bond_local_lp`, so no correction is needed there; a correction would target multi-domain polyatomics, short-range non-bonded overlap, and chemisorbed metal–adsorbate interfaces. |
+| 2 | **Concentrated on 1–2 reactive pairs** (`lpf > 50%`, BOVB signal) | **Partially triggered (concentration); Undecided on BOVB leg** | Block (b) `lpf > 0.50` on `7/10` entries (up to `0.78`), `(B)` dominates (`-16.2` to `-39.4 mHa`); Block (d) `lpf > 0.50` on `1/5` `NO/Ni` entries (`0.57` on `NO_mol_tilted_S3`; `0.25–0.35` on others); BOVB breathing energy unmeasured (Test 3) | Would point toward localized breathing-orbital / selective domain relaxation on the reactive/adsorbate-binding subspace (directly addressing `(B)` 1-RDM relaxation), subject to measuring the BOVB breathing leg first if BOVB is considered. |
+| 3 | **Pair-additive, short-range** (Pair-domain PT2 signal) | **Triggered with `(A)/(B)` qualification** | Within-`(A)` non-additivity `<= 0.67 mHa` (`(H2O)2`) and `<= 1.81 mHa` (`NO/Ni`); intermolecular tail `<= 0.0193 mHa` at `R = 10` Bohr; however `(B)` 1-RDM is large and non-pair-decomposed | Pair-domain PT2 would address the `(A)` 2-RDM pair-correlation remainder cleanly and scalably, but would need to be paired with orbital-domain relaxation (or relaxed spectator domains) wherever `(B)` dominates (Blocks (b) and (d)). |
+| 4 | **Long-range $R^{-6}$ dispersion tail** (D3 / dispersion fork) | **Not triggered in same-active-space remainder** | Block (c) `R >= 10` Bohr `<= 0.0193 mHa` interaction; long-range slopes `-8.7` to `-15.8` (exponential overlap, no $-6$ tail) | The same-active-space remainder does **not** motivate a D3-type $R^{-6}$ correction; any D3 / dispersion addition would be motivated separately by out-of-active-space dynamic correlation, not by this remainder. |
+| 5 | **Slab / metal-adsorbate large per pair** (`NO/Ni(100)`) | **Triggered** | All 5 `NO/Ni(100)` entries break `1 kcal/mol/pair`: `6.70–16.50 mHa/group`, `2.23–5.50 mHa/pair-term`, `20.95–554.33 mHa` largest `(A)` pair; localized on `Ni_k_NO` pairs (`Ni–Ni` `<= 3.58 mHa`) | Flagship chemisorption accuracy requires addressing the `Ni_k_NO` metal–adsorbate interface remainder (note: relative energies among the 4 relaxed minima shift by only `-0.095` to `+0.088 eV`, while absolute binding and `C4v` vertical-to-tilted energetics shift by `0.9–2.2 eV`). |
+| 6 | **Strongly non-additive / delocalized multi-pair** (MC-PDFT / VBCI signal) | **Not triggered by `(A)` non-additivity; `(A)/(B)` cancellation noted** | Max `\|Δnonadd\| = 1.81 mHa` on `NO/Ni` and `0.67 mHa` on `(H2O)2`; however `(A)` and `(B)` reach `~950 mHa` with opposite signs on `NO_mol_tilted_S3` | Pure 3-/4-pair non-additivity does not force a global delocalized functional, but the strong `(A)/(B)` coupling on `NO/Ni` would favor a method that treats orbital relaxation and active-space correlation consistently rather than as an uncoupled post-hoc patch. |
+| 7 | **Conjugated $\pi$ delocalization** (PPP-type model, `ROADMAP:243`) | **Undecided (Test 5 unmeasured)** | No conjugated $\pi$ system in Blocks (a)–(d) | `ROADMAP:243` remains unscoped; deciding this row requires measuring a conjugated-$\pi$ probe block (e.g. butadiene, benzene) first. |
+
+---
+
+## §5 Caveats and What Remains Unmeasured
+
+1. **Block (d) vs Phase 18 VB orbital-minimum caveat:** On `NO/Ni4/Ni9(100)`, three stationary points reproduce `stage3_no_dissociation_cas11_11.json` (`phase18_reference_e_vb_ha`) to `<= 0.021 mHa` (`NO_mol_C4v_S3`: `0.0000 mHa`, `N_hollow_O_bridge`: `+0.0052 mHa`, `NO_mol_tilted_S3`: `+0.0201 mHa`), while `NO_eta2_precursor` sits **`3.96 mHa` below** the Phase 18 record and `N_bridge_O_hollow` sits **`11.90 mHa` above** it at identical geometries. Up to `~12 mHa` of the `N_bridge_O_hollow` remainder (`39.49 mHa`) may therefore reflect an orbital local-minimum excess rather than pure domain-restriction cost; even subtracting `11.90 mHa` leaves `~27.6 mHa` (`5.5 mHa/group`), so the `> 1 kcal/mol/pair` classification is unchanged.
+2. **Block (d) `SZ` basis limitation:** All 7 Block (d) entries were measured in `SZ`/STO-6G (matching Phase 18's `nao=70` / `205` total AO partition); `DZ` (`410` total AOs, `226 GB` ERI) and `DZP` (`452` total AOs) are infeasible in memory on the 13–16-atom embedded clusters. Molecular Blocks (a)–(c) are in `DZ`/`DZP`.
+3. **Block (a) single convergence exception:** `H2O DZP R=3.2` (`vb_converged=False`, `|g_proj| = 2.88e-03`, `|ΔE_corr| <= 0.0047 mHa`) is carried over unchanged as a documented upper bound (`docs/development/correlation-remainder-stage1-design-note.md` §5, `CONVERGENCE_UPPER_BOUND_EXCEPTIONS` in `tests/test_correlation_remainder.py`). All other `202/203` entries are strictly converged (`vb_converged=True`, `|g_proj| <= 1.00e-06`).
+4. **Known sign wart:** Total `delta_e_corr_mha` / `delta_e_corr_ev` are non-negative magnitudes opposite in sign to `delta_e_corr_ha <= 0.0` across all 203 entries; left unchanged to preserve dataset immutability.
+5. **Unmeasured gaps:**
+   - **Test 5 (conjugated $\pi$ systems):** Butadiene and benzene in `DZ`/`DZP` (required before scoping `ROADMAP:243`).
+   - **Test 3 BOVB leg:** Breathing-orbital energies and ionic-structure weights (required only if BOVB is chosen for investigation).
+   - **Out-of-active-space dynamic correlation:** All measurements compare VB and CASSCF in the **same active space**; dynamic correlation outside the active space (including long-range $R^{-6}$ dispersion) is outside the scope of `ROADMAP:242`.
