@@ -28,12 +28,15 @@ from phatpsy.correlation_remainder import (
     BLOCK_C_SPECS,
     BLOCK_D_BASIS,
     BLOCK_D_ORDER,
+    BLOCK_E_BASES,
+    BLOCK_E_ORDER,
     THRESHOLDS,
     measure_block_b_entry,
     measure_block_c_entry,
     measure_block_c_fragment_ref,
     measure_block_d_cross_check,
     measure_block_d_entry,
+    measure_block_e_entry,
     measure_entry,
     pin_single_thread_env,
 )
@@ -402,13 +405,70 @@ def run_block_d(
     }
 
 
+def run_block_e(
+    *,
+    pi_systems: Sequence[str] = BLOCK_E_ORDER,
+    bases: Sequence[str] = BLOCK_E_BASES,
+    existing_path: Path = DEFAULT_OUTPUT,
+    maxiter: int = 600,
+    gtol: float = 1.0e-6,
+) -> Dict[str, Any]:
+    """Run Block (e) conjugated-pi probe (butadiene, benzene) and append to existing dataset."""
+    pin_single_thread_env()
+    if existing_path.is_file():
+        existing = json.loads(existing_path.read_text(encoding="utf-8"))
+        kept_entries = [e for e in existing.get("entries", []) if e.get("block") != "e"]
+        blocks = list(existing.get("blocks", ["a", "b", "c", "d"]))
+        if "e" not in blocks:
+            blocks.append("e")
+        block_d_cross_check = existing.get("block_d_cross_check")
+    else:
+        kept_entries = []
+        blocks = ["e"]
+        block_d_cross_check = None
+
+    new_entries: List[Dict[str, Any]] = []
+    for basis in bases:
+        for sys_name in pi_systems:
+            entry = measure_block_e_entry(
+                sys_name,
+                basis,
+                maxiter=maxiter,
+                gtol=gtol,
+                return_vb_orbs=False,
+            )
+            new_entries.append(entry)
+            print(
+                f"[block e] {sys_name:9s} {basis:3s} ({entry['active_space']['label']}) | "
+                f"ok={str(entry['vb_converged']):5s} |g|={entry['vb_grad_norm_proj']:.2e} | "
+                f"dE_corr={entry['delta_e_corr_mha']:8.4f} mHa ({entry['delta_e_corr_per_pair_mha']:7.4f} mHa/pair) | "
+                f"oracle={entry['reference']['oracle_parity_ha']:.2e} | "
+                f"xchk={entry['decomposition']['cross_check_residual_ha']:.2e} | "
+                f"abl_diff={entry['pair_attribution']['ablation']['agreement_with_2rdm_mha']:.2e} mHa",
+                flush=True,
+            )
+
+    payload: Dict[str, Any] = {
+        "schema_version": "1.0",
+        "plan": "docs/development/correlation-remainder-measurement-plan.md",
+        "generated_by": "tools/measure_correlation_remainder.py",
+        "threads_pinned": 1,
+        "thresholds": THRESHOLDS,
+        "blocks": blocks,
+    }
+    if block_d_cross_check is not None:
+        payload["block_d_cross_check"] = block_d_cross_check
+    payload["entries"] = kept_entries + new_entries
+    return payload
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Measure correlation remainder Delta E_corr = E_CASSCF - E_VB (ROADMAP:242)"
     )
     parser.add_argument(
         "--block",
-        choices=["a", "a-erratum", "b", "c", "d"],
+        choices=["a", "a-erratum", "b", "c", "d", "e"],
         default="a",
         help="Dataset block to run",
     )
@@ -435,6 +495,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         nargs="+",
         default=list(BLOCK_D_ORDER),
         help="Block (d) slab systems to measure",
+    )
+    parser.add_argument(
+        "--pi-systems",
+        nargs="+",
+        default=list(BLOCK_E_ORDER),
+        help="Block (e) conjugated-pi systems to measure",
     )
     parser.add_argument(
         "--cross-check-only",
@@ -489,7 +555,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             maxiter=args.maxiter,
             gtol=args.gtol,
         )
-    else:
+    elif args.block == "d":
         payload = run_block_d(
             slab_systems=args.slab_systems,
             basis=BLOCK_D_BASIS,
@@ -500,6 +566,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         if args.cross_check_only:
             return 0
+    else:
+        payload = run_block_e(
+            pi_systems=args.pi_systems,
+            bases=args.bases,
+            existing_path=args.output,
+            maxiter=args.maxiter,
+            gtol=args.gtol,
+        )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {len(payload['entries'])} entries to {args.output}")
