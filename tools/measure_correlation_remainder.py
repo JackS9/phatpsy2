@@ -468,7 +468,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--block",
-        choices=["a", "a-erratum", "b", "c", "d", "e"],
+        choices=["a", "a-erratum", "b", "c", "d", "e", "bovb-leg"],
         default="a",
         help="Dataset block to run",
     )
@@ -521,6 +521,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument("--maxiter", type=int, default=600)
     parser.add_argument("--gtol", type=float, default=1.0e-6)
+    parser.add_argument(
+        "--resume",
+        action="store_true",
+        help="Block bovb-leg only: reuse already-completed entries in the output file",
+    )
     args = parser.parse_args(argv)
 
     if args.block == "a":
@@ -566,6 +571,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         if args.cross_check_only:
             return 0
+    elif args.block == "bovb-leg":
+        from phatpsy.bovb_breathing_leg import DEFAULT_BOVB_LEG_OUTPUT, run_bovb_breathing_leg
+
+        out_path = DEFAULT_BOVB_LEG_OUTPUT if args.output == DEFAULT_OUTPUT else args.output
+        payload = run_bovb_breathing_leg(
+            locked_dataset_path=DEFAULT_OUTPUT,
+            output_path=out_path,
+            resume=args.resume,
+            maxiter=args.maxiter,
+            gtol=args.gtol,
+        )
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+        print(f"Wrote {len(payload['entries'])} entries to {out_path}")
+        return 0
     else:
         payload = run_block_e(
             pi_systems=args.pi_systems,
