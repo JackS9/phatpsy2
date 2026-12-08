@@ -1,0 +1,5544 @@
+{
+  "schema_version": "1.0",
+  "plan": "docs/development/dynamic-correlation-build-plan.md",
+  "design_note": "docs/development/bovb-breathing-leg-design-note.md",
+  "generated_by": "tools/measure_correlation_remainder.py --block bovb-leg",
+  "locked_remainder_source": "data/diagnostics/correlation_remainder.json",
+  "threads_pinned": 1,
+  "thresholds": {
+    "small_kcal_mol": 1.0,
+    "small_mha": 1.5936014378007624,
+    "concentrated_fraction": 0.5,
+    "attribution_agreement_mha": 1.0
+  },
+  "weight_definition": "lowdin_within_mask_pm_orthonormal",
+  "sampling_params": {
+    "weight_target": 0.95,
+    "max_dets": 20,
+    "endpoint_maxiter": 60,
+    "endpoint_gtol": 1e-05,
+    "alpha_coarse_grid": [
+      0.0,
+      0.02,
+      0.05,
+      0.1,
+      0.2,
+      0.35,
+      0.5,
+      0.75,
+      1.0
+    ],
+    "gtol": 1e-06
+  },
+  "entries": [
+    {
+      "block": "bovb-leg",
+      "source_block": "b",
+      "system": "EO",
+      "label": "EO",
+      "basis": "DZ",
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            1.488906,
+            -0.003636,
+            -0.779441
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.436771,
+            -0.015781,
+            -0.708476
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            -0.079694,
+            -0.006428,
+            1.792926
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            2.537951,
+            1.877029,
+            -1.249768
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.556075,
+            -1.877171,
+            -1.23677
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.535634,
+            1.893426,
+            -1.220333
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -2.530833,
+            -1.867438,
+            -1.218138
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -152.6813615089242,
+      "e_casscf_ha": -152.70627428748315,
+      "seed_casci_energy": -152.54541230435453,
+      "orbital_relaxation_lowering_ha": 0.13594920456966975,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.435345115393277e-07,
+      "locked_e_vb_diff_ha": 6.536993168992922e-13,
+      "pm_invariance_diff_ha": 5.684341886080802e-14,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 1.4125589586910792e-11,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.02491277855813223,
+      "delta_e_corr_mha": 24.91277855813223,
+      "delta_e_corr_ev": 0.6779112398061041,
+      "remainder_delta_1rdm_ha": -0.02472713150979189,
+      "remainder_delta_2rdm_ha": -0.00018564704883097805,
+      "remainder_attribution_residual_mha": 4.906353101574723e-10,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 19,
+      "weight_sum": 1.0000000000000018,
+      "w_covalent": 0.4059129214537598,
+      "w_ionic": 0.5940870785462418,
+      "weights_by_ionicity": {
+        "0": 0.4059129214537598,
+        "1": 0.46453833850834575,
+        "2": 0.12954874003789607
+      },
+      "n_dets_sampled": 14,
+      "n_configs_sampled": 7,
+      "weight_sampled": 0.9622052047048592,
+      "e_sub_common_ha": -152.63026608275888,
+      "e_sub_breath_ha": -152.63263689903715,
+      "alpha_opt": 0.08181475966400889,
+      "delta_e_breath_var_ha": -0.002370816278272514,
+      "delta_e_breath_var_mha": 2.370816278272514,
+      "delta_e_breath_var_ev": 0.06451319746634915,
+      "delta_e_breath_var_kcal_mol": 1.4877096757294228,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -1.0217071099702935
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -2.015618129973973
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -2.2568509502036704
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": 2.2069974516512048
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": 18.151080387099228
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": 37.42500381790137
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": 54.15199520331271
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": 69.4704824098551
+        }
+      ],
+      "max_config_closure_residual_ha": 1.7924550732573152e-13,
+      "coverage_fraction_var": 0.09516466711010896,
+      "coverage_fraction_1rdm_var": 0.09587914705487274,
+      "w_covalent_cc_breathed": 0.4153718048717806,
+      "w_ionic_cc_breathed": 0.5846281951282195,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.4059129214537598,
+          "n_dets": 6,
+          "e_common_ha": -151.82917630924507,
+          "e_breathed_alpha_ha": -151.84627281880495,
+          "delta_e_ha": -0.017096509559877404,
+          "delta_1rdm_ha": -0.01844982834154507,
+          "delta_2rdm_ha": 0.0013533187816834324,
+          "closure_residual_ha": 1.5765166949677223e-14
+        },
+        {
+          "occ": [
+            1,
+            2,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.1665184712122283,
+          "n_dets": 2,
+          "e_common_ha": -151.6037074423093,
+          "e_breathed_alpha_ha": -151.64805123821816,
+          "delta_e_ha": -0.04434379590887261,
+          "delta_1rdm_ha": -0.04530911818818595,
+          "delta_2rdm_ha": 0.0009653222794925864,
+          "closure_residual_ha": 1.7924550732573152e-13
+        },
+        {
+          "occ": [
+            2,
+            1,
+            0,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.14627858903504487,
+          "n_dets": 2,
+          "e_common_ha": -151.56487648557322,
+          "e_breathed_alpha_ha": -151.59983844252528,
+          "delta_e_ha": -0.034961956952059836,
+          "delta_1rdm_ha": -0.035976235045211524,
+          "delta_2rdm_ha": 0.001014278093305454,
+          "closure_residual_ha": 1.5376588891058418e-13
+        },
+        {
+          "occ": [
+            2,
+            2,
+            0,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.05896525778901696,
+          "n_dets": 1,
+          "e_common_ha": -151.32632105453732,
+          "e_breathed_alpha_ha": -151.39457800492036,
+          "delta_e_ha": -0.06825695038304502,
+          "delta_1rdm_ha": -0.06825695038298818,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 5.684341886080802e-14
+        },
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.0942288618780257,
+          "n_dets": 2,
+          "e_common_ha": -151.46283706931402,
+          "e_breathed_alpha_ha": -151.50839992148462,
+          "delta_e_ha": -0.04556285217060463,
+          "delta_1rdm_ha": -0.04616570080264637,
+          "delta_2rdm_ha": 0.0006028486320087123,
+          "closure_residual_ha": 3.302913498259841e-14
+        },
+        {
+          "occ": [
+            2,
+            0,
+            0,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.03462859554035325,
+          "n_dets": 1,
+          "e_common_ha": -151.2116233982919,
+          "e_breathed_alpha_ha": -151.27726853733972,
+          "delta_e_ha": -0.06564513904783098,
+          "delta_1rdm_ha": -0.0656451390477173,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 1.1368683772161603e-13
+        },
+        {
+          "occ": [
+            0,
+            1,
+            2,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.05567259009897904,
+          "n_dets": 2,
+          "e_common_ha": -151.3232721987671,
+          "e_breathed_alpha_ha": -151.3748170041846,
+          "delta_e_ha": -0.0515448054174783,
+          "delta_1rdm_ha": -0.05268336550921049,
+          "delta_2rdm_ha": 0.0011385600918324967,
+          "closure_residual_ha": 1.0030865027488289e-13
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "b",
+      "system": "EO_to_AA",
+      "label": "TS1",
+      "basis": "DZ",
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            1.550093,
+            0.001171,
+            -0.797765
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.425856,
+            -0.012303,
+            -0.576434
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            -1.98163,
+            -0.061654,
+            2.248968
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            2.607062,
+            1.934042,
+            -0.653398
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.570316,
+            -1.611754,
+            -1.904975
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.350621,
+            1.853487,
+            -1.517818
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -2.313269,
+            -1.78134,
+            -1.584682
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -152.653859371614,
+      "e_casscf_ha": -152.66814565872653,
+      "seed_casci_energy": -152.4477375738977,
+      "orbital_relaxation_lowering_ha": 0.20612179771629258,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 7.407799057570523e-07,
+      "locked_e_vb_diff_ha": 2.842170943040401e-14,
+      "pm_invariance_diff_ha": 1.9895196601282805e-13,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 2.8421709430404007e-13,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.014286287112724949,
+      "delta_e_corr_mha": 14.286287112724949,
+      "delta_e_corr_ev": 0.3887496766454393,
+      "remainder_delta_1rdm_ha": -0.016657187422993047,
+      "remainder_delta_2rdm_ha": 0.002370900310050744,
+      "remainder_attribution_residual_mha": 2.1735391264599002e-10,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 19,
+      "weight_sum": 1.0000000000000016,
+      "w_covalent": 0.5979681555206515,
+      "w_ionic": 0.40203184447934986,
+      "weights_by_ionicity": {
+        "0": 0.5979681555206515,
+        "1": 0.39613617972464066,
+        "2": 0.005895664754709188
+      },
+      "n_dets_sampled": 8,
+      "n_configs_sampled": 3,
+      "weight_sampled": 0.9731053525503242,
+      "e_sub_common_ha": -152.64212232452263,
+      "e_sub_breath_ha": -152.64223397792438,
+      "alpha_opt": 0.020324425378546708,
+      "delta_e_breath_var_ha": -0.00011165340174557059,
+      "delta_e_breath_var_mha": 0.11165340174557059,
+      "delta_e_breath_var_ev": 0.003038243840577192,
+      "delta_e_breath_var_kcal_mol": 0.07006356739967368,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -0.11162046328649922
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": 0.13151298233538
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": 1.6742624478354173
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": 9.043386624682626
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": 28.503803087744473
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": 49.5574361693798
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": 62.51209631682286
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": 72.63113245988961
+        }
+      ],
+      "max_config_closure_residual_ha": 2.1538326677728037e-13,
+      "coverage_fraction_var": 0.007815424740142574,
+      "coverage_fraction_1rdm_var": 0.006703016476325878,
+      "w_covalent_cc_breathed": 0.61129826134637,
+      "w_ionic_cc_breathed": 0.38870173865363,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.5979681555206515,
+          "n_dets": 6,
+          "e_common_ha": -152.14488126793432,
+          "e_breathed_alpha_ha": -152.1467329445948,
+          "delta_e_ha": -0.0018516766604648183,
+          "delta_1rdm_ha": -0.0019557766144657762,
+          "delta_2rdm_ha": 0.00010409995378557468,
+          "closure_residual_ha": 2.1538326677728037e-13
+        },
+        {
+          "occ": [
+            1,
+            2,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.23494101768745734,
+          "n_dets": 2,
+          "e_common_ha": -151.90510492596215,
+          "e_breathed_alpha_ha": -151.91406677036986,
+          "delta_e_ha": -0.008961844407707531,
+          "delta_1rdm_ha": -0.008947093307426712,
+          "delta_2rdm_ha": -1.4751100370524739e-05,
+          "closure_residual_ha": 8.970602038971265e-14
+        },
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.1402439560644506,
+          "n_dets": 2,
+          "e_common_ha": -151.78993647770847,
+          "e_breathed_alpha_ha": -151.79876076287812,
+          "delta_e_ha": -0.008824285169652057,
+          "delta_1rdm_ha": -0.008807418753747243,
+          "delta_2rdm_ha": -1.6866416086114278e-05,
+          "closure_residual_ha": 1.8129941992128806e-13
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "b",
+      "system": "EO_to_AA",
+      "label": "BIRAD",
+      "basis": "DZ",
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            1.562997,
+            -0.127643,
+            -0.72037
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.418615,
+            -0.067548,
+            -0.576527
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            -2.363898,
+            0.06684,
+            2.120414
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            2.631048,
+            1.313133,
+            0.578586
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.436311,
+            -0.391657,
+            -2.736244
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.218891,
+            1.783611,
+            -1.689373
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -2.298648,
+            -1.817175,
+            -1.628928
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -152.65376322677488,
+      "e_casscf_ha": -152.6683942199731,
+      "seed_casci_energy": -152.39765038041043,
+      "orbital_relaxation_lowering_ha": 0.2561128463644593,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.284006590283932e-07,
+      "locked_e_vb_diff_ha": 2.842170943040401e-14,
+      "pm_invariance_diff_ha": 5.684341886080802e-14,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 7.560174708487466e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.014630993198210263,
+      "delta_e_corr_mha": 14.630993198210263,
+      "delta_e_corr_ev": 0.3981296070789227,
+      "remainder_delta_1rdm_ha": -0.016203822584600402,
+      "remainder_delta_2rdm_ha": 0.0015728293863199738,
+      "remainder_attribution_residual_mha": 7.016609515630989e-11,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 13,
+      "weight_sum": 1.0000000000000009,
+      "w_covalent": 0.5904734420679899,
+      "w_ionic": 0.4095265579320109,
+      "weights_by_ionicity": {
+        "0": 0.5904734420679899,
+        "1": 0.4095265579320109
+      },
+      "n_dets_sampled": 8,
+      "n_configs_sampled": 3,
+      "weight_sampled": 0.9575125480970192,
+      "e_sub_common_ha": -152.62996058504174,
+      "e_sub_breath_ha": -152.62997820432852,
+      "alpha_opt": 0.010322538266938311,
+      "delta_e_breath_var_ha": -1.7619286779790855e-05,
+      "delta_e_breath_var_mha": 0.017619286779790855,
+      "delta_e_breath_var_ev": 0.00047944521794371906,
+      "delta_e_breath_var_kcal_mol": 0.011056269379441713,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -0.0018662748004771856
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": 0.24778792788993087
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": 1.3438003761336859
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": 5.972796947844472
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": 17.356476756589245
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": 29.52958410335782
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": 42.146227553104154
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": 58.31500132751444
+        }
+      ],
+      "max_config_closure_residual_ha": 1.617594946878853e-13,
+      "coverage_fraction_var": 0.0012042440688131914,
+      "coverage_fraction_1rdm_var": 0.0010873537208766816,
+      "w_covalent_cc_breathed": 0.6141458015675386,
+      "w_ionic_cc_breathed": 0.38585419843246155,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.5904734420679899,
+          "n_dets": 6,
+          "e_common_ha": -152.142792756251,
+          "e_breathed_alpha_ha": -152.14352834037834,
+          "delta_e_ha": -0.0007355841273408714,
+          "delta_1rdm_ha": -0.0007718814077009029,
+          "delta_2rdm_ha": 3.6297280406216714e-05,
+          "closure_residual_ha": 4.618527782440651e-14
+        },
+        {
+          "occ": [
+            2,
+            1,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.23619296006323592,
+          "n_dets": 2,
+          "e_common_ha": -151.90808248160153,
+          "e_breathed_alpha_ha": -151.9121812542154,
+          "delta_e_ha": -0.00409877261387237,
+          "delta_1rdm_ha": -0.004069077507722341,
+          "delta_2rdm_ha": -2.9695106110783076e-05,
+          "closure_residual_ha": 3.9246383920499284e-14
+        },
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.13311511600567766,
+          "n_dets": 2,
+          "e_common_ha": -151.78209081473432,
+          "e_breathed_alpha_ha": -151.78414159276548,
+          "delta_e_ha": -0.0020507780311618262,
+          "delta_1rdm_ha": -0.0020125133512465254,
+          "delta_2rdm_ha": -3.82646800770603e-05,
+          "closure_residual_ha": 1.617594946878853e-13
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "b",
+      "system": "EO_to_AA",
+      "label": "TS2",
+      "basis": "DZ",
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            1.53672,
+            0.011527,
+            -1.173592
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.35725,
+            -0.097569,
+            -0.530995
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            -2.37381,
+            -1.774533,
+            1.3154
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            2.133724,
+            0.66015,
+            -3.190167
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.886664,
+            -1.291194,
+            -0.021182
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -0.115825,
+            1.971465,
+            0.519959
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -2.733891,
+            0.73874,
+            -2.048082
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -152.60939347490734,
+      "e_casscf_ha": -152.63072909501585,
+      "seed_casci_energy": -152.43620659658038,
+      "orbital_relaxation_lowering_ha": 0.173186878326959,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 8.0563441435698e-07,
+      "locked_e_vb_diff_ha": 0.0,
+      "pm_invariance_diff_ha": 1.1368683772161603e-13,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 2.5863755581667647e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.021335620108857256,
+      "delta_e_corr_mha": 21.335620108857256,
+      "delta_e_corr_ev": 0.5805717995797833,
+      "remainder_delta_1rdm_ha": -0.029669624167922848,
+      "remainder_delta_2rdm_ha": 0.00833400405918383,
+      "remainder_attribution_residual_mha": 1.1823875212257917e-10,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 19,
+      "weight_sum": 0.9999999999999998,
+      "w_covalent": 0.4969749986800399,
+      "w_ionic": 0.50302500131996,
+      "weights_by_ionicity": {
+        "0": 0.4969749986800399,
+        "1": 0.4733152807744543,
+        "2": 0.029709720545505774
+      },
+      "n_dets_sampled": 20,
+      "n_configs_sampled": 9,
+      "weight_sampled": 0.9209179005354944,
+      "e_sub_common_ha": -152.5644877626946,
+      "e_sub_breath_ha": -152.57164205581944,
+      "alpha_opt": 0.3320095903101733,
+      "delta_e_breath_var_ha": -0.007154293124841615,
+      "delta_e_breath_var_mha": 7.154293124841615,
+      "delta_e_breath_var_ev": 0.19467823353708164,
+      "delta_e_breath_var_kcal_mol": 4.489386715611178,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -0.9191406499553523
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -2.172345465453418
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -3.924926206963164
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -6.2162683342705805
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": -7.139932244825786
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": -6.088411410189565
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": 0.5811302252709538
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": 23.61722370878283
+        }
+      ],
+      "max_config_closure_residual_ha": 1.9895196601282805e-13,
+      "coverage_fraction_var": 0.3353215462376735,
+      "coverage_fraction_1rdm_var": 0.24113190933427597,
+      "w_covalent_cc_breathed": 0.49168716267436463,
+      "w_ionic_cc_breathed": 0.5083128373256354,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.4969749986800399,
+          "n_dets": 6,
+          "e_common_ha": -152.22040479184125,
+          "e_breathed_alpha_ha": -152.24616977181853,
+          "delta_e_ha": -0.02576497997728211,
+          "delta_1rdm_ha": -0.027023191025392634,
+          "delta_2rdm_ha": 0.0012582110482126652,
+          "closure_residual_ha": 1.021405182655144e-13
+        },
+        {
+          "occ": [
+            1,
+            2,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.15462617085580238,
+          "n_dets": 2,
+          "e_common_ha": -152.00010947647013,
+          "e_breathed_alpha_ha": -152.12559812611343,
+          "delta_e_ha": -0.12548864964330164,
+          "delta_1rdm_ha": -0.1290200267800401,
+          "delta_2rdm_ha": 0.003531377136692937,
+          "closure_residual_ha": 4.551914400963142e-14
+        },
+        {
+          "occ": [
+            1,
+            1,
+            2,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.08522134308866004,
+          "n_dets": 2,
+          "e_common_ha": -151.97534912310533,
+          "e_breathed_alpha_ha": -152.08548580186667,
+          "delta_e_ha": -0.11013667876133582,
+          "delta_1rdm_ha": -0.11567625074403054,
+          "delta_2rdm_ha": 0.0055395719828453815,
+          "closure_residual_ha": 1.5065726444163374e-13
+        },
+        {
+          "occ": [
+            2,
+            0,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.06388218709617591,
+          "n_dets": 2,
+          "e_common_ha": -151.9068881104679,
+          "e_breathed_alpha_ha": -152.0294599796969,
+          "delta_e_ha": -0.12257186922900587,
+          "delta_1rdm_ha": -0.12614258506494025,
+          "delta_2rdm_ha": 0.003570715835999938,
+          "closure_residual_ha": 6.55586696041155e-14
+        },
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.04722126978315678,
+          "n_dets": 2,
+          "e_common_ha": -151.83328996807865,
+          "e_breathed_alpha_ha": -151.91059330897627,
+          "delta_e_ha": -0.07730334089762891,
+          "delta_1rdm_ha": -0.08295338443969058,
+          "delta_2rdm_ha": 0.005650043542112404,
+          "closure_residual_ha": 5.0737192225369654e-14
+        },
+        {
+          "occ": [
+            2,
+            1,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.029544394511770294,
+          "n_dets": 2,
+          "e_common_ha": -151.84428963455528,
+          "e_breathed_alpha_ha": -151.98218363825723,
+          "delta_e_ha": -0.1378940037019447,
+          "delta_1rdm_ha": -0.14911141699877817,
+          "delta_2rdm_ha": 0.011217413296801482,
+          "closure_residual_ha": 3.197442310920451e-14
+        },
+        {
+          "occ": [
+            2,
+            0,
+            2,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.011344451650847808,
+          "n_dets": 1,
+          "e_common_ha": -151.606209480057,
+          "e_breathed_alpha_ha": -151.84079278366914,
+          "delta_e_ha": -0.23458330361214053,
+          "delta_1rdm_ha": -0.23458330361233948,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 1.9895196601282805e-13
+        },
+        {
+          "occ": [
+            1,
+            1,
+            0,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.022460127610999667,
+          "n_dets": 2,
+          "e_common_ha": -151.79978474538902,
+          "e_breathed_alpha_ha": -151.89612020518683,
+          "delta_e_ha": -0.09633545979781388,
+          "delta_1rdm_ha": -0.10162386490441122,
+          "delta_2rdm_ha": 0.005288405106665783,
+          "closure_residual_ha": 6.84452494681409e-14
+        },
+        {
+          "occ": [
+            0,
+            2,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.01928591451608347,
+          "n_dets": 2,
+          "e_common_ha": -151.73249544521775,
+          "e_breathed_alpha_ha": -151.86530095141092,
+          "delta_e_ha": -0.132805506193165,
+          "delta_1rdm_ha": -0.13748808685338076,
+          "delta_2rdm_ha": 0.004682580660242297,
+          "closure_residual_ha": 2.653433028854124e-14
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "b",
+      "system": "AA",
+      "label": "AA",
+      "basis": "DZ",
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            1.467504,
+            -0.0,
+            -0.762119
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.516771,
+            -0.0,
+            -0.798966
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            -2.864226,
+            0.0,
+            1.355685
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            2.292498,
+            1.786669,
+            -1.7538
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.292498,
+            -1.786669,
+            -1.7538
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            2.197092,
+            -0.0,
+            1.373448
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -2.588594,
+            0.0,
+            -2.750447
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -152.7449768277683,
+      "e_casscf_ha": -152.77036880082693,
+      "seed_casci_energy": -152.6429301986543,
+      "orbital_relaxation_lowering_ha": 0.10204662911399964,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 8.78716033667378e-07,
+      "locked_e_vb_diff_ha": 5.684341886080802e-14,
+      "pm_invariance_diff_ha": 1.1368683772161603e-13,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 3.268496584496461e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.025391973058674466,
+      "delta_e_corr_mha": 25.391973058674466,
+      "delta_e_corr_ev": 0.6909507864473122,
+      "remainder_delta_1rdm_ha": -0.030828553067721032,
+      "remainder_delta_2rdm_ha": 0.0054365800091880495,
+      "remainder_attribution_residual_mha": 1.4148404670066839e-10,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 12,
+      "weight_sum": 0.9999999999999994,
+      "w_covalent": 0.4656072472075689,
+      "w_ionic": 0.5343927527924307,
+      "weights_by_ionicity": {
+        "0": 0.4656072472075689,
+        "1": 0.442013279602047,
+        "2": 0.09237947319038362
+      },
+      "n_dets_sampled": 13,
+      "n_configs_sampled": 6,
+      "weight_sampled": 0.9529259463376849,
+      "e_sub_common_ha": -152.68749107235732,
+      "e_sub_breath_ha": -152.6899911818654,
+      "alpha_opt": 0.10803758961071537,
+      "delta_e_breath_var_ha": -0.0025001095080767755,
+      "delta_e_breath_var_mha": 2.5001095080767755,
+      "delta_e_breath_var_ev": 0.06803144548154419,
+      "delta_e_breath_var_kcal_mol": 1.568842402355656,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -0.8523323779172642
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -1.7937569146226906
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -2.486892049802236
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -0.9316768073688309
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": 6.297740693696596
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": 14.445332452737603
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": 16.299849698754088
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": 18.56180713758704
+        }
+      ],
+      "max_config_closure_residual_ha": 1.3172796187177482e-13,
+      "coverage_fraction_var": 0.09846062384753052,
+      "coverage_fraction_1rdm_var": 0.08109720565168235,
+      "w_covalent_cc_breathed": 0.505634186091749,
+      "w_ionic_cc_breathed": 0.4943658139082509,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.4656072472075689,
+          "n_dets": 6,
+          "e_common_ha": -152.08092847875372,
+          "e_breathed_alpha_ha": -152.0940494406017,
+          "delta_e_ha": -0.01312096184798861,
+          "delta_1rdm_ha": -0.013954398185830996,
+          "delta_2rdm_ha": 0.0008334363378118548,
+          "closure_residual_ha": 3.0531133177191805e-14
+        },
+        {
+          "occ": [
+            2,
+            1,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.19517534271509487,
+          "n_dets": 2,
+          "e_common_ha": -151.85961635268197,
+          "e_breathed_alpha_ha": -151.91994519627465,
+          "delta_e_ha": -0.060328843592685644,
+          "delta_1rdm_ha": -0.05971295836505419,
+          "delta_2rdm_ha": -0.0006158852276830773,
+          "closure_residual_ha": 5.162537064506978e-14
+        },
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.10681617634827606,
+          "n_dets": 2,
+          "e_common_ha": -151.72280407512733,
+          "e_breathed_alpha_ha": -151.77586222489163,
+          "delta_e_ha": -0.05305814976429701,
+          "delta_1rdm_ha": -0.05295350915838526,
+          "delta_2rdm_ha": -0.00010464060603182501,
+          "closure_residual_ha": 1.2007062011321068e-13
+        },
+        {
+          "occ": [
+            1,
+            2,
+            0,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.09741333083023376,
+          "n_dets": 2,
+          "e_common_ha": -151.79229410199818,
+          "e_breathed_alpha_ha": -151.83319710450638,
+          "delta_e_ha": -0.04090300250820178,
+          "delta_1rdm_ha": -0.04094834656885382,
+          "delta_2rdm_ha": 4.5344060783769624e-05,
+          "closure_residual_ha": 1.3172796187177482e-13
+        },
+        {
+          "occ": [
+            2,
+            2,
+            0,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.04530577805600572,
+          "n_dets": 1,
+          "e_common_ha": -151.63503813817061,
+          "e_breathed_alpha_ha": -151.71611196741821,
+          "delta_e_ha": -0.08107382924760032,
+          "delta_1rdm_ha": -0.08107382924765716,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 5.684341886080802e-14
+        },
+        {
+          "occ": [
+            1,
+            0,
+            2,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.042608429708441975,
+          "n_dets": 2,
+          "e_common_ha": -151.62280375997443,
+          "e_breathed_alpha_ha": -151.6743682126144,
+          "delta_e_ha": -0.05156445263997966,
+          "delta_1rdm_ha": -0.052781008653141726,
+          "delta_2rdm_ha": 0.001216556013190817,
+          "closure_residual_ha": 2.8754776337791554e-14
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "b",
+      "system": "EO",
+      "label": "EO",
+      "basis": "DZP",
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            1.488906,
+            -0.003636,
+            -0.779441
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.436771,
+            -0.015781,
+            -0.708476
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            -0.079694,
+            -0.006428,
+            1.792926
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            2.537951,
+            1.877029,
+            -1.249768
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.556075,
+            -1.877171,
+            -1.23677
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.535634,
+            1.893426,
+            -1.220333
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -2.530833,
+            -1.867438,
+            -1.218138
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -152.8113043923973,
+      "e_casscf_ha": -152.8422544235533,
+      "seed_casci_energy": -152.63229739078034,
+      "orbital_relaxation_lowering_ha": 0.17900700161695227,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 7.397574524158517e-07,
+      "locked_e_vb_diff_ha": 8.526512829121202e-14,
+      "pm_invariance_diff_ha": 2.842170943040401e-14,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 7.759126674500294e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.030950031156010027,
+      "delta_e_corr_mha": 30.950031156010027,
+      "delta_e_corr_ev": 0.8421932521115513,
+      "remainder_delta_1rdm_ha": -0.031075621418267474,
+      "remainder_delta_2rdm_ha": 0.000125590262093897,
+      "remainder_attribution_residual_mha": 1.6354972931509337e-10,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 19,
+      "weight_sum": 1.000000000000001,
+      "w_covalent": 0.37890342352547995,
+      "w_ionic": 0.6210965764745209,
+      "weights_by_ionicity": {
+        "0": 0.37890342352547995,
+        "1": 0.4763809112401712,
+        "2": 0.1447156652343497
+      },
+      "n_dets_sampled": 14,
+      "n_configs_sampled": 7,
+      "weight_sampled": 0.9612244147925703,
+      "e_sub_common_ha": -152.75211273796182,
+      "e_sub_breath_ha": -152.7573609402863,
+      "alpha_opt": 0.1368085044134225,
+      "delta_e_breath_var_ha": -0.005248202324480644,
+      "delta_e_breath_var_mha": 5.248202324480644,
+      "delta_e_breath_var_ev": 0.14281086054853484,
+      "delta_e_breath_var_kcal_mol": 3.293296680080426,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -1.441264392155972
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -3.163983614570043
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -4.879737610366419
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -4.233682996925836
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": 4.732779988472657
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": 17.512501453779805
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": 29.635077442947022
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": 46.93540767829063
+        }
+      ],
+      "max_config_closure_residual_ha": 1.9595436384634013e-13,
+      "coverage_fraction_var": 0.16957017904201763,
+      "coverage_fraction_1rdm_var": 0.1688848713221723,
+      "w_covalent_cc_breathed": 0.37861691595633107,
+      "w_ionic_cc_breathed": 0.6213830840436689,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            2,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.20441557408160543,
+          "n_dets": 2,
+          "e_common_ha": -151.68618965921252,
+          "e_breathed_alpha_ha": -151.80315016056892,
+          "delta_e_ha": -0.11696050135640235,
+          "delta_1rdm_ha": -0.1207172987013223,
+          "delta_2rdm_ha": 0.0037567973447530933,
+          "closure_residual_ha": 1.6686652060116103e-13
+        },
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.37890342352547995,
+          "n_dets": 6,
+          "e_common_ha": -151.8267000853359,
+          "e_breathed_alpha_ha": -151.88636534247942,
+          "delta_e_ha": -0.059665257143535655,
+          "delta_1rdm_ha": -0.06936892582672272,
+          "delta_2rdm_ha": 0.009703668682991107,
+          "closure_residual_ha": 1.9595436384634013e-13
+        },
+        {
+          "occ": [
+            2,
+            2,
+            0,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.07661011807271226,
+          "n_dets": 1,
+          "e_common_ha": -151.42093776995617,
+          "e_breathed_alpha_ha": -151.58289533039712,
+          "delta_e_ha": -0.16195756044095333,
+          "delta_1rdm_ha": -0.16195756044095333,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 0.0
+        },
+        {
+          "occ": [
+            2,
+            1,
+            0,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.14433890121384738,
+          "n_dets": 2,
+          "e_common_ha": -151.5737788512734,
+          "e_breathed_alpha_ha": -151.67477688500244,
+          "delta_e_ha": -0.10099803372904148,
+          "delta_1rdm_ha": -0.10655981451674279,
+          "delta_2rdm_ha": 0.005561780787505355,
+          "closure_residual_ha": 1.9595436384634013e-13
+        },
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.06883580068774307,
+          "n_dets": 2,
+          "e_common_ha": -151.3831364153873,
+          "e_breathed_alpha_ha": -151.51534112770997,
+          "delta_e_ha": -0.13220471232267528,
+          "delta_1rdm_ha": -0.13532441810667706,
+          "delta_2rdm_ha": 0.003119705783867166,
+          "closure_residual_ha": 1.3461454173580023e-13
+        },
+        {
+          "occ": [
+            0,
+            2,
+            2,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.031224798893961757,
+          "n_dets": 1,
+          "e_common_ha": -151.1875543662819,
+          "e_breathed_alpha_ha": -151.38089937493245,
+          "delta_e_ha": -0.19334500865056725,
+          "delta_1rdm_ha": -0.19334500865056725,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 0.0
+        },
+        {
+          "occ": [
+            0,
+            1,
+            2,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.05689585403016553,
+          "n_dets": 2,
+          "e_common_ha": -151.31573446230595,
+          "e_breathed_alpha_ha": -151.42964512204145,
+          "delta_e_ha": -0.1139106597354953,
+          "delta_1rdm_ha": -0.12061163968411392,
+          "delta_2rdm_ha": 0.006700979948522423,
+          "closure_residual_ha": 9.620082508376981e-14
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "b",
+      "system": "EO_to_AA",
+      "label": "TS1",
+      "basis": "DZP",
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            1.550093,
+            0.001171,
+            -0.797765
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.425856,
+            -0.012303,
+            -0.576434
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            -1.98163,
+            -0.061654,
+            2.248968
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            2.607062,
+            1.934042,
+            -0.653398
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.570316,
+            -1.611754,
+            -1.904975
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.350621,
+            1.853487,
+            -1.517818
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -2.313269,
+            -1.78134,
+            -1.584682
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -152.7584605012186,
+      "e_casscf_ha": -152.77804871254057,
+      "seed_casci_energy": -152.5302383973031,
+      "orbital_relaxation_lowering_ha": 0.22822210391549902,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 8.108998759830239e-07,
+      "locked_e_vb_diff_ha": 1.4210854715202004e-13,
+      "pm_invariance_diff_ha": 2.842170943040401e-14,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 5.7980287238024175e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.019588211321888593,
+      "delta_e_corr_mha": 19.588211321888593,
+      "delta_e_corr_ev": 0.5330223841479457,
+      "remainder_delta_1rdm_ha": -0.02397755732818041,
+      "remainder_delta_2rdm_ha": 0.004389346006279354,
+      "remainder_attribution_residual_mha": 1.2462253451417382e-11,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 19,
+      "weight_sum": 0.999999999999998,
+      "w_covalent": 0.569686793139389,
+      "w_ionic": 0.43031320686060887,
+      "weights_by_ionicity": {
+        "0": 0.569686793139389,
+        "1": 0.42274604967512813,
+        "2": 0.00756715718548073
+      },
+      "n_dets_sampled": 8,
+      "n_configs_sampled": 3,
+      "weight_sampled": 0.9703574168440909,
+      "e_sub_common_ha": -152.7450629326098,
+      "e_sub_breath_ha": -152.74532675876736,
+      "alpha_opt": 0.031640385940212214,
+      "delta_e_breath_var_ha": -0.0002638261575498291,
+      "delta_e_breath_var_mha": 0.2638261575498291,
+      "delta_e_breath_var_ev": 0.007179075474883282,
+      "delta_e_breath_var_kcal_mol": 0.16555341335153437,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -0.22770756254431035
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -0.17326688694652148
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": 1.0131553828784945
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": 7.535728447408019
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": 25.663502558302298
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": 45.41239819536713
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": 60.26213097271693
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": 72.8698401562724
+        }
+      ],
+      "max_config_closure_residual_ha": 2.320366121466577e-13,
+      "coverage_fraction_var": 0.013468619120675911,
+      "coverage_fraction_1rdm_var": 0.011003045637170002,
+      "w_covalent_cc_breathed": 0.5812865454220267,
+      "w_ionic_cc_breathed": 0.4187134545779734,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            2,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.2965402127350248,
+          "n_dets": 2,
+          "e_common_ha": -152.00295953759877,
+          "e_breathed_alpha_ha": -152.02943481889824,
+          "delta_e_ha": -0.026475281299468634,
+          "delta_1rdm_ha": -0.026447551450871742,
+          "delta_2rdm_ha": -2.7729848805502222e-05,
+          "closure_residual_ha": 2.0861090632706691e-13
+        },
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.569686793139389,
+          "n_dets": 6,
+          "e_common_ha": -152.16105950716644,
+          "e_breathed_alpha_ha": -152.169961895709,
+          "delta_e_ha": -0.008902388542566086,
+          "delta_1rdm_ha": -0.010260320005443191,
+          "delta_2rdm_ha": 0.0013579314626450678,
+          "closure_residual_ha": 2.320366121466577e-13
+        },
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.10416296954094889,
+          "n_dets": 2,
+          "e_common_ha": -151.73305611659686,
+          "e_breathed_alpha_ha": -151.7582307949853,
+          "delta_e_ha": -0.025174678388452776,
+          "delta_1rdm_ha": -0.025122677106196534,
+          "delta_2rdm_ha": -5.200128236410029e-05,
+          "closure_residual_ha": 1.0785816684233396e-13
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "b",
+      "system": "EO_to_AA",
+      "label": "BIRAD",
+      "basis": "DZP",
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            1.562997,
+            -0.127643,
+            -0.72037
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.418615,
+            -0.067548,
+            -0.576527
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            -2.363898,
+            0.06684,
+            2.120414
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            2.631048,
+            1.313133,
+            0.578586
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.436311,
+            -0.391657,
+            -2.736244
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.218891,
+            1.783611,
+            -1.689373
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -2.298648,
+            -1.817175,
+            -1.628928
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -152.75778145611747,
+      "e_casscf_ha": -152.77760162324495,
+      "seed_casci_energy": -152.45281439256482,
+      "orbital_relaxation_lowering_ha": 0.30496706355265246,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 8.496002593247032e-07,
+      "locked_e_vb_diff_ha": 2.842170943040401e-14,
+      "pm_invariance_diff_ha": 8.526512829121202e-14,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 1.2136069926782511e-11,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.019820167127534205,
+      "delta_e_corr_mha": 19.820167127534205,
+      "delta_e_corr_ev": 0.5393342231673678,
+      "remainder_delta_1rdm_ha": -0.02368985867846618,
+      "remainder_delta_2rdm_ha": 0.003869691550739407,
+      "remainder_attribution_residual_mha": 1.925681836212334e-10,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 13,
+      "weight_sum": 1.0000000000000022,
+      "w_covalent": 0.5659692804323166,
+      "w_ionic": 0.43403071956768585,
+      "weights_by_ionicity": {
+        "0": 0.5659692804323166,
+        "1": 0.43403071956768585
+      },
+      "n_dets_sampled": 8,
+      "n_configs_sampled": 3,
+      "weight_sampled": 0.9593357301009366,
+      "e_sub_common_ha": -152.73328414371244,
+      "e_sub_breath_ha": -152.7334433274394,
+      "alpha_opt": 0.024492624151147908,
+      "delta_e_breath_var_ha": -0.00015918372696432925,
+      "delta_e_breath_var_mha": 0.15918372696432925,
+      "delta_e_breath_var_ev": 0.004331609878502258,
+      "delta_e_breath_var_kcal_mol": 0.09988929677674586,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -0.15378057787529542
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": 0.015706088220213132
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": 1.384915231881223
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": 8.092121247159412
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": 25.524364044088088
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": 43.79860598211849
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": 61.326716009659776
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": 72.05761983817638
+        }
+      ],
+      "max_config_closure_residual_ha": 1.7674750552032492e-13,
+      "coverage_fraction_var": 0.008031401851460222,
+      "coverage_fraction_1rdm_var": 0.006719488247054235,
+      "w_covalent_cc_breathed": 0.5862528903973383,
+      "w_ionic_cc_breathed": 0.4137471096026617,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            2,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.2929618093848367,
+          "n_dets": 2,
+          "e_common_ha": -151.99969406178545,
+          "e_breathed_alpha_ha": -152.01950189598134,
+          "delta_e_ha": -0.019807834195887608,
+          "delta_1rdm_ha": -0.019775432506833113,
+          "delta_2rdm_ha": -3.240168911272656e-05,
+          "closure_residual_ha": 5.823119764158946e-14
+        },
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.5659692804323166,
+          "n_dets": 6,
+          "e_common_ha": -152.16372974373567,
+          "e_breathed_alpha_ha": -152.17004324359,
+          "delta_e_ha": -0.006313499854314841,
+          "delta_1rdm_ha": -0.007386808794393573,
+          "delta_2rdm_ha": 0.0010733089399019846,
+          "closure_residual_ha": 1.7674750552032492e-13
+        },
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.1021616997487618,
+          "n_dets": 2,
+          "e_common_ha": -151.73858001285367,
+          "e_breathed_alpha_ha": -151.74936037191998,
+          "delta_e_ha": -0.01078035906630248,
+          "delta_1rdm_ha": -0.010745547117380738,
+          "delta_2rdm_ha": -3.481194907828389e-05,
+          "closure_residual_ha": 1.5654144647214707e-13
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "b",
+      "system": "EO_to_AA",
+      "label": "TS2",
+      "basis": "DZP",
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            1.53672,
+            0.011527,
+            -1.173592
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.35725,
+            -0.097569,
+            -0.530995
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            -2.37381,
+            -1.774533,
+            1.3154
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            2.133724,
+            0.66015,
+            -3.190167
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.886664,
+            -1.291194,
+            -0.021182
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -0.115825,
+            1.971465,
+            0.519959
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -2.733891,
+            0.73874,
+            -2.048082
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -152.72116650202494,
+      "e_casscf_ha": -152.7492151183701,
+      "seed_casci_energy": -152.5539621901701,
+      "orbital_relaxation_lowering_ha": 0.16720431185484586,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.129113874794994e-07,
+      "locked_e_vb_diff_ha": 0.0,
+      "pm_invariance_diff_ha": 0.0,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 1.0516032489249483e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.028048616345188293,
+      "delta_e_corr_mha": 28.048616345188293,
+      "delta_e_corr_ev": 0.7632417330344509,
+      "remainder_delta_1rdm_ha": -0.03942611499857662,
+      "remainder_delta_2rdm_ha": 0.01137749865352651,
+      "remainder_attribution_residual_mha": 1.3818113320240855e-10,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 19,
+      "weight_sum": 1.0000000000000002,
+      "w_covalent": 0.4547128718322997,
+      "w_ionic": 0.5452871281677004,
+      "weights_by_ionicity": {
+        "0": 0.4547128718322997,
+        "1": 0.5063166501183274,
+        "2": 0.03897047804937303
+      },
+      "n_dets_sampled": 20,
+      "n_configs_sampled": 9,
+      "weight_sampled": 0.9049096531687397,
+      "e_sub_common_ha": -152.66166624333138,
+      "e_sub_breath_ha": -152.67703505306537,
+      "alpha_opt": 0.6622276373948627,
+      "delta_e_breath_var_ha": -0.015368809733985245,
+      "delta_e_breath_var_mha": 15.368809733985245,
+      "delta_e_breath_var_ev": 0.41820661781257257,
+      "delta_e_breath_var_kcal_mol": 9.64407371217916,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -1.2630232032222466
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -3.0144373375549094
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -5.550916693636054
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -9.26254586860864
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": -12.271595842975103
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": -14.086496871101417
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": -14.539247319589776
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": 4.935979500345411
+        }
+      ],
+      "max_config_closure_residual_ha": 2.2737367544323206e-13,
+      "coverage_fraction_var": 0.5479346840088155,
+      "coverage_fraction_1rdm_var": 0.3898129383161414,
+      "w_covalent_cc_breathed": 0.2754391096798781,
+      "w_ionic_cc_breathed": 0.7245608903201217,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.4547128718322997,
+          "n_dets": 6,
+          "e_common_ha": -152.27886213135386,
+          "e_breathed_alpha_ha": -152.36524241354078,
+          "delta_e_ha": -0.08638028218692284,
+          "delta_1rdm_ha": -0.10146075289398482,
+          "delta_2rdm_ha": 0.015080470707244276,
+          "closure_residual_ha": 1.822986206434507e-13
+        },
+        {
+          "occ": [
+            1,
+            2,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.15863986825805204,
+          "n_dets": 2,
+          "e_common_ha": -152.0901417113343,
+          "e_breathed_alpha_ha": -152.41888873842933,
+          "delta_e_ha": -0.3287470270950337,
+          "delta_1rdm_ha": -0.3457379649898371,
+          "delta_2rdm_ha": 0.01699093789491407,
+          "closure_residual_ha": 1.1063372440389685e-13
+        },
+        {
+          "occ": [
+            1,
+            1,
+            2,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.08900425295394357,
+          "n_dets": 2,
+          "e_common_ha": -152.05237542156962,
+          "e_breathed_alpha_ha": -152.3310786156899,
+          "delta_e_ha": -0.27870319412028266,
+          "delta_1rdm_ha": -0.2959706607997532,
+          "delta_2rdm_ha": 0.017267466679505128,
+          "closure_residual_ha": 3.4583447217073626e-14
+        },
+        {
+          "occ": [
+            2,
+            0,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.075349003149082,
+          "n_dets": 2,
+          "e_common_ha": -151.9874383623401,
+          "e_breathed_alpha_ha": -152.29913605490032,
+          "delta_e_ha": -0.31169769256021596,
+          "delta_1rdm_ha": -0.328003309937003,
+          "delta_2rdm_ha": 0.01630561737675046,
+          "closure_residual_ha": 3.658184866139891e-14
+        },
+        {
+          "occ": [
+            2,
+            1,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.03811725213545915,
+          "n_dets": 2,
+          "e_common_ha": -151.927839379346,
+          "e_breathed_alpha_ha": -152.22061130917308,
+          "delta_e_ha": -0.2927719298270688,
+          "delta_1rdm_ha": -0.3220507525668381,
+          "delta_2rdm_ha": 0.02927882273969168,
+          "closure_residual_ha": 7.76601005725297e-14
+        },
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.03332452967273366,
+          "n_dets": 2,
+          "e_common_ha": -151.88943344345418,
+          "e_breathed_alpha_ha": -152.24503218748893,
+          "delta_e_ha": -0.3555987440347508,
+          "delta_1rdm_ha": -0.36697929759378667,
+          "delta_2rdm_ha": 0.01138055355910228,
+          "closure_residual_ha": 6.639133687258436e-14
+        },
+        {
+          "occ": [
+            1,
+            1,
+            0,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.0293227632852625,
+          "n_dets": 2,
+          "e_common_ha": -151.8583156766967,
+          "e_breathed_alpha_ha": -152.17392357954816,
+          "delta_e_ha": -0.3156079028514682,
+          "delta_1rdm_ha": -0.32889020284420667,
+          "delta_2rdm_ha": 0.013282299992936009,
+          "closure_residual_ha": 1.975641872320466e-13
+        },
+        {
+          "occ": [
+            2,
+            0,
+            2,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.013605004747501632,
+          "n_dets": 1,
+          "e_common_ha": -151.68772739521086,
+          "e_breathed_alpha_ha": -152.2420979646173,
+          "delta_e_ha": -0.5543705694064442,
+          "delta_1rdm_ha": -0.5543705694062169,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 2.2737367544323206e-13
+        },
+        {
+          "occ": [
+            2,
+            0,
+            0,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.012834107134405448,
+          "n_dets": 1,
+          "e_common_ha": -151.6316462889629,
+          "e_breathed_alpha_ha": -152.19225622464305,
+          "delta_e_ha": -0.5606099356801337,
+          "delta_1rdm_ha": -0.5606099356800485,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 8.526512829121202e-14
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "b",
+      "system": "AA",
+      "label": "AA",
+      "basis": "DZP",
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 10,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "reactive_0",
+          "reactive_1"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            1.467504,
+            -0.0,
+            -0.762119
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.516771,
+            -0.0,
+            -0.798966
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            -2.864226,
+            0.0,
+            1.355685
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            2.292498,
+            1.786669,
+            -1.7538
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.292498,
+            -1.786669,
+            -1.7538
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            2.197092,
+            -0.0,
+            1.373448
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -2.588594,
+            0.0,
+            -2.750447
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -152.865775762853,
+      "e_casscf_ha": -152.89450488851665,
+      "seed_casci_energy": -152.73747877267533,
+      "orbital_relaxation_lowering_ha": 0.1282969901776596,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.97136669239418e-07,
+      "locked_e_vb_diff_ha": 5.684341886080802e-14,
+      "pm_invariance_diff_ha": 5.684341886080802e-14,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 3.353761712787673e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.028729125663573996,
+      "delta_e_corr_mha": 28.729125663573996,
+      "delta_e_corr_ev": 0.7817593349410382,
+      "remainder_delta_1rdm_ha": -0.03551153702102283,
+      "remainder_delta_2rdm_ha": 0.0067824113575241235,
+      "remainder_attribution_residual_mha": 7.528699885739343e-11,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 19,
+      "weight_sum": 0.9999999999999987,
+      "w_covalent": 0.4317083379710279,
+      "w_ionic": 0.5682916620289706,
+      "weights_by_ionicity": {
+        "0": 0.4317083379710279,
+        "1": 0.459597403635286,
+        "2": 0.10869425839368478
+      },
+      "n_dets_sampled": 13,
+      "n_configs_sampled": 7,
+      "weight_sampled": 0.954909339345832,
+      "e_sub_common_ha": -152.81451376032706,
+      "e_sub_breath_ha": -152.8189030515971,
+      "alpha_opt": 0.1309965574930551,
+      "delta_e_breath_var_ha": -0.004389291270030071,
+      "delta_e_breath_var_mha": 4.389291270030071,
+      "delta_e_breath_var_ev": 0.11943870009493147,
+      "delta_e_breath_var_kcal_mol": 2.7543218560893616,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -1.2657231542334557
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -2.7524070464721717
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -4.157562816004656
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -3.350252375440732
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": 3.9444237635848367
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": 12.729703361202382
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": 21.330330310746604
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": 25.457199732159097
+        }
+      ],
+      "max_config_closure_residual_ha": 2.739475313262574e-13,
+      "coverage_fraction_var": 0.15278193013702837,
+      "coverage_fraction_1rdm_var": 0.12360183867658588,
+      "w_covalent_cc_breathed": 0.43512864639640847,
+      "w_ionic_cc_breathed": 0.5648713536035915,
+      "top_structures": [
+        {
+          "occ": [
+            2,
+            1,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.23426444108454741,
+          "n_dets": 2,
+          "e_common_ha": -151.95511779695883,
+          "e_breathed_alpha_ha": -152.07682407349265,
+          "delta_e_ha": -0.12170627653381416,
+          "delta_1rdm_ha": -0.12173079920432883,
+          "delta_2rdm_ha": 2.452267044972256e-05,
+          "closure_residual_ha": 6.494804694057166e-14
+        },
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.4317083379710279,
+          "n_dets": 6,
+          "e_common_ha": -152.09768857102375,
+          "e_breathed_alpha_ha": -152.14048663198835,
+          "delta_e_ha": -0.04279806096459993,
+          "delta_1rdm_ha": -0.04929225592104558,
+          "delta_2rdm_ha": 0.00649419495648873,
+          "closure_residual_ha": 4.3076653355456074e-14
+        },
+        {
+          "occ": [
+            2,
+            2,
+            0,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.06322821524591345,
+          "n_dets": 1,
+          "e_common_ha": -151.75989335050414,
+          "e_breathed_alpha_ha": -151.89584301721464,
+          "delta_e_ha": -0.13594966671050202,
+          "delta_1rdm_ha": -0.13594966671041675,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 8.526512829121202e-14
+        },
+        {
+          "occ": [
+            1,
+            2,
+            0,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.10687660216229972,
+          "n_dets": 2,
+          "e_common_ha": -151.8462337558996,
+          "e_breathed_alpha_ha": -151.91869259534556,
+          "delta_e_ha": -0.07245883944597153,
+          "delta_1rdm_ha": -0.07786567882254758,
+          "delta_2rdm_ha": 0.005406839376598915,
+          "closure_residual_ha": 2.2870594307278225e-14
+        },
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.07899175587408142,
+          "n_dets": 2,
+          "e_common_ha": -151.66837531443986,
+          "e_breathed_alpha_ha": -151.76246390859654,
+          "delta_e_ha": -0.09408859415668758,
+          "delta_1rdm_ha": -0.09408186381841688,
+          "delta_2rdm_ha": -6.730338214522291e-06,
+          "closure_residual_ha": 5.617728504603292e-14
+        },
+        {
+          "occ": [
+            2,
+            0,
+            2,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.02010793651393361,
+          "n_dets": 1,
+          "e_common_ha": -151.42866558791405,
+          "e_breathed_alpha_ha": -151.60693235933684,
+          "delta_e_ha": -0.17826677142278413,
+          "delta_1rdm_ha": -0.1782667714227273,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 5.684341886080802e-14
+        },
+        {
+          "occ": [
+            1,
+            0,
+            2,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.03946460451405163,
+          "n_dets": 2,
+          "e_common_ha": -151.62746410144973,
+          "e_breathed_alpha_ha": -151.72001474887156,
+          "delta_e_ha": -0.09255064742183094,
+          "delta_1rdm_ha": -0.09979268184514467,
+          "delta_2rdm_ha": 0.007242034423587673,
+          "closure_residual_ha": 2.739475313262574e-13
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "d",
+      "system": "NO_Ni100",
+      "label": "NO_mol_tilted_S3",
+      "basis": "SZ",
+      "active_space": {
+        "label": "CAS(11,11)",
+        "n_inactive": 20,
+        "n_active": 11,
+        "nelec_act": [
+          7,
+          4
+        ],
+        "n_pairs": 5,
+        "pair_labels": [
+          "Ni1_NO",
+          "Ni2_NO",
+          "Ni3_NO",
+          "Ni4_NO",
+          "NO_rxn"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "Ni1",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "Ni2",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "Ni3",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "Ni4",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "N1",
+          "element": "N",
+          "xyz": [
+            0.76978,
+            0.000859,
+            0.9612
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            0.578827,
+            -0.027851,
+            3.739243
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -19627.729643136387,
+      "e_casscf_ha": -19627.766348717334,
+      "seed_casci_energy": -19627.71473326848,
+      "orbital_relaxation_lowering_ha": 0.014909867906681029,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 7.039791098651156e-07,
+      "locked_e_vb_diff_ha": 2.9831426218152046e-10,
+      "pm_invariance_diff_ha": 1.6473168216180056e-06,
+      "reference": {
+        "kind": "engine_casscf",
+        "engine_crosscheck_bound_ha": 1.4779288903810084e-12
+      },
+      "delta_e_corr_ha": -0.03670558124576928,
+      "delta_e_corr_mha": 36.70558124576928,
+      "delta_e_corr_ev": 0.9988097486621212,
+      "remainder_delta_1rdm_ha": 0.9319619897360099,
+      "remainder_delta_2rdm_ha": -0.9684975014287054,
+      "remainder_attribution_residual_mha": 0.17006955307374838,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 11724,
+      "weight_sum": 0.999999999999506,
+      "w_covalent": 0.010183956043886628,
+      "w_ionic": 0.9898160439556195,
+      "weights_by_ionicity": {
+        "0": 0.010183956043886628,
+        "1": 0.24112220641792637,
+        "2": 0.7480201687432191,
+        "3": 0.0006736372833226604,
+        "4": 3.151115134585849e-08
+      },
+      "n_dets_sampled": 20,
+      "n_configs_sampled": 10,
+      "weight_sampled": 0.9472318382468148,
+      "e_sub_common_ha": -19627.695479790935,
+      "e_sub_breath_ha": -19627.698539581037,
+      "alpha_opt": 0.10177649100336898,
+      "delta_e_breath_var_ha": -0.003059790102270199,
+      "delta_e_breath_var_mha": 3.059790102270199,
+      "delta_e_breath_var_ev": 0.0832611303045255,
+      "delta_e_breath_var_kcal_mol": 1.9200472776259787,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -1.1075334732595365
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -2.290468124556355
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -3.0587724795623217
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -0.5791857329313643
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": 10.76726943210815
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": 22.20006625066162
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": 16.959597436652984
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": 10.33696744707413
+        }
+      ],
+      "max_config_closure_residual_ha": 5.777434086695621e-12,
+      "coverage_fraction_var": 0.0833603500727256,
+      "coverage_fraction_1rdm_var": null,
+      "w_covalent_cc_breathed": 0.00953077935471432,
+      "w_ionic_cc_breathed": 0.9904692206452856,
+      "top_structures": [
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            1,
+            2,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.6980543983480098,
+          "n_dets": 21,
+          "e_common_ha": -19627.529110292537,
+          "e_breathed_alpha_ha": -19627.55071577557,
+          "delta_e_ha": -0.021605483034363715,
+          "delta_1rdm_ha": -0.02156079184351256,
+          "delta_2rdm_ha": -4.46911922153681e-05,
+          "closure_residual_ha": 1.3642142970837767e-12
+        },
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.16661360966110206,
+          "n_dets": 84,
+          "e_common_ha": -19627.16981224472,
+          "e_breathed_alpha_ha": -19627.19541771134,
+          "delta_e_ha": -0.025605466620618245,
+          "delta_1rdm_ha": -0.018628035537403775,
+          "delta_2rdm_ha": -0.006977431084595809,
+          "closure_residual_ha": 1.3813394872386198e-12
+        },
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            2,
+            2,
+            1
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.02148187420806546,
+          "n_dets": 21,
+          "e_common_ha": -19627.03191960223,
+          "e_breathed_alpha_ha": -19627.056730577297,
+          "delta_e_ha": -0.02481097506824881,
+          "delta_1rdm_ha": -0.024962265568319708,
+          "delta_2rdm_ha": 0.0001512905028161482,
+          "closure_residual_ha": 2.7452484729906246e-12
+        },
+        {
+          "occ": [
+            2,
+            1,
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            1,
+            0,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.01619643078313223,
+          "n_dets": 21,
+          "e_common_ha": -19626.258766736646,
+          "e_breathed_alpha_ha": -19626.28088942769,
+          "delta_e_ha": -0.02212269104347797,
+          "delta_1rdm_ha": -0.0221332915534731,
+          "delta_2rdm_ha": 1.0600509873948116e-05,
+          "closure_residual_ha": 1.2118084313783584e-13
+        },
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            1,
+            2,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.024644872848714992,
+          "n_dets": 84,
+          "e_common_ha": -19627.038846547897,
+          "e_breathed_alpha_ha": -19627.050244601814,
+          "delta_e_ha": -0.011398053917218931,
+          "delta_1rdm_ha": -0.009501764576270944,
+          "delta_2rdm_ha": -0.0018962893382492574,
+          "closure_residual_ha": 2.6987301282588305e-12
+        },
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.021568000619136343,
+          "n_dets": 84,
+          "e_common_ha": -19626.956299010246,
+          "e_breathed_alpha_ha": -19626.983775791847,
+          "delta_e_ha": -0.027476781600853428,
+          "delta_1rdm_ha": -0.027352521337888902,
+          "delta_2rdm_ha": -0.00012426025731626655,
+          "closure_residual_ha": 5.648259637780484e-12
+        },
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            1,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.009695359307531744,
+          "n_dets": 84,
+          "e_common_ha": -19626.82794579188,
+          "e_breathed_alpha_ha": -19626.875112372807,
+          "delta_e_ha": -0.04716658092729631,
+          "delta_1rdm_ha": -0.035785949730779976,
+          "delta_2rdm_ha": -0.011380631195863133,
+          "closure_residual_ha": 6.531997165382109e-13
+        },
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.010183956043886628,
+          "n_dets": 329,
+          "e_common_ha": -19626.45231017085,
+          "e_breathed_alpha_ha": -19626.49239118553,
+          "delta_e_ha": -0.04008101467843517,
+          "delta_1rdm_ha": -0.006413931303541176,
+          "delta_2rdm_ha": -0.033667083370146456,
+          "closure_residual_ha": 4.747535697902094e-12
+        },
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            2,
+            1,
+            1,
+            0,
+            1,
+            1,
+            2,
+            1
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.0031005645259293115,
+          "n_dets": 21,
+          "e_common_ha": -19626.19533600539,
+          "e_breathed_alpha_ha": -19626.223814064957,
+          "delta_e_ha": -0.028478059568442404,
+          "delta_1rdm_ha": -0.02873989732688642,
+          "delta_2rdm_ha": 0.0002618377608865352,
+          "closure_residual_ha": 2.44251840975096e-12
+        },
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.002455535643936007,
+          "n_dets": 21,
+          "e_common_ha": -19626.437452556966,
+          "e_breathed_alpha_ha": -19626.496198299144,
+          "delta_e_ha": -0.058745742178871296,
+          "delta_1rdm_ha": -0.05835166637189104,
+          "delta_2rdm_ha": -0.00039407580120282004,
+          "closure_residual_ha": 5.777434086695621e-12
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "d",
+      "system": "NO_Ni100",
+      "label": "NO_eta2_precursor",
+      "basis": "SZ",
+      "active_space": {
+        "label": "CAS(11,11)",
+        "n_inactive": 20,
+        "n_active": 11,
+        "nelec_act": [
+          7,
+          4
+        ],
+        "n_pairs": 5,
+        "pair_labels": [
+          "Ni1_NO",
+          "Ni2_NO",
+          "Ni3_NO",
+          "Ni4_NO",
+          "NO_rxn"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "Ni1",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "Ni2",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "Ni3",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "Ni4",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "N1",
+          "element": "N",
+          "xyz": [
+            0.029631,
+            0.607518,
+            0.451162
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            0.990761,
+            -1.179893,
+            2.350912
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -19627.819938449044,
+      "e_casscf_ha": -19627.853418889586,
+      "seed_casci_energy": -19627.798347125572,
+      "orbital_relaxation_lowering_ha": 0.021591323471511714,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 7.226434729044973e-07,
+      "locked_e_vb_diff_ha": 6.257323548197746e-10,
+      "pm_invariance_diff_ha": 1.1966039892286062e-06,
+      "reference": {
+        "kind": "engine_casscf",
+        "engine_crosscheck_bound_ha": 1.4779288903810084e-12
+      },
+      "delta_e_corr_ha": -0.03348043991718441,
+      "delta_e_corr_mha": 33.48043991718441,
+      "delta_e_corr_ev": 0.9110491822720995,
+      "remainder_delta_1rdm_ha": -0.09153577830511495,
+      "remainder_delta_2rdm_ha": 0.05806926201759216,
+      "remainder_attribution_residual_mha": 0.013923629661627412,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 12726,
+      "weight_sum": 0.9999999999996966,
+      "w_covalent": 0.0019351206858577283,
+      "w_ionic": 0.9980648793138357,
+      "weights_by_ionicity": {
+        "0": 0.0019351206858577283,
+        "1": 0.0924545226917646,
+        "2": 0.45213188208810456,
+        "3": 0.4534779224642484,
+        "4": 5.520697213631903e-07
+      },
+      "n_dets_sampled": 20,
+      "n_configs_sampled": 3,
+      "weight_sampled": 0.7088728046220455,
+      "e_sub_common_ha": -19627.601906331907,
+      "e_sub_breath_ha": -19627.751984301412,
+      "alpha_opt": 0.9557597393731019,
+      "delta_e_breath_var_ha": -0.1500779695052188,
+      "delta_e_breath_var_mha": 150.0779695052188,
+      "delta_e_breath_var_ev": 4.0838295952201165,
+      "delta_e_breath_var_kcal_mol": 94.17534770320788,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -6.833108698629076
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -16.679975036822725
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -32.03297275103978
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -58.89293699510745
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": -90.31228040839778
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": -113.10025423154002
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": -139.91246201476315
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": -149.46206739114132
+        }
+      ],
+      "max_config_closure_residual_ha": 4.246158979981374e-12,
+      "coverage_fraction_var": 4.482556677165663,
+      "coverage_fraction_1rdm_var": 1.639555289571756,
+      "w_covalent_cc_breathed": 0.0,
+      "w_ionic_cc_breathed": 1.0,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            1,
+            0,
+            1,
+            2,
+            2,
+            2
+          ],
+          "ionicity": 3,
+          "weight_lowdin": 0.4293444907017243,
+          "n_dets": 5,
+          "e_common_ha": -19627.398463092428,
+          "e_breathed_alpha_ha": -19627.745522102952,
+          "delta_e_ha": -0.34705901052439003,
+          "delta_1rdm_ha": -0.34578009770120843,
+          "delta_2rdm_ha": -0.0012789128236286862,
+          "closure_residual_ha": 4.4708681201655054e-13
+        },
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            0,
+            1,
+            1,
+            1,
+            1,
+            2,
+            2,
+            1
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.17527404282434267,
+          "n_dets": 21,
+          "e_common_ha": -19627.207217007694,
+          "e_breathed_alpha_ha": -19627.4868554014,
+          "delta_e_ha": -0.27963839370568166,
+          "delta_1rdm_ha": -0.2483898115970078,
+          "delta_2rdm_ha": -0.03124858210862902,
+          "closure_residual_ha": 4.4853010194856324e-14
+        },
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            0,
+            1,
+            1,
+            0,
+            1,
+            2,
+            1,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.14232400605954745,
+          "n_dets": 21,
+          "e_common_ha": -19627.06475977538,
+          "e_breathed_alpha_ha": -19627.42616521944,
+          "delta_e_ha": -0.36140544405861874,
+          "delta_1rdm_ha": -0.3290067576999718,
+          "delta_2rdm_ha": -0.032398686362893114,
+          "closure_residual_ha": 4.246158979981374e-12
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "d",
+      "system": "NO_Ni100",
+      "label": "N_hollow_O_bridge",
+      "basis": "SZ",
+      "active_space": {
+        "label": "CAS(11,11)",
+        "n_inactive": 20,
+        "n_active": 11,
+        "nelec_act": [
+          7,
+          4
+        ],
+        "n_pairs": 5,
+        "pair_labels": [
+          "Ni1_NO",
+          "Ni2_NO",
+          "Ni3_NO",
+          "Ni4_NO",
+          "NO_rxn"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "Ni1",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "Ni2",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "Ni3",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "Ni4",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "N1",
+          "element": "N",
+          "xyz": [
+            -0.604802,
+            -0.001598,
+            0.367915
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            2.711231,
+            -0.000209,
+            1.631641
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -19627.798580503542,
+      "e_casscf_ha": -19627.838768957634,
+      "seed_casci_energy": -19627.79366613455,
+      "orbital_relaxation_lowering_ha": 0.004914368993922835,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 7.469042195933026e-07,
+      "locked_e_vb_diff_ha": 2.1827872842550278e-11,
+      "pm_invariance_diff_ha": 7.275957614183426e-12,
+      "reference": {
+        "kind": "engine_casscf",
+        "engine_crosscheck_bound_ha": 1.4779288903810084e-12
+      },
+      "delta_e_corr_ha": -0.04018845411337679,
+      "delta_e_corr_mha": 40.18845411337679,
+      "delta_e_corr_ev": 1.0935835475082611,
+      "remainder_delta_1rdm_ha": 0.0031497247400693595,
+      "remainder_delta_2rdm_ha": -0.043338257931961326,
+      "remainder_attribution_residual_mha": 7.907851517358067e-05,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 22582,
+      "weight_sum": 0.9999999999999714,
+      "w_covalent": 0.017754644797043584,
+      "w_ionic": 0.9822453552029284,
+      "weights_by_ionicity": {
+        "0": 0.017754644797043584,
+        "1": 0.22202818664872392,
+        "2": 0.4952541082943555,
+        "3": 0.2593694248897677,
+        "4": 0.0055936353700804025
+      },
+      "n_dets_sampled": 20,
+      "n_configs_sampled": 8,
+      "weight_sampled": 0.3851851250258316,
+      "e_sub_common_ha": -19627.436729358746,
+      "e_sub_breath_ha": -19627.753671565435,
+      "alpha_opt": 0.9796229359299877,
+      "delta_e_breath_var_ha": -0.3169422066894185,
+      "delta_e_breath_var_mha": 316.9422066894185,
+      "delta_e_breath_var_ev": 8.62443680388153,
+      "delta_e_breath_var_kcal_mol": 198.88423740807627,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -8.960638027929235
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -21.99014785583131
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -42.80242172171711
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -82.1366397831298
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": -138.4261524253816
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": -192.80390228232136
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": -274.1444958774082
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": -316.03221157274675
+        }
+      ],
+      "max_config_closure_residual_ha": 6.901590410279823e-12,
+      "coverage_fraction_var": 7.886399556332369,
+      "coverage_fraction_1rdm_var": null,
+      "w_covalent_cc_breathed": 0.0,
+      "w_ionic_cc_breathed": 1.0000000000000002,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            0,
+            2,
+            1,
+            0,
+            1,
+            1,
+            0,
+            2,
+            1,
+            2
+          ],
+          "ionicity": 3,
+          "weight_lowdin": 0.11821796068457512,
+          "n_dets": 5,
+          "e_common_ha": -19627.03510314002,
+          "e_breathed_alpha_ha": -19627.728652478116,
+          "delta_e_ha": -0.6935493380951812,
+          "delta_1rdm_ha": -0.6817849304170522,
+          "delta_2rdm_ha": -0.011764407675959043,
+          "closure_residual_ha": 2.169819879327406e-12
+        },
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            0,
+            2,
+            1,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.11772616793225232,
+          "n_dets": 21,
+          "e_common_ha": -19626.903706643672,
+          "e_breathed_alpha_ha": -19627.47958218769,
+          "delta_e_ha": -0.575875544018345,
+          "delta_1rdm_ha": -0.45951789804166765,
+          "delta_2rdm_ha": -0.1163576459814013,
+          "closure_residual_ha": 4.723998969780041e-12
+        },
+        {
+          "occ": [
+            1,
+            0,
+            2,
+            1,
+            0,
+            1,
+            1,
+            1,
+            2,
+            1,
+            1
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.06420040359241712,
+          "n_dets": 21,
+          "e_common_ha": -19626.93436867686,
+          "e_breathed_alpha_ha": -19627.437399609913,
+          "delta_e_ha": -0.5030309330541058,
+          "delta_1rdm_ha": -0.45435479458319605,
+          "delta_2rdm_ha": -0.048676138475110875,
+          "closure_residual_ha": 4.201083925181592e-12
+        },
+        {
+          "occ": [
+            1,
+            1,
+            2,
+            1,
+            0,
+            1,
+            1,
+            0,
+            2,
+            1,
+            1
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.05807136400906137,
+          "n_dets": 21,
+          "e_common_ha": -19626.918731943544,
+          "e_breathed_alpha_ha": -19627.37969960795,
+          "delta_e_ha": -0.4609676644067804,
+          "delta_1rdm_ha": -0.41150947483765776,
+          "delta_2rdm_ha": -0.04945818956523973,
+          "closure_residual_ha": 3.8828940063240225e-12
+        },
+        {
+          "occ": [
+            1,
+            0,
+            2,
+            1,
+            1,
+            1,
+            1,
+            0,
+            2,
+            0,
+            2
+          ],
+          "ionicity": 3,
+          "weight_lowdin": 0.0353127007667021,
+          "n_dets": 5,
+          "e_common_ha": -19627.042382926636,
+          "e_breathed_alpha_ha": -19627.7302692916,
+          "delta_e_ha": -0.6878863649617415,
+          "delta_1rdm_ha": -0.8064830176954274,
+          "delta_2rdm_ha": 0.11859665272963049,
+          "closure_residual_ha": 4.055422664350772e-12
+        },
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.056315500512233004,
+          "n_dets": 84,
+          "e_common_ha": -19626.717208747996,
+          "e_breathed_alpha_ha": -19627.067522903613,
+          "delta_e_ha": -0.3503141556175251,
+          "delta_1rdm_ha": -0.24020168846618617,
+          "delta_2rdm_ha": -0.11011246715216427,
+          "closure_residual_ha": 8.253397965063414e-13
+        },
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            0,
+            2,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.054613766868650264,
+          "n_dets": 84,
+          "e_common_ha": -19626.742586097407,
+          "e_breathed_alpha_ha": -19627.12208231299,
+          "delta_e_ha": -0.37949621558436775,
+          "delta_1rdm_ha": -0.2581194175145356,
+          "delta_2rdm_ha": -0.12137679806835111,
+          "closure_residual_ha": 1.4810375148499588e-12
+        },
+        {
+          "occ": [
+            1,
+            1,
+            2,
+            1,
+            0,
+            1,
+            1,
+            0,
+            1,
+            1,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.026634952232753077,
+          "n_dets": 21,
+          "e_common_ha": -19626.787794130498,
+          "e_breathed_alpha_ha": -19627.449196410522,
+          "delta_e_ha": -0.6614022800240491,
+          "delta_1rdm_ha": -0.6329321977718791,
+          "delta_2rdm_ha": -0.02847008224526837,
+          "closure_residual_ha": 6.901590410279823e-12
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "d",
+      "system": "NO_Ni100",
+      "label": "N_bridge_O_hollow",
+      "basis": "SZ",
+      "active_space": {
+        "label": "CAS(11,11)",
+        "n_inactive": 20,
+        "n_active": 11,
+        "nelec_act": [
+          7,
+          4
+        ],
+        "n_pairs": 5,
+        "pair_labels": [
+          "Ni1_NO",
+          "Ni2_NO",
+          "Ni3_NO",
+          "Ni4_NO",
+          "NO_rxn"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "Ni1",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "Ni2",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "Ni3",
+          "element": "Ni",
+          "xyz": [
+            -2.355,
+            -2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "Ni4",
+          "element": "Ni",
+          "xyz": [
+            2.355,
+            -2.355,
+            0.0
+          ]
+        },
+        {
+          "id": "N1",
+          "element": "N",
+          "xyz": [
+            -2.764032,
+            -0.001238,
+            1.842804
+          ]
+        },
+        {
+          "id": "O1",
+          "element": "O",
+          "xyz": [
+            0.843263,
+            0.004149,
+            0.261588
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -19627.785814911927,
+      "e_casscf_ha": -19627.82530123729,
+      "seed_casci_energy": -19627.76859938943,
+      "orbital_relaxation_lowering_ha": 0.0172155224972812,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 4.990112420075265e-07,
+      "locked_e_vb_diff_ha": 3.2741809263825417e-11,
+      "pm_invariance_diff_ha": 0.0,
+      "reference": {
+        "kind": "engine_casscf",
+        "engine_crosscheck_bound_ha": 1.4779288903810084e-12
+      },
+      "delta_e_corr_ha": -0.03948632539686514,
+      "delta_e_corr_mha": 39.48632539686514,
+      "delta_e_corr_ev": 1.0744776518088628,
+      "remainder_delta_1rdm_ha": 0.1391069334858912,
+      "remainder_delta_2rdm_ha": -0.1782598238702837,
+      "remainder_attribution_residual_mha": 0.3334350124726479,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 19297,
+      "weight_sum": 0.9999999999997197,
+      "w_covalent": 0.03622448336122592,
+      "w_ionic": 0.9637755166384951,
+      "weights_by_ionicity": {
+        "0": 0.03622448336122592,
+        "1": 0.3329630607869495,
+        "2": 0.4602337466902213,
+        "3": 0.1689728314850297,
+        "4": 0.0016058776762932195
+      },
+      "n_dets_sampled": 20,
+      "n_configs_sampled": 8,
+      "weight_sampled": 0.5645616484861512,
+      "e_sub_common_ha": -19627.480533135407,
+      "e_sub_breath_ha": -19627.74220744738,
+      "alpha_opt": 0.9189934301880829,
+      "delta_e_breath_var_ha": -0.26167431197245605,
+      "delta_e_breath_var_mha": 261.67431197245605,
+      "delta_e_breath_var_ev": 7.120520773735663,
+      "delta_e_breath_var_kcal_mol": 164.20310986514778,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -8.428455534158275
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -20.846115141466726
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -41.01762469872483
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -79.74906870003906
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": -134.258026140742
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": -183.40554495807737
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": -245.53142346121604
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": -257.9656113157398
+        }
+      ],
+      "max_config_closure_residual_ha": 3.0542235407438056e-12,
+      "coverage_fraction_var": 6.626960329745716,
+      "coverage_fraction_1rdm_var": null,
+      "w_covalent_cc_breathed": 0.0,
+      "w_ionic_cc_breathed": 1.0,
+      "top_structures": [
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            2,
+            1,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.2202839461444421,
+          "n_dets": 21,
+          "e_common_ha": -19626.990481325392,
+          "e_breathed_alpha_ha": -19627.508827947622,
+          "delta_e_ha": -0.5183466222297284,
+          "delta_1rdm_ha": -0.48076961392507656,
+          "delta_2rdm_ha": -0.037577008304799375,
+          "closure_residual_ha": 1.475486399726833e-13
+        },
+        {
+          "occ": [
+            0,
+            1,
+            2,
+            1,
+            0,
+            1,
+            0,
+            1,
+            2,
+            1,
+            2
+          ],
+          "ionicity": 3,
+          "weight_lowdin": 0.13008535899721835,
+          "n_dets": 5,
+          "e_common_ha": -19626.999845281985,
+          "e_breathed_alpha_ha": -19627.712883106422,
+          "delta_e_ha": -0.7130378244364692,
+          "delta_1rdm_ha": -0.7138739445108513,
+          "delta_2rdm_ha": 0.0008361200725768847,
+          "closure_residual_ha": 1.8052226380405045e-12
+        },
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            0,
+            1,
+            1,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.12284580800655398,
+          "n_dets": 84,
+          "e_common_ha": -19626.870109693984,
+          "e_breathed_alpha_ha": -19627.15743624417,
+          "delta_e_ha": -0.28732655018757214,
+          "delta_1rdm_ha": -0.23543855162279215,
+          "delta_2rdm_ha": -0.051887998567834215,
+          "closure_residual_ha": 3.0542235407438056e-12
+        },
+        {
+          "occ": [
+            1,
+            1,
+            2,
+            1,
+            0,
+            1,
+            0,
+            1,
+            1,
+            1,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.07009354049949437,
+          "n_dets": 21,
+          "e_common_ha": -19626.859540181107,
+          "e_breathed_alpha_ha": -19627.352113144752,
+          "delta_e_ha": -0.4925729636452161,
+          "delta_1rdm_ha": -0.4812593661554274,
+          "delta_2rdm_ha": -0.011313597488936011,
+          "closure_residual_ha": 8.526512829121202e-13
+        },
+        {
+          "occ": [
+            0,
+            1,
+            2,
+            1,
+            0,
+            1,
+            1,
+            1,
+            2,
+            1,
+            1
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.04344692662485418,
+          "n_dets": 21,
+          "e_common_ha": -19626.778614879106,
+          "e_breathed_alpha_ha": -19627.372410452575,
+          "delta_e_ha": -0.5937955734698335,
+          "delta_1rdm_ha": -0.5919160165467474,
+          "delta_2rdm_ha": -0.0018795569224336894,
+          "closure_residual_ha": 6.52367049269742e-13
+        },
+        {
+          "occ": [
+            0,
+            1,
+            2,
+            1,
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.04525219027952415,
+          "n_dets": 21,
+          "e_common_ha": -19626.841980643912,
+          "e_breathed_alpha_ha": -19627.3647855711,
+          "delta_e_ha": -0.5228049271863711,
+          "delta_1rdm_ha": -0.5073964693547168,
+          "delta_2rdm_ha": -0.015408457829953481,
+          "closure_residual_ha": 1.7007506514232773e-12
+        },
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.07222270638627788,
+          "n_dets": 84,
+          "e_common_ha": -19626.801516792075,
+          "e_breathed_alpha_ha": -19627.12867819095,
+          "delta_e_ha": -0.327161398876342,
+          "delta_1rdm_ha": -0.2701393949209887,
+          "delta_2rdm_ha": -0.057022003955004674,
+          "closure_residual_ha": 3.4861002973229915e-13
+        },
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            1,
+            2,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.06721663866495178,
+          "n_dets": 84,
+          "e_common_ha": -19626.735954517306,
+          "e_breathed_alpha_ha": -19627.131381787203,
+          "delta_e_ha": -0.3954272698974819,
+          "delta_1rdm_ha": -0.3508116846860503,
+          "delta_2rdm_ha": -0.044615585213046316,
+          "closure_residual_ha": 1.6147083670148277e-12
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "e",
+      "system": "butadiene",
+      "label": "butadiene",
+      "basis": "DZ",
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 13,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "C1C2_pi",
+          "C3C4_pi"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            -2.766982797852276,
+            2.1213531795273806,
+            0.0
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.3946178799738183,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "C3",
+          "element": "C",
+          "xyz": [
+            1.3946178799738183,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "C4",
+          "element": "C",
+          "xyz": [
+            2.766982797852276,
+            -2.1213531795273806,
+            -0.0
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            -1.8286507256203324,
+            3.9550148282789044,
+            0.0
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            -4.824146403732326,
+            2.0171417668901754,
+            0.0
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.3790495118442623,
+            -1.809330396045494,
+            0.0
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            2.3790495118442623,
+            1.809330396045494,
+            -0.0
+          ]
+        },
+        {
+          "id": "H5",
+          "element": "H",
+          "xyz": [
+            1.8286507256203324,
+            -3.9550148282789044,
+            -0.0
+          ]
+        },
+        {
+          "id": "H6",
+          "element": "H",
+          "xyz": [
+            4.824146403732326,
+            -2.0171417668901754,
+            -0.0
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -154.72073078737424,
+      "e_casscf_ha": -154.75616107688737,
+      "seed_casci_energy": -144.70310360421644,
+      "orbital_relaxation_lowering_ha": 10.0176271831578,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 6.850018863761536e-07,
+      "locked_e_vb_diff_ha": 0.0,
+      "pm_invariance_diff_ha": 5.684341886080802e-14,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 5.400124791776761e-13,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.035430289513300295,
+      "delta_e_corr_mha": 35.430289513300295,
+      "delta_e_corr_ev": 0.9641072927535925,
+      "remainder_delta_1rdm_ha": -0.03679708706920337,
+      "remainder_delta_2rdm_ha": 0.0013667975559453647,
+      "remainder_attribution_residual_mha": 4.228561945041065e-11,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 19,
+      "weight_sum": 1.0000000000000007,
+      "w_covalent": 0.47946782528414894,
+      "w_ionic": 0.5205321747158517,
+      "weights_by_ionicity": {
+        "0": 0.47946782528414894,
+        "1": 0.44775492237524656,
+        "2": 0.0727772523406051
+      },
+      "n_dets_sampled": 20,
+      "n_configs_sampled": 11,
+      "weight_sampled": 0.9509871653711729,
+      "e_sub_common_ha": -154.69390482422912,
+      "e_sub_breath_ha": -154.7372135088373,
+      "alpha_opt": 0.8284478074773729,
+      "delta_e_breath_var_ha": -0.04330868460817783,
+      "delta_e_breath_var_mha": 43.30868460817783,
+      "delta_e_breath_var_ev": 1.1784893446788023,
+      "delta_e_breath_var_kcal_mol": 27.176609898109565,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -1.9794329414537515
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -4.861365787462546
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -9.42940394148195
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -17.67910075892587
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": -27.894489924960908
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": -35.65456274336043
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": -42.82680492079294
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": -40.8691597183406
+        }
+      ],
+      "max_config_closure_residual_ha": 2.2737367544323206e-13,
+      "coverage_fraction_var": 1.2223632717401318,
+      "coverage_fraction_1rdm_var": 1.1769595926636327,
+      "w_covalent_cc_breathed": 0.4188004197072498,
+      "w_ionic_cc_breathed": 0.5811995802927502,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.47946782528414894,
+          "n_dets": 6,
+          "e_common_ha": -154.31778646841562,
+          "e_breathed_alpha_ha": -154.3380243819629,
+          "delta_e_ha": -0.020237913547276776,
+          "delta_1rdm_ha": -0.02329057415323632,
+          "delta_2rdm_ha": 0.0030526606058814965,
+          "closure_residual_ha": 7.80486786311485e-14
+        },
+        {
+          "occ": [
+            0,
+            2,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.09587579206678629,
+          "n_dets": 2,
+          "e_common_ha": -154.06105591972758,
+          "e_breathed_alpha_ha": -154.17561644139968,
+          "delta_e_ha": -0.11456052167210373,
+          "delta_1rdm_ha": -0.11916984017625509,
+          "delta_2rdm_ha": 0.004609318503982995,
+          "closure_residual_ha": 1.68365321684405e-13
+        },
+        {
+          "occ": [
+            1,
+            1,
+            0,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.09587578334423402,
+          "n_dets": 2,
+          "e_common_ha": -154.06105589970193,
+          "e_breathed_alpha_ha": -154.17560898005172,
+          "delta_e_ha": -0.11455308034979339,
+          "delta_1rdm_ha": -0.11915955224731078,
+          "delta_2rdm_ha": 0.004606471897384334,
+          "closure_residual_ha": 1.33060229501325e-13
+        },
+        {
+          "occ": [
+            2,
+            0,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.08592480231310942,
+          "n_dets": 2,
+          "e_common_ha": -154.0092447759545,
+          "e_breathed_alpha_ha": -154.12519077802997,
+          "delta_e_ha": -0.11594600207547501,
+          "delta_1rdm_ha": -0.11706853141515694,
+          "delta_2rdm_ha": 0.0011225293394842017,
+          "closure_residual_ha": 1.9773072068574038e-13
+        },
+        {
+          "occ": [
+            1,
+            1,
+            2,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.08592479981468366,
+          "n_dets": 2,
+          "e_common_ha": -154.00924475853716,
+          "e_breathed_alpha_ha": -154.12519243039347,
+          "delta_e_ha": -0.11594767185630417,
+          "delta_1rdm_ha": -0.11706830974264903,
+          "delta_2rdm_ha": 0.001120637886278586,
+          "closure_residual_ha": 6.628031457012185e-14
+        },
+        {
+          "occ": [
+            0,
+            2,
+            2,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.021714187702834516,
+          "n_dets": 1,
+          "e_common_ha": -153.79744648487855,
+          "e_breathed_alpha_ha": -154.04708534833765,
+          "delta_e_ha": -0.24963886345909714,
+          "delta_1rdm_ha": -0.2496388634590403,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 5.684341886080802e-14
+        },
+        {
+          "occ": [
+            2,
+            0,
+            0,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.02171418622964504,
+          "n_dets": 1,
+          "e_common_ha": -153.7974464822702,
+          "e_breathed_alpha_ha": -154.0470843564501,
+          "delta_e_ha": -0.24963787417991057,
+          "delta_1rdm_ha": -0.24963787417988215,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 2.842170943040401e-14
+        },
+        {
+          "occ": [
+            0,
+            2,
+            0,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.015924849977158026,
+          "n_dets": 1,
+          "e_common_ha": -153.7581698510288,
+          "e_breathed_alpha_ha": -153.96923183769792,
+          "delta_e_ha": -0.21106198666910814,
+          "delta_1rdm_ha": -0.2110619866693355,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 2.2737367544323206e-13
+        },
+        {
+          "occ": [
+            2,
+            0,
+            2,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.01321623490817463,
+          "n_dets": 1,
+          "e_common_ha": -153.65454756609097,
+          "e_breathed_alpha_ha": -153.8906430445949,
+          "delta_e_ha": -0.23609547850392687,
+          "delta_1rdm_ha": -0.23609547850401214,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 8.526512829121202e-14
+        },
+        {
+          "occ": [
+            2,
+            1,
+            0,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.02143602353706239,
+          "n_dets": 2,
+          "e_common_ha": -154.01329053188496,
+          "e_breathed_alpha_ha": -154.22727358369514,
+          "delta_e_ha": -0.21398305181017463,
+          "delta_1rdm_ha": -0.21393868580690878,
+          "delta_2rdm_ha": -4.436600326823692e-05,
+          "closure_residual_ha": 2.3869795029440866e-15
+        },
+        {
+          "occ": [
+            0,
+            1,
+            2,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.021436019560230748,
+          "n_dets": 2,
+          "e_common_ha": -154.01329049143231,
+          "e_breathed_alpha_ha": -154.22727334355642,
+          "delta_e_ha": -0.21398285212410428,
+          "delta_1rdm_ha": -0.21393857053624288,
+          "delta_2rdm_ha": -4.428158791991432e-05,
+          "closure_residual_ha": 5.850875339774575e-14
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "e",
+      "system": "benzene",
+      "label": "benzene",
+      "basis": "DZ",
+      "active_space": {
+        "label": "CAS(6,6)",
+        "n_inactive": 18,
+        "n_active": 6,
+        "nelec_act": [
+          3,
+          3
+        ],
+        "n_pairs": 3,
+        "pair_labels": [
+          "C1C2_pi",
+          "C3C4_pi",
+          "C5C6_pi"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            2.639947396102201,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            1.3199736980511008,
+            2.286261509679086,
+            0.0
+          ]
+        },
+        {
+          "id": "C3",
+          "element": "C",
+          "xyz": [
+            -1.3199736980510999,
+            2.2862615096790866,
+            0.0
+          ]
+        },
+        {
+          "id": "C4",
+          "element": "C",
+          "xyz": [
+            -2.639947396102201,
+            3.2330031285539504e-16,
+            0.0
+          ]
+        },
+        {
+          "id": "C5",
+          "element": "C",
+          "xyz": [
+            -1.3199736980511017,
+            -2.2862615096790853,
+            0.0
+          ]
+        },
+        {
+          "id": "C6",
+          "element": "C",
+          "xyz": [
+            1.3199736980511005,
+            -2.286261509679086,
+            0.0
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            4.688410515196536,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.3442052575982686,
+            4.060282609530288,
+            0.0
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.3442052575982673,
+            4.060282609530289,
+            0.0
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -4.688410515196536,
+            5.741646930524231e-16,
+            0.0
+          ]
+        },
+        {
+          "id": "H5",
+          "element": "H",
+          "xyz": [
+            -2.3442052575982704,
+            -4.0602826095302875,
+            0.0
+          ]
+        },
+        {
+          "id": "H6",
+          "element": "H",
+          "xyz": [
+            2.344205257598268,
+            -4.060282609530288,
+            0.0
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -230.43947752719646,
+      "e_casscf_ha": -230.49806703058852,
+      "seed_casci_energy": -211.58365944443912,
+      "orbital_relaxation_lowering_ha": 18.855818082757338,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 7.826082118516486e-07,
+      "locked_e_vb_diff_ha": 2.842170943040401e-14,
+      "pm_invariance_diff_ha": 8.526512829121202e-14,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 1.1368683772161603e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.05858950339151647,
+      "delta_e_corr_mha": 58.58950339151647,
+      "delta_e_corr_ev": 1.5943016067471785,
+      "remainder_delta_1rdm_ha": -0.06182097516585827,
+      "remainder_delta_2rdm_ha": 0.0032314717741061625,
+      "remainder_attribution_residual_mha": 2.3563789808278557e-10,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 141,
+      "weight_sum": 0.9999999999999996,
+      "w_covalent": 0.2562638793056106,
+      "w_ionic": 0.7437361206943885,
+      "weights_by_ionicity": {
+        "0": 0.2562638793056106,
+        "1": 0.4898919178398908,
+        "2": 0.23334825673014276,
+        "3": 0.020495946124355464
+      },
+      "n_dets_sampled": 20,
+      "n_configs_sampled": 7,
+      "weight_sampled": 0.3286712912280601,
+      "e_sub_common_ha": -230.04373789330916,
+      "e_sub_breath_ha": -230.06776508039616,
+      "alpha_opt": 0.7550997897268524,
+      "delta_e_breath_var_ha": -0.024027187087000357,
+      "delta_e_breath_var_mha": 24.027187087000357,
+      "delta_e_breath_var_ev": 0.653813068228982,
+      "delta_e_breath_var_kcal_mol": 15.077287530663185,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -1.5516364143763894
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -3.748653206173458
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -7.064494497370788
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -12.457187877458864
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": -17.95762929756961
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": -21.40326317280028
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": -24.025762840125253
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": -20.122609381246548
+        }
+      ],
+      "max_config_closure_residual_ha": 3.764766276503906e-13,
+      "coverage_fraction_var": 0.4100937146785818,
+      "coverage_fraction_1rdm_var": 0.3886575231551798,
+      "w_covalent_cc_breathed": 0.4057821026348731,
+      "w_ionic_cc_breathed": 0.594217897365127,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.2562638793056106,
+          "n_dets": 20,
+          "e_common_ha": -229.7568270168388,
+          "e_breathed_alpha_ha": -229.76739462757448,
+          "delta_e_ha": -0.010567610735677135,
+          "delta_1rdm_ha": -0.015285243598668785,
+          "delta_2rdm_ha": 0.004717632863014742,
+          "closure_residual_ha": 2.3092638912203256e-14
+        },
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            2,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.03516526103609137,
+          "n_dets": 6,
+          "e_common_ha": -229.46575256855692,
+          "e_breathed_alpha_ha": -229.66780543356163,
+          "delta_e_ha": -0.20205286500470265,
+          "delta_1rdm_ha": -0.2042171018138106,
+          "delta_2rdm_ha": 0.0021642368093572895,
+          "closure_residual_ha": 2.4935609133081016e-13
+        },
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            1,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.03516526051250497,
+          "n_dets": 6,
+          "e_common_ha": -229.46575256461125,
+          "e_breathed_alpha_ha": -229.66780543602707,
+          "delta_e_ha": -0.20205287141581607,
+          "delta_1rdm_ha": -0.20421714945871372,
+          "delta_2rdm_ha": 0.002164278042572354,
+          "closure_residual_ha": 3.2529534621517087e-13
+        },
+        {
+          "occ": [
+            1,
+            1,
+            2,
+            1,
+            0,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.0351652602123911,
+          "n_dets": 6,
+          "e_common_ha": -229.4657525667249,
+          "e_breathed_alpha_ha": -229.66780532681491,
+          "delta_e_ha": -0.2020527600900266,
+          "delta_1rdm_ha": -0.20421695723484845,
+          "delta_2rdm_ha": 0.0021641971448662645,
+          "closure_residual_ha": 4.440892098500626e-14
+        },
+        {
+          "occ": [
+            1,
+            1,
+            0,
+            1,
+            2,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.035165259101946164,
+          "n_dets": 6,
+          "e_common_ha": -229.46575256110054,
+          "e_breathed_alpha_ha": -229.66780523279385,
+          "delta_e_ha": -0.2020526716933091,
+          "delta_1rdm_ha": -0.20421699268098337,
+          "delta_2rdm_ha": 0.00216432098780428,
+          "closure_residual_ha": 1.3000711618360583e-13
+        },
+        {
+          "occ": [
+            1,
+            2,
+            1,
+            1,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.03516525898197649,
+          "n_dets": 6,
+          "e_common_ha": -229.46575255852463,
+          "e_breathed_alpha_ha": -229.66780559798076,
+          "delta_e_ha": -0.20205303945613196,
+          "delta_1rdm_ha": -0.204217196371701,
+          "delta_2rdm_ha": 0.0021641569159455143,
+          "closure_residual_ha": 3.764766276503906e-13
+        },
+        {
+          "occ": [
+            2,
+            1,
+            1,
+            0,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.0351652583606626,
+          "n_dets": 6,
+          "e_common_ha": -229.46575255662847,
+          "e_breathed_alpha_ha": -229.66780553176767,
+          "delta_e_ha": -0.20205297513919618,
+          "delta_1rdm_ha": -0.20421721402010462,
+          "delta_2rdm_ha": 0.002164238881100955,
+          "closure_residual_ha": 1.9251267247000214e-13
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "e",
+      "system": "butadiene",
+      "label": "butadiene",
+      "basis": "DZP",
+      "active_space": {
+        "label": "CAS(4,4)",
+        "n_inactive": 13,
+        "n_active": 4,
+        "nelec_act": [
+          2,
+          2
+        ],
+        "n_pairs": 2,
+        "pair_labels": [
+          "C1C2_pi",
+          "C3C4_pi"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            -2.766982797852276,
+            2.1213531795273806,
+            0.0
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            -1.3946178799738183,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "C3",
+          "element": "C",
+          "xyz": [
+            1.3946178799738183,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "C4",
+          "element": "C",
+          "xyz": [
+            2.766982797852276,
+            -2.1213531795273806,
+            -0.0
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            -1.8286507256203324,
+            3.9550148282789044,
+            0.0
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            -4.824146403732326,
+            2.0171417668901754,
+            0.0
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.3790495118442623,
+            -1.809330396045494,
+            0.0
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            2.3790495118442623,
+            1.809330396045494,
+            -0.0
+          ]
+        },
+        {
+          "id": "H5",
+          "element": "H",
+          "xyz": [
+            1.8286507256203324,
+            -3.9550148282789044,
+            -0.0
+          ]
+        },
+        {
+          "id": "H6",
+          "element": "H",
+          "xyz": [
+            4.824146403732326,
+            -2.0171417668901754,
+            -0.0
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -154.89129111779113,
+      "e_casscf_ha": -154.93114343074322,
+      "seed_casci_energy": -136.631229117521,
+      "orbital_relaxation_lowering_ha": 18.260062000270125,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.073683967075197e-07,
+      "locked_e_vb_diff_ha": 5.115907697472721e-13,
+      "pm_invariance_diff_ha": 2.842170943040401e-14,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 1.7337242752546445e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.03985231295172298,
+      "delta_e_corr_mha": 39.85231295172298,
+      "delta_e_corr_ev": 1.084436680525324,
+      "remainder_delta_1rdm_ha": -0.04196024686234523,
+      "remainder_delta_2rdm_ha": 0.002107933910698199,
+      "remainder_attribution_residual_mha": 7.594619377826461e-11,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 19,
+      "weight_sum": 0.9999999999999994,
+      "w_covalent": 0.46242147900847047,
+      "w_ionic": 0.537578520991529,
+      "weights_by_ionicity": {
+        "0": 0.46242147900847047,
+        "1": 0.45910022119426824,
+        "2": 0.07847829979726076
+      },
+      "n_dets_sampled": 20,
+      "n_configs_sampled": 11,
+      "weight_sampled": 0.9472361185733842,
+      "e_sub_common_ha": -154.86189983846415,
+      "e_sub_breath_ha": -154.91332680136313,
+      "alpha_opt": 0.8370855070845953,
+      "delta_e_breath_var_ha": -0.051426962898972306,
+      "delta_e_breath_var_mha": 51.426962898972306,
+      "delta_e_breath_var_ev": 1.3993989509020301,
+      "delta_e_breath_var_kcal_mol": 32.27090643815163,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -2.1775561265258148
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -5.3723926056648
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -10.50119636204272
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -19.992521130546947
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": -32.19831184208033
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": -41.75785762504347
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": -50.729631578263934
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": -48.87581219773551
+        }
+      ],
+      "max_config_closure_residual_ha": 2.071676163950542e-13,
+      "coverage_fraction_var": 1.2904385991666492,
+      "coverage_fraction_1rdm_var": 1.2256115429369037,
+      "w_covalent_cc_breathed": 0.3881580443885043,
+      "w_ionic_cc_breathed": 0.6118419556114956,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.46242147900847047,
+          "n_dets": 6,
+          "e_common_ha": -154.4674548298244,
+          "e_breathed_alpha_ha": -154.4972053254432,
+          "delta_e_ha": -0.029750495618799278,
+          "delta_1rdm_ha": -0.03227182193444378,
+          "delta_2rdm_ha": 0.0025213263157068955,
+          "closure_residual_ha": 6.23945339839338e-14
+        },
+        {
+          "occ": [
+            1,
+            1,
+            0,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.1003575209261032,
+          "n_dets": 2,
+          "e_common_ha": -154.2311131615024,
+          "e_breathed_alpha_ha": -154.36881607740924,
+          "delta_e_ha": -0.1377029159068286,
+          "delta_1rdm_ha": -0.14298771746427974,
+          "delta_2rdm_ha": 0.005284801557449592,
+          "closure_residual_ha": 1.5543122344752192e-15
+        },
+        {
+          "occ": [
+            0,
+            2,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.10035750411801393,
+          "n_dets": 2,
+          "e_common_ha": -154.23111313630824,
+          "e_breathed_alpha_ha": -154.36881611024816,
+          "delta_e_ha": -0.13770297393992337,
+          "delta_1rdm_ha": -0.14298789531045486,
+          "delta_2rdm_ha": 0.005284921370486417,
+          "closure_residual_ha": 4.5075054799781356e-14
+        },
+        {
+          "occ": [
+            1,
+            1,
+            2,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.08494115744955096,
+          "n_dets": 2,
+          "e_common_ha": -154.16540549661244,
+          "e_breathed_alpha_ha": -154.310718221647,
+          "delta_e_ha": -0.1453127250345574,
+          "delta_1rdm_ha": -0.14574504214300532,
+          "delta_2rdm_ha": 0.00043231710849606086,
+          "closure_residual_ha": 4.8128168117500536e-14
+        },
+        {
+          "occ": [
+            2,
+            0,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.08494113674427531,
+          "n_dets": 2,
+          "e_common_ha": -154.16540540422397,
+          "e_breathed_alpha_ha": -154.31072106144356,
+          "delta_e_ha": -0.14531565721958373,
+          "delta_1rdm_ha": -0.1457484387024124,
+          "delta_2rdm_ha": 0.0004327814826214915,
+          "closure_residual_ha": 2.071676163950542e-13
+        },
+        {
+          "occ": [
+            0,
+            2,
+            2,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.02359526305585853,
+          "n_dets": 1,
+          "e_common_ha": -153.97457506551598,
+          "e_breathed_alpha_ha": -154.23731478404122,
+          "delta_e_ha": -0.26273971852523914,
+          "delta_1rdm_ha": -0.26273971852509703,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 1.4210854715202004e-13
+        },
+        {
+          "occ": [
+            2,
+            0,
+            0,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.023595262174935232,
+          "n_dets": 1,
+          "e_common_ha": -153.9745749983217,
+          "e_breathed_alpha_ha": -154.2373149340786,
+          "delta_e_ha": -0.26273993575688337,
+          "delta_1rdm_ha": -0.2627399357570539,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 1.7053025658242404e-13
+        },
+        {
+          "occ": [
+            0,
+            2,
+            0,
+            2
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.01774487140374099,
+          "n_dets": 1,
+          "e_common_ha": -153.94834858044925,
+          "e_breathed_alpha_ha": -154.16910039878084,
+          "delta_e_ha": -0.22075181833159263,
+          "delta_1rdm_ha": -0.2207518183316779,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 8.526512829121202e-14
+        },
+        {
+          "occ": [
+            2,
+            0,
+            2,
+            0
+          ],
+          "ionicity": 2,
+          "weight_lowdin": 0.013294800104387767,
+          "n_dets": 1,
+          "e_common_ha": -153.81693318347502,
+          "e_breathed_alpha_ha": -154.100065780611,
+          "delta_e_ha": -0.2831325971359888,
+          "delta_1rdm_ha": -0.2831325971361025,
+          "delta_2rdm_ha": 0.0,
+          "closure_residual_ha": 1.1368683772161603e-13
+        },
+        {
+          "occ": [
+            0,
+            1,
+            2,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.021698918628708534,
+          "n_dets": 2,
+          "e_common_ha": -154.17344584950135,
+          "e_breathed_alpha_ha": -154.40084367102247,
+          "delta_e_ha": -0.22739782152112298,
+          "delta_1rdm_ha": -0.2278697374245553,
+          "delta_2rdm_ha": 0.00047191590331618904,
+          "closure_residual_ha": 1.1612932837579137e-13
+        },
+        {
+          "occ": [
+            2,
+            1,
+            0,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.021698906601180477,
+          "n_dets": 2,
+          "e_common_ha": -154.1734457240118,
+          "e_breathed_alpha_ha": -154.40084272867136,
+          "delta_e_ha": -0.22739700465956503,
+          "delta_1rdm_ha": -0.22786920482803907,
+          "delta_2rdm_ha": 0.00047220016846877266,
+          "closure_residual_ha": 5.2735593669694936e-15
+        }
+      ]
+    },
+    {
+      "block": "bovb-leg",
+      "source_block": "e",
+      "system": "benzene",
+      "label": "benzene",
+      "basis": "DZP",
+      "active_space": {
+        "label": "CAS(6,6)",
+        "n_inactive": 18,
+        "n_active": 6,
+        "nelec_act": [
+          3,
+          3
+        ],
+        "n_pairs": 3,
+        "pair_labels": [
+          "C1C2_pi",
+          "C3C4_pi",
+          "C5C6_pi"
+        ]
+      },
+      "geometry_bohr": [
+        {
+          "id": "C1",
+          "element": "C",
+          "xyz": [
+            2.639947396102201,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "C2",
+          "element": "C",
+          "xyz": [
+            1.3199736980511008,
+            2.286261509679086,
+            0.0
+          ]
+        },
+        {
+          "id": "C3",
+          "element": "C",
+          "xyz": [
+            -1.3199736980510999,
+            2.2862615096790866,
+            0.0
+          ]
+        },
+        {
+          "id": "C4",
+          "element": "C",
+          "xyz": [
+            -2.639947396102201,
+            3.2330031285539504e-16,
+            0.0
+          ]
+        },
+        {
+          "id": "C5",
+          "element": "C",
+          "xyz": [
+            -1.3199736980511017,
+            -2.2862615096790853,
+            0.0
+          ]
+        },
+        {
+          "id": "C6",
+          "element": "C",
+          "xyz": [
+            1.3199736980511005,
+            -2.286261509679086,
+            0.0
+          ]
+        },
+        {
+          "id": "H1",
+          "element": "H",
+          "xyz": [
+            4.688410515196536,
+            0.0,
+            0.0
+          ]
+        },
+        {
+          "id": "H2",
+          "element": "H",
+          "xyz": [
+            2.3442052575982686,
+            4.060282609530288,
+            0.0
+          ]
+        },
+        {
+          "id": "H3",
+          "element": "H",
+          "xyz": [
+            -2.3442052575982673,
+            4.060282609530289,
+            0.0
+          ]
+        },
+        {
+          "id": "H4",
+          "element": "H",
+          "xyz": [
+            -4.688410515196536,
+            5.741646930524231e-16,
+            0.0
+          ]
+        },
+        {
+          "id": "H5",
+          "element": "H",
+          "xyz": [
+            -2.3442052575982704,
+            -4.0602826095302875,
+            0.0
+          ]
+        },
+        {
+          "id": "H6",
+          "element": "H",
+          "xyz": [
+            2.344205257598268,
+            -4.060282609530288,
+            0.0
+          ]
+        }
+      ],
+      "geometry_max_diff_bohr": 0.0,
+      "e_vb_ha": -230.6486184001235,
+      "e_casscf_ha": -230.71339380007365,
+      "seed_casci_energy": -204.18140270679925,
+      "orbital_relaxation_lowering_ha": 26.46721569332425,
+      "vb_converged": true,
+      "vb_grad_norm_proj": 9.977286773568335e-07,
+      "locked_e_vb_diff_ha": 1.1368683772161603e-13,
+      "pm_invariance_diff_ha": 8.526512829121202e-14,
+      "reference": {
+        "kind": "pyscf_casscf_oracle",
+        "oracle_parity_ha": 4.177991286269389e-12,
+        "uncertainty_bound_ha": 1e-08
+      },
+      "delta_e_corr_ha": -0.06477539994986614,
+      "delta_e_corr_mha": 64.77539994986614,
+      "delta_e_corr_ev": 1.7626284272741592,
+      "remainder_delta_1rdm_ha": -0.06577044518246566,
+      "remainder_delta_2rdm_ha": 0.0009950452325522144,
+      "remainder_attribution_residual_mha": 4.730937863683948e-11,
+      "weight_definition": "lowdin_within_mask_pm_orthonormal",
+      "n_configs_total": 141,
+      "weight_sum": 0.9999999999999984,
+      "w_covalent": 0.24126116621629887,
+      "w_ionic": 0.7587388337836992,
+      "weights_by_ionicity": {
+        "0": 0.24126116621629887,
+        "1": 0.4903090909339806,
+        "2": 0.2458505467342009,
+        "3": 0.02257919611551788
+      },
+      "n_dets_sampled": 20,
+      "n_configs_sampled": 7,
+      "weight_sampled": 0.3247700213107639,
+      "e_sub_common_ha": -230.23252652574192,
+      "e_sub_breath_ha": -230.27364496969207,
+      "alpha_opt": 0.7523010374411536,
+      "delta_e_breath_var_ha": -0.04111844395015396,
+      "delta_e_breath_var_mha": 41.11844395015396,
+      "delta_e_breath_var_ev": 1.118889860161648,
+      "delta_e_breath_var_kcal_mol": 25.802213134859592,
+      "breathing_curve_mha": [
+        {
+          "alpha": 0.0,
+          "delta_e_mha": 0.0
+        },
+        {
+          "alpha": 0.02,
+          "delta_e_mha": -2.1138343420261663
+        },
+        {
+          "alpha": 0.05,
+          "delta_e_mha": -5.17170051375615
+        },
+        {
+          "alpha": 0.1,
+          "delta_e_mha": -9.967361109033845
+        },
+        {
+          "alpha": 0.2,
+          "delta_e_mha": -18.449788167714587
+        },
+        {
+          "alpha": 0.35,
+          "delta_e_mha": -28.568412710541224
+        },
+        {
+          "alpha": 0.5,
+          "delta_e_mha": -35.83111666029026
+        },
+        {
+          "alpha": 0.75,
+          "delta_e_mha": -41.11792178997575
+        },
+        {
+          "alpha": 1.0,
+          "delta_e_mha": -34.415306606689455
+        }
+      ],
+      "max_config_closure_residual_ha": 2.4580337765200966e-13,
+      "coverage_fraction_var": 0.6347848717565338,
+      "coverage_fraction_1rdm_var": 0.6251811712096499,
+      "w_covalent_cc_breathed": 0.37451818273382864,
+      "w_ionic_cc_breathed": 0.6254818172661714,
+      "top_structures": [
+        {
+          "occ": [
+            1,
+            1,
+            1,
+            1,
+            1,
+            1
+          ],
+          "ionicity": 0,
+          "weight_lowdin": 0.24126116621629887,
+          "n_dets": 20,
+          "e_common_ha": -229.9243645687645,
+          "e_breathed_alpha_ha": -229.9605367206562,
+          "delta_e_ha": -0.036172151891690874,
+          "delta_1rdm_ha": -0.039280924559818686,
+          "delta_2rdm_ha": 0.0031087726683012296,
+          "closure_residual_ha": 1.7341683644644945e-13
+        },
+        {
+          "occ": [
+            1,
+            0,
+            1,
+            2,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.03618209343836998,
+          "n_dets": 6,
+          "e_common_ha": -229.64693452324175,
+          "e_breathed_alpha_ha": -229.88123720539238,
+          "delta_e_ha": -0.2343026821506271,
+          "delta_1rdm_ha": -0.23695975039629502,
+          "delta_2rdm_ha": 0.002657068245562666,
+          "closure_residual_ha": 1.0524914273446484e-13
+        },
+        {
+          "occ": [
+            0,
+            1,
+            1,
+            1,
+            2,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.03618209328770962,
+          "n_dets": 6,
+          "e_common_ha": -229.64693452203505,
+          "e_breathed_alpha_ha": -229.88123500197293,
+          "delta_e_ha": -0.23430047993787184,
+          "delta_1rdm_ha": -0.23695889633705747,
+          "delta_2rdm_ha": 0.0026584163990960308,
+          "closure_residual_ha": 8.959499808725013e-14
+        },
+        {
+          "occ": [
+            1,
+            1,
+            0,
+            1,
+            1,
+            2
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.03618209332738026,
+          "n_dets": 6,
+          "e_common_ha": -229.6469345225082,
+          "e_breathed_alpha_ha": -229.8812377882737,
+          "delta_e_ha": -0.23430326576550442,
+          "delta_1rdm_ha": -0.23695999985739036,
+          "delta_2rdm_ha": 0.0026567340918632887,
+          "closure_residual_ha": 2.2648549702353193e-14
+        },
+        {
+          "occ": [
+            2,
+            1,
+            1,
+            1,
+            0,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.03618209265738272,
+          "n_dets": 6,
+          "e_common_ha": -229.64693451671886,
+          "e_breathed_alpha_ha": -229.88123664025744,
+          "delta_e_ha": -0.23430212353858337,
+          "delta_1rdm_ha": -0.23695951354761746,
+          "delta_2rdm_ha": 0.002657390008873328,
+          "closure_residual_ha": 1.6076029396572267e-13
+        },
+        {
+          "occ": [
+            1,
+            2,
+            1,
+            0,
+            1,
+            1
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.036182092444318144,
+          "n_dets": 6,
+          "e_common_ha": -229.6469345157011,
+          "e_breathed_alpha_ha": -229.88123583328417,
+          "delta_e_ha": -0.2343013175830606,
+          "delta_1rdm_ha": -0.2369592417317108,
+          "delta_2rdm_ha": 0.002657924148404378,
+          "closure_residual_ha": 2.4580337765200966e-13
+        },
+        {
+          "occ": [
+            1,
+            1,
+            2,
+            1,
+            1,
+            0
+          ],
+          "ionicity": 1,
+          "weight_lowdin": 0.036182092384598304,
+          "n_dets": 6,
+          "e_common_ha": -229.6469345165867,
+          "e_breathed_alpha_ha": -229.88123501896936,
+          "delta_e_ha": -0.2343005023826663,
+          "delta_1rdm_ha": -0.23695891106342515,
+          "delta_2rdm_ha": 0.0026584086808500995,
+          "closure_residual_ha": 9.126033262418787e-14
+        }
+      ]
+    }
+  ]
+}
