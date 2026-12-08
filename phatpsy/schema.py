@@ -259,6 +259,12 @@ class ControlConfig:
     optimize_orbitals: bool = True  # Variationally optimize MaskedVB/LocalizedVB orbitals inside their domains (False = exact zero-iteration CASCI over seeds)
     vb_orbital_grad_tol: Optional[float] = None  # Optional projected horizontal orbital-gradient infinity-norm threshold (Ha); defaults to convergence (or min(convergence, 1e-7) inside energy_and_gradient)
     target_spin: Optional[int] = None  # Optional active spin excess override (n_alpha - n_beta >= 0) for LocalizedVB/MaskedVB
+    mc_pdft_functional: Optional[str] = None  # Optional post-VB MC-PDFT functional ('tpbe' or 'ftpbe'; None = off)
+    mc_pdft_grid_level: int = 3  # Internal Becke-Lebedev molecular quadrature grid level (1..5)
+    mc_pdft_grid_prune: str = "nwchem_prune"  # Angular pruning policy ('nwchem_prune' or 'none')
+    mc_pdft_radii_adjust: str = "treutler"  # Becke atomic radii adjustment ('treutler', 'becke', or 'none')
+    mc_pdft_rho_floor: float = 1.0e-12  # Low-density floor (Bohr^-3) for MC-PDFT on-top evaluation
+    mc_pdft_slab_mode: Optional[str] = None  # Embedded-slab MC-PDFT treatment ('s1', 's2', or None = report both)
     spin_unrestricted: bool = True
     max_cycles: int = 200
     convergence: float = 1.0e-6
@@ -403,6 +409,49 @@ class ControlConfig:
                     f"ControlConfig.vb_orbital_grad_tol must be a positive finite float, got {self.vb_orbital_grad_tol!r}"
                 )
             self.vb_orbital_grad_tol = tol_v
+        if self.mc_pdft_functional is not None:
+            fn = str(self.mc_pdft_functional).strip().lower()
+            if fn in ("", "none", "off"):
+                self.mc_pdft_functional = None
+            elif fn in ("tpbe", "ftpbe"):
+                self.mc_pdft_functional = fn
+            else:
+                raise ValueError(
+                    f"ControlConfig.mc_pdft_functional must be 'tpbe', 'ftpbe', or None, got {self.mc_pdft_functional!r}"
+                )
+        self.mc_pdft_grid_level = int(self.mc_pdft_grid_level)
+        if self.mc_pdft_grid_level not in (1, 2, 3, 4, 5):
+            raise ValueError(
+                f"ControlConfig.mc_pdft_grid_level must be in 1..5, got {self.mc_pdft_grid_level!r}"
+            )
+        prune_v = str(self.mc_pdft_grid_prune).strip().lower() if self.mc_pdft_grid_prune is not None else "none"
+        if prune_v not in ("nwchem_prune", "none"):
+            raise ValueError(
+                f"ControlConfig.mc_pdft_grid_prune must be 'nwchem_prune' or 'none', got {self.mc_pdft_grid_prune!r}"
+            )
+        self.mc_pdft_grid_prune = prune_v
+        rad_v = str(self.mc_pdft_radii_adjust).strip().lower() if self.mc_pdft_radii_adjust is not None else "none"
+        if rad_v not in ("treutler", "becke", "none"):
+            raise ValueError(
+                f"ControlConfig.mc_pdft_radii_adjust must be 'treutler', 'becke', or 'none', got {self.mc_pdft_radii_adjust!r}"
+            )
+        self.mc_pdft_radii_adjust = rad_v
+        rho_f = float(self.mc_pdft_rho_floor)
+        if not math.isfinite(rho_f) or rho_f <= 0.0:
+            raise ValueError(
+                f"ControlConfig.mc_pdft_rho_floor must be a positive finite float, got {self.mc_pdft_rho_floor!r}"
+            )
+        self.mc_pdft_rho_floor = rho_f
+        if self.mc_pdft_slab_mode is not None:
+            sm = str(self.mc_pdft_slab_mode).strip().lower()
+            if sm in ("", "none", "both"):
+                self.mc_pdft_slab_mode = None
+            elif sm in ("s1", "s2"):
+                self.mc_pdft_slab_mode = sm
+            else:
+                raise ValueError(
+                    f"ControlConfig.mc_pdft_slab_mode must be 's1', 's2', or None, got {self.mc_pdft_slab_mode!r}"
+                )
 
     @classmethod
     def localized_vb(
@@ -459,6 +508,18 @@ class ControlConfig:
             d.pop("vb_orbital_grad_tol", None)
         if self.target_spin is None:
             d.pop("target_spin", None)
+        if self.mc_pdft_functional is None:
+            for k in (
+                "mc_pdft_functional",
+                "mc_pdft_grid_level",
+                "mc_pdft_grid_prune",
+                "mc_pdft_radii_adjust",
+                "mc_pdft_rho_floor",
+                "mc_pdft_slab_mode",
+            ):
+                d.pop(k, None)
+        elif self.mc_pdft_slab_mode is None:
+            d.pop("mc_pdft_slab_mode", None)
         if not self.extra_namelist:
             del d["extra_namelist"]
         if self.default_basis is None:
@@ -476,6 +537,8 @@ class ControlConfig:
             "method", "vb_wavefunction", "domain_mode", "core_embedding",
             "environment_embedding", "integral_backend", "sto_ng_primitives",
             "vb_orbital_specs", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
+            "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
+            "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
             "spin_unrestricted", "max_cycles", "convergence", "time_limit",
             "charge_damp", "charge_accel", "potential_damp", "potential_accel",
             "pk_scale", "use_pseudometric", "pk_energy", "use_constrained_fit",

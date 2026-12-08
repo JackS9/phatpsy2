@@ -289,6 +289,19 @@ from phatpsy.benchmarks import (
     evaluate_h2o_localized_vb_benchmark,
     evaluate_co_ni100_blyholder_benchmark,
 )
+from phatpsy.mc_pdft import (
+    AOBasisEvaluator,
+    MCPDFTResult,
+    MolecularGrid,
+    STO6GAOEvaluator,
+    build_molecular_grid,
+    compute_mc_pdft_spatial_grids,
+    eval_ontop_xc,
+    eval_pbe_xc_spin,
+    eval_pw92_correlation_spin,
+    evaluate_mc_pdft,
+    evaluate_mc_pdft_embedded,
+)
 
 
 __all__ = [
@@ -511,6 +524,17 @@ __all__ = [
     "evaluate_diatomic_localized_vb_benchmark",
     "evaluate_h2o_localized_vb_benchmark",
     "evaluate_co_ni100_blyholder_benchmark",
+    "AOBasisEvaluator",
+    "MCPDFTResult",
+    "MolecularGrid",
+    "STO6GAOEvaluator",
+    "build_molecular_grid",
+    "compute_mc_pdft_spatial_grids",
+    "eval_ontop_xc",
+    "eval_pbe_xc_spin",
+    "eval_pw92_correlation_spin",
+    "evaluate_mc_pdft",
+    "evaluate_mc_pdft_embedded",
 ]
 
 

@@ -891,6 +891,16 @@ def handle_vb(args):
         deck.control.core_embedding = args.core_embedding
     if args.environment_embedding:
         deck.control.environment_embedding = args.environment_embedding
+    if getattr(args, "mc_pdft_functional", None):
+        deck.control.mc_pdft_functional = args.mc_pdft_functional
+    if getattr(args, "mc_pdft_grid_level", None) is not None:
+        deck.control.mc_pdft_grid_level = int(args.mc_pdft_grid_level)
+    if getattr(args, "mc_pdft_grid_prune", None):
+        deck.control.mc_pdft_grid_prune = args.mc_pdft_grid_prune
+    if getattr(args, "mc_pdft_radii_adjust", None):
+        deck.control.mc_pdft_radii_adjust = args.mc_pdft_radii_adjust
+    if getattr(args, "mc_pdft_slab_mode", None):
+        deck.control.mc_pdft_slab_mode = args.mc_pdft_slab_mode
 
     state = run_localized_vb(deck, quiet=True, compare_regimes=args.compare_regimes)
     res = state
@@ -923,6 +933,46 @@ def handle_vb(args):
             print("  Regime Comparison (Hartree):")
             for r_name, r_e in rc.items():
                 print(f"    {r_name:<16s}: {r_e:18.8f}")
+        mp = res.get("mc_pdft")
+        if mp:
+            if "energy_ha" in mp:
+                print(f"  MC-PDFT ({mp['functional']}):  {mp['energy_ha']:18.8f} Hartree  (E_ot={mp['e_ot_ha']:+.8f}, N_e={mp['n_elec_integrated']:.6f}, grid={mp['n_grid_points']} pts)")
+            else:
+                for sm_k, sm_v in mp.items():
+                    print(f"  MC-PDFT ({sm_v['functional']}, {sm_k}): {sm_v['energy_ha']:18.8f} Hartree  (E_ot={sm_v['e_ot_ha']:+.8f})")
+
+    cube_prefix = getattr(args, "mc_pdft_cube_prefix", None)
+    wf = getattr(state, "_mc_pdft_wf", None)
+    if cube_prefix and wf is not None and deck.control.mc_pdft_functional:
+        from phatpsy.mc_pdft import compute_mc_pdft_spatial_grids
+        from phatpsy.schema import ATOMIC_NUMBERS
+        atoms_meta = [
+            {
+                "element": a.element,
+                "z": float(ATOMIC_NUMBERS.get(a.element, 1)),
+                "charge": float(ATOMIC_NUMBERS.get(a.element, 1)),
+                "xyz": [float(c) for c in a.xyz],
+            }
+            for a in deck.geometry
+            if getattr(a, "is_active", True) and not a.virtual
+        ]
+        grids = compute_mc_pdft_spatial_grids(
+            wf["basis"],
+            atoms_meta,
+            wf["Ci"],
+            wf["Ca"],
+            wf["dm1_act"],
+            wf["dm2_act"],
+            functional=deck.control.mc_pdft_functional,
+            rho_floor=deck.control.mc_pdft_rho_floor,
+            n_prim=wf["n_prim"],
+        )
+        r_path = f"{cube_prefix}_ontop_ratio.cube"
+        e_path = f"{cube_prefix}_ontop_energy_density.cube"
+        grids["ontop_ratio"].to_cube(r_path)
+        grids["ontop_energy_density"].to_cube(e_path)
+        if not args.json_stdout:
+            print(f"Saved MC-PDFT spatial cubes: '{r_path}', '{e_path}'")
 
     if args.output:
         save_results_to_json(state, args.output)
@@ -985,6 +1035,12 @@ def main(argv=None):
         parser.add_argument("--domain", choices=["strict_1c", "bond_local", "bond_local_h", "blyholder", "blyholder_r0", "blyholder_r1", "blyholder_r2", "delocalized", "custom"], default=None, help="Per-orbital AO domain restriction policy")
         parser.add_argument("--core-embedding", choices=["all_electron", "exact_backprojected", "unprojected_eri", "eri_free_2c"], default=None, help="Noble-gas core embedding treatment")
         parser.add_argument("--environment-embedding", choices=["exact_joint_pk", "model_potential", "none"], default=None, help="Frozen spectator environment embedding treatment")
+        parser.add_argument("--mc-pdft", dest="mc_pdft_functional", choices=["tpbe", "ftpbe"], default=None, help="Enable post-VB MC-PDFT evaluation (tpbe or ftpbe)")
+        parser.add_argument("--mc-pdft-grid-level", type=int, choices=[1, 2, 3, 4, 5], default=None, help="MC-PDFT Becke-Lebedev molecular grid level (1..5, default 3)")
+        parser.add_argument("--mc-pdft-grid-prune", choices=["nwchem_prune", "none"], default=None, help="MC-PDFT angular grid pruning policy")
+        parser.add_argument("--mc-pdft-radii-adjust", choices=["treutler", "becke", "none"], default=None, help="MC-PDFT Becke atomic radii adjustment")
+        parser.add_argument("--mc-pdft-slab-mode", choices=["s1", "s2"], default=None, help="Embedded-slab MC-PDFT mode (s1 or s2; omit to report both)")
+        parser.add_argument("--mc-pdft-cube-prefix", default=None, help="Export MC-PDFT R(r) and rho*eps_ot(r) Gaussian Cube (.cube) files with this prefix")
         parser.add_argument("--compare-regimes", action="store_true", help="Evaluate strict_1c -> bond_local -> delocalized or Blyholder regimes")
         parser.add_argument("-o", "--output", default=None, help="Output JSON results path")
         parser.add_argument("--json-stdout", action="store_true", help="Write structured JSON summary to standard output")
