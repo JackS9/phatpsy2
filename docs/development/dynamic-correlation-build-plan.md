@@ -1,6 +1,6 @@
 # Dynamic-Correlation Build Plan (ROADMAP:244)
 
-**Status: Active — Revised (2026-12-08, Dec 8 ruling). Base: master `2c1f959` (initial plan PR #63, `7d52574`). Completed stages: Stage 0 (PR #63, `7d52574`); Stage 1 (PR #65, `2ef1d62`). Executing PRs: (plan revision on `docs/dynamic-correlation-plan-revision`; subsequent stages linked as they land).**
+**Status: Active — Revised (2026-12-08, Dec 8 ruling). Base: master `2c1f959` (initial plan PR #63, `7d52574`; Dec 8 revision PR #66, `9cc6917`). Completed stages: Stage 0 (PR #63, `7d52574`); Stage 1 (PR #65, `2ef1d62`). Executing PRs: Stage 2a (PR #67, `feat/mc-pdft-design-note`).**
 
 **Companion Records:**
 - Correlation-remainder measurement plan: `docs/development/correlation-remainder-measurement-plan.md` (PR #55, `5b605dc`; completed 2026-12-07)
