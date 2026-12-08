@@ -1,6 +1,6 @@
 # Dynamic-Correlation Build Plan (ROADMAP:244)
 
-**Status: Active (2026-12-07). Base: master `2c1f959` (plan PR #63, `7d52574`). Executing PRs: Stage 1 (PR #64, `feat/bovb-breathing-leg-measurement`).**
+**Status: Active (2026-12-07). Base: master `2c1f959` (plan PR #63, `7d52574`). Executing PRs: Stage 1 (PR #65, `feat/bovb-breathing-leg-measurement`, head `1e41031` + header touch-up).**
 
 **Companion Records:**
 - Correlation-remainder measurement plan: `docs/development/correlation-remainder-measurement-plan.md` (PR #55, `5b605dc`; completed 2026-12-07)
