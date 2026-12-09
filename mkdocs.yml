@@ -117,6 +117,7 @@ nav:
           - user/python/restarts-scans-optimization.md
           - user/python/periodic-systems.md
           - user/python/volumetric.md
+          - user/mc_pdft.md
           - user/python/reference.md
       - Practical Guidance:
           - user/guide/troubleshooting.md

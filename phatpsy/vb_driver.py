@@ -2846,7 +2846,119 @@ class LocalizedVBDriver:
         except Exception:
             pass
 
+        # Optional post-VB MC-PDFT evaluation (opt-in; zero overhead when mc_pdft_functional is None)
+        mc_pdft_func = getattr(ctrl, "mc_pdft_functional", None)
+        if mc_pdft_func is not None and Xi_opt is not None and Xa_opt is not None:
+            from phatpsy.correlation_remainder import _orthonormalize_spaces, solve_active_rdm12
+            from phatpsy.mc_pdft import (
+                STO6GAOEvaluator,
+                build_molecular_grid,
+                evaluate_mc_pdft,
+                evaluate_mc_pdft_embedded,
+            )
+
+            Ci_pdft, Ca_pdft = _orthonormalize_spaces(Xi_opt, Xa_opt, ints.S)
+            rdm_state = solve_active_rdm12(ints, Ci_pdft, Ca_pdft, nelec_act)
+            g_lvl = int(getattr(ctrl, "mc_pdft_grid_level", 3))
+            g_prune = str(getattr(ctrl, "mc_pdft_grid_prune", "nwchem_prune"))
+            g_rad = str(getattr(ctrl, "mc_pdft_radii_adjust", "treutler"))
+            g_floor = float(getattr(ctrl, "mc_pdft_rho_floor", 1.0e-12))
+            s_mode = getattr(ctrl, "mc_pdft_slab_mode", None)
+            n_prim_pdft = int(sto_ng_k) if integral_backend == "sto_ng" else 6
+
+            L_bp = getattr(ints, "L_backproj", None)
+            if (
+                ab_ints is not None
+                and C_env_all is not None
+                and C_env_all.shape[1] > 0
+                and L_bp is not None
+                and L_bp.shape[0] == ab_ints.nao
+            ):
+                all_atoms_pdft = list(active_atoms) + list(spectator_atoms)
+                all_z = [int(_atomic_num(a)) for a in all_atoms_pdft]
+                all_xyz = [[float(c) for c in a.xyz] for a in all_atoms_pdft]
+                # S-orthonormalize C_env_all
+                Ge = 0.5 * (C_env_all.T @ ab_ints.S @ C_env_all + (C_env_all.T @ ab_ints.S @ C_env_all).T)
+                we, ve = np.linalg.eigh(Ge)
+                C_env_orth = C_env_all @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
+                D_env_orth = 2.0 * (C_env_orth @ C_env_orth.T)
+
+                if getattr(ab_ints, "eri", None) is not None:
+                    Jm_ab, Km_ab = ab_ints.jk_matrices()
+                    coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(ab_ints.nao, ab_ints.nao)
+                    K_env_full = (Km_ab @ D_env_orth.ravel()).reshape(ab_ints.nao, ab_ints.nao)
+                elif pyscf_ctx_ab is not None:
+                    coul_fn = lambda D_mat: pyscf_jk_from_ctx(pyscf_ctx_ab, D_mat)[0]
+                    _, K_env_full = pyscf_jk_from_ctx(pyscf_ctx_ab, D_env_orth)
+                else:
+                    raise RuntimeError("Embedded MC-PDFT requires ab_ints ERI or pyscf_ctx_ab Coulomb/exchange")
+
+                k_env_act = L_bp.T @ K_env_full @ L_bp
+                ao_eval_ab = STO6GAOEvaluator(ab_ints.basis, n_prim=n_prim_pdft)
+                mol_grid_ab = build_molecular_grid(
+                    all_z, all_xyz, grid_level=g_lvl, grid_prune=g_prune, radii_adjust=g_rad
+                )
+                modes_to_run = [s_mode] if s_mode is not None else ["s1", "s2"]
+                emb_out: Dict[str, Any] = {}
+                for sm in modes_to_run:
+                    r_sm = evaluate_mc_pdft_embedded(
+                        ab_ints,
+                        ints,
+                        C_env_orth,
+                        L_bp,
+                        all_z,
+                        all_xyz,
+                        Ci_pdft,
+                        Ca_pdft,
+                        rdm_state["dm1_act"],
+                        rdm_state["dm2_act"],
+                        coulomb_eval_fn=coul_fn,
+                        k_env_act_ao=k_env_act,
+                        functional=mc_pdft_func,
+                        slab_mode=sm,
+                        grid_level=g_lvl,
+                        grid_prune=g_prune,
+                        radii_adjust=g_rad,
+                        rho_floor=g_floor,
+                        n_prim=n_prim_pdft,
+                        evaluator=ao_eval_ab,
+                        grid=mol_grid_ab,
+                    )
+                    emb_out[sm] = r_sm.to_dict()
+                state_dict["mc_pdft"] = emb_out[modes_to_run[0]] if len(modes_to_run) == 1 else emb_out
+            else:
+                act_z = [int(_atomic_num(a)) for a in active_atoms]
+                act_xyz = [[float(c) for c in a.xyz] for a in active_atoms]
+                r_pdft = evaluate_mc_pdft(
+                    ints,
+                    act_z,
+                    act_xyz,
+                    Ci_pdft,
+                    Ca_pdft,
+                    rdm_state["dm1_act"],
+                    rdm_state["dm2_act"],
+                    functional=mc_pdft_func,
+                    grid_level=g_lvl,
+                    grid_prune=g_prune,
+                    radii_adjust=g_rad,
+                    rho_floor=g_floor,
+                    n_prim=n_prim_pdft,
+                )
+                state_dict["mc_pdft"] = r_pdft.to_dict()
+            _mc_pdft_wf_attr = {
+                "basis": list(ints.basis),
+                "Ci": Ci_pdft,
+                "Ca": Ca_pdft,
+                "dm1_act": rdm_state["dm1_act"],
+                "dm2_act": rdm_state["dm2_act"],
+                "n_prim": n_prim_pdft,
+            }
+        else:
+            _mc_pdft_wf_attr = None
+
         state = CalculationState(state_dict, deck=deck)
+        if _mc_pdft_wf_attr is not None:
+            object.__setattr__(state, "_mc_pdft_wf", _mc_pdft_wf_attr)
         grad_ctx: Optional[Dict[str, Any]] = None
         can_build_sto_grad = (
             return_grad_context

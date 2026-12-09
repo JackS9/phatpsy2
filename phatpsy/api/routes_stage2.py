@@ -64,6 +64,21 @@ class VBRequest(BaseModel):
     cube: bool = Field(
         default=False, description="Export total electron density Gaussian Cube (.cube) under job results."
     )
+    mc_pdft_functional: Optional[str] = Field(
+        default=None, description="Optional post-VB MC-PDFT functional: 'tpbe' or 'ftpbe'."
+    )
+    mc_pdft_grid_level: Optional[int] = Field(
+        default=None, ge=1, le=5, description="MC-PDFT Becke-Lebedev molecular grid level (1..5)."
+    )
+    mc_pdft_grid_prune: Optional[str] = Field(
+        default=None, description="MC-PDFT angular pruning policy: 'nwchem_prune' or 'none'."
+    )
+    mc_pdft_radii_adjust: Optional[str] = Field(
+        default=None, description="MC-PDFT Becke atomic radii adjustment: 'treutler', 'becke', or 'none'."
+    )
+    mc_pdft_slab_mode: Optional[str] = Field(
+        default=None, description="Embedded-slab MC-PDFT treatment: 's1', 's2', or null (report both)."
+    )
 
 
 class ScanRequest(BaseModel):
@@ -385,6 +400,16 @@ def post_vb(
         deck.control.core_embedding = body.core_embedding
     if body.environment_embedding:
         deck.control.environment_embedding = body.environment_embedding
+    if body.mc_pdft_functional:
+        deck.control.mc_pdft_functional = body.mc_pdft_functional
+    if body.mc_pdft_grid_level is not None:
+        deck.control.mc_pdft_grid_level = int(body.mc_pdft_grid_level)
+    if body.mc_pdft_grid_prune:
+        deck.control.mc_pdft_grid_prune = body.mc_pdft_grid_prune
+    if body.mc_pdft_radii_adjust:
+        deck.control.mc_pdft_radii_adjust = body.mc_pdft_radii_adjust
+    if body.mc_pdft_slab_mode:
+        deck.control.mc_pdft_slab_mode = body.mc_pdft_slab_mode
 
     deck_yaml = deck.to_yaml()
     deck_hash = compute_deck_hash(deck)
