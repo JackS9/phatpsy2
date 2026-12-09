@@ -1,17 +1,18 @@
-# PHATPSY 2.0 CI — canonical build + verification loop on every push.
+# PHATPSY 2.0 CI — canonical build + verification loop with path-filtered docs fast path.
 #
-# Install: copy this file to .github/workflows/ci.yml in the repo.
-#
-# Design notes (adapted from Anthropic's AI-Native SDLC Playbook,
-# Stage 4 "Continuous evals in CI" and Stage 5 CI/CD plays):
-# - No path filters, on purpose. Changes to AGENTS.md or .agents/** steer
-#   the agent, so they run the full suite too — for this repo the test
-#   suite IS the eval suite for agent configuration.
-# - The job runs the repo's own canonical loop, make_build_test.sh,
-#   instead of duplicating its steps here. One definition of "verified":
-#   the same commands a developer (or agent) runs locally.
-# - meson and ninja are installed because numpy's f2py (>= 2.0) builds
-#   the _phatpsy_core extension through the meson backend.
+# Design notes (Jack's Dec 9, 2026 ruling on PR #71 levers D1a, D3a, D4, D6):
+# - Replaces the prior "no path filters on purpose" policy with PR change detection
+#   via dorny/paths-filter@v3 while keeping AGENTS.md and .agents/** inside the full-CI
+#   code trigger list, preserving the invariant that agent-instruction edits run the full
+#   eval/test suite.
+# - Pure documentation PRs skip Fortran compilation and full pytest physics gates and run
+#   tools/lint_docs.py + tests/test_docs_examples.py + mkdocs build --strict instead, while
+#   preserving the required `build-and-test` check name reporting `success`.
+# - Code PRs and master pushes keep 100% of default tests (D3a: no tiering/deselection)
+#   and run pytest via pytest-xdist (`-n 4 --dist worksteal`, D4) with THREADS=1 pinned per
+#   worker and parallel CMake build (`PHATPSY_BUILD_JOBS=$(nproc)` + pip cache, D6).
+# - meson and ninja remain installed because numpy's f2py (>= 2.0) builds the _phatpsy_core
+#   extension through the meson backend.
 
 name: CI
 
@@ -20,6 +21,16 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+    inputs:
+      dry_run_docs_only:
+        description: "Exercise the docs-only fast path without running full CI"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   build-and-test:
@@ -29,26 +40,138 @@ jobs:
       - name: Check out the repo
         uses: actions/checkout@v4
 
-      - name: Install Fortran toolchain and BLAS/LAPACK
+      - name: Detect changed paths (pull_request)
+        if: github.event_name == 'pull_request'
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            code:
+              - 'phatpsy/**'
+              - 'src/**'
+              - 'legacy/**'
+              - 'tests/**'
+              - 'tools/**'
+              - 'examples/**'
+              - 'data/**'
+              - 'CMakeLists.txt'
+              - 'make_build_test.sh'
+              - 'pyproject.toml'
+              - '.f2py_f2cmap'
+              - 'AGENTS.md'
+              - '.agents/**'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/benchmarks.yml'
+            docs:
+              - 'docs/**'
+              - 'mkdocs.yml'
+              - 'tools/docs_gen.py'
+              - 'tools/generate_portal.py'
+              - 'tools/lint_docs.py'
+              - 'phatpsy/schema.py'
+              - 'phatpsy/cli.py'
+              - 'phatpsy/__init__.py'
+              - 'phatpsy/**/*.py'
+              - 'docs/requirements.txt'
+
+      - name: Determine execution mode (code vs docs-only fast path)
+        id: mode
+        shell: bash
         run: |
-          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends --fix-missing gfortran libopenblas-dev liblapack-dev
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run_docs_only }}" = "true" ]; then
+            echo "run_code=false" >> "$GITHUB_OUTPUT"
+            echo "run_docs=true" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            run_code="${{ steps.filter.outputs.code }}"
+            if [ "$run_code" != "true" ]; then
+              run_code="false"
+            fi
+            run_docs="${{ steps.filter.outputs.docs }}"
+            if [ "$run_docs" = "true" ] || [ "$run_code" != "true" ]; then
+              run_docs="true"
+            else
+              run_docs="false"
+            fi
+            echo "run_code=$run_code" >> "$GITHUB_OUTPUT"
+            echo "run_docs=$run_docs" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_code=true" >> "$GITHUB_OUTPUT"
+            echo "run_docs=true" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Create the project venv and install Python dependencies
+      - name: Cache pip wheels
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-3.12-ci-${{ steps.mode.outputs.run_code }}-${{ hashFiles('.github/workflows/ci.yml', 'docs/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-3.12-ci-${{ steps.mode.outputs.run_code }}-
+            ${{ runner.os }}-pip-3.12-
+
+      - name: Install Fortran toolchain and BLAS/LAPACK
+        if: steps.mode.outputs.run_code == 'true'
+        run: |
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends --fix-missing gfortran libopenblas-dev liblapack-dev
+
+      - name: Create the project venv and install Python dependencies (full suite)
+        if: steps.mode.outputs.run_code == 'true'
         run: |
           python -m venv .venv
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest meson ninja pypdf setuptools pyscf ase fastapi uvicorn httpx
-          echo "$PWD/.venv/bin" >> $GITHUB_PATH
+          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest pytest-xdist meson ninja pypdf setuptools pyscf ase fastapi uvicorn httpx
+          if [ "${{ steps.mode.outputs.run_docs }}" = "true" ]; then
+            .venv/bin/pip install -r docs/requirements.txt
+          fi
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       # make_build_test.sh configures CMake against .venv's Python, builds
-      # the legacy baseline, the modern CLI and the f2py extension, runs
-      # the N2 smoke tests, and finishes with the full pytest suite.
-      # set -e in the script means any failure fails this job.
-      - name: Build, smoke test, and run pytest (canonical loop)
-        run: bash make_build_test.sh
+      # the legacy baseline, the modern CLI and the f2py extension (parallelized via
+      # PHATPSY_BUILD_JOBS), runs the N2 smoke test, and executes the full default
+      # pytest suite under pytest-xdist (-n 4 --dist worksteal, THREADS=1 per worker).
+      - name: Build, smoke test, and run pytest (canonical loop with xdist -n 4)
+        if: steps.mode.outputs.run_code == 'true'
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          VECLIB_MAXIMUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          OMP_STACKSIZE: "1G"
+          MPLBACKEND: "Agg"
+        run: |
+          PHATPSY_BUILD_JOBS=$(nproc) bash make_build_test.sh -n 4 --dist worksteal
+
+      - name: Run docs lint and strict MkDocs check (docs-affecting code PR / push)
+        if: steps.mode.outputs.run_code == 'true' && steps.mode.outputs.run_docs == 'true'
+        run: |
+          .venv/bin/python tools/lint_docs.py
+          .venv/bin/mkdocs build --strict
+
+      - name: Create lightweight venv and install docs gate dependencies
+        if: steps.mode.outputs.run_code != 'true'
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install numpy scipy matplotlib pyyaml ase pytest -r docs/requirements.txt
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: Run docs-only gate (lint_docs, executable docs tests, mkdocs --strict)
+        if: steps.mode.outputs.run_code != 'true'
+        run: |
+          .venv/bin/python tools/lint_docs.py
+          STUB_DIR="$(mktemp -d)"
+          trap 'rm -rf "$STUB_DIR"' EXIT
+          : > "$STUB_DIR/_phatpsy_core.py"
+          PYTHONPATH=".:$STUB_DIR" .venv/bin/pytest tests/test_docs_examples.py -v --tb=short
+          rm -rf "$STUB_DIR"
+          .venv/bin/mkdocs build --strict
+          {
+            echo "## Docs-Only Fast Path (D1a)"
+            echo "- \`run_code=false\`, \`run_docs=true\` — Fortran build and physics tests skipped with \`success\`."
+            echo "- Executed: \`tools/lint_docs.py\`, \`tests/test_docs_examples.py\`, and \`mkdocs build --strict\`."
+          } >> "$GITHUB_STEP_SUMMARY"
