@@ -16,7 +16,8 @@ if [ -f ".venv/bin/python3" ]; then
     PY_EXE="-DPython3_EXECUTABLE=$(pwd)/.venv/bin/python3"
 fi
 cmake -B build -DCMAKE_BUILD_TYPE=Release $PY_EXE
-cmake --build build -j1
+BUILD_JOBS="${PHATPSY_BUILD_JOBS:-1}"
+cmake --build build -j"${BUILD_JOBS}"
 
 # 2. Run modern Python driver smoke test on N2 YAML
 mkdir -p data

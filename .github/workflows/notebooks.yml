@@ -36,27 +36,37 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: Cache pip wheels
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-3.12-notebooks-${{ hashFiles('.github/workflows/notebooks.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-3.12-notebooks-
+            ${{ runner.os }}-pip-3.12-
+
       - name: Create project venv, install dependencies, and register Jupyter kernel
         run: |
           python -m venv .venv
           .venv/bin/pip install --upgrade pip
           .venv/bin/pip install numpy scipy matplotlib pyyaml pytest meson ninja pypdf setuptools pyscf ase jupyter nbconvert ipykernel ipywidgets
           .venv/bin/python -m ipykernel install --user --name python3 --display-name "Python 3"
-          echo "$PWD/.venv/bin" >> $GITHUB_PATH
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       # Mirrors §§1–2 of make_build_test.sh (configure, build Fortran core + _phatpsy_core,
-      # and run the N2 smoke test). Deliberately omits §3 (full pytest suite), which is
-      # ci.yml's responsibility on every push and PR.
+      # and run the N2 smoke test). Parallelizes CMake build (-j$(nproc), D6) while pinning THREADS=1.
       - name: Build Fortran core and Python extension (make_build_test.sh §§1–2)
         run: |
           set -e
           ulimit -s $(ulimit -H -s 2>/dev/null || echo 65536) 2>/dev/null || ulimit -s unlimited 2>/dev/null || true
           export OPENBLAS_NUM_THREADS=1
           export OMP_NUM_THREADS=1
+          export VECLIB_MAXIMUM_THREADS=1
+          export MKL_NUM_THREADS=1
           export OMP_STACKSIZE=1G
           export MPLBACKEND=Agg
           cmake -B build -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE="$PWD/.venv/bin/python3"
-          cmake --build build -j1
+          cmake --build build -j"$(nproc)"
           mkdir -p data
           PYTHONPATH=. .venv/bin/python3 -m phatpsy examples/n2.yaml -o data/n2_python_driver.json
 

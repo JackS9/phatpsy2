@@ -1,4 +1,9 @@
 # Build and deploy MkDocs user manual to GitHub Pages.
+#
+# Trimmed per Jack's Dec 9, 2026 ruling (D5, D6):
+# - `tools/docs_gen.py` and `mkdocstrings`/`griffe` inspect AST statically without importing
+#   `_phatpsy_core`, and `ci.yml` + `benchmarks.yml` already verify the full suite on master pushes.
+# - Drops apt-get Fortran/LAPACK, heavy runtime Python dependencies, and `make_build_test.sh`.
 name: Deploy Docs
 
 on:
@@ -18,31 +23,34 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - name: Check out repo
         uses: actions/checkout@v4
-
-      - name: Install Fortran toolchain and BLAS/LAPACK
-        run: |
-          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends --fix-missing gfortran libopenblas-dev liblapack-dev
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Create venv and install dependencies
+      - name: Cache pip wheels
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-3.12-docs-${{ hashFiles('docs/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-3.12-docs-
+            ${{ runner.os }}-pip-3.12-
+
+      - name: Create lightweight venv and install docs requirements
         run: |
           python -m venv .venv
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest meson ninja pypdf setuptools pyscf ase fastapi uvicorn httpx
           .venv/bin/pip install -r docs/requirements.txt
-          echo "$PWD/.venv/bin" >> $GITHUB_PATH
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
-      - name: Build native core, Python extension, and verify (canonical loop)
-        run: bash make_build_test.sh
+      - name: Lint documentation
+        run: .venv/bin/python tools/lint_docs.py
 
       - name: Refresh dashboard portal telemetry
         env:
@@ -60,6 +68,7 @@ jobs:
 
   deploy:
     needs: build
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

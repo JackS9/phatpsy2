@@ -1,4 +1,11 @@
 # PHATPSY 2.0 Benchmarks — automated multi-level computational parity against PySCF & Layer B experimental literature.
+#
+# Jack's Dec 9, 2026 ruling (D1a, D2a, D3a, D4, D6):
+# - Docs-only PRs skip this workflow cleanly while keeping the required `pyscf-parity-benchmarks`
+#   job reporting `success`.
+# - On code PRs, runs ONLY `-m slow` tests (plus parity bridge and Layer B benchmarks) so the
+#   default suite covered by `ci.yml` is not duplicated.
+# - On master push, weekly schedule, and normal workflow_dispatch, runs the full `--runslow` suite.
 name: Benchmarks & Parity
 
 on:
@@ -8,6 +15,16 @@ on:
   schedule:
     - cron: '0 6 * * 1'  # Weekly on Monday at 06:00 UTC
   workflow_dispatch:
+    inputs:
+      dry_run_docs_only:
+        description: "Exercise the docs-only skip-with-success path without running compute"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+  pull-requests: read
 
 jobs:
   pyscf-parity-benchmarks:
@@ -17,40 +34,132 @@ jobs:
       - name: Check out repo
         uses: actions/checkout@v4
 
+      - name: Detect changed paths (pull_request)
+        if: github.event_name == 'pull_request'
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            code:
+              - 'phatpsy/**'
+              - 'src/**'
+              - 'legacy/**'
+              - 'tests/**'
+              - 'tools/**'
+              - 'examples/**'
+              - 'data/**'
+              - 'CMakeLists.txt'
+              - 'make_build_test.sh'
+              - 'pyproject.toml'
+              - '.f2py_f2cmap'
+              - 'AGENTS.md'
+              - '.agents/**'
+              - '.github/workflows/ci.yml'
+              - '.github/workflows/benchmarks.yml'
+
+      - name: Determine execution mode (skip on docs-only PRs)
+        id: mode
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run_docs_only }}" = "true" ]; then
+            echo "run_code=false" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            if [ "${{ steps.filter.outputs.code }}" = "true" ]; then
+              echo "run_code=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run_code=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "run_code=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report skipped compute on docs-only path
+        if: steps.mode.outputs.run_code != 'true'
+        run: |
+          {
+            echo "## Benchmarks Skipped Cleanly (D1a)"
+            echo "- \`run_code=false\` — docs-only PR; full benchmarks run on code PRs (\`-m slow\` + parity suites), master pushes, and weekly schedules."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Install Fortran toolchain and BLAS/LAPACK
+        if: steps.mode.outputs.run_code == 'true'
         run: |
           sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 update
           sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 install -y --no-install-recommends --fix-missing gfortran libopenblas-dev liblapack-dev
 
       - name: Set up Python
+        if: steps.mode.outputs.run_code == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Create venv and install dependencies (including PySCF)
+      - name: Cache pip wheels
+        if: steps.mode.outputs.run_code == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-3.12-benchmarks-${{ hashFiles('.github/workflows/benchmarks.yml') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-3.12-benchmarks-
+            ${{ runner.os }}-pip-3.12-
+
+      - name: Create venv and install dependencies (including PySCF and pytest-xdist)
+        if: steps.mode.outputs.run_code == 'true'
         run: |
           python -m venv .venv
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest meson ninja pypdf setuptools pyscf ase fastapi uvicorn httpx
-          echo "$PWD/.venv/bin" >> $GITHUB_PATH
+          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest pytest-xdist meson ninja pypdf setuptools pyscf ase fastapi uvicorn httpx
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
-      - name: Build extension and run canonical test loop
-        run: bash make_build_test.sh --runslow
+      - name: Build extension and run slow-marked pytest subset (PR gate, D2a + D4)
+        if: steps.mode.outputs.run_code == 'true' && github.event_name == 'pull_request'
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          VECLIB_MAXIMUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          OMP_STACKSIZE: "1G"
+          MPLBACKEND: "Agg"
+        run: |
+          PHATPSY_BUILD_JOBS=$(nproc) bash make_build_test.sh -m slow -n 4 --dist worksteal
+
+      - name: Build extension and run full --runslow pytest suite (master / schedule / dispatch)
+        if: steps.mode.outputs.run_code == 'true' && github.event_name != 'pull_request'
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          VECLIB_MAXIMUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          OMP_STACKSIZE: "1G"
+          MPLBACKEND: "Agg"
+        run: |
+          PHATPSY_BUILD_JOBS=$(nproc) bash make_build_test.sh --runslow -n 4 --dist worksteal
 
       - name: Run PySCF Parity Bridge Suite
+        if: steps.mode.outputs.run_code == 'true'
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          VECLIB_MAXIMUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
         run: |
           PYTHONPATH=. .venv/bin/python tools/benchmark_pyscf_bridge.py -o data/validation_baselines/pyscf_parity.json -m data/validation_baselines/pyscf_parity_report.md --print-report
 
       - name: Publish PySCF Parity Report to Step Summary
-        if: always()
+        if: always() && steps.mode.outputs.run_code == 'true'
         run: |
           if [ -f data/validation_baselines/pyscf_parity_report.md ]; then
-            echo "## PySCF Parity Report" >> $GITHUB_STEP_SUMMARY
-            cat data/validation_baselines/pyscf_parity_report.md >> $GITHUB_STEP_SUMMARY
+            echo "## PySCF Parity Report" >> "$GITHUB_STEP_SUMMARY"
+            cat data/validation_baselines/pyscf_parity_report.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
       - name: Run Layer B Experimental Benchmarks Table and Publish
-        if: always()
+        if: always() && steps.mode.outputs.run_code == 'true'
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          VECLIB_MAXIMUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
         run: |
-          echo "## Layer B Literature Benchmarks" >> $GITHUB_STEP_SUMMARY
-          PYTHONPATH=. .venv/bin/python phatpsy/benchmarks.py >> $GITHUB_STEP_SUMMARY
+          echo "## Layer B Literature Benchmarks" >> "$GITHUB_STEP_SUMMARY"
+          PYTHONPATH=. .venv/bin/python phatpsy/benchmarks.py >> "$GITHUB_STEP_SUMMARY"
