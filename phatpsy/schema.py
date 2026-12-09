@@ -265,6 +265,7 @@ class ControlConfig:
     mc_pdft_radii_adjust: str = "treutler"  # Becke atomic radii adjustment ('treutler', 'becke', or 'none')
     mc_pdft_rho_floor: float = 1.0e-12  # Low-density floor (Bohr^-3) for MC-PDFT on-top evaluation
     mc_pdft_slab_mode: Optional[str] = None  # Embedded-slab MC-PDFT treatment ('s1', 's2', or None = report both)
+    mc_pdft_optimize_orbitals: bool = False  # Opt-in OO-MC-PDFT orbital relaxation inside MaskedVB domains (Step A diagnostic flag; CLI/REST parity deferred to Step B)
     pt2_method: Optional[str] = None  # Optional post-VB pair-domain PT2 ('pair_domain_pt2' or 'nevpt2'; None = off)
     pt2_domain_tier: str = "tier_1"  # Chemical PAO virtual domain tier ('tier_0', 'tier_1', 'tier_2', 'tier_full')
     pt2_domain_mode: str = "fixed_path"  # Smooth-PES mode ('fixed_path' or 'tapered')
@@ -460,6 +461,7 @@ class ControlConfig:
                 raise ValueError(
                     f"ControlConfig.mc_pdft_slab_mode must be 's1', 's2', or None, got {self.mc_pdft_slab_mode!r}"
                 )
+        self.mc_pdft_optimize_orbitals = bool(self.mc_pdft_optimize_orbitals)
         if self.pt2_method is not None:
             pm = str(self.pt2_method).strip().lower()
             if pm in ("", "none", "off"):
@@ -500,9 +502,9 @@ class ControlConfig:
             )
         self.pt2_level_shift = ls_v
         # Combination contract C1: MC-PDFT and pair-domain PT2 are distinct opt-in alternatives
-        if self.mc_pdft_functional is not None and self.pt2_method is not None:
+        if (self.mc_pdft_functional is not None or self.mc_pdft_optimize_orbitals) and self.pt2_method is not None:
             raise ValueError(
-                "Combination contract C1: mc_pdft_functional and pt2_method are distinct "
+                "Combination contract C1: mc_pdft_functional/mc_pdft_optimize_orbitals and pt2_method are distinct "
                 "opt-in alternatives and cannot be enabled simultaneously."
             )
 
@@ -573,6 +575,8 @@ class ControlConfig:
                 d.pop(k, None)
         elif self.mc_pdft_slab_mode is None:
             d.pop("mc_pdft_slab_mode", None)
+        if not self.mc_pdft_optimize_orbitals:
+            d.pop("mc_pdft_optimize_orbitals", None)
         if self.pt2_method is None:
             for k in (
                 "pt2_method",
@@ -604,6 +608,7 @@ class ControlConfig:
             "vb_orbital_specs", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
+            "mc_pdft_optimize_orbitals",
             "pt2_method", "pt2_domain_tier", "pt2_domain_mode", "pt2_integral_mode",
             "pt2_tau_pair", "pt2_tau_weak", "pt2_tau_orth", "pt2_level_shift",
             "spin_unrestricted", "max_cycles", "convergence", "time_limit",

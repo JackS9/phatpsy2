@@ -1,9 +1,9 @@
 # Design Note: Orbital-Optimized MC-PDFT on Localized VB Wavefunctions (OO-MC-PDFT)
 
-**Status:** Design proposal — written prior to any OO-MC-PDFT code (2026-12-09).
+**Status:** Approved (all seven §8.1 defaults approved by Jack, 2026-12-09) — **Step A in execution** on branch `feat/oo-mc-pdft-step-a-gradient` (analytic gradient + FD gate + 1-step diagnostic; Step B gated on Step A results + Jack's approval).
 **Plan of record:** `docs/development/dynamic-correlation-build-plan.md` (§0 Post-MC-PDFT Reassessment Gate, §1 `(A)/(B)` channel discipline, §4 common gates) and `docs/development/mc-pdft-design-note.md` (PR #67).
-**Base:** `origin/master` `60a369b` (after PR #68 Stage 2b MC-PDFT `ffc4f21`, PR #70 Stage 3b pair-domain PT2 `f8853f8`, and PR #72 CI trimming `60a369b`).
-**Governance:** Design only — **zero implementation code, zero dataset regeneration, zero workflow edits**. Implementation is gated on Jack's approval of the decisions in §8.1.
+**Base:** `origin/master` `a472a55` (PR #74 OO-MC-PDFT design note merged; PR #73 Stage 3c design note merged).
+**Governance:** Step A implements analytic orbital gradients, Variant O1 Z-vector response, Option J1 frozen-environment slab context, defaults-off `mc_pdft_optimize_orbitals=False` schema flag, FD verification (`< 1e-7`), and 1-step trust diagnostics (`data/diagnostics/oo_mc_pdft_step_a.json`). Iterative Step B optimization, CLI/REST flags, and the 207-entry validation matrix remain gated on Jack's Step A review.
 
 ---
 
