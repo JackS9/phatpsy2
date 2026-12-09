@@ -164,7 +164,11 @@ jobs:
         if: steps.mode.outputs.run_code != 'true'
         run: |
           .venv/bin/python tools/lint_docs.py
-          PYTHONPATH=. .venv/bin/pytest tests/test_docs_examples.py -v --tb=short
+          STUB_DIR="$(mktemp -d)"
+          trap 'rm -rf "$STUB_DIR"' EXIT
+          : > "$STUB_DIR/_phatpsy_core.py"
+          PYTHONPATH=".:$STUB_DIR" .venv/bin/pytest tests/test_docs_examples.py -v --tb=short
+          rm -rf "$STUB_DIR"
           .venv/bin/mkdocs build --strict
           {
             echo "## Docs-Only Fast Path (D1a)"
