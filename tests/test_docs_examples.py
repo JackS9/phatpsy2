@@ -137,6 +137,8 @@ def test_docs_cli_flags():
             "--cube", "--view", "-n", "--no-browser",
             "--mc-pdft", "--mc-pdft-grid-level", "--mc-pdft-grid-prune",
             "--mc-pdft-radii-adjust", "--mc-pdft-slab-mode", "--mc-pdft-cube-prefix",
+            "--pt2", "--pt2-domain-tier", "--pt2-domain-mode",
+            "--pt2-integral-mode", "--pt2-level-shift",
         },
         "cube": {
             "-h", "--help", "--mo", "--ao", "--vb-orbital", "--density", "--spin-density",

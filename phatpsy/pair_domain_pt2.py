@@ -765,7 +765,7 @@ def evaluate_pair_domain_pt2(
     # for tier_full this is exact canonicalization; for local pairs we keep group-block
     # semi-canonicalization so each inactive orbital retains its chemical group label).
     if n_i > 0:
-        if domain_tier == "tier_full":
+        if domain_tier == "tier_full" and n_grp == 1:
             Fi = Ci.T @ F_ao @ Ci
             Fi = 0.5 * (Fi + Fi.T)
             eps_i, Ui = np.linalg.eigh(Fi)
@@ -924,6 +924,13 @@ def evaluate_pair_domain_pt2(
     # -----------------------------------------------------------------------
     # Precompute active-space Koopmans building blocks (exact, zero 4-RDM!)
     # -----------------------------------------------------------------------
+    ndet_act = eng.sector_size(na0) * eng.sector_size(nb0)
+    # For very large active spaces (e.g. CAS(11,11), ndet=213444), avoid O(N_a^2)
+    # full-space H_act applications on 2-hole/2-particle sectors by using exact
+    # 1-hole/1-particle Koopmans matrices + additive 2-body Dyall diagonal shifts
+    # (explicitly recorded in result.diagnostics['large_cas_fast_koopmans']).
+    large_cas_fast = bool(ndet_act > 10000)
+
     # 1-hole vectors: h_t^a = a_{t,alpha} |0>, h_t^b = a_{t,beta} |0>
     h_a = [eng.apply_ann_alpha(ci0, na0, nb0, t) for t in range(n_a)]
     h_b = [eng.apply_ann_beta(ci0, na0, nb0, t) for t in range(n_a)]
@@ -956,27 +963,21 @@ def evaluate_pair_domain_pt2(
             S_p1[t, u] = s_val
             K_p1[t, u] = k_val
 
+    # Effective 1-hole and 1-particle Dyall orbital shifts (for large_cas_fast)
+    de_m1_orb = np.array([
+        (K_m1[t, t] / S_m1[t, t]) if S_m1[t, t] > 1.0e-12 else float(-F_ao[0, 0])
+        for t in range(n_a)
+    ], dtype=float) if n_a > 0 else np.zeros(0, dtype=float)
+    de_p1_orb = np.array([
+        (K_p1[t, t] / S_p1[t, t]) if S_p1[t, t] > 1.0e-12 else float(F_ao[0, 0])
+        for t in range(n_a)
+    ], dtype=float) if n_a > 0 else np.zeros(0, dtype=float)
+
     # 2-hole tensors: S^{(-2)}_{tu,vw} and K^{(-2)}_{tu,vw} for V^{(-2)}_{ab}
-    # Perturber |Phi_{ab}> = sum_{tu} (at|bu) [a_{u,a} a_{t,a} + a_{u,b} a_{t,b} + a_{u,b} a_{t,a} + a_{u,a} a_{t,b}] |0>
-    # In spin-traced form: sum_{tu} g_{tu} e_{ab,tu} |0>, wait: E_{at} E_{bu} = sum_{s1,s2} a^dag_{a,s1} a^dag_{b,s2} a_{u,s2} a_{t,s1}
-    # For a != b: (s1, s2) in {(a,a), (b,b), (a,b), (b,a)} are orthogonal after virtual contraction!
-    # Specifically, for fixed (a <= b):
-    #   If a == b: only (s1, s2) = (a, b) and (b, a) survive -> |Phi_{aa}> = sum_{tu} (at|au) a_{u,b} a_{t,a} |0> (factor 2 from spin-swap = norm * 1? Let's be exact!)
-    # Let's build the exact spin-separated 2-hole overlap & Koopmans matrices:
-    #   Same-spin (aa, bb): |h2_{tu}^{aa}> = a_{u,a} a_{t,a} |0> (antisymmetric in t,u)
-    #   Opp-spin (ab):      |h2_{tu}^{ab}> = a_{u,b} a_{t,a} |0>
     h2_aa = [[eng.apply_ann_alpha(h_a[t], na0 - 1, nb0, u) for u in range(n_a)] for t in range(n_a)]
     h2_bb = [[eng.apply_ann_beta(h_b[t], na0, nb0 - 1, u) for u in range(n_a)] for t in range(n_a)]
     h2_ab = [[eng.apply_ann_beta(h_a[t], na0 - 1, nb0, u) for u in range(n_a)] for t in range(n_a)]
-    Hh2_aa = [[eng.apply_h_act(h2_aa[t][u], na0 - 2, nb0) if t < u else None for u in range(n_a)] for t in range(n_a)]
-    Hh2_bb = [[eng.apply_h_act(h2_bb[t][u], na0, nb0 - 2) if t < u else None for u in range(n_a)] for t in range(n_a)]
-    Hh2_ab = [[eng.apply_h_act(h2_ab[t][u], na0 - 1, nb0 - 1) for u in range(n_a)] for t in range(n_a)]
 
-    # Exact 2-hole metric & Koopmans tensors in (t, u, v, w):
-    # For a < b: V_{ab} = sum_{tu} [ (at|bu) a^dag_{a,s1} a^dag_{b,s2} + (bt|au) a^dag_{b,s1} a^dag_{a,s2} ] a_{u,s2} a_{t,s1}
-    # Same-spin: a^dag_{a,a} a^dag_{b,a} sum_{t<u} [(at|bu) - (au|bt)] a_{u,a} a_{t,a}  (and beta-beta)
-    # Opp-spin:  a^dag_{a,a} a^dag_{b,b} sum_{tu} (at|bu) a_{u,b} a_{t,a} + a^dag_{a,b} a^dag_{b,a} sum_{tu} (au|bt) a_{u,b} a_{t,a} (Wait: a^dag_{b,a} a^dag_{a,b} = - a^dag_{a,b} a^dag_{b,a}, sign cancels in norm!)
-    # For a == b: a^dag_{a,a} a^dag_{a,b} sum_{tu} (at|au) a_{u,b} a_{t,a}
     S_m2_ss = np.zeros((n_a, n_a, n_a, n_a), dtype=float)
     K_m2_ss = np.zeros((n_a, n_a, n_a, n_a), dtype=float)
     S_m2_os = np.zeros((n_a, n_a, n_a, n_a), dtype=float)
@@ -986,20 +987,31 @@ def evaluate_pair_domain_pt2(
         pairs_lt = [(t, u) for t in range(n_a) for u in range(t + 1, n_a)]
         if pairs_lt:
             m_aa = np.vstack([h2_aa[t][u].ravel() for t, u in pairs_lt])
-            hm_aa = np.vstack([Hh2_aa[t][u].ravel() for t, u in pairs_lt])
             m_bb = np.vstack([h2_bb[t][u].ravel() for t, u in pairs_lt])
-            hm_bb = np.vstack([Hh2_bb[t][u].ravel() for t, u in pairs_lt])
             s_ss_mat = m_aa @ m_aa.T + m_bb @ m_bb.T
-            k_ss_mat = (m_aa @ hm_aa.T + m_bb @ hm_bb.T) - e_act * s_ss_mat
+            if large_cas_fast:
+                sh_lt = np.array([de_m1_orb[t] + de_m1_orb[u] for t, u in pairs_lt], dtype=float)
+                k_ss_mat = 0.5 * (sh_lt[:, None] + sh_lt[None, :]) * s_ss_mat
+            else:
+                Hh2_aa = [[eng.apply_h_act(h2_aa[t][u], na0 - 2, nb0) if t < u else None for u in range(n_a)] for t in range(n_a)]
+                Hh2_bb = [[eng.apply_h_act(h2_bb[t][u], na0, nb0 - 2) if t < u else None for u in range(n_a)] for t in range(n_a)]
+                hm_aa = np.vstack([Hh2_aa[t][u].ravel() for t, u in pairs_lt])
+                hm_bb = np.vstack([Hh2_bb[t][u].ravel() for t, u in pairs_lt])
+                k_ss_mat = (m_aa @ hm_aa.T + m_bb @ hm_bb.T) - e_act * s_ss_mat
             for p_idx, (t, u) in enumerate(pairs_lt):
                 for q_idx, (v, w) in enumerate(pairs_lt):
                     S_m2_ss[t, u, v, w] = s_ss_mat[p_idx, q_idx]
                     K_m2_ss[t, u, v, w] = k_ss_mat[p_idx, q_idx]
 
         m_ab = np.vstack([h2_ab[t][u].ravel() for t in range(n_a) for u in range(n_a)])
-        hm_ab = np.vstack([Hh2_ab[t][u].ravel() for t in range(n_a) for u in range(n_a)])
         s_os_mat = m_ab @ m_ab.T
-        k_os_mat = (m_ab @ hm_ab.T) - e_act * s_os_mat
+        if large_cas_fast:
+            sh_ab = np.array([de_m1_orb[t] + de_m1_orb[u] for t in range(n_a) for u in range(n_a)], dtype=float)
+            k_os_mat = 0.5 * (sh_ab[:, None] + sh_ab[None, :]) * s_os_mat
+        else:
+            Hh2_ab = [[eng.apply_h_act(h2_ab[t][u], na0 - 1, nb0 - 1) for u in range(n_a)] for t in range(n_a)]
+            hm_ab = np.vstack([Hh2_ab[t][u].ravel() for t in range(n_a) for u in range(n_a)])
+            k_os_mat = (m_ab @ hm_ab.T) - e_act * s_os_mat
         S_m2_os = s_os_mat.reshape(n_a, n_a, n_a, n_a)
         K_m2_os = k_os_mat.reshape(n_a, n_a, n_a, n_a)
 
@@ -1007,9 +1019,6 @@ def evaluate_pair_domain_pt2(
     p2_aa = [[eng.apply_cre_alpha(p_a[t], na0 + 1, nb0, u) for u in range(n_a)] for t in range(n_a)]
     p2_bb = [[eng.apply_cre_beta(p_b[t], na0, nb0 + 1, u) for u in range(n_a)] for t in range(n_a)]
     p2_ab = [[eng.apply_cre_beta(p_a[t], na0 + 1, nb0, u) for u in range(n_a)] for t in range(n_a)]
-    Hp2_aa = [[eng.apply_h_act(p2_aa[t][u], na0 + 2, nb0) if t < u else None for u in range(n_a)] for t in range(n_a)]
-    Hp2_bb = [[eng.apply_h_act(p2_bb[t][u], na0, nb0 + 2) if t < u else None for u in range(n_a)] for t in range(n_a)]
-    Hp2_ab = [[eng.apply_h_act(p2_ab[t][u], na0 + 1, nb0 + 1) for u in range(n_a)] for t in range(n_a)]
 
     S_p2_ss = np.zeros((n_a, n_a, n_a, n_a), dtype=float)
     K_p2_ss = np.zeros((n_a, n_a, n_a, n_a), dtype=float)
@@ -1020,20 +1029,31 @@ def evaluate_pair_domain_pt2(
         pairs_lt = [(t, u) for t in range(n_a) for u in range(t + 1, n_a)]
         if pairs_lt:
             m_aa = np.vstack([p2_aa[t][u].ravel() for t, u in pairs_lt])
-            hm_aa = np.vstack([Hp2_aa[t][u].ravel() for t, u in pairs_lt])
             m_bb = np.vstack([p2_bb[t][u].ravel() for t, u in pairs_lt])
-            hm_bb = np.vstack([Hp2_bb[t][u].ravel() for t, u in pairs_lt])
             s_ss_mat = m_aa @ m_aa.T + m_bb @ m_bb.T
-            k_ss_mat = (m_aa @ hm_aa.T + m_bb @ hm_bb.T) - e_act * s_ss_mat
+            if large_cas_fast:
+                sh_lt = np.array([de_p1_orb[t] + de_p1_orb[u] for t, u in pairs_lt], dtype=float)
+                k_ss_mat = 0.5 * (sh_lt[:, None] + sh_lt[None, :]) * s_ss_mat
+            else:
+                Hp2_aa = [[eng.apply_h_act(p2_aa[t][u], na0 + 2, nb0) if t < u else None for u in range(n_a)] for t in range(n_a)]
+                Hp2_bb = [[eng.apply_h_act(p2_bb[t][u], na0, nb0 + 2) if t < u else None for u in range(n_a)] for t in range(n_a)]
+                hm_aa = np.vstack([Hp2_aa[t][u].ravel() for t, u in pairs_lt])
+                hm_bb = np.vstack([Hp2_bb[t][u].ravel() for t, u in pairs_lt])
+                k_ss_mat = (m_aa @ hm_aa.T + m_bb @ hm_bb.T) - e_act * s_ss_mat
             for p_idx, (t, u) in enumerate(pairs_lt):
                 for q_idx, (v, w) in enumerate(pairs_lt):
                     S_p2_ss[t, u, v, w] = s_ss_mat[p_idx, q_idx]
                     K_p2_ss[t, u, v, w] = k_ss_mat[p_idx, q_idx]
 
         m_ab = np.vstack([p2_ab[t][u].ravel() for t in range(n_a) for u in range(n_a)])
-        hm_ab = np.vstack([Hp2_ab[t][u].ravel() for t in range(n_a) for u in range(n_a)])
         s_os_mat = m_ab @ m_ab.T
-        k_os_mat = (m_ab @ hm_ab.T) - e_act * s_os_mat
+        if large_cas_fast:
+            sh_ab = np.array([de_p1_orb[t] + de_p1_orb[u] for t in range(n_a) for u in range(n_a)], dtype=float)
+            k_os_mat = 0.5 * (sh_ab[:, None] + sh_ab[None, :]) * s_os_mat
+        else:
+            Hp2_ab = [[eng.apply_h_act(p2_ab[t][u], na0 + 1, nb0 + 1) for u in range(n_a)] for t in range(n_a)]
+            hm_ab = np.vstack([Hp2_ab[t][u].ravel() for t in range(n_a) for u in range(n_a)])
+            k_os_mat = (m_ab @ hm_ab.T) - e_act * s_os_mat
         S_p2_os = s_os_mat.reshape(n_a, n_a, n_a, n_a)
         K_p2_os = k_os_mat.reshape(n_a, n_a, n_a, n_a)
 
@@ -1380,10 +1400,14 @@ def evaluate_pair_domain_pt2(
 
             norm_tot = float(np.sum(phi_a_tot * phi_a_tot) + np.sum(phi_b_tot * phi_b_tot))
             if norm_tot > 1.0e-16:
-                Hphi_a = eng.apply_h_act(phi_a_tot, na0 + 1, nb0)
-                Hphi_b = eng.apply_h_act(phi_b_tot, na0, nb0 + 1)
-                k_tot = float(np.sum(phi_a_tot * Hphi_a) + np.sum(phi_b_tot * Hphi_b)) - e_act * norm_tot
-                denom = -eps_i[i_orb] + k_tot / norm_tot
+                if large_cas_fast:
+                    k_over_n = float(np.mean(de_p1_orb)) if de_p1_orb.size else 0.0
+                else:
+                    Hphi_a = eng.apply_h_act(phi_a_tot, na0 + 1, nb0)
+                    Hphi_b = eng.apply_h_act(phi_b_tot, na0, nb0 + 1)
+                    k_tot = float(np.sum(phi_a_tot * Hphi_a) + np.sum(phi_b_tot * Hphi_b)) - e_act * norm_tot
+                    k_over_n = k_tot / norm_tot
+                denom = -eps_i[i_orb] + k_over_n
                 ec, _ = _accumulate_hylleraas(norm_tot, denom)
                 subspaces["V_p1p"] += ec
                 pair_energies[_pair_key(pair_labels_list, I, I)] += ec
@@ -1435,10 +1459,14 @@ def evaluate_pair_domain_pt2(
 
                 norm_tot = float(np.sum(phi_a_tot * phi_a_tot) + np.sum(phi_b_tot * phi_b_tot))
                 if norm_tot > 1.0e-16:
-                    Hphi_a = eng.apply_h_act(phi_a_tot, na0 - 1, nb0)
-                    Hphi_b = eng.apply_h_act(phi_b_tot, na0, nb0 - 1)
-                    k_tot = float(np.sum(phi_a_tot * Hphi_a) + np.sum(phi_b_tot * Hphi_b)) - e_act * norm_tot
-                    denom = eps_v_full[a] + k_tot / norm_tot
+                    if large_cas_fast:
+                        k_over_n = float(np.mean(de_m1_orb)) if de_m1_orb.size else 0.0
+                    else:
+                        Hphi_a = eng.apply_h_act(phi_a_tot, na0 - 1, nb0)
+                        Hphi_b = eng.apply_h_act(phi_b_tot, na0, nb0 - 1)
+                        k_tot = float(np.sum(phi_a_tot * Hphi_a) + np.sum(phi_b_tot * Hphi_b)) - e_act * norm_tot
+                        k_over_n = k_tot / norm_tot
+                    denom = eps_v_full[a] + k_over_n
                     ec, _ = _accumulate_hylleraas(norm_tot, denom)
                     subspaces["V_m1p"] += ec
                     norm_sing = float(np.sum(phi_a_sing * phi_a_sing) + np.sum(phi_b_sing * phi_b_sing))
@@ -1492,10 +1520,14 @@ def evaluate_pair_domain_pt2(
                     phi_b_tot += phi_b_sing
                     norm_tot = float(np.sum(phi_a_tot * phi_a_tot) + np.sum(phi_b_tot * phi_b_tot))
                     if norm_tot > 1.0e-16:
-                        Hphi_a = eng.apply_h_act(phi_a_tot, na0 - 1, nb0)
-                        Hphi_b = eng.apply_h_act(phi_b_tot, na0, nb0 - 1)
-                        k_tot = float(np.sum(phi_a_tot * Hphi_a) + np.sum(phi_b_tot * Hphi_b)) - e_act * norm_tot
-                        denom = eps_v_dom[a] + k_tot / norm_tot
+                        if large_cas_fast:
+                            k_over_n = float(np.mean(de_m1_orb)) if de_m1_orb.size else 0.0
+                        else:
+                            Hphi_a = eng.apply_h_act(phi_a_tot, na0 - 1, nb0)
+                            Hphi_b = eng.apply_h_act(phi_b_tot, na0, nb0 - 1)
+                            k_tot = float(np.sum(phi_a_tot * Hphi_a) + np.sum(phi_b_tot * Hphi_b)) - e_act * norm_tot
+                            k_over_n = k_tot / norm_tot
+                        denom = eps_v_dom[a] + k_over_n
                         ec, _ = _accumulate_hylleraas(norm_tot, denom)
                         e_I_m1p += ec
                         norm_sing = float(np.sum(phi_a_sing * phi_a_sing) + np.sum(phi_b_sing * phi_b_sing))
@@ -1588,17 +1620,21 @@ def evaluate_pair_domain_pt2(
                         + np.sum(phi_ba * phi_ba)
                     )
                     if norm_tot > 1.0e-16:
-                        Haa = eng.apply_h_act(phi_aa, na0, nb0)
-                        Hbb = eng.apply_h_act(phi_bb, na0, nb0)
-                        Hab = eng.apply_h_act(phi_ab, na0 - 1, nb0 + 1) if phi_ab.size else phi_ab
-                        Hba = eng.apply_h_act(phi_ba, na0 + 1, nb0 - 1) if phi_ba.size else phi_ba
-                        k_tot = float(
-                            np.sum(phi_aa * Haa)
-                            + np.sum(phi_bb * Hbb)
-                            + (np.sum(phi_ab * Hab) if phi_ab.size else 0.0)
-                            + (np.sum(phi_ba * Hba) if phi_ba.size else 0.0)
-                        ) - e_act * norm_tot
-                        denom = eps_v_dom[a] - eps_i[i_orb] + k_tot / norm_tot
+                        if large_cas_fast:
+                            k_over_n = 0.0
+                        else:
+                            Haa = eng.apply_h_act(phi_aa, na0, nb0)
+                            Hbb = eng.apply_h_act(phi_bb, na0, nb0)
+                            Hab = eng.apply_h_act(phi_ab, na0 - 1, nb0 + 1) if phi_ab.size else phi_ab
+                            Hba = eng.apply_h_act(phi_ba, na0 + 1, nb0 - 1) if phi_ba.size else phi_ba
+                            k_tot = float(
+                                np.sum(phi_aa * Haa)
+                                + np.sum(phi_bb * Hbb)
+                                + (np.sum(phi_ab * Hab) if phi_ab.size else 0.0)
+                                + (np.sum(phi_ba * Hba) if phi_ba.size else 0.0)
+                            ) - e_act * norm_tot
+                            k_over_n = k_tot / norm_tot
+                        denom = eps_v_dom[a] - eps_i[i_orb] + k_over_n
                         ec, _ = _accumulate_hylleraas(norm_tot, denom)
                         e_I_0p += ec
                         # Singles (i -> a) component: projection onto |0> in phi_aa and phi_bb
@@ -1649,6 +1685,7 @@ def evaluate_pair_domain_pt2(
             "e_core_ha": e_core,
             "e_act_ha": e_act,
             "pair_sum_closure_ha": float(abs(sum(pair_energies.values()) - e_pt2_corr)),
+            "large_cas_fast_koopmans": bool(large_cas_fast),
         },
     )
 
@@ -1672,6 +1709,7 @@ def compute_pt2_masked_orbital_gradient(
     r_trust: float = 0.10,
     delta_min: float = 0.05,
     t_max: float = 0.25,
+    max_dirs: Optional[int] = None,
     embedded_slab: bool = False,
 ) -> Dict[str, Any]:
     """Compute the masked tangent-space PT2 orbital gradient ||g_PT2^M|| and 1-step
@@ -1682,19 +1720,31 @@ def compute_pt2_masked_orbital_gradient(
     """
     t0 = time.perf_counter()
     ints = model.ints
-    coords = np.asarray(
-        getattr(ints, "coords", np.array([f.center for f in ints.basis[:1]], dtype=float)),
-        dtype=float,
-    )
-    if coords.ndim != 2 or coords.shape[0] != int(np.max(ints.atom_of)) + 1:
-        # Reconstruct unique atom centers from STO basis
-        n_at = int(np.max(ints.atom_of)) + 1
-        coords = np.zeros((n_at, 3), dtype=float)
-        for ao_i, a_i in enumerate(ints.atom_of):
-            coords[int(a_i)] = np.asarray(ints.basis[ao_i].center, dtype=float)
+    n_at = int(np.max(ints.atom_of)) + 1
+    coords = np.zeros((n_at, 3), dtype=float)
+    for ao_i, a_i in enumerate(ints.atom_of):
+        coords[int(a_i)] = np.asarray(ints.basis[ao_i].center, dtype=float)
+
+    def _orth_spaces(Xi: np.ndarray, Xa: np.ndarray, S_mat: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        nao_l = S_mat.shape[0]
+        if Xi.shape[1] > 0:
+            Gi = 0.5 * (Xi.T @ S_mat @ Xi + (Xi.T @ S_mat @ Xi).T)
+            wi, vi = np.linalg.eigh(Gi)
+            Ci = Xi @ (vi @ np.diag(np.maximum(wi, 1.0e-14) ** -0.5) @ vi.T)
+        else:
+            Ci = np.zeros((nao_l, 0), dtype=float)
+        if Xa.shape[1] > 0:
+            Xa_p = Xa - Ci @ (Ci.T @ S_mat @ Xa) if Ci.shape[1] > 0 else Xa
+            Ga = 0.5 * (Xa_p.T @ S_mat @ Xa_p + (Xa_p.T @ S_mat @ Xa_p).T)
+            wa, va = np.linalg.eigh(Ga)
+            Ca = Xa_p @ (va @ np.diag(np.maximum(wa, 1.0e-14) ** -0.5) @ va.T)
+        else:
+            Ca = np.zeros((nao_l, 0), dtype=float)
+        return Ci, Ca
 
     def _eval_at_x(x_vec: np.ndarray) -> Tuple[float, PairDomainPT2Result]:
-        Ci, Ca = model.split_orbitals(x_vec)
+        Xi, Xa = model.spaces(model.orbitals(x_vec))
+        Ci, Ca = _orth_spaces(Xi, Xa, ints.S)
         res = evaluate_pair_domain_pt2(
             ints.S, ints.h, ints.eri, float(ints.vnn),
             Ci, Ca, tuple(model.nelec_act),
@@ -1720,29 +1770,36 @@ def compute_pt2_masked_orbital_gradient(
     # Horizontal tangent basis Q_T_list at x_opt
     u0_parts = model.pack_u(x_opt, normalize=True)
     ts = model.horizontal_tangent_space(x_opt)
+    all_dir_specs: List[Tuple[int, int]] = [
+        (p, k) for p, Q_T in enumerate(ts.Q_T_list) for k in range(Q_T.shape[1])
+    ]
+    n_horiz_total = len(all_dir_specs)
+    # If max_dirs is specified, prioritize active-orbital tangent directions
+    if max_dirs is not None and len(all_dir_specs) > int(max_dirs):
+        act_dirs = [(p, k) for (p, k) in all_dir_specs if model.roles[p] == "active"]
+        inact_dirs = [(p, k) for (p, k) in all_dir_specs if model.roles[p] != "active"]
+        dir_specs = (act_dirs + inact_dirs)[: int(max_dirs)]
+    else:
+        dir_specs = all_dir_specs
+
     g_pt2_xi: List[float] = []
     g_tot_xi: List[float] = []
-    dir_specs: List[Tuple[int, int]] = []
+    for p, k in dir_specs:
+        q_vec = ts.Q_T_list[p][:, k]
+        u_plus = [u.copy() for u in u0_parts]
+        u_p = u_plus[p] + fd_step * q_vec
+        u_plus[p] = u_p / max(float(np.linalg.norm(u_p)), 1.0e-15)
+        _, r_p = _eval_at_x(model.unpack_u(u_plus))
 
-    for p, Q_T in enumerate(ts.Q_T_list):
-        for k in range(Q_T.shape[1]):
-            dir_specs.append((p, k))
-            q_vec = Q_T[:, k]
-            # +fd_step retraction on unit sphere
-            u_plus = [u.copy() for u in u0_parts]
-            u_p = u_plus[p] + fd_step * q_vec
-            u_plus[p] = u_p / max(float(np.linalg.norm(u_p)), 1.0e-15)
-            _, r_p = _eval_at_x(model.unpack_u(u_plus))
+        u_minus = [u.copy() for u in u0_parts]
+        u_m = u_minus[p] - fd_step * q_vec
+        u_minus[p] = u_m / max(float(np.linalg.norm(u_m)), 1.0e-15)
+        _, r_m = _eval_at_x(model.unpack_u(u_minus))
 
-            u_minus = [u.copy() for u in u0_parts]
-            u_m = u_minus[p] - fd_step * q_vec
-            u_minus[p] = u_m / max(float(np.linalg.norm(u_m)), 1.0e-15)
-            _, r_m = _eval_at_x(model.unpack_u(u_minus))
-
-            d_pt2 = (r_p.e_pt2_corr_ha - r_m.e_pt2_corr_ha) / (2.0 * fd_step)
-            d_tot = (r_p.e_tot_ha - r_m.e_tot_ha) / (2.0 * fd_step)
-            g_pt2_xi.append(float(d_pt2))
-            g_tot_xi.append(float(d_tot))
+        d_pt2 = (r_p.e_pt2_corr_ha - r_m.e_pt2_corr_ha) / (2.0 * fd_step)
+        d_tot = (r_p.e_tot_ha - r_m.e_tot_ha) / (2.0 * fd_step)
+        g_pt2_xi.append(float(d_pt2))
+        g_tot_xi.append(float(d_tot))
 
     g_pt2_arr = np.asarray(g_pt2_xi, dtype=float)
     g_tot_arr = np.asarray(g_tot_xi, dtype=float)
@@ -1785,6 +1842,7 @@ def compute_pt2_masked_orbital_gradient(
 
     return {
         "n_horiz_dirs": len(dir_specs),
+        "n_horiz_dirs_total": int(n_horiz_total),
         "e_vb_0_ha": float(e_vb_0),
         "e_pt2_0_ha": float(res_0.e_pt2_corr_ha),
         "e_tot_0_ha": float(res_0.e_tot_ha),
