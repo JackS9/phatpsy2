@@ -2888,8 +2888,8 @@ class LocalizedVBDriver:
                     coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(ab_ints.nao, ab_ints.nao)
                     K_env_full = (Km_ab @ D_env_orth.ravel()).reshape(ab_ints.nao, ab_ints.nao)
                 elif pyscf_ctx_ab is not None:
-                    coul_fn = lambda D_mat: pyscf_ctx_ab.j_matrix(D_mat)
-                    K_env_full = pyscf_ctx_ab.k_matrix(D_env_orth)
+                    coul_fn = lambda D_mat: pyscf_jk_from_ctx(pyscf_ctx_ab, D_mat)[0]
+                    _, K_env_full = pyscf_jk_from_ctx(pyscf_ctx_ab, D_env_orth)
                 else:
                     raise RuntimeError("Embedded MC-PDFT requires ab_ints ERI or pyscf_ctx_ab Coulomb/exchange")
 
@@ -2958,7 +2958,7 @@ class LocalizedVBDriver:
 
         state = CalculationState(state_dict, deck=deck)
         if _mc_pdft_wf_attr is not None:
-            state._mc_pdft_wf = _mc_pdft_wf_attr
+            object.__setattr__(state, "_mc_pdft_wf", _mc_pdft_wf_attr)
         grad_ctx: Optional[Dict[str, Any]] = None
         can_build_sto_grad = (
             return_grad_context

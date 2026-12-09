@@ -1,0 +1,143 @@
+# Multiconfiguration Pair-Density Functional Theory (MC-PDFT)
+
+PHATPSY 2.0 provides an opt-in, post-VB **Multiconfiguration Pair-Density Functional Theory (MC-PDFT)** energy evaluation (`tPBE` and `ftPBE`) evaluated directly on converged localized valence-bond (`masked_vb`) wavefunctions. The production MC-PDFT path (`phatpsy.mc_pdft`) is self-contained in NumPy/SciPy (pure-NumPy spin-polarized PBE kernel, internal Becke-partitioned Treutler–Ahlrichs × Lebedev molecular grid, and a basis-agnostic AO evaluator interface), with zero runtime dependency on external DFT libraries.
+
+!!! note "Opt-In & Defaults-Off Guarantee"
+    MC-PDFT is strictly opt-in (`mc_pdft_functional: null` by default). Enabling it evaluates $E_{\text{PDFT}}$ as a post-processing step on the converged localized VB 1-RDM and 2-RDM without modifying the variational VB orbitals, CI coefficients, or `total_energy`.
+
+---
+
+## Energy Expression & No-Double-Counting Contract
+
+For a converged localized VB wavefunction $|\Psi_{\text{VB}}\rangle$ with 1-RDM $\mathbf{D}$ and 2-RDM $\mathbf{d}$, MC-PDFT replaces the full wavefunction electron-electron exchange-correlation energy with an on-top pair-density functional $E_{\text{ot}}[\rho, \Pi]$:
+
+$$E_{\text{PDFT}}[\Psi_{\text{VB}}] = V_{\text{nn}} + \mathrm{Tr}(\mathbf{h}\mathbf{D}) + \tfrac{1}{2}\mathrm{Tr}(\mathbf{J}[\mathbf{D}]\mathbf{D}) + E_{\text{ot}}[\rho, \Pi]$$
+
+The on-top ratio $R(\mathbf{r}) = 4\Pi(\mathbf{r}) / \rho(\mathbf{r})^2$ maps the multiconfigurational pair density $\Pi(\mathbf{r})$ onto effective spin densities $(\tilde{\rho}_\alpha, \tilde{\rho}_\beta)$ evaluated by the spin-polarized PBE kernel:
+
+- **`tpbe`** (translated PBE, Li Manni et al., *JCTC* 2014): piecewise translation with $\tilde{\zeta} = \sqrt{1 - R}$ for $R \le 1$ and $\tilde{\zeta} = 0$ for $R > 1$.
+- **`ftpbe`** (fully-translated PBE, Carlson et al., *JCTC* 2015): smooth $C^2$ quintic interpolation over $R \in [0.90, 1.15]$ including $\nabla\Pi$ terms.
+
+Zero empirical or fitted parameters are introduced, and no silent dispersion correction is added.
+
+---
+
+## Running MC-PDFT
+
+MC-PDFT is exposed identically across YAML decks, the Python API, the CLI, and the REST API. For the full generated list of schema fields, defaults, and CLI/API options, consult the [YAML Reference](yaml/reference.md), [CLI Reference](cli/reference.md), [REST API Reference](api/reference.md), and [Python API Reference](python/reference.md).
+
+### YAML Calculation Deck
+
+Set `mc_pdft_functional` (and optionally grid or slab controls) under `control:`:
+
+```yaml
+title: H2 DZ localized VB with tPBE MC-PDFT
+basis: DZ
+geometry:
+  - element: H
+    id: H1
+    xyz: [0.0, 0.0, -0.7005]
+    spin: up
+  - element: H
+    id: H2
+    xyz: [0.0, 0.0, 0.7005]
+    spin: down
+control:
+  method: masked_vb
+  integral_backend: sto_ng
+  core_embedding: all_electron
+  mc_pdft_functional: tpbe
+  mc_pdft_grid_level: 3
+```
+
+### Python API
+
+```python
+from phatpsy.schema import CalculationDeck
+from phatpsy.vb_driver import run_localized_vb
+from phatpsy.mc_pdft import compute_mc_pdft_spatial_grids
+
+deck = CalculationDeck.from_yaml("h2_mc_pdft.yaml")
+state = run_localized_vb(deck, quiet=True)
+
+pdft = state["mc_pdft"]
+print(pdft["functional"], pdft["energy_ha"], pdft["e_ot_ha"])
+
+# Optional 3D Gaussian .cube export of R(r) and rho(r) * eps_ot(r)
+grids = compute_mc_pdft_spatial_grids(
+    state._mc_pdft_wf,
+    functional=pdft["functional"],
+    spacing=0.25,
+)
+grids["ontop_ratio"].to_cube("h2_ontop_ratio.cube")
+grids["ontop_energy_density"].to_cube("h2_ontop_energy_density.cube")
+```
+
+### Command Line
+
+```bash
+phatpsy vb h2_vb.yaml --mc-pdft tpbe --mc-pdft-grid-level 4 --mc-pdft-cube-prefix h2_pdft -o h2_pdft.json
+```
+
+### REST API
+
+Pass `mc_pdft_functional` (and optional grid/slab fields) in the JSON body of `POST /api/v1/vb`:
+
+```json
+{
+  "deck": "<yaml string>",
+  "input_format": "yaml",
+  "mc_pdft_functional": "tpbe",
+  "mc_pdft_grid_level": 3
+}
+```
+
+---
+
+## Embedded Slab Modes (Option S1 vs Option S2)
+
+For embedded active-site calculations (`core_embedding: exact_integral`, such as `NO/Ni(100)`), two non-double-counting slab treatments are implemented:
+
+- **`s1` (Full-Cluster Bare-Nucleus MC-PDFT):** Evaluates $E_{\text{ot}}[\rho_{\text{tot}}, \Pi_{\text{tot}}]$ on the combined active + frozen-environment density over the full cluster.
+- **`s2` (Frozen-Density Embedding $\Delta E_{\text{ot}}$):** Evaluates $E_{\text{PDFT}} = E_{\text{VB,env}} + T_{\text{act}} + V_{\text{ne,act}} + E_{\text{J,act}} + E_{\text{xc,env}}^{\text{HF}} + (E_{\text{ot}}[\rho_{\text{tot}}, \Pi_{\text{tot}}] - E_{\text{ot}}[\rho_{\text{env}}, \Pi_{\text{env}}])$.
+
+When `mc_pdft_slab_mode` is omitted on an embedded slab deck, PHATPSY evaluates **both** `s1` and `s2` and returns both under `state["mc_pdft"]` so neither treatment is silently preferred.
+
+---
+
+## Spatial Interpretability
+
+MC-PDFT is a **real-space** functional of $\rho(\mathbf{r})$ and $\Pi(\mathbf{r})$: it provides 3D spatial diagnostic maps — the on-top pair-density ratio $R(\mathbf{r})$ (approaching $1$ in closed-shell paired regions and $0$ in unpaired/diradicaloid regions) and the on-top energy density $\rho(\mathbf{r})\,\varepsilon_{\text{ot}}(\mathbf{r})$ — exportable to Gaussian `.cube` files via `--mc-pdft-cube-prefix` or `compute_mc_pdft_spatial_grids()`.
+
+!!! info "Interpretability Distinction"
+    MC-PDFT yields **spatial** (real-space $\mathbf{r}$) diagnostics rather than per-bond/per-pair structural energy decompositions (which require wavefunction perturbation theory such as pair-domain PT2).
+
+---
+
+## Stage 2b Validation & Reassessment Summary
+
+The full Stage 2b validation matrix (`data/diagnostics/mc_pdft_validation.json`, `THREADS=1`, locked `grid_level=4`, `nwchem_prune`, `treutler`) evaluates `tPBE` and `ftPBE` across all five correlation-remainder blocks against the PySCF CASSCF oracle in the identical STO-6G basis.
+
+### Reassessment Summary Table (Blocks (a)–(e), `grid_level=4`)
+
+| Block | Systems | Channel | Column A: `\|ΔE_PDFT^loc\|` (`tPBE` / `ftPBE`, mHa) | Column B: Out-of-Active-Space Dynamic Correlation | Key Takeaway |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| **(a) Diatomics** | 56 | Null | Max `0.1526` / `0.1675` (`<= 1.5936` pass) | `DZP` $D_e$: `N2` `8.39 → 9.48/9.68`, `CO` `10.20 → 10.79/10.75`, `NO` `5.02 → 6.58/6.58 eV` | Null holds 10× below bar; large $D_e$ recovery |
+| **(b) EO → AA** | 10 | `(B)` | `17.00–37.21` / `16.93–36.94`; `EO→TS1` gap `-5.99/-7.07` (`tPBE`), `-5.97/-7.20 kcal/mol` (`ftPBE`) | `DZP` `EO→TS1` barrier: bare VB `33.16` → `59.40` (`tPBE`) / `57.85 kcal/mol` (`ftPBE`) | Non-self-consistent MC-PDFT does **not** remove `(B)` 1-RDM $T[\mathbf{D}_{\text{VB}}]$ penalty; strong out-of-active-space barrier shift |
+| **(c) Weak Pairs** | 28 | `(A)` + `(B)` | Short-range max `31.48` / `30.06`; long-range nonpolar `<= 0.011` (`tPBE`) / `<= 0.010` (`ftPBE`) | Long-range nonpolar size consistency `<= 0.031 mHa`; polar electrostatics `<= 0.65 mHa` | Clean long-range size consistency; short-range Pauli-repulsion localization gap remains |
+| **(d) Embedded Slabs** | 7 | `(B)` + env | `Ni_bulk`/`Ni_slab` nulls `0.0000`; `NO/Ni(100)` `55.86–72.55` / `53.99–71.69` | Relative `NO/Ni(100)` shifts `-0.187` to `-0.454 eV` vs `CASSCF`-PDFT | Exact nulls on `Ni_bulk`/`Ni_slab`; S1 and S2 match to `<= 0.002 eV` on relative energies |
+| **(e) Conjugated $\pi$** | 4 | `(B)` | `butadiene` `31.08`/`39.18`, `benzene` `50.36`/`61.22` (`ftPBE` within `0.29 mHa`) | Consistent with `(B)` 1-RDM localization penalty | Confirms `(B)` channel persists under non-self-consistent MC-PDFT |
+
+### Embedded Slab Comparison: Option S1 vs Option S2 (`NO/Ni(100)`, `grid_level=4`, `THREADS=1`)
+
+| Slab Geometry | `\|ΔE_PDFT^loc\|` S1 / S2 (`tPBE`, mHa) | `ΔE_rel` S1 / S2 (`tPBE`, eV) | `ΔE_rel` S1 / S2 (`ftPBE`, eV) | `E(S1) - E(S2)` (`tPBE` / `ftPBE`, eV) | Wall Time S1 / S2 (`tPBE`, s) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `Ni_bulk` (null) | `0.0000` / `0.0000` | — | — | `-279.418` / `-354.799` | `22.3` / `39.7` |
+| `Ni_slab` (null) | `0.0000` / `0.0000` | — | — | `-348.691` / `-442.014` | `328.3` / `60.0` |
+| `NO_mol_tilted_S3` (ref) | `72.5522` / `72.5522` | `0.000` / `0.000` | `0.000` / `0.000` | `-256.228` / `-329.981` | `29.5` / `50.6` |
+| `NO_eta2_precursor` | `59.1407` / `59.1407` | `-6.062` / `-6.061` | `-6.100` / `-6.100` | `-256.228` / `-329.981` | `24.2` / `46.9` |
+| `N_hollow_O_bridge` | `59.3950` / `59.3950` | `-9.946` / `-9.945` | `-10.002` / `-10.000` | `-256.229` / `-329.982` | `31.6` / `56.6` |
+| `N_bridge_O_hollow` | `65.6748` / `65.6748` | `-7.903` / `-7.902` | `-8.045` / `-8.044` | `-256.229` / `-329.982` | `28.8` / `54.5` |
+| `NO_mol_C4v_S3` | `55.8617` / `55.8617` | `-7.112` / `-7.112` | `-7.128` / `-7.128` | `-256.227` / `-329.980` | `27.1` / `47.2` |
+
+Both treatments give **identical** Column A `|ΔE_PDFT^loc|` (`0.0000 mHa` difference) and agree to **`<= 0.002 eV`** on all relative adsorption/dissociation energies across `NO/Ni(100)`, with S1 running ~2× faster per geometry.
