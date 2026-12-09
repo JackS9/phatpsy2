@@ -2848,6 +2848,12 @@ class LocalizedVBDriver:
 
         # Optional post-VB MC-PDFT evaluation (opt-in; zero overhead when mc_pdft_functional is None)
         mc_pdft_func = getattr(ctrl, "mc_pdft_functional", None)
+        pt2_meth = getattr(ctrl, "pt2_method", None)
+        if mc_pdft_func is not None and pt2_meth is not None:
+            raise ValueError(
+                "Combination contract C1: mc_pdft_functional and pt2_method are distinct "
+                "opt-in alternatives and cannot be enabled simultaneously."
+            )
         if mc_pdft_func is not None and Xi_opt is not None and Xa_opt is not None:
             from phatpsy.correlation_remainder import _orthonormalize_spaces, solve_active_rdm12
             from phatpsy.mc_pdft import (
@@ -2955,6 +2961,99 @@ class LocalizedVBDriver:
             }
         else:
             _mc_pdft_wf_attr = None
+
+        # Optional post-VB Pair-Domain PT2 evaluation (opt-in; zero PySCF; C1 alternative to MC-PDFT)
+        if pt2_meth is not None and Xi_opt is not None and Xa_opt is not None:
+            from phatpsy.pair_domain_pt2 import evaluate_pair_domain_pt2
+
+            # Use active-region effective integrals (exact_backprojected on embedded slabs,
+            # bare molecular integrals on all-electron systems)
+            S_pt2 = np.asarray(ints.S, dtype=float)
+            h_pt2 = np.asarray(ints.h, dtype=float)
+            eri_pt2 = np.asarray(ints.eri, dtype=float)
+            vnn_pt2 = float(ints.vnn)
+            Ci_pt2 = np.asarray(Xi_opt, dtype=float)
+            Ca_pt2 = np.asarray(Xa_opt, dtype=float)
+            act_coords_pt2 = np.asarray([[float(c) for c in a.xyz] for a in active_atoms], dtype=float)
+            is_emb_slab = bool(spectator_atoms) and core_mode == "exact_backprojected"
+
+            # Infer chemical group labels from masks/atoms
+            n_a_pt2 = Ca_pt2.shape[1]
+            n_i_pt2 = Ci_pt2.shape[1]
+            grp_labels_pt2: List[str] = []
+            grp_atoms_pt2: List[set] = []
+            pair_of_act_pt2: List[int] = []
+            pair_of_inact_pt2: List[int] = []
+            if masks and roles and len(masks) == len(roles):
+                # Map each unique atom-set mask among active orbitals to a group
+                mask_to_grp: Dict[Tuple[int, ...], int] = {}
+                act_idx_c = 0
+                inact_idx_c = 0
+                for m_idx_arr, r_role in zip(masks, roles):
+                    at_set = tuple(sorted({int(ints.atom_of[int(ao)]) for ao in m_idx_arr}))
+                    if r_role == "active":
+                        if at_set not in mask_to_grp:
+                            g_id = len(grp_labels_pt2)
+                            mask_to_grp[at_set] = g_id
+                            lbl = "_".join(
+                                str(getattr(active_atoms[a_i], "id", None) or f"{active_atoms[a_i].element}{a_i+1}")
+                                for a_i in at_set
+                            )
+                            grp_labels_pt2.append(lbl)
+                            grp_atoms_pt2.append(set(at_set))
+                        pair_of_act_pt2.append(mask_to_grp[at_set])
+                        act_idx_c += 1
+                    else:
+                        inact_idx_c += 1
+                if not grp_labels_pt2:
+                    grp_labels_pt2 = ["active"]
+                    grp_atoms_pt2 = [set(range(len(active_atoms)))]
+                for m_idx_arr, r_role in zip(masks, roles):
+                    if r_role != "active":
+                        at_s = {int(ints.atom_of[int(ao)]) for ao in m_idx_arr}
+                        best_g = 0
+                        best_ov = -1
+                        for g_i, g_at in enumerate(grp_atoms_pt2):
+                            ov = len(at_s & g_at)
+                            if ov > best_ov:
+                                best_ov = ov
+                                best_g = g_i
+                        pair_of_inact_pt2.append(best_g)
+                if len(pair_of_act_pt2) != n_a_pt2:
+                    pair_of_act_pt2 = [0] * n_a_pt2
+                if len(pair_of_inact_pt2) != n_i_pt2:
+                    pair_of_inact_pt2 = [0] * n_i_pt2
+            else:
+                grp_labels_pt2 = ["active"]
+                grp_atoms_pt2 = [set(range(len(active_atoms)))]
+                pair_of_act_pt2 = [0] * n_a_pt2
+                pair_of_inact_pt2 = [0] * n_i_pt2
+
+            r_pt2 = evaluate_pair_domain_pt2(
+                S_pt2,
+                h_pt2,
+                eri_pt2,
+                vnn_pt2,
+                Ci_pt2,
+                Ca_pt2,
+                tuple(nelec_act),
+                atom_of=ints.atom_of,
+                coords=act_coords_pt2,
+                pair_of_inact=pair_of_inact_pt2,
+                pair_of_act=pair_of_act_pt2,
+                pair_labels=grp_labels_pt2,
+                group_atoms=grp_atoms_pt2,
+                method=pt2_meth,
+                domain_tier=str(getattr(ctrl, "pt2_domain_tier", "tier_1")),
+                domain_mode=str(getattr(ctrl, "pt2_domain_mode", "fixed_path")),
+                integral_mode=str(getattr(ctrl, "pt2_integral_mode", "exact")),
+                tau_pair=float(getattr(ctrl, "pt2_tau_pair", 1.0e-6)),
+                tau_weak=float(getattr(ctrl, "pt2_tau_weak", 1.0e-8)),
+                tau_orth=float(getattr(ctrl, "pt2_tau_orth", 1.0e-6)),
+                level_shift=float(getattr(ctrl, "pt2_level_shift", 0.0)),
+                embedded_slab=is_emb_slab,
+            )
+            state_dict["pair_domain_pt2"] = r_pt2.to_dict()
 
         state = CalculationState(state_dict, deck=deck)
         if _mc_pdft_wf_attr is not None:

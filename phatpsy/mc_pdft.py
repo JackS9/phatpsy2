@@ -165,8 +165,10 @@ def eval_pbe_xc_spin(
     """Pure-NumPy spin-polarized PBE exchange-correlation energy per electron (eps_x, eps_c).
 
     Parameters:
-        rho_a, rho_b: Spin densities (N,) in Bohr^-3.
-        grad_a, grad_b: Spin density Cartesian gradients (3, N) in Bohr^-4.
+        rho_a: Alpha spin density (N,) in Bohr^-3.
+        rho_b: Beta spin density (N,) in Bohr^-3.
+        grad_a: Alpha spin density Cartesian gradient (3, N) in Bohr^-4.
+        grad_b: Beta spin density Cartesian gradient (3, N) in Bohr^-4.
         rho_floor: Density floor below which energy density is zeroed.
 
     Returns:

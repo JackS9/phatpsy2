@@ -79,6 +79,21 @@ class VBRequest(BaseModel):
     mc_pdft_slab_mode: Optional[str] = Field(
         default=None, description="Embedded-slab MC-PDFT treatment: 's1', 's2', or null (report both)."
     )
+    pt2_method: Optional[str] = Field(
+        default=None, description="Optional post-VB pair-domain PT2: 'pair_domain_pt2' or 'nevpt2' (mutually exclusive with MC-PDFT per C1)."
+    )
+    pt2_domain_tier: Optional[str] = Field(
+        default=None, description="PT2 PAO virtual domain tier: 'tier_0', 'tier_1', 'tier_2', or 'tier_full'."
+    )
+    pt2_domain_mode: Optional[str] = Field(
+        default=None, description="PT2 smooth-PES mode: 'fixed_path' or 'tapered'."
+    )
+    pt2_integral_mode: Optional[str] = Field(
+        default=None, description="PT2 integral mode: 'exact' or 'two_center_only'."
+    )
+    pt2_level_shift: Optional[float] = Field(
+        default=None, ge=0.0, description="Explicit Dyall denominator level shift (Ha; default 0.0)."
+    )
 
 
 class ScanRequest(BaseModel):
@@ -410,6 +425,23 @@ def post_vb(
         deck.control.mc_pdft_radii_adjust = body.mc_pdft_radii_adjust
     if body.mc_pdft_slab_mode:
         deck.control.mc_pdft_slab_mode = body.mc_pdft_slab_mode
+    if body.pt2_method:
+        deck.control.pt2_method = body.pt2_method
+    if body.pt2_domain_tier:
+        deck.control.pt2_domain_tier = body.pt2_domain_tier
+    if body.pt2_domain_mode:
+        deck.control.pt2_domain_mode = body.pt2_domain_mode
+    if body.pt2_integral_mode:
+        deck.control.pt2_integral_mode = body.pt2_integral_mode
+    if body.pt2_level_shift is not None:
+        deck.control.pt2_level_shift = float(body.pt2_level_shift)
+    if deck.control.mc_pdft_functional is not None and deck.control.pt2_method is not None:
+        raise APIError(
+            status_code=400,
+            code="C1_COMBINATION_CONFLICT",
+            message="Combination contract C1: mc_pdft_functional and pt2_method cannot be enabled simultaneously.",
+            field="pt2_method",
+        )
 
     deck_yaml = deck.to_yaml()
     deck_hash = compute_deck_hash(deck)

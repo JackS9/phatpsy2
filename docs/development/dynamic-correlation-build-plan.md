@@ -1,6 +1,6 @@
 # Dynamic-Correlation Build Plan (ROADMAP:244)
 
-**Status: Active — Revised (2026-12-08, Dec 8 ruling & Dec 8 evening post-MC-PDFT reassessment). Base: master `2c1f959` (initial plan PR #63, `7d52574`; Dec 8 revision PR #66, `9cc6917`). Completed stages: Stage 0 (PR #63, `7d52574`); Stage 1 (PR #65, `2ef1d62`); Stage 2a (PR #67, `583fbac`); Stage 2b (PR #68, `ffc4f21`). Post-MC-PDFT reassessment (Jack, Dec 8 evening): Stage 3a (pair-domain PT2 design note) is next; Stages 4–5 remain gated; orbital-optimized MC-PDFT named as a reassessment candidate. Executing PRs: Stage 3a (`feat/pair-domain-pt2-design-note`).**
+**Status: Active — Revised (2026-12-08, Dec 8 ruling & Dec 8 evening post-MC-PDFT reassessment). Base: master `2c1f959` (initial plan PR #63, `7d52574`; Dec 8 revision PR #66, `9cc6917`). Completed stages: Stage 0 (PR #63, `7d52574`); Stage 1 (PR #65, `2ef1d62`); Stage 2a (PR #67, `583fbac`); Stage 2b (PR #68, `ffc4f21`); Stage 3a (PR #69, `a799b38`). Post-MC-PDFT reassessment (Jack, Dec 8 evening): Stage 3 (pair-domain PT2) is next; Stages 4–5 remain gated; orbital-optimized MC-PDFT named as a reassessment candidate. Executing PRs: Stage 3b (`feat/pair-domain-pt2-implementation`).**
 
 **Companion Records:**
 - Correlation-remainder measurement plan: `docs/development/correlation-remainder-measurement-plan.md` (PR #55, `5b605dc`; completed 2026-12-07)

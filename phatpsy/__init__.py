@@ -302,6 +302,11 @@ from phatpsy.mc_pdft import (
     evaluate_mc_pdft,
     evaluate_mc_pdft_embedded,
 )
+from phatpsy.pair_domain_pt2 import (
+    PairDomainPT2Result,
+    evaluate_pair_domain_pt2,
+    compute_pt2_masked_orbital_gradient,
+)
 
 
 __all__ = [
@@ -535,6 +540,9 @@ __all__ = [
     "eval_pw92_correlation_spin",
     "evaluate_mc_pdft",
     "evaluate_mc_pdft_embedded",
+    "PairDomainPT2Result",
+    "evaluate_pair_domain_pt2",
+    "compute_pt2_masked_orbital_gradient",
 ]
 
 

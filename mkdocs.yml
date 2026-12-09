@@ -118,6 +118,7 @@ nav:
           - user/python/periodic-systems.md
           - user/python/volumetric.md
           - user/mc_pdft.md
+          - user/pair_domain_pt2.md
           - user/python/reference.md
       - Practical Guidance:
           - user/guide/troubleshooting.md
