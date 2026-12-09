@@ -265,6 +265,14 @@ class ControlConfig:
     mc_pdft_radii_adjust: str = "treutler"  # Becke atomic radii adjustment ('treutler', 'becke', or 'none')
     mc_pdft_rho_floor: float = 1.0e-12  # Low-density floor (Bohr^-3) for MC-PDFT on-top evaluation
     mc_pdft_slab_mode: Optional[str] = None  # Embedded-slab MC-PDFT treatment ('s1', 's2', or None = report both)
+    pt2_method: Optional[str] = None  # Optional post-VB pair-domain PT2 ('pair_domain_pt2' or 'nevpt2'; None = off)
+    pt2_domain_tier: str = "tier_1"  # Chemical PAO virtual domain tier ('tier_0', 'tier_1', 'tier_2', 'tier_full')
+    pt2_domain_mode: str = "fixed_path"  # Smooth-PES mode ('fixed_path' or 'tapered')
+    pt2_integral_mode: str = "exact"  # Integral mode ('exact' or 'two_center_only' diagnostic)
+    pt2_tau_pair: float = 1.0e-6  # Strong-pair exchange screening threshold (Ha)
+    pt2_tau_weak: float = 1.0e-8  # Weak-pair dispersion threshold (Ha)
+    pt2_tau_orth: float = 1.0e-6  # PAO canonical orthogonalization eigenvalue threshold
+    pt2_level_shift: float = 0.0  # Explicit Dyall denominator shift (Ha; 0.0 = zero shift, zero IPEA)
     spin_unrestricted: bool = True
     max_cycles: int = 200
     convergence: float = 1.0e-6
@@ -452,6 +460,51 @@ class ControlConfig:
                 raise ValueError(
                     f"ControlConfig.mc_pdft_slab_mode must be 's1', 's2', or None, got {self.mc_pdft_slab_mode!r}"
                 )
+        if self.pt2_method is not None:
+            pm = str(self.pt2_method).strip().lower()
+            if pm in ("", "none", "off"):
+                self.pt2_method = None
+            elif pm in ("pair_domain_pt2", "nevpt2"):
+                self.pt2_method = pm
+            else:
+                raise ValueError(
+                    f"ControlConfig.pt2_method must be 'pair_domain_pt2', 'nevpt2', or None, got {self.pt2_method!r}"
+                )
+        tier_v = str(self.pt2_domain_tier).strip().lower()
+        if tier_v not in ("tier_0", "tier_1", "tier_2", "tier_full"):
+            raise ValueError(
+                f"ControlConfig.pt2_domain_tier must be 'tier_0', 'tier_1', 'tier_2', or 'tier_full', got {self.pt2_domain_tier!r}"
+            )
+        self.pt2_domain_tier = tier_v
+        dmode_v = str(self.pt2_domain_mode).strip().lower()
+        if dmode_v not in ("fixed_path", "tapered"):
+            raise ValueError(
+                f"ControlConfig.pt2_domain_mode must be 'fixed_path' or 'tapered', got {self.pt2_domain_mode!r}"
+            )
+        self.pt2_domain_mode = dmode_v
+        imode_v = str(self.pt2_integral_mode).strip().lower()
+        if imode_v not in ("exact", "two_center_only"):
+            raise ValueError(
+                f"ControlConfig.pt2_integral_mode must be 'exact' or 'two_center_only', got {self.pt2_integral_mode!r}"
+            )
+        self.pt2_integral_mode = imode_v
+        for fname in ("pt2_tau_pair", "pt2_tau_weak", "pt2_tau_orth"):
+            fv = float(getattr(self, fname))
+            if not math.isfinite(fv) or fv <= 0.0:
+                raise ValueError(f"ControlConfig.{fname} must be a positive finite float, got {fv!r}")
+            setattr(self, fname, fv)
+        ls_v = float(self.pt2_level_shift)
+        if not math.isfinite(ls_v) or ls_v < 0.0:
+            raise ValueError(
+                f"ControlConfig.pt2_level_shift must be a non-negative finite float, got {self.pt2_level_shift!r}"
+            )
+        self.pt2_level_shift = ls_v
+        # Combination contract C1: MC-PDFT and pair-domain PT2 are distinct opt-in alternatives
+        if self.mc_pdft_functional is not None and self.pt2_method is not None:
+            raise ValueError(
+                "Combination contract C1: mc_pdft_functional and pt2_method are distinct "
+                "opt-in alternatives and cannot be enabled simultaneously."
+            )
 
     @classmethod
     def localized_vb(
@@ -520,6 +573,18 @@ class ControlConfig:
                 d.pop(k, None)
         elif self.mc_pdft_slab_mode is None:
             d.pop("mc_pdft_slab_mode", None)
+        if self.pt2_method is None:
+            for k in (
+                "pt2_method",
+                "pt2_domain_tier",
+                "pt2_domain_mode",
+                "pt2_integral_mode",
+                "pt2_tau_pair",
+                "pt2_tau_weak",
+                "pt2_tau_orth",
+                "pt2_level_shift",
+            ):
+                d.pop(k, None)
         if not self.extra_namelist:
             del d["extra_namelist"]
         if self.default_basis is None:
@@ -539,6 +604,8 @@ class ControlConfig:
             "vb_orbital_specs", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
+            "pt2_method", "pt2_domain_tier", "pt2_domain_mode", "pt2_integral_mode",
+            "pt2_tau_pair", "pt2_tau_weak", "pt2_tau_orth", "pt2_level_shift",
             "spin_unrestricted", "max_cycles", "convergence", "time_limit",
             "charge_damp", "charge_accel", "potential_damp", "potential_accel",
             "pk_scale", "use_pseudometric", "pk_energy", "use_constrained_fit",

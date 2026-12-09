@@ -901,6 +901,16 @@ def handle_vb(args):
         deck.control.mc_pdft_radii_adjust = args.mc_pdft_radii_adjust
     if getattr(args, "mc_pdft_slab_mode", None):
         deck.control.mc_pdft_slab_mode = args.mc_pdft_slab_mode
+    if getattr(args, "pt2_method", None):
+        deck.control.pt2_method = args.pt2_method
+    if getattr(args, "pt2_domain_tier", None):
+        deck.control.pt2_domain_tier = args.pt2_domain_tier
+    if getattr(args, "pt2_domain_mode", None):
+        deck.control.pt2_domain_mode = args.pt2_domain_mode
+    if getattr(args, "pt2_integral_mode", None):
+        deck.control.pt2_integral_mode = args.pt2_integral_mode
+    if getattr(args, "pt2_level_shift", None) is not None:
+        deck.control.pt2_level_shift = float(args.pt2_level_shift)
 
     state = run_localized_vb(deck, quiet=True, compare_regimes=args.compare_regimes)
     res = state
@@ -940,6 +950,14 @@ def handle_vb(args):
             else:
                 for sm_k, sm_v in mp.items():
                     print(f"  MC-PDFT ({sm_v['functional']}, {sm_k}): {sm_v['energy_ha']:18.8f} Hartree  (E_ot={sm_v['e_ot_ha']:+.8f})")
+        pt2_res = res.get("pair_domain_pt2")
+        if pt2_res:
+            print(
+                f"  Pair-Domain PT2 ({pt2_res['domain_tier']}, {pt2_res['domain_mode']}): "
+                f"{pt2_res['e_tot_ha']:18.8f} Hartree  "
+                f"(dE_PT2={pt2_res['e_pt2_corr_mha']:+.4f} mHa, "
+                f"singles={pt2_res['e_singles_ha']*1e3:+.4f}, doubles={pt2_res['e_doubles_ha']*1e3:+.4f} mHa)"
+            )
 
     cube_prefix = getattr(args, "mc_pdft_cube_prefix", None)
     wf = getattr(state, "_mc_pdft_wf", None)
@@ -1041,6 +1059,11 @@ def main(argv=None):
         parser.add_argument("--mc-pdft-radii-adjust", choices=["treutler", "becke", "none"], default=None, help="MC-PDFT Becke atomic radii adjustment")
         parser.add_argument("--mc-pdft-slab-mode", choices=["s1", "s2"], default=None, help="Embedded-slab MC-PDFT mode (s1 or s2; omit to report both)")
         parser.add_argument("--mc-pdft-cube-prefix", default=None, help="Export MC-PDFT R(r) and rho*eps_ot(r) Gaussian Cube (.cube) files with this prefix")
+        parser.add_argument("--pt2", dest="pt2_method", choices=["pair_domain_pt2", "nevpt2"], default=None, help="Enable post-VB pair-domain PT2 (mutually exclusive with --mc-pdft per C1)")
+        parser.add_argument("--pt2-domain-tier", choices=["tier_0", "tier_1", "tier_2", "tier_full"], default=None, help="PT2 chemical PAO virtual domain tier (default tier_1)")
+        parser.add_argument("--pt2-domain-mode", choices=["fixed_path", "tapered"], default=None, help="PT2 smooth-PES mode (fixed_path or tapered)")
+        parser.add_argument("--pt2-integral-mode", choices=["exact", "two_center_only"], default=None, help="PT2 integral mode (exact or two_center_only diagnostic)")
+        parser.add_argument("--pt2-level-shift", type=float, default=None, help="Explicit Dyall denominator level shift (Ha; default 0.0)")
         parser.add_argument("--compare-regimes", action="store_true", help="Evaluate strict_1c -> bond_local -> delocalized or Blyholder regimes")
         parser.add_argument("-o", "--output", default=None, help="Output JSON results path")
         parser.add_argument("--json-stdout", action="store_true", help="Write structured JSON summary to standard output")
