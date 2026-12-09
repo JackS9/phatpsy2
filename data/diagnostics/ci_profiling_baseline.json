@@ -1,0 +1,5086 @@
+{
+  "schema_version": "1.0",
+  "generated_at_utc": "2026-12-09T14:29:28.830203+00:00",
+  "commit_sha": "a799b3857d21639fd598b6db5010df569b4e601e",
+  "environment": {
+    "machine": "MacBookPro.lan",
+    "os": "Darwin 24.6.0 x86_64 (macOS)",
+    "cpu": "Intel(R) Core(TM) i9-9980HK CPU @ 2.40GHz",
+    "logical_cpus": 16,
+    "ram_bytes": 34359738368,
+    "ram_gib": 32,
+    "python": "3.12.2",
+    "pytest": "9.1.1",
+    "gfortran": "GNU Fortran (Homebrew GCC 16.2.0) 16.2.0",
+    "cmake": "4.4.4",
+    "thread_env": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1",
+      "VECLIB_MAXIMUM_THREADS": "1",
+      "MKL_NUM_THREADS": "1",
+      "OMP_STACKSIZE": "1G",
+      "MPLBACKEND": "Agg"
+    },
+    "commands": {
+      "cmake_configure": "cmake -B build -DCMAKE_BUILD_TYPE=Release -DPython3_EXECUTABLE=/Users/jacksmith/phatpsy2/.venv/bin/python3",
+      "cmake_build": "cmake --build build -j1",
+      "pytest_default": "PYTHONPATH=. .venv/bin/pytest tests/ -v --tb=short --durations=0",
+      "pytest_slow": "PYTHONPATH=. .venv/bin/pytest tests/ -m slow -v --tb=short --durations=0",
+      "mkdocs_no_ext": ".venv/bin/mkdocs build [--strict]"
+    }
+  },
+  "local_measurements": {
+    "cmake_configure_s": 5.97,
+    "cmake_build_s": 146.77,
+    "cmake_total_s": 152.74,
+    "default_suite": {
+      "counts": {
+        "passed": 713,
+        "skipped": 11,
+        "xfailed": 1
+      },
+      "active_tests_timed": 714,
+      "wall_s": 1552.28,
+      "junit_suite_s": 1552.232,
+      "sum_test_durations_s": 1548.183,
+      "top_10_s": 719.657,
+      "top_10_pct": 46.48,
+      "top_25_s": 1048.132,
+      "top_25_pct": 67.7,
+      "top_50_s": 1307.617,
+      "top_50_pct": 84.46,
+      "top_100_s": 1462.183,
+      "top_100_pct": 94.45,
+      "top_50_tests": [
+        {
+          "rank": 1,
+          "nodeid": "tests/test_no_ni100_dissociation.py::test_gate2_ni4_ni9_no_embedding_size_consistency",
+          "file": "tests/test_no_ni100_dissociation.py",
+          "category": "Slab / cluster calculations",
+          "time_s": 133.0,
+          "share_pct": 8.59,
+          "cum_s": 133.0,
+          "cum_pct": 8.59
+        },
+        {
+          "rank": 2,
+          "nodeid": "tests/test_localized_vb.py::test_stage2_delocalized_casscf_oracle",
+          "file": "tests/test_localized_vb.py",
+          "category": "PySCF parity",
+          "time_s": 114.031,
+          "share_pct": 7.37,
+          "cum_s": 247.031,
+          "cum_pct": 15.96
+        },
+        {
+          "rank": 3,
+          "nodeid": "tests/test_no_ni100_dissociation.py::test_oracle_tilted_nih_l2_condon_shortley_vs_prolate[DZP]",
+          "file": "tests/test_no_ni100_dissociation.py",
+          "category": "Pure unit tests",
+          "time_s": 82.608,
+          "share_pct": 5.34,
+          "cum_s": 329.639,
+          "cum_pct": 21.29
+        },
+        {
+          "rank": 4,
+          "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[N2_Re-N-N-2.0744-DZ]",
+          "file": "tests/test_masked_orbital_optimization.py",
+          "category": "Pure unit tests",
+          "time_s": 72.262,
+          "share_pct": 4.67,
+          "cum_s": 401.901,
+          "cum_pct": 25.96
+        },
+        {
+          "rank": 5,
+          "nodeid": "tests/test_no_ni100_dissociation.py::test_gate1b_embedded_ni_plaquette_no_analytical_gradient",
+          "file": "tests/test_no_ni100_dissociation.py",
+          "category": "Slab / cluster calculations",
+          "time_s": 71.682,
+          "share_pct": 4.63,
+          "cum_s": 473.583,
+          "cum_pct": 30.59
+        },
+        {
+          "rank": 6,
+          "nodeid": "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[N2]",
+          "file": "tests/test_masked_orbital_optimization.py",
+          "category": "Pure unit tests",
+          "time_s": 70.16,
+          "share_pct": 4.53,
+          "cum_s": 543.743,
+          "cum_pct": 35.12
+        },
+        {
+          "rank": 7,
+          "nodeid": "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[CO]",
+          "file": "tests/test_masked_orbital_optimization.py",
+          "category": "Pure unit tests",
+          "time_s": 57.945,
+          "share_pct": 3.74,
+          "cum_s": 601.688,
+          "cum_pct": 38.86
+        },
+        {
+          "rank": 8,
+          "nodeid": "tests/test_no_ni100_dissociation.py::test_step3_clamped_partial_hessian_and_adsorbate_thermochemistry",
+          "file": "tests/test_no_ni100_dissociation.py",
+          "category": "Slab / cluster calculations",
+          "time_s": 42.369,
+          "share_pct": 2.74,
+          "cum_s": 644.057,
+          "cum_pct": 41.6
+        },
+        {
+          "rank": 9,
+          "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[CO_Re-C-O-2.132-DZ]",
+          "file": "tests/test_masked_orbital_optimization.py",
+          "category": "Pure unit tests",
+          "time_s": 38.065,
+          "share_pct": 2.46,
+          "cum_s": 682.122,
+          "cum_pct": 44.06
+        },
+        {
+          "rank": 10,
+          "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[N2_1.5Re-N-N-3.1115999999999997-DZ]",
+          "file": "tests/test_masked_orbital_optimization.py",
+          "category": "Pure unit tests",
+          "time_s": 37.535,
+          "share_pct": 2.42,
+          "cum_s": 719.657,
+          "cum_pct": 46.48
+        },
+        {
+          "rank": 11,
+          "nodeid": "tests/test_env_diagnostics.py::test_spherical_vs_anisotropic_coulomb_split",
+          "file": "tests/test_env_diagnostics.py",
+          "category": "Validation-dataset gates",
+          "time_s": 31.802,
+          "share_pct": 2.05,
+          "cum_s": 751.459,
+          "cum_pct": 48.54
+        },
+        {
+          "rank": 12,
+          "nodeid": "tests/test_h2o_geometry.py::test_h2o_rotational_invariance_dz",
+          "file": "tests/test_h2o_geometry.py",
+          "category": "PySCF parity",
+          "time_s": 30.404,
+          "share_pct": 1.96,
+          "cum_s": 781.863,
+          "cum_pct": 50.5
+        },
+        {
+          "rank": 13,
+          "nodeid": "tests/test_no_ni100_dissociation.py::test_oracle_ni_atom_sto_ng_vs_one_center[DZP]",
+          "file": "tests/test_no_ni100_dissociation.py",
+          "category": "Pure unit tests",
+          "time_s": 25.87,
+          "share_pct": 1.67,
+          "cum_s": 807.733,
+          "cum_pct": 52.17
+        },
+        {
+          "rank": 14,
+          "nodeid": "tests/test_api_stage5.py::test_vb_builder_session_export_matches_page_yaml_and_cli_api_parity",
+          "file": "tests/test_api_stage5.py",
+          "category": "API / CLI smoke tests",
+          "time_s": 24.842,
+          "share_pct": 1.6,
+          "cum_s": 832.575,
+          "cum_pct": 53.78
+        },
+        {
+          "rank": 15,
+          "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[CO_1.5Re-C-O-3.1980000000000004-DZ]",
+          "file": "tests/test_masked_orbital_optimization.py",
+          "category": "Pure unit tests",
+          "time_s": 24.491,
+          "share_pct": 1.58,
+          "cum_s": 857.066,
+          "cum_pct": 55.36
+        },
+        {
+          "rank": 16,
+          "nodeid": "tests/test_vb_driver.py::test_h2o_multicenter_dipole_symmetry_and_translational_invariance",
+          "file": "tests/test_vb_driver.py",
+          "category": "Pure unit tests",
+          "time_s": 22.345,
+          "share_pct": 1.44,
+          "cum_s": 879.411,
+          "cum_pct": 56.8
+        },
+        {
+          "rank": 17,
+          "nodeid": "tests/test_masked_orbital_optimization.py::test_stage5_distorted_eo_analytical_nuclear_gradient_fd_parity",
+          "file": "tests/test_masked_orbital_optimization.py",
+          "category": "Pure unit tests",
+          "time_s": 22.337,
+          "share_pct": 1.44,
+          "cum_s": 901.748,
+          "cum_pct": 58.25
+        },
+        {
+          "rank": 18,
+          "nodeid": "tests/test_chemisorption.py::test_chemisorption_vibrational_shift",
+          "file": "tests/test_chemisorption.py",
+          "category": "Slab / cluster calculations",
+          "time_s": 21.657,
+          "share_pct": 1.4,
+          "cum_s": 923.405,
+          "cum_pct": 59.64
+        },
+        {
+          "rank": 19,
+          "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_polyatomic_h2o_and_eo_driver_reporting",
+          "file": "tests/test_masked_orbital_optimization.py",
+          "category": "Pure unit tests",
+          "time_s": 21.333,
+          "share_pct": 1.38,
+          "cum_s": 944.738,
+          "cum_pct": 61.02
+        },
+        {
+          "rank": 20,
+          "nodeid": "tests/test_no_ni100_dissociation.py::test_oracle_ni2_sz_d_d_overlap_vs_prolate",
+          "file": "tests/test_no_ni100_dissociation.py",
+          "category": "Slab / cluster calculations",
+          "time_s": 20.802,
+          "share_pct": 1.34,
+          "cum_s": 965.54,
+          "cum_pct": 62.37
+        },
+        {
+          "rank": 21,
+          "nodeid": "tests/test_cphf.py::TestCPHFRelaxedGradients::test_cphf_dzp_polarization_separation_and_gradient_parity",
+          "file": "tests/test_cphf.py",
+          "category": "Pure unit tests",
+          "time_s": 17.713,
+          "share_pct": 1.14,
+          "cum_s": 983.253,
+          "cum_pct": 63.51
+        },
+        {
+          "rank": 22,
+          "nodeid": "tests/test_localized_vb.py::test_stage1_horizontal_tangent_fd_parity_diatomics_and_spins",
+          "file": "tests/test_localized_vb.py",
+          "category": "Pure unit tests",
+          "time_s": 16.729,
+          "share_pct": 1.08,
+          "cum_s": 999.982,
+          "cum_pct": 64.59
+        },
+        {
+          "rank": 23,
+          "nodeid": "tests/test_stage3_model_potential.py::test_stage3_vb_driver_model_potential_vs_exact_joint_pk_end_to_end",
+          "file": "tests/test_stage3_model_potential.py",
+          "category": "Pure unit tests",
+          "time_s": 16.527,
+          "share_pct": 1.07,
+          "cum_s": 1016.509,
+          "cum_pct": 65.66
+        },
+        {
+          "rank": 24,
+          "nodeid": "tests/test_eo_to_aa_localized_vb.py::test_eo_to_aa_stationary_decks_live_anti_circular",
+          "file": "tests/test_eo_to_aa_localized_vb.py",
+          "category": "Validation-dataset gates",
+          "time_s": 16.199,
+          "share_pct": 1.05,
+          "cum_s": 1032.708,
+          "cum_pct": 66.7
+        },
+        {
+          "rank": 25,
+          "nodeid": "tests/test_no_ni100_dissociation.py::test_oracle_ni_atom_sto_ng_vs_one_center[SZ]",
+          "file": "tests/test_no_ni100_dissociation.py",
+          "category": "Pure unit tests",
+          "time_s": 15.424,
+          "share_pct": 1.0,
+          "cum_s": 1048.132,
+          "cum_pct": 67.7
+        },
+        {
+          "rank": 26,
+          "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_l0_electrostatic_matrix_matches_prolate_grid[H-F-DZP-cE3]",
+          "file": "tests/test_exact_2c_potentials.py",
+          "category": "Pure unit tests",
+          "time_s": 14.633,
+          "share_pct": 0.95,
+          "cum_s": 1062.765,
+          "cum_pct": 68.65
+        },
+        {
+          "rank": 27,
+          "nodeid": "tests/test_cphf.py::TestCPHFRelaxedGradients::test_cphf_n2_heavy_atom_pk_relaxed_gradient_and_frequency",
+          "file": "tests/test_cphf.py",
+          "category": "Pure unit tests",
+          "time_s": 14.333,
+          "share_pct": 0.93,
+          "cum_s": 1077.098,
+          "cum_pct": 69.57
+        },
+        {
+          "rank": 28,
+          "nodeid": "tests/test_eo_to_aa_localized_vb.py::test_eo_to_aa_two_step_ts1_biradical_and_irc1_live",
+          "file": "tests/test_eo_to_aa_localized_vb.py",
+          "category": "Validation-dataset gates",
+          "time_s": 13.948,
+          "share_pct": 0.9,
+          "cum_s": 1091.046,
+          "cum_pct": 70.47
+        },
+        {
+          "rank": 29,
+          "nodeid": "tests/test_vb_cli_and_volumetric.py::test_show_vb_orbitals_inline_canvas_no_iframe_or_cdn",
+          "file": "tests/test_vb_cli_and_volumetric.py",
+          "category": "API / CLI smoke tests",
+          "time_s": 13.682,
+          "share_pct": 0.88,
+          "cum_s": 1104.728,
+          "cum_pct": 71.36
+        },
+        {
+          "rank": 30,
+          "nodeid": "tests/test_polyatomic_embedding.py::test_stage2_gate_multi_spectator_joint_sbb_and_tilted_co_ni2_nispec",
+          "file": "tests/test_polyatomic_embedding.py",
+          "category": "Slab / cluster calculations",
+          "time_s": 13.125,
+          "share_pct": 0.85,
+          "cum_s": 1117.853,
+          "cum_pct": 72.2
+        },
+        {
+          "rank": 31,
+          "nodeid": "tests/test_irc.py::test_compute_irc_lqa_integrator",
+          "file": "tests/test_irc.py",
+          "category": "Pure unit tests",
+          "time_s": 12.326,
+          "share_pct": 0.8,
+          "cum_s": 1130.179,
+          "cum_pct": 73.0
+        },
+        {
+          "rank": 32,
+          "nodeid": "tests/test_chemisorption.py::test_chemisorption_adsorption_energy",
+          "file": "tests/test_chemisorption.py",
+          "category": "Slab / cluster calculations",
+          "time_s": 12.092,
+          "share_pct": 0.78,
+          "cum_s": 1142.271,
+          "cum_pct": 73.78
+        },
+        {
+          "rank": 33,
+          "nodeid": "tests/test_no_ni100_dissociation.py::test_stage2_example_yaml_decks_load_and_ferromagnetic_ni2_chemisorption",
+          "file": "tests/test_no_ni100_dissociation.py",
+          "category": "Slab / cluster calculations",
+          "time_s": 12.062,
+          "share_pct": 0.78,
+          "cum_s": 1154.333,
+          "cum_pct": 74.56
+        },
+        {
+          "rank": 34,
+          "nodeid": "tests/test_eo_to_aa_localized_vb.py::test_localized_vb_analytical_gradient_vs_fd_h2o",
+          "file": "tests/test_eo_to_aa_localized_vb.py",
+          "category": "Validation-dataset gates",
+          "time_s": 11.998,
+          "share_pct": 0.77,
+          "cum_s": 1166.331,
+          "cum_pct": 75.34
+        },
+        {
+          "rank": 35,
+          "nodeid": "tests/test_eo_to_aa_localized_vb.py::test_sto_ng_invariance_and_convergence",
+          "file": "tests/test_eo_to_aa_localized_vb.py",
+          "category": "Validation-dataset gates",
+          "time_s": 11.866,
+          "share_pct": 0.77,
+          "cum_s": 1178.197,
+          "cum_pct": 76.1
+        },
+        {
+          "rank": 36,
+          "nodeid": "tests/test_no_ni100_dissociation.py::test_step4_mayer_bond_orders_and_cvs_delta_casscf",
+          "file": "tests/test_no_ni100_dissociation.py",
+          "category": "Slab / cluster calculations",
+          "time_s": 11.256,
+          "share_pct": 0.73,
+          "cum_s": 1189.453,
+          "cum_pct": 76.83
+        },
+        {
+          "rank": 37,
+          "nodeid": "tests/test_api_stage3.py::test_chemisorption_energy_c4v_and_scls_cli_parity",
+          "file": "tests/test_api_stage3.py",
+          "category": "API / CLI smoke tests",
+          "time_s": 11.246,
+          "share_pct": 0.73,
+          "cum_s": 1200.699,
+          "cum_pct": 77.56
+        },
+        {
+          "rank": 38,
+          "nodeid": "tests/test_multicenter_integrals.py::test_three_center_integrals_match_independent_gaussian_rebuild",
+          "file": "tests/test_multicenter_integrals.py",
+          "category": "Pure unit tests",
+          "time_s": 10.396,
+          "share_pct": 0.67,
+          "cum_s": 1211.095,
+          "cum_pct": 78.23
+        },
+        {
+          "rank": 39,
+          "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_l0_electrostatic_matrix_matches_prolate_grid[C-O-DZP-cE2]",
+          "file": "tests/test_exact_2c_potentials.py",
+          "category": "Pure unit tests",
+          "time_s": 10.282,
+          "share_pct": 0.66,
+          "cum_s": 1221.377,
+          "cum_pct": 78.89
+        },
+        {
+          "rank": 40,
+          "nodeid": "tests/test_api_stage5.py::test_chemisorption_builder_matches_cli_supercell_and_runs_chemisorption",
+          "file": "tests/test_api_stage5.py",
+          "category": "API / CLI smoke tests",
+          "time_s": 10.168,
+          "share_pct": 0.66,
+          "cum_s": 1231.545,
+          "cum_pct": 79.55
+        },
+        {
+          "rank": 41,
+          "nodeid": "tests/test_polyatomic_embedding.py::test_vb_driver_3d_exact_joint_pk_end_to_end",
+          "file": "tests/test_polyatomic_embedding.py",
+          "category": "Pure unit tests",
+          "time_s": 9.77,
+          "share_pct": 0.63,
+          "cum_s": 1241.315,
+          "cum_pct": 80.18
+        },
+        {
+          "rank": 42,
+          "nodeid": "tests/test_localized_vb.py::test_cas_analytic_orbital_gradient_matches_finite_differences",
+          "file": "tests/test_localized_vb.py",
+          "category": "Pure unit tests",
+          "time_s": 9.17,
+          "share_pct": 0.59,
+          "cum_s": 1250.485,
+          "cum_pct": 80.77
+        },
+        {
+          "rank": 43,
+          "nodeid": "tests/test_no_ni100_dissociation.py::test_oracle_tilted_nih_l2_condon_shortley_vs_prolate[SZ]",
+          "file": "tests/test_no_ni100_dissociation.py",
+          "category": "Pure unit tests",
+          "time_s": 8.906,
+          "share_pct": 0.58,
+          "cum_s": 1259.391,
+          "cum_pct": 81.35
+        },
+        {
+          "rank": 44,
+          "nodeid": "tests/test_chemisorption.py::test_lateral_pes_site_preference",
+          "file": "tests/test_chemisorption.py",
+          "category": "Slab / cluster calculations",
+          "time_s": 8.304,
+          "share_pct": 0.54,
+          "cum_s": 1267.695,
+          "cum_pct": 81.88
+        },
+        {
+          "rank": 45,
+          "nodeid": "tests/test_vb_driver.py::test_h2_pes_scan_and_geometry_optimization_via_driver",
+          "file": "tests/test_vb_driver.py",
+          "category": "Pure unit tests",
+          "time_s": 8.118,
+          "share_pct": 0.52,
+          "cum_s": 1275.813,
+          "cum_pct": 82.41
+        },
+        {
+          "rank": 46,
+          "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_l0_electrostatic_matrix_matches_prolate_grid[Ne-Ne-DZ-cE1]",
+          "file": "tests/test_exact_2c_potentials.py",
+          "category": "Pure unit tests",
+          "time_s": 6.857,
+          "share_pct": 0.44,
+          "cum_s": 1282.67,
+          "cum_pct": 82.85
+        },
+        {
+          "rank": 47,
+          "nodeid": "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[C-O-3.0]",
+          "file": "tests/test_env_diagnostics.py",
+          "category": "Validation-dataset gates",
+          "time_s": 6.533,
+          "share_pct": 0.42,
+          "cum_s": 1289.203,
+          "cum_pct": 83.27
+        },
+        {
+          "rank": 48,
+          "nodeid": "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[N-N-3.0]",
+          "file": "tests/test_env_diagnostics.py",
+          "category": "Validation-dataset gates",
+          "time_s": 6.346,
+          "share_pct": 0.41,
+          "cum_s": 1295.549,
+          "cum_pct": 83.68
+        },
+        {
+          "rank": 49,
+          "nodeid": "tests/test_irc.py::test_compute_irc_with_explicit_normal_mode",
+          "file": "tests/test_irc.py",
+          "category": "Pure unit tests",
+          "time_s": 6.283,
+          "share_pct": 0.41,
+          "cum_s": 1301.832,
+          "cum_pct": 84.09
+        },
+        {
+          "rank": 50,
+          "nodeid": "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[Ne-Ne-3.0]",
+          "file": "tests/test_env_diagnostics.py",
+          "category": "Validation-dataset gates",
+          "time_s": 5.785,
+          "share_pct": 0.37,
+          "cum_s": 1307.617,
+          "cum_pct": 84.46
+        }
+      ],
+      "categories": [
+        {
+          "category": "Pure unit tests",
+          "count": 418,
+          "time_s": 818.932,
+          "share_pct": 52.9,
+          "top_test": "tests/test_no_ni100_dissociation.py::test_oracle_tilted_nih_l2_condon_shortley_vs_prolate[DZP]",
+          "top_test_s": 82.61
+        },
+        {
+          "category": "Slab / cluster calculations",
+          "count": 16,
+          "time_s": 363.488,
+          "share_pct": 23.48,
+          "top_test": "tests/test_no_ni100_dissociation.py::test_gate2_ni4_ni9_no_embedding_size_consistency",
+          "top_test_s": 133.0
+        },
+        {
+          "category": "PySCF parity",
+          "count": 13,
+          "time_s": 148.203,
+          "share_pct": 9.57,
+          "top_test": "tests/test_localized_vb.py::test_stage2_delocalized_casscf_oracle",
+          "top_test_s": 114.03
+        },
+        {
+          "category": "Validation-dataset gates",
+          "count": 55,
+          "time_s": 134.404,
+          "share_pct": 8.68,
+          "top_test": "tests/test_env_diagnostics.py::test_spherical_vs_anisotropic_coulomb_split",
+          "top_test_s": 31.8
+        },
+        {
+          "category": "API / CLI smoke tests",
+          "count": 208,
+          "time_s": 83.001,
+          "share_pct": 5.36,
+          "top_test": "tests/test_api_stage5.py::test_vb_builder_session_export_matches_page_yaml_and_cli_api_parity",
+          "top_test_s": 24.84
+        },
+        {
+          "category": "Notebook & docs execution",
+          "count": 4,
+          "time_s": 0.155,
+          "share_pct": 0.01,
+          "top_test": "tests/test_docs_examples.py::test_docs_yaml_blocks",
+          "top_test_s": 0.09
+        }
+      ],
+      "pure_unit_top_files": [
+        {
+          "file": "tests/test_masked_orbital_optimization.py",
+          "count": 19,
+          "time_s": 358.25,
+          "share_of_default_pct": 23.14
+        },
+        {
+          "file": "tests/test_no_ni100_dissociation.py",
+          "count": 5,
+          "time_s": 134.51,
+          "share_of_default_pct": 8.69
+        },
+        {
+          "file": "tests/test_vb_driver.py",
+          "count": 9,
+          "time_s": 42.37,
+          "share_of_default_pct": 2.74
+        },
+        {
+          "file": "tests/test_exact_2c_potentials.py",
+          "count": 13,
+          "time_s": 35.77,
+          "share_of_default_pct": 2.31
+        },
+        {
+          "file": "tests/test_irc.py",
+          "count": 10,
+          "time_s": 32.96,
+          "share_of_default_pct": 2.13
+        },
+        {
+          "file": "tests/test_cphf.py",
+          "count": 7,
+          "time_s": 32.48,
+          "share_of_default_pct": 2.1
+        },
+        {
+          "file": "tests/test_localized_vb.py",
+          "count": 8,
+          "time_s": 27.95,
+          "share_of_default_pct": 1.81
+        },
+        {
+          "file": "tests/test_stage3_model_potential.py",
+          "count": 9,
+          "time_s": 20.81,
+          "share_of_default_pct": 1.34
+        },
+        {
+          "file": "tests/test_vibrations.py",
+          "count": 20,
+          "time_s": 15.12,
+          "share_of_default_pct": 0.98
+        },
+        {
+          "file": "tests/test_scf_convergence.py",
+          "count": 7,
+          "time_s": 14.57,
+          "share_of_default_pct": 0.94
+        },
+        {
+          "file": "tests/test_polyatomic_embedding.py",
+          "count": 3,
+          "time_s": 13.99,
+          "share_of_default_pct": 0.9
+        },
+        {
+          "file": "tests/test_multicenter_integrals.py",
+          "count": 3,
+          "time_s": 12.05,
+          "share_of_default_pct": 0.78
+        },
+        {
+          "file": "tests/test_dimer.py",
+          "count": 8,
+          "time_s": 11.64,
+          "share_of_default_pct": 0.75
+        },
+        {
+          "file": "tests/test_embedding.py",
+          "count": 4,
+          "time_s": 9.82,
+          "share_of_default_pct": 0.63
+        },
+        {
+          "file": "tests/test_basis_polarized.py",
+          "count": 11,
+          "time_s": 8.3,
+          "share_of_default_pct": 0.54
+        },
+        {
+          "file": "tests/test_scf_numerical_determinism.py",
+          "count": 6,
+          "time_s": 7.86,
+          "share_of_default_pct": 0.51
+        },
+        {
+          "file": "tests/test_scf_diagnostics.py",
+          "count": 3,
+          "time_s": 7.33,
+          "share_of_default_pct": 0.47
+        },
+        {
+          "file": "tests/test_coords_pes_optimize.py",
+          "count": 10,
+          "time_s": 6.43,
+          "share_of_default_pct": 0.42
+        },
+        {
+          "file": "tests/test_md.py",
+          "count": 6,
+          "time_s": 5.58,
+          "share_of_default_pct": 0.36
+        },
+        {
+          "file": "tests/test_vb_correction.py",
+          "count": 9,
+          "time_s": 4.3,
+          "share_of_default_pct": 0.28
+        },
+        {
+          "file": "tests/test_two_center_integrals.py",
+          "count": 9,
+          "time_s": 3.69,
+          "share_of_default_pct": 0.24
+        },
+        {
+          "file": "tests/test_valence_config.py",
+          "count": 34,
+          "time_s": 3.33,
+          "share_of_default_pct": 0.21
+        },
+        {
+          "file": "tests/test_eom.py",
+          "count": 10,
+          "time_s": 2.89,
+          "share_of_default_pct": 0.19
+        },
+        {
+          "file": "tests/test_analytical_gradients.py",
+          "count": 20,
+          "time_s": 2.48,
+          "share_of_default_pct": 0.16
+        },
+        {
+          "file": "tests/test_neb.py",
+          "count": 14,
+          "time_s": 1.57,
+          "share_of_default_pct": 0.1
+        }
+      ]
+    },
+    "slow_marked_suite": {
+      "counts": {
+        "passed": 11
+      },
+      "active_tests_timed": 11,
+      "wall_s": 396.91,
+      "junit_suite_s": 395.179,
+      "sum_test_durations_s": 389.609,
+      "tests": [
+        {
+          "nodeid": "tests/test_h2o_geometry.py::test_h2o_first_principles_bond_angle_and_core_embedding_dz",
+          "category": "Pure unit tests",
+          "time_s": 94.374
+        },
+        {
+          "nodeid": "tests/test_basis_polarized.py::TestPolarizedCalculations::test_dzp_pes_and_geometry_optimization_bound_minima",
+          "category": "Pure unit tests",
+          "time_s": 89.12
+        },
+        {
+          "nodeid": "tests/test_ni_chemisorption.py::test_ni100_slab_metric_and_blyholder_synergism",
+          "category": "Slab / cluster calculations",
+          "time_s": 64.808
+        },
+        {
+          "nodeid": "tests/test_vb_driver.py::test_co_ni100_blyholder_benchmark_evaluator",
+          "category": "Slab / cluster calculations",
+          "time_s": 29.054
+        },
+        {
+          "nodeid": "tests/test_benchmarks.py::test_co_benchmark",
+          "category": "Validation-dataset gates",
+          "time_s": 27.806
+        },
+        {
+          "nodeid": "tests/test_benchmarks.py::test_no_benchmark",
+          "category": "Validation-dataset gates",
+          "time_s": 26.002
+        },
+        {
+          "nodeid": "tests/test_benchmarks.py::test_n2_benchmark",
+          "category": "Validation-dataset gates",
+          "time_s": 25.632
+        },
+        {
+          "nodeid": "tests/test_coords_pes_optimize.py::test_scan_2d_grid",
+          "category": "Pure unit tests",
+          "time_s": 15.023
+        },
+        {
+          "nodeid": "tests/test_embedding.py::test_two_core_joint_pk_embedding_and_external_phatpsy_env",
+          "category": "Pure unit tests",
+          "time_s": 8.44
+        },
+        {
+          "nodeid": "tests/test_md.py::test_bomd_thermostats",
+          "category": "Pure unit tests",
+          "time_s": 5.558
+        },
+        {
+          "nodeid": "tests/test_md.py::test_bomd_n2_nve_trajectory",
+          "category": "Pure unit tests",
+          "time_s": 3.792
+        }
+      ]
+    },
+    "combined_runslow_totals": {
+      "active_tests_timed": 725,
+      "sum_test_durations_s": 1937.792,
+      "categories": [
+        {
+          "category": "Pure unit tests",
+          "count": 424,
+          "time_s": 1035.239,
+          "share_pct": 53.42,
+          "top_test": "tests/test_h2o_geometry.py::test_h2o_first_principles_bond_angle_and_core_embedding_dz",
+          "top_test_s": 94.37
+        },
+        {
+          "category": "Slab / cluster calculations",
+          "count": 18,
+          "time_s": 457.35,
+          "share_pct": 23.6,
+          "top_test": "tests/test_no_ni100_dissociation.py::test_gate2_ni4_ni9_no_embedding_size_consistency",
+          "top_test_s": 133.0
+        },
+        {
+          "category": "Validation-dataset gates",
+          "count": 58,
+          "time_s": 213.844,
+          "share_pct": 11.04,
+          "top_test": "tests/test_env_diagnostics.py::test_spherical_vs_anisotropic_coulomb_split",
+          "top_test_s": 31.8
+        },
+        {
+          "category": "PySCF parity",
+          "count": 13,
+          "time_s": 148.203,
+          "share_pct": 7.65,
+          "top_test": "tests/test_localized_vb.py::test_stage2_delocalized_casscf_oracle",
+          "top_test_s": 114.03
+        },
+        {
+          "category": "API / CLI smoke tests",
+          "count": 208,
+          "time_s": 83.001,
+          "share_pct": 4.28,
+          "top_test": "tests/test_api_stage5.py::test_vb_builder_session_export_matches_page_yaml_and_cli_api_parity",
+          "top_test_s": 24.84
+        },
+        {
+          "category": "Notebook & docs execution",
+          "count": 4,
+          "time_s": 0.155,
+          "share_pct": 0.01,
+          "top_test": "tests/test_docs_examples.py::test_docs_yaml_blocks",
+          "top_test_s": 0.09
+        }
+      ]
+    },
+    "mkdocs_without_native_extension": {
+      "phatpsy_core_present": false,
+      "griffe_static_load_s": 0.76,
+      "griffe_modules_loaded": 49,
+      "mkdocs_build_non_strict_exit": 0,
+      "mkdocs_build_non_strict_wall_s": 8.76,
+      "mkdocs_build_strict_exit": 1,
+      "mkdocs_build_strict_wall_s": 9.1,
+      "mkdocs_build_strict_failure_reason": "4 pre-existing griffe warnings at phatpsy/mc_pdft.py:168-169 (grouped docstring params rho_a, rho_b and grad_a, grad_b); unrelated to _phatpsy_core.",
+      "lint_docs_result": "Documentation lint passed: 54 files inspected, 0 issues found."
+    }
+  },
+  "tier_analysis": {
+    "kneedle_global_knee": {
+      "default_k": 88,
+      "default_cutoff_s": 2.185,
+      "default_cum_s": 1439.481,
+      "default_cum_pct": 92.98,
+      "default_remaining_s": 108.702
+    },
+    "natural_gap_top20_cutoff": {
+      "k": 20,
+      "cutoff_s": 20.802,
+      "next_test_s": 17.713,
+      "gap_s": 3.089,
+      "cum_s": 965.54,
+      "cum_pct": 62.37,
+      "remaining_s": 582.643,
+      "nodeids": [
+        "tests/test_no_ni100_dissociation.py::test_gate2_ni4_ni9_no_embedding_size_consistency",
+        "tests/test_localized_vb.py::test_stage2_delocalized_casscf_oracle",
+        "tests/test_no_ni100_dissociation.py::test_oracle_tilted_nih_l2_condon_shortley_vs_prolate[DZP]",
+        "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[N2_Re-N-N-2.0744-DZ]",
+        "tests/test_no_ni100_dissociation.py::test_gate1b_embedded_ni_plaquette_no_analytical_gradient",
+        "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[N2]",
+        "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[CO]",
+        "tests/test_no_ni100_dissociation.py::test_step3_clamped_partial_hessian_and_adsorbate_thermochemistry",
+        "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[CO_Re-C-O-2.132-DZ]",
+        "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[N2_1.5Re-N-N-3.1115999999999997-DZ]",
+        "tests/test_env_diagnostics.py::test_spherical_vs_anisotropic_coulomb_split",
+        "tests/test_h2o_geometry.py::test_h2o_rotational_invariance_dz",
+        "tests/test_no_ni100_dissociation.py::test_oracle_ni_atom_sto_ng_vs_one_center[DZP]",
+        "tests/test_api_stage5.py::test_vb_builder_session_export_matches_page_yaml_and_cli_api_parity",
+        "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[CO_1.5Re-C-O-3.1980000000000004-DZ]",
+        "tests/test_vb_driver.py::test_h2o_multicenter_dipole_symmetry_and_translational_invariance",
+        "tests/test_masked_orbital_optimization.py::test_stage5_distorted_eo_analytical_nuclear_gradient_fd_parity",
+        "tests/test_chemisorption.py::test_chemisorption_vibrational_shift",
+        "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_polyatomic_h2o_and_eo_driver_reporting",
+        "tests/test_no_ni100_dissociation.py::test_oracle_ni2_sz_d_d_overlap_vs_prolate"
+      ]
+    },
+    "natural_gap_top10_cutoff": {
+      "k": 10,
+      "cutoff_s": 37.535,
+      "next_test_s": 31.802,
+      "gap_s": 5.733,
+      "cum_s": 719.657,
+      "cum_pct": 46.48,
+      "remaining_s": 828.526,
+      "nodeids": [
+        "tests/test_no_ni100_dissociation.py::test_gate2_ni4_ni9_no_embedding_size_consistency",
+        "tests/test_localized_vb.py::test_stage2_delocalized_casscf_oracle",
+        "tests/test_no_ni100_dissociation.py::test_oracle_tilted_nih_l2_condon_shortley_vs_prolate[DZP]",
+        "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[N2_Re-N-N-2.0744-DZ]",
+        "tests/test_no_ni100_dissociation.py::test_gate1b_embedded_ni_plaquette_no_analytical_gradient",
+        "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[N2]",
+        "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[CO]",
+        "tests/test_no_ni100_dissociation.py::test_step3_clamped_partial_hessian_and_adsorbate_thermochemistry",
+        "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[CO_Re-C-O-2.132-DZ]",
+        "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[N2_1.5Re-N-N-3.1115999999999997-DZ]"
+      ]
+    },
+    "kneedle_88_nodeids": [
+      "tests/test_no_ni100_dissociation.py::test_gate2_ni4_ni9_no_embedding_size_consistency",
+      "tests/test_localized_vb.py::test_stage2_delocalized_casscf_oracle",
+      "tests/test_no_ni100_dissociation.py::test_oracle_tilted_nih_l2_condon_shortley_vs_prolate[DZP]",
+      "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[N2_Re-N-N-2.0744-DZ]",
+      "tests/test_no_ni100_dissociation.py::test_gate1b_embedded_ni_plaquette_no_analytical_gradient",
+      "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[N2]",
+      "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[CO]",
+      "tests/test_no_ni100_dissociation.py::test_step3_clamped_partial_hessian_and_adsorbate_thermochemistry",
+      "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[CO_Re-C-O-2.132-DZ]",
+      "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[N2_1.5Re-N-N-3.1115999999999997-DZ]",
+      "tests/test_env_diagnostics.py::test_spherical_vs_anisotropic_coulomb_split",
+      "tests/test_h2o_geometry.py::test_h2o_rotational_invariance_dz",
+      "tests/test_no_ni100_dissociation.py::test_oracle_ni_atom_sto_ng_vs_one_center[DZP]",
+      "tests/test_api_stage5.py::test_vb_builder_session_export_matches_page_yaml_and_cli_api_parity",
+      "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[CO_1.5Re-C-O-3.1980000000000004-DZ]",
+      "tests/test_vb_driver.py::test_h2o_multicenter_dipole_symmetry_and_translational_invariance",
+      "tests/test_masked_orbital_optimization.py::test_stage5_distorted_eo_analytical_nuclear_gradient_fd_parity",
+      "tests/test_chemisorption.py::test_chemisorption_vibrational_shift",
+      "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_polyatomic_h2o_and_eo_driver_reporting",
+      "tests/test_no_ni100_dissociation.py::test_oracle_ni2_sz_d_d_overlap_vs_prolate",
+      "tests/test_cphf.py::TestCPHFRelaxedGradients::test_cphf_dzp_polarization_separation_and_gradient_parity",
+      "tests/test_localized_vb.py::test_stage1_horizontal_tangent_fd_parity_diatomics_and_spins",
+      "tests/test_stage3_model_potential.py::test_stage3_vb_driver_model_potential_vs_exact_joint_pk_end_to_end",
+      "tests/test_eo_to_aa_localized_vb.py::test_eo_to_aa_stationary_decks_live_anti_circular",
+      "tests/test_no_ni100_dissociation.py::test_oracle_ni_atom_sto_ng_vs_one_center[SZ]",
+      "tests/test_exact_2c_potentials.py::test_analytical_l0_electrostatic_matrix_matches_prolate_grid[H-F-DZP-cE3]",
+      "tests/test_cphf.py::TestCPHFRelaxedGradients::test_cphf_n2_heavy_atom_pk_relaxed_gradient_and_frequency",
+      "tests/test_eo_to_aa_localized_vb.py::test_eo_to_aa_two_step_ts1_biradical_and_irc1_live",
+      "tests/test_vb_cli_and_volumetric.py::test_show_vb_orbitals_inline_canvas_no_iframe_or_cdn",
+      "tests/test_polyatomic_embedding.py::test_stage2_gate_multi_spectator_joint_sbb_and_tilted_co_ni2_nispec",
+      "tests/test_irc.py::test_compute_irc_lqa_integrator",
+      "tests/test_chemisorption.py::test_chemisorption_adsorption_energy",
+      "tests/test_no_ni100_dissociation.py::test_stage2_example_yaml_decks_load_and_ferromagnetic_ni2_chemisorption",
+      "tests/test_eo_to_aa_localized_vb.py::test_localized_vb_analytical_gradient_vs_fd_h2o",
+      "tests/test_eo_to_aa_localized_vb.py::test_sto_ng_invariance_and_convergence",
+      "tests/test_no_ni100_dissociation.py::test_step4_mayer_bond_orders_and_cvs_delta_casscf",
+      "tests/test_api_stage3.py::test_chemisorption_energy_c4v_and_scls_cli_parity",
+      "tests/test_multicenter_integrals.py::test_three_center_integrals_match_independent_gaussian_rebuild",
+      "tests/test_exact_2c_potentials.py::test_analytical_l0_electrostatic_matrix_matches_prolate_grid[C-O-DZP-cE2]",
+      "tests/test_api_stage5.py::test_chemisorption_builder_matches_cli_supercell_and_runs_chemisorption",
+      "tests/test_polyatomic_embedding.py::test_vb_driver_3d_exact_joint_pk_end_to_end",
+      "tests/test_localized_vb.py::test_cas_analytic_orbital_gradient_matches_finite_differences",
+      "tests/test_no_ni100_dissociation.py::test_oracle_tilted_nih_l2_condon_shortley_vs_prolate[SZ]",
+      "tests/test_chemisorption.py::test_lateral_pes_site_preference",
+      "tests/test_vb_driver.py::test_h2_pes_scan_and_geometry_optimization_via_driver",
+      "tests/test_exact_2c_potentials.py::test_analytical_l0_electrostatic_matrix_matches_prolate_grid[Ne-Ne-DZ-cE1]",
+      "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[C-O-3.0]",
+      "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[N-N-3.0]",
+      "tests/test_irc.py::test_compute_irc_with_explicit_normal_mode",
+      "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[Ne-Ne-3.0]",
+      "tests/test_chemisorption.py::test_surface_core_level_shifts",
+      "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[C-O-6.0]",
+      "tests/test_scf_convergence.py::test_n2_unseeded_cphf_gradient_parity[DZP-2.15-1e-05]",
+      "tests/test_chemisorption.py::test_c4v_dband_manifold_projection",
+      "tests/test_embedding.py::test_lih_eri_free_core_embedding_matches_all_electron_vb",
+      "tests/test_irc.py::test_cli_irc",
+      "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[H-F-3.0]",
+      "tests/test_scf_numerical_determinism.py::test_degenerate_atomic_scf_bit_reproducible",
+      "tests/test_phatpsy_regression.py::test_modernized_cli_matches_legacy_ag13dz",
+      "tests/test_masked_orbital_optimization.py::test_stage4_own_atom_character_gauge_invariance",
+      "tests/test_vibrations.py::test_default_relaxed_cphf_hessian_and_vibrations_match_scf_surface[H2O_DZ-geom4-3-DZ-1e-08]",
+      "tests/test_irc.py::test_co_irc_heteronuclear_mass_weighting",
+      "tests/test_scf_diagnostics.py::test_diagnose_scf_diatomics_quick_schema_and_reproducibility",
+      "tests/test_scf_diagnostics.py::test_diagnose_screening_fit_parity_and_reproducibility",
+      "tests/test_vb_driver.py::test_h2_localized_vb_and_masked_vb_variational_physics_and_state_roundtrip",
+      "tests/test_dimer.py::test_refine_neb_saddle_handoff",
+      "tests/test_scf_convergence.py::test_n2_unseeded_cphf_gradient_parity[DZ-2.0744-0.0001]",
+      "tests/test_valence_config.py::test_co_dative_pi_fractional_occupations_and_dz_parity",
+      "tests/test_dimer.py::test_dimer_cli",
+      "tests/test_scf_numerical_determinism.py::test_diatomic_n2_scf_bit_reproducible",
+      "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[H2O]",
+      "tests/test_coords_pes_optimize.py::test_cli_opt",
+      "tests/test_md.py::test_cli_md",
+      "tests/test_ni_chemisorption.py::test_ni100_slab_joint_metric_positivity",
+      "tests/test_coords_pes_optimize.py::test_optimize_geometry_stretched_n2",
+      "tests/test_dimer.py::test_dimer_search_molecular_single_ended",
+      "tests/test_polyatomic_embedding.py::test_stage2_gate_lih_and_n2_parity_vs_level_e2",
+      "tests/test_api_stage1.py::test_live_phatpsy_serve_smoke",
+      "tests/test_basis_polarized.py::TestPolarizedCalculations::test_water_dzp_quadrupole_and_origin_invariance",
+      "tests/test_api_stage4.py::test_console_end_to_end_run_downloads_and_cli_reproduction",
+      "tests/test_vibrations.py::test_non_circular_ab_initio_vibrational_frequencies_water",
+      "tests/test_volumetric.py::test_hybrid_orbitals_volumetric_and_visualization",
+      "tests/test_embedding.py::test_exact_backprojected_embedding_isomorphic_to_full_frozen_core",
+      "tests/test_api_stage2.py::test_calculations_endpoint_and_cli_parity",
+      "tests/test_md.py::test_deck_without_atoms_property",
+      "tests/test_basis_polarized.py::TestPolarizedCalculations::test_co_dzp_convergence_and_dipole",
+      "tests/test_vb_correction.py::test_gate_g0_classic_valence_bond_minima",
+      "tests/test_vibrations.py::test_vibrations_cli"
+    ]
+  },
+  "xdist_simulation": {
+    "xdist_installed_in_venv": false,
+    "amdahl_lower_bound_s": 133.0,
+    "default_suite": [
+      {
+        "workers": 2,
+        "makespan_s": 774.09,
+        "makespan_min": 12.9,
+        "speedup": 2.0,
+        "efficiency_pct": 100.0
+      },
+      {
+        "workers": 4,
+        "makespan_s": 387.05,
+        "makespan_min": 6.45,
+        "speedup": 4.0,
+        "efficiency_pct": 100.0
+      },
+      {
+        "workers": 8,
+        "makespan_s": 193.52,
+        "makespan_min": 3.23,
+        "speedup": 8.0,
+        "efficiency_pct": 100.0
+      }
+    ],
+    "combined_runslow": [
+      {
+        "workers": 2,
+        "makespan_s": 968.9,
+        "makespan_min": 16.15,
+        "speedup": 2.0,
+        "efficiency_pct": 100.0
+      },
+      {
+        "workers": 4,
+        "makespan_s": 484.45,
+        "makespan_min": 8.07,
+        "speedup": 4.0,
+        "efficiency_pct": 100.0
+      },
+      {
+        "workers": 8,
+        "makespan_s": 242.22,
+        "makespan_min": 4.04,
+        "speedup": 8.0,
+        "efficiency_pct": 100.0
+      }
+    ],
+    "top20_moved_remaining_582s": [
+      {
+        "workers": 2,
+        "makespan_s": 291.32,
+        "makespan_min": 4.86,
+        "speedup": 2.0,
+        "efficiency_pct": 100.0
+      },
+      {
+        "workers": 4,
+        "makespan_s": 145.66,
+        "makespan_min": 2.43,
+        "speedup": 4.0,
+        "efficiency_pct": 100.0
+      },
+      {
+        "workers": 8,
+        "makespan_s": 72.83,
+        "makespan_min": 1.21,
+        "speedup": 8.0,
+        "efficiency_pct": 100.0
+      }
+    ],
+    "static_hazard_audit_files": 78
+  },
+  "github_actions": {
+    "workflows": {
+      "ci.yml": {
+        "runs_count": 5,
+        "mean_total_s": 917.0,
+        "min_total_s": 772.0,
+        "max_total_s": 1082.0,
+        "mean_setup_s": 58.4,
+        "mean_exec_s": 854.4,
+        "setup_pct": 6.4,
+        "exec_pct": 93.2,
+        "runs": [
+          {
+            "run_number": 357,
+            "event": "pull_request",
+            "conclusion": "success",
+            "head_sha": "1fbebd0",
+            "total_s": 772.0,
+            "setup_s": 58.0,
+            "exec_s": 709.0,
+            "steps_s": {
+              "Set up job": 2.0,
+              "Check out the repo": 7.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 25.0,
+              "Set up Python": 1.0,
+              "Create the project venv and install Python dependencies": 23.0,
+              "Build, smoke test, and run pytest (canonical loop)": 709.0
+            }
+          },
+          {
+            "run_number": 356,
+            "event": "push",
+            "conclusion": "success",
+            "head_sha": "a799b38",
+            "total_s": 1082.0,
+            "setup_s": 49.0,
+            "exec_s": 1030.0,
+            "steps_s": {
+              "Set up job": 1.0,
+              "Check out the repo": 3.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 10.0,
+              "Set up Python": 0.0,
+              "Create the project venv and install Python dependencies": 35.0,
+              "Build, smoke test, and run pytest (canonical loop)": 1030.0
+            }
+          },
+          {
+            "run_number": 355,
+            "event": "pull_request",
+            "conclusion": "success",
+            "head_sha": "7ef935b",
+            "total_s": 1061.0,
+            "setup_s": 43.0,
+            "exec_s": 1014.0,
+            "steps_s": {
+              "Set up job": 0.0,
+              "Check out the repo": 4.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 9.0,
+              "Set up Python": 0.0,
+              "Create the project venv and install Python dependencies": 30.0,
+              "Build, smoke test, and run pytest (canonical loop)": 1014.0
+            }
+          },
+          {
+            "run_number": 354,
+            "event": "push",
+            "conclusion": "success",
+            "head_sha": "ffc4f21",
+            "total_s": 799.0,
+            "setup_s": 76.0,
+            "exec_s": 717.0,
+            "steps_s": {
+              "Set up job": 3.0,
+              "Check out the repo": 6.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 41.0,
+              "Set up Python": 0.0,
+              "Create the project venv and install Python dependencies": 26.0,
+              "Build, smoke test, and run pytest (canonical loop)": 717.0
+            }
+          },
+          {
+            "run_number": 353,
+            "event": "pull_request",
+            "conclusion": "success",
+            "head_sha": "a2f2247",
+            "total_s": 871.0,
+            "setup_s": 66.0,
+            "exec_s": 802.0,
+            "steps_s": {
+              "Set up job": 1.0,
+              "Check out the repo": 3.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 24.0,
+              "Set up Python": 0.0,
+              "Create the project venv and install Python dependencies": 38.0,
+              "Build, smoke test, and run pytest (canonical loop)": 802.0
+            }
+          }
+        ]
+      },
+      "benchmarks.yml": {
+        "runs_count": 5,
+        "mean_total_s": 1261.8,
+        "min_total_s": 887.0,
+        "max_total_s": 1449.0,
+        "mean_setup_s": 48.0,
+        "mean_exec_s": 1210.4,
+        "setup_pct": 3.8,
+        "exec_pct": 95.9,
+        "runs": [
+          {
+            "run_number": 261,
+            "event": "pull_request",
+            "conclusion": "success",
+            "head_sha": "1fbebd0",
+            "total_s": 1449.0,
+            "setup_s": 51.0,
+            "exec_s": 1395.0,
+            "steps_s": {
+              "Set up job": 0.0,
+              "Check out repo": 4.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 14.0,
+              "Set up Python": 0.0,
+              "Create venv and install dependencies (including PySCF)": 33.0,
+              "Build extension and run canonical test loop": 1285.0,
+              "Run PySCF Parity Bridge Suite": 12.0,
+              "Publish PySCF Parity Report to Step Summary": 0.0,
+              "Run Layer B Experimental Benchmarks Table and Publish": 98.0
+            }
+          },
+          {
+            "run_number": 260,
+            "event": "push",
+            "conclusion": "success",
+            "head_sha": "a799b38",
+            "total_s": 1434.0,
+            "setup_s": 55.0,
+            "exec_s": 1375.0,
+            "steps_s": {
+              "Set up job": 0.0,
+              "Check out repo": 3.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 20.0,
+              "Set up Python": 0.0,
+              "Create venv and install dependencies (including PySCF)": 32.0,
+              "Build extension and run canonical test loop": 1265.0,
+              "Run PySCF Parity Bridge Suite": 13.0,
+              "Publish PySCF Parity Report to Step Summary": 0.0,
+              "Run Layer B Experimental Benchmarks Table and Publish": 97.0
+            }
+          },
+          {
+            "run_number": 259,
+            "event": "pull_request",
+            "conclusion": "success",
+            "head_sha": "7ef935b",
+            "total_s": 1113.0,
+            "setup_s": 49.0,
+            "exec_s": 1061.0,
+            "steps_s": {
+              "Set up job": 0.0,
+              "Check out repo": 3.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 9.0,
+              "Set up Python": 1.0,
+              "Create venv and install dependencies (including PySCF)": 36.0,
+              "Build extension and run canonical test loop": 978.0,
+              "Run PySCF Parity Bridge Suite": 11.0,
+              "Publish PySCF Parity Report to Step Summary": 0.0,
+              "Run Layer B Experimental Benchmarks Table and Publish": 72.0
+            }
+          },
+          {
+            "run_number": 258,
+            "event": "push",
+            "conclusion": "success",
+            "head_sha": "ffc4f21",
+            "total_s": 1426.0,
+            "setup_s": 45.0,
+            "exec_s": 1376.0,
+            "steps_s": {
+              "Set up job": 1.0,
+              "Check out repo": 3.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 10.0,
+              "Set up Python": 0.0,
+              "Create venv and install dependencies (including PySCF)": 31.0,
+              "Build extension and run canonical test loop": 1268.0,
+              "Run PySCF Parity Bridge Suite": 12.0,
+              "Publish PySCF Parity Report to Step Summary": 0.0,
+              "Run Layer B Experimental Benchmarks Table and Publish": 96.0
+            }
+          },
+          {
+            "run_number": 257,
+            "event": "pull_request",
+            "conclusion": "success",
+            "head_sha": "a2f2247",
+            "total_s": 887.0,
+            "setup_s": 40.0,
+            "exec_s": 845.0,
+            "steps_s": {
+              "Set up job": 1.0,
+              "Check out repo": 3.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 9.0,
+              "Set up Python": 0.0,
+              "Create venv and install dependencies (including PySCF)": 27.0,
+              "Build extension and run canonical test loop": 780.0,
+              "Run PySCF Parity Bridge Suite": 9.0,
+              "Publish PySCF Parity Report to Step Summary": 0.0,
+              "Run Layer B Experimental Benchmarks Table and Publish": 56.0
+            }
+          }
+        ]
+      },
+      "docs.yml": {
+        "runs_count": 5,
+        "mean_total_s": 920.8,
+        "min_total_s": 677.0,
+        "max_total_s": 1110.0,
+        "mean_setup_s": 67.4,
+        "mean_exec_s": 850.6,
+        "setup_pct": 7.3,
+        "exec_pct": 92.4,
+        "runs": [
+          {
+            "run_number": 248,
+            "event": "push",
+            "conclusion": "failure",
+            "head_sha": "a799b38",
+            "total_s": 1072.0,
+            "setup_s": 51.0,
+            "exec_s": 1018.0,
+            "steps_s": {
+              "Set up job": 1.0,
+              "Check out repo": 3.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 8.0,
+              "Set up Python": 1.0,
+              "Create venv and install dependencies": 38.0,
+              "Build native core, Python extension, and verify (canonical loop)": 1010.0,
+              "Refresh dashboard portal telemetry": 2.0,
+              "Build documentation with MkDocs": 6.0,
+              "Upload artifact": 0.0
+            }
+          },
+          {
+            "run_number": 247,
+            "event": "push",
+            "conclusion": "failure",
+            "head_sha": "ffc4f21",
+            "total_s": 850.0,
+            "setup_s": 46.0,
+            "exec_s": 801.0,
+            "steps_s": {
+              "Set up job": 1.0,
+              "Check out repo": 4.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 8.0,
+              "Set up Python": 1.0,
+              "Create venv and install dependencies": 32.0,
+              "Build native core, Python extension, and verify (canonical loop)": 795.0,
+              "Refresh dashboard portal telemetry": 2.0,
+              "Build documentation with MkDocs": 4.0,
+              "Upload artifact": 0.0
+            }
+          },
+          {
+            "run_number": 246,
+            "event": "push",
+            "conclusion": "success",
+            "head_sha": "583fbac",
+            "total_s": 677.0,
+            "setup_s": 73.0,
+            "exec_s": 602.0,
+            "steps_s": {
+              "Set up job": 1.0,
+              "Check out repo": 3.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 45.0,
+              "Set up Python": 0.0,
+              "Create venv and install dependencies": 24.0,
+              "Build native core, Python extension, and verify (canonical loop)": 596.0,
+              "Refresh dashboard portal telemetry": 2.0,
+              "Build documentation with MkDocs": 3.0,
+              "Upload artifact": 1.0
+            }
+          },
+          {
+            "run_number": 245,
+            "event": "push",
+            "conclusion": "success",
+            "head_sha": "9cc6917",
+            "total_s": 1110.0,
+            "setup_s": 86.0,
+            "exec_s": 1021.0,
+            "steps_s": {
+              "Set up job": 1.0,
+              "Check out repo": 4.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 44.0,
+              "Set up Python": 1.0,
+              "Create venv and install dependencies": 36.0,
+              "Build native core, Python extension, and verify (canonical loop)": 1012.0,
+              "Refresh dashboard portal telemetry": 2.0,
+              "Build documentation with MkDocs": 6.0,
+              "Upload artifact": 1.0
+            }
+          },
+          {
+            "run_number": 244,
+            "event": "push",
+            "conclusion": "success",
+            "head_sha": "2ef1d62",
+            "total_s": 895.0,
+            "setup_s": 81.0,
+            "exec_s": 811.0,
+            "steps_s": {
+              "Set up job": 1.0,
+              "Check out repo": 3.0,
+              "Install Fortran toolchain and BLAS/LAPACK": 40.0,
+              "Set up Python": 0.0,
+              "Create venv and install dependencies": 37.0,
+              "Build native core, Python extension, and verify (canonical loop)": 804.0,
+              "Refresh dashboard portal telemetry": 2.0,
+              "Build documentation with MkDocs": 4.0,
+              "Upload artifact": 1.0
+            }
+          }
+        ]
+      },
+      "notebooks.yml": {
+        "runs_count": 0,
+        "mean_total_s": null,
+        "min_total_s": null,
+        "max_total_s": null,
+        "mean_setup_s": null,
+        "mean_exec_s": null,
+        "setup_pct": null,
+        "exec_pct": null,
+        "runs": []
+      }
+    },
+    "docs_only_prs": {
+      "67": {
+        "title": "Stage 2a: MC-PDFT design note (head track)",
+        "head_sha": "e068dbc",
+        "runs": [
+          {
+            "workflow": "Benchmarks & Parity",
+            "id": 48103202751,
+            "conclusion": "success",
+            "jobs": [
+              {
+                "name": "pyscf-parity-benchmarks",
+                "conclusion": "success",
+                "duration_s": 850.0
+              }
+            ]
+          },
+          {
+            "workflow": "CI",
+            "id": 48103202750,
+            "conclusion": "success",
+            "jobs": [
+              {
+                "name": "build-and-test",
+                "conclusion": "success",
+                "duration_s": 859.0
+              }
+            ]
+          }
+        ]
+      },
+      "69": {
+        "title": "Stage 3a: pair-domain PT2 design note (parallel track)",
+        "head_sha": "7ef935b",
+        "runs": [
+          {
+            "workflow": "CI",
+            "id": 48202438133,
+            "conclusion": "success",
+            "jobs": [
+              {
+                "name": "build-and-test",
+                "conclusion": "success",
+                "duration_s": 1061.0
+              }
+            ]
+          },
+          {
+            "workflow": "Benchmarks & Parity",
+            "id": 48202438060,
+            "conclusion": "success",
+            "jobs": [
+              {
+                "name": "pyscf-parity-benchmarks",
+                "conclusion": "success",
+                "duration_s": 1113.0
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "all_default_tests_timed": [
+    {
+      "nodeid": "tests/test_no_ni100_dissociation.py::test_gate2_ni4_ni9_no_embedding_size_consistency",
+      "category": "Slab / cluster calculations",
+      "time_s": 133.0
+    },
+    {
+      "nodeid": "tests/test_localized_vb.py::test_stage2_delocalized_casscf_oracle",
+      "category": "PySCF parity",
+      "time_s": 114.031
+    },
+    {
+      "nodeid": "tests/test_no_ni100_dissociation.py::test_oracle_tilted_nih_l2_condon_shortley_vs_prolate[DZP]",
+      "category": "Pure unit tests",
+      "time_s": 82.608
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[N2_Re-N-N-2.0744-DZ]",
+      "category": "Pure unit tests",
+      "time_s": 72.262
+    },
+    {
+      "nodeid": "tests/test_no_ni100_dissociation.py::test_gate1b_embedded_ni_plaquette_no_analytical_gradient",
+      "category": "Slab / cluster calculations",
+      "time_s": 71.682
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[N2]",
+      "category": "Pure unit tests",
+      "time_s": 70.16
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[CO]",
+      "category": "Pure unit tests",
+      "time_s": 57.945
+    },
+    {
+      "nodeid": "tests/test_no_ni100_dissociation.py::test_step3_clamped_partial_hessian_and_adsorbate_thermochemistry",
+      "category": "Slab / cluster calculations",
+      "time_s": 42.369
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[CO_Re-C-O-2.132-DZ]",
+      "category": "Pure unit tests",
+      "time_s": 38.065
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[N2_1.5Re-N-N-3.1115999999999997-DZ]",
+      "category": "Pure unit tests",
+      "time_s": 37.535
+    },
+    {
+      "nodeid": "tests/test_env_diagnostics.py::test_spherical_vs_anisotropic_coulomb_split",
+      "category": "Validation-dataset gates",
+      "time_s": 31.802
+    },
+    {
+      "nodeid": "tests/test_h2o_geometry.py::test_h2o_rotational_invariance_dz",
+      "category": "PySCF parity",
+      "time_s": 30.404
+    },
+    {
+      "nodeid": "tests/test_no_ni100_dissociation.py::test_oracle_ni_atom_sto_ng_vs_one_center[DZP]",
+      "category": "Pure unit tests",
+      "time_s": 25.87
+    },
+    {
+      "nodeid": "tests/test_api_stage5.py::test_vb_builder_session_export_matches_page_yaml_and_cli_api_parity",
+      "category": "API / CLI smoke tests",
+      "time_s": 24.842
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[CO_1.5Re-C-O-3.1980000000000004-DZ]",
+      "category": "Pure unit tests",
+      "time_s": 24.491
+    },
+    {
+      "nodeid": "tests/test_vb_driver.py::test_h2o_multicenter_dipole_symmetry_and_translational_invariance",
+      "category": "Pure unit tests",
+      "time_s": 22.345
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage5_distorted_eo_analytical_nuclear_gradient_fd_parity",
+      "category": "Pure unit tests",
+      "time_s": 22.337
+    },
+    {
+      "nodeid": "tests/test_chemisorption.py::test_chemisorption_vibrational_shift",
+      "category": "Slab / cluster calculations",
+      "time_s": 21.657
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_polyatomic_h2o_and_eo_driver_reporting",
+      "category": "Pure unit tests",
+      "time_s": 21.333
+    },
+    {
+      "nodeid": "tests/test_no_ni100_dissociation.py::test_oracle_ni2_sz_d_d_overlap_vs_prolate",
+      "category": "Slab / cluster calculations",
+      "time_s": 20.802
+    },
+    {
+      "nodeid": "tests/test_cphf.py::TestCPHFRelaxedGradients::test_cphf_dzp_polarization_separation_and_gradient_parity",
+      "category": "Pure unit tests",
+      "time_s": 17.713
+    },
+    {
+      "nodeid": "tests/test_localized_vb.py::test_stage1_horizontal_tangent_fd_parity_diatomics_and_spins",
+      "category": "Pure unit tests",
+      "time_s": 16.729
+    },
+    {
+      "nodeid": "tests/test_stage3_model_potential.py::test_stage3_vb_driver_model_potential_vs_exact_joint_pk_end_to_end",
+      "category": "Pure unit tests",
+      "time_s": 16.527
+    },
+    {
+      "nodeid": "tests/test_eo_to_aa_localized_vb.py::test_eo_to_aa_stationary_decks_live_anti_circular",
+      "category": "Validation-dataset gates",
+      "time_s": 16.199
+    },
+    {
+      "nodeid": "tests/test_no_ni100_dissociation.py::test_oracle_ni_atom_sto_ng_vs_one_center[SZ]",
+      "category": "Pure unit tests",
+      "time_s": 15.424
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_l0_electrostatic_matrix_matches_prolate_grid[H-F-DZP-cE3]",
+      "category": "Pure unit tests",
+      "time_s": 14.633
+    },
+    {
+      "nodeid": "tests/test_cphf.py::TestCPHFRelaxedGradients::test_cphf_n2_heavy_atom_pk_relaxed_gradient_and_frequency",
+      "category": "Pure unit tests",
+      "time_s": 14.333
+    },
+    {
+      "nodeid": "tests/test_eo_to_aa_localized_vb.py::test_eo_to_aa_two_step_ts1_biradical_and_irc1_live",
+      "category": "Validation-dataset gates",
+      "time_s": 13.948
+    },
+    {
+      "nodeid": "tests/test_vb_cli_and_volumetric.py::test_show_vb_orbitals_inline_canvas_no_iframe_or_cdn",
+      "category": "API / CLI smoke tests",
+      "time_s": 13.682
+    },
+    {
+      "nodeid": "tests/test_polyatomic_embedding.py::test_stage2_gate_multi_spectator_joint_sbb_and_tilted_co_ni2_nispec",
+      "category": "Slab / cluster calculations",
+      "time_s": 13.125
+    },
+    {
+      "nodeid": "tests/test_irc.py::test_compute_irc_lqa_integrator",
+      "category": "Pure unit tests",
+      "time_s": 12.326
+    },
+    {
+      "nodeid": "tests/test_chemisorption.py::test_chemisorption_adsorption_energy",
+      "category": "Slab / cluster calculations",
+      "time_s": 12.092
+    },
+    {
+      "nodeid": "tests/test_no_ni100_dissociation.py::test_stage2_example_yaml_decks_load_and_ferromagnetic_ni2_chemisorption",
+      "category": "Slab / cluster calculations",
+      "time_s": 12.062
+    },
+    {
+      "nodeid": "tests/test_eo_to_aa_localized_vb.py::test_localized_vb_analytical_gradient_vs_fd_h2o",
+      "category": "Validation-dataset gates",
+      "time_s": 11.998
+    },
+    {
+      "nodeid": "tests/test_eo_to_aa_localized_vb.py::test_sto_ng_invariance_and_convergence",
+      "category": "Validation-dataset gates",
+      "time_s": 11.866
+    },
+    {
+      "nodeid": "tests/test_no_ni100_dissociation.py::test_step4_mayer_bond_orders_and_cvs_delta_casscf",
+      "category": "Slab / cluster calculations",
+      "time_s": 11.256
+    },
+    {
+      "nodeid": "tests/test_api_stage3.py::test_chemisorption_energy_c4v_and_scls_cli_parity",
+      "category": "API / CLI smoke tests",
+      "time_s": 11.246
+    },
+    {
+      "nodeid": "tests/test_multicenter_integrals.py::test_three_center_integrals_match_independent_gaussian_rebuild",
+      "category": "Pure unit tests",
+      "time_s": 10.396
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_l0_electrostatic_matrix_matches_prolate_grid[C-O-DZP-cE2]",
+      "category": "Pure unit tests",
+      "time_s": 10.282
+    },
+    {
+      "nodeid": "tests/test_api_stage5.py::test_chemisorption_builder_matches_cli_supercell_and_runs_chemisorption",
+      "category": "API / CLI smoke tests",
+      "time_s": 10.168
+    },
+    {
+      "nodeid": "tests/test_polyatomic_embedding.py::test_vb_driver_3d_exact_joint_pk_end_to_end",
+      "category": "Pure unit tests",
+      "time_s": 9.77
+    },
+    {
+      "nodeid": "tests/test_localized_vb.py::test_cas_analytic_orbital_gradient_matches_finite_differences",
+      "category": "Pure unit tests",
+      "time_s": 9.17
+    },
+    {
+      "nodeid": "tests/test_no_ni100_dissociation.py::test_oracle_tilted_nih_l2_condon_shortley_vs_prolate[SZ]",
+      "category": "Pure unit tests",
+      "time_s": 8.906
+    },
+    {
+      "nodeid": "tests/test_chemisorption.py::test_lateral_pes_site_preference",
+      "category": "Slab / cluster calculations",
+      "time_s": 8.304
+    },
+    {
+      "nodeid": "tests/test_vb_driver.py::test_h2_pes_scan_and_geometry_optimization_via_driver",
+      "category": "Pure unit tests",
+      "time_s": 8.118
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_l0_electrostatic_matrix_matches_prolate_grid[Ne-Ne-DZ-cE1]",
+      "category": "Pure unit tests",
+      "time_s": 6.857
+    },
+    {
+      "nodeid": "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[C-O-3.0]",
+      "category": "Validation-dataset gates",
+      "time_s": 6.533
+    },
+    {
+      "nodeid": "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[N-N-3.0]",
+      "category": "Validation-dataset gates",
+      "time_s": 6.346
+    },
+    {
+      "nodeid": "tests/test_irc.py::test_compute_irc_with_explicit_normal_mode",
+      "category": "Pure unit tests",
+      "time_s": 6.283
+    },
+    {
+      "nodeid": "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[Ne-Ne-3.0]",
+      "category": "Validation-dataset gates",
+      "time_s": 5.785
+    },
+    {
+      "nodeid": "tests/test_chemisorption.py::test_surface_core_level_shifts",
+      "category": "Slab / cluster calculations",
+      "time_s": 5.739
+    },
+    {
+      "nodeid": "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[C-O-6.0]",
+      "category": "Validation-dataset gates",
+      "time_s": 5.715
+    },
+    {
+      "nodeid": "tests/test_scf_convergence.py::test_n2_unseeded_cphf_gradient_parity[DZP-2.15-1e-05]",
+      "category": "Pure unit tests",
+      "time_s": 5.594
+    },
+    {
+      "nodeid": "tests/test_chemisorption.py::test_c4v_dband_manifold_projection",
+      "category": "Slab / cluster calculations",
+      "time_s": 5.259
+    },
+    {
+      "nodeid": "tests/test_embedding.py::test_lih_eri_free_core_embedding_matches_all_electron_vb",
+      "category": "Pure unit tests",
+      "time_s": 4.942
+    },
+    {
+      "nodeid": "tests/test_irc.py::test_cli_irc",
+      "category": "Pure unit tests",
+      "time_s": 4.897
+    },
+    {
+      "nodeid": "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[H-F-3.0]",
+      "category": "Validation-dataset gates",
+      "time_s": 4.848
+    },
+    {
+      "nodeid": "tests/test_scf_numerical_determinism.py::test_degenerate_atomic_scf_bit_reproducible",
+      "category": "Pure unit tests",
+      "time_s": 4.669
+    },
+    {
+      "nodeid": "tests/test_phatpsy_regression.py::test_modernized_cli_matches_legacy_ag13dz",
+      "category": "Validation-dataset gates",
+      "time_s": 4.584
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage4_own_atom_character_gauge_invariance",
+      "category": "Pure unit tests",
+      "time_s": 4.558
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_default_relaxed_cphf_hessian_and_vibrations_match_scf_surface[H2O_DZ-geom4-3-DZ-1e-08]",
+      "category": "Pure unit tests",
+      "time_s": 4.088
+    },
+    {
+      "nodeid": "tests/test_irc.py::test_co_irc_heteronuclear_mass_weighting",
+      "category": "Pure unit tests",
+      "time_s": 3.787
+    },
+    {
+      "nodeid": "tests/test_scf_diagnostics.py::test_diagnose_scf_diatomics_quick_schema_and_reproducibility",
+      "category": "Pure unit tests",
+      "time_s": 3.718
+    },
+    {
+      "nodeid": "tests/test_scf_diagnostics.py::test_diagnose_screening_fit_parity_and_reproducibility",
+      "category": "Pure unit tests",
+      "time_s": 3.613
+    },
+    {
+      "nodeid": "tests/test_vb_driver.py::test_h2_localized_vb_and_masked_vb_variational_physics_and_state_roundtrip",
+      "category": "Pure unit tests",
+      "time_s": 3.511
+    },
+    {
+      "nodeid": "tests/test_dimer.py::test_refine_neb_saddle_handoff",
+      "category": "Pure unit tests",
+      "time_s": 3.327
+    },
+    {
+      "nodeid": "tests/test_scf_convergence.py::test_n2_unseeded_cphf_gradient_parity[DZ-2.0744-0.0001]",
+      "category": "Pure unit tests",
+      "time_s": 3.22
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_co_dative_pi_fractional_occupations_and_dz_parity",
+      "category": "Pure unit tests",
+      "time_s": 3.191
+    },
+    {
+      "nodeid": "tests/test_dimer.py::test_dimer_cli",
+      "category": "Pure unit tests",
+      "time_s": 3.19
+    },
+    {
+      "nodeid": "tests/test_scf_numerical_determinism.py::test_diatomic_n2_scf_bit_reproducible",
+      "category": "Pure unit tests",
+      "time_s": 3.155
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[H2O]",
+      "category": "Pure unit tests",
+      "time_s": 2.985
+    },
+    {
+      "nodeid": "tests/test_coords_pes_optimize.py::test_cli_opt",
+      "category": "Pure unit tests",
+      "time_s": 2.975
+    },
+    {
+      "nodeid": "tests/test_md.py::test_cli_md",
+      "category": "Pure unit tests",
+      "time_s": 2.926
+    },
+    {
+      "nodeid": "tests/test_ni_chemisorption.py::test_ni100_slab_joint_metric_positivity",
+      "category": "Slab / cluster calculations",
+      "time_s": 2.884
+    },
+    {
+      "nodeid": "tests/test_coords_pes_optimize.py::test_optimize_geometry_stretched_n2",
+      "category": "Pure unit tests",
+      "time_s": 2.871
+    },
+    {
+      "nodeid": "tests/test_dimer.py::test_dimer_search_molecular_single_ended",
+      "category": "Pure unit tests",
+      "time_s": 2.766
+    },
+    {
+      "nodeid": "tests/test_polyatomic_embedding.py::test_stage2_gate_lih_and_n2_parity_vs_level_e2",
+      "category": "Pure unit tests",
+      "time_s": 2.755
+    },
+    {
+      "nodeid": "tests/test_api_stage1.py::test_live_phatpsy_serve_smoke",
+      "category": "API / CLI smoke tests",
+      "time_s": 2.716
+    },
+    {
+      "nodeid": "tests/test_basis_polarized.py::TestPolarizedCalculations::test_water_dzp_quadrupole_and_origin_invariance",
+      "category": "Pure unit tests",
+      "time_s": 2.55
+    },
+    {
+      "nodeid": "tests/test_api_stage4.py::test_console_end_to_end_run_downloads_and_cli_reproduction",
+      "category": "API / CLI smoke tests",
+      "time_s": 2.445
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_non_circular_ab_initio_vibrational_frequencies_water",
+      "category": "Pure unit tests",
+      "time_s": 2.396
+    },
+    {
+      "nodeid": "tests/test_volumetric.py::test_hybrid_orbitals_volumetric_and_visualization",
+      "category": "API / CLI smoke tests",
+      "time_s": 2.392
+    },
+    {
+      "nodeid": "tests/test_embedding.py::test_exact_backprojected_embedding_isomorphic_to_full_frozen_core",
+      "category": "Pure unit tests",
+      "time_s": 2.388
+    },
+    {
+      "nodeid": "tests/test_api_stage2.py::test_calculations_endpoint_and_cli_parity",
+      "category": "API / CLI smoke tests",
+      "time_s": 2.301
+    },
+    {
+      "nodeid": "tests/test_md.py::test_deck_without_atoms_property",
+      "category": "Pure unit tests",
+      "time_s": 2.297
+    },
+    {
+      "nodeid": "tests/test_basis_polarized.py::TestPolarizedCalculations::test_co_dzp_convergence_and_dipole",
+      "category": "Pure unit tests",
+      "time_s": 2.215
+    },
+    {
+      "nodeid": "tests/test_vb_correction.py::test_gate_g0_classic_valence_bond_minima",
+      "category": "Pure unit tests",
+      "time_s": 2.212
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_vibrations_cli",
+      "category": "Pure unit tests",
+      "time_s": 2.185
+    },
+    {
+      "nodeid": "tests/test_chemisorption.py::test_co_ni100_chemisorption_and_c4v_dband",
+      "category": "Slab / cluster calculations",
+      "time_s": 2.163
+    },
+    {
+      "nodeid": "tests/test_embedding.py::test_one_center_ao_matrices_match_prolate_grid",
+      "category": "Pure unit tests",
+      "time_s": 2.105
+    },
+    {
+      "nodeid": "tests/test_scf_convergence.py::test_n2_unseeded_and_seeded_honest_convergence_and_state_match[1e-08-DZP]",
+      "category": "Pure unit tests",
+      "time_s": 1.978
+    },
+    {
+      "nodeid": "tests/test_vb_driver.py::test_h2_plus_frozen_spectator_he_embedding",
+      "category": "Pure unit tests",
+      "time_s": 1.968
+    },
+    {
+      "nodeid": "tests/test_basis_polarized.py::TestPolarizedCalculations::test_h2o_dzp_convergence_and_dipole",
+      "category": "Pure unit tests",
+      "time_s": 1.903
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[HF_Re-H-F-1.7328-DZ]",
+      "category": "Pure unit tests",
+      "time_s": 1.894
+    },
+    {
+      "nodeid": "tests/test_localized_vb.py::test_masked_vb_unrestricted_domains_reproduce_casscf",
+      "category": "PySCF parity",
+      "time_s": 1.854
+    },
+    {
+      "nodeid": "tests/test_benchmarks.py::test_ni100_slab_benchmark",
+      "category": "Validation-dataset gates",
+      "time_s": 1.819
+    },
+    {
+      "nodeid": "tests/test_env_boundary_validation.py::test_live_held_out_h2_he_and_co_ni_nonbonded_transfer",
+      "category": "Validation-dataset gates",
+      "time_s": 1.803
+    },
+    {
+      "nodeid": "tests/test_scf_convergence.py::test_n2_unseeded_and_seeded_honest_convergence_and_state_match[1e-06-DZP]",
+      "category": "Pure unit tests",
+      "time_s": 1.76
+    },
+    {
+      "nodeid": "tests/test_api_stage3.py::test_irc_cli_parity",
+      "category": "API / CLI smoke tests",
+      "time_s": 1.75
+    },
+    {
+      "nodeid": "tests/test_no_ni100_dissociation.py::test_gate1a_lih_exact_backprojected_analytical_gradient",
+      "category": "Pure unit tests",
+      "time_s": 1.705
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_l0_electrostatic_matrix_matches_prolate_grid[He-He-DZ-cE0]",
+      "category": "Pure unit tests",
+      "time_s": 1.65
+    },
+    {
+      "nodeid": "tests/test_multicenter_integrals.py::test_cross_frame_coulomb_reproduces_two_center_hybrid",
+      "category": "Pure unit tests",
+      "time_s": 1.614
+    },
+    {
+      "nodeid": "tests/test_irc.py::test_compute_irc_auto_transition_vector",
+      "category": "Pure unit tests",
+      "time_s": 1.599
+    },
+    {
+      "nodeid": "tests/test_benchmarks.py::test_co_ni100_benchmark",
+      "category": "Validation-dataset gates",
+      "time_s": 1.594
+    },
+    {
+      "nodeid": "tests/test_vb_driver.py::test_localized_vb_diatomic_benchmark_evaluator",
+      "category": "Pure unit tests",
+      "time_s": 1.561
+    },
+    {
+      "nodeid": "tests/test_vb_driver.py::test_lih_core_embedding_modes_prevent_collapse",
+      "category": "Pure unit tests",
+      "time_s": 1.53
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_default_relaxed_cphf_hessian_and_vibrations_match_scf_surface[H2O_SZ-geom3-3-SZ-1e-06]",
+      "category": "Pure unit tests",
+      "time_s": 1.519
+    },
+    {
+      "nodeid": "tests/test_irc.py::test_irc_export_xyz_and_json",
+      "category": "Pure unit tests",
+      "time_s": 1.481
+    },
+    {
+      "nodeid": "tests/test_polyatomic_embedding.py::test_stage2_gate_h2o_plus_he_3d_noncollinear",
+      "category": "Pure unit tests",
+      "time_s": 1.467
+    },
+    {
+      "nodeid": "tests/test_dimer.py::test_dimer_serialization_and_xyz",
+      "category": "Pure unit tests",
+      "time_s": 1.42
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[HF_1.5Re-H-F-2.5991999999999997-DZ]",
+      "category": "Pure unit tests",
+      "time_s": 1.399
+    },
+    {
+      "nodeid": "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[He-He-3.0]",
+      "category": "Validation-dataset gates",
+      "time_s": 1.376
+    },
+    {
+      "nodeid": "tests/test_irc.py::test_irc_html_custom_labels",
+      "category": "Pure unit tests",
+      "time_s": 1.373
+    },
+    {
+      "nodeid": "tests/test_vb_driver.py::test_stage2_honest_stationarity_and_schema_roundtrip",
+      "category": "Pure unit tests",
+      "time_s": 1.364
+    },
+    {
+      "nodeid": "tests/test_basis_polarized.py::TestPolarizedCalculations::test_atom_dipoles_in_calculation_state",
+      "category": "Pure unit tests",
+      "time_s": 1.272
+    },
+    {
+      "nodeid": "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[He-He-6.0]",
+      "category": "Validation-dataset gates",
+      "time_s": 1.254
+    },
+    {
+      "nodeid": "tests/test_two_center_integrals.py::test_real_harmonic_signs_match_fortran_overlap_off_axis[O-xb1]",
+      "category": "Pure unit tests",
+      "time_s": 1.25
+    },
+    {
+      "nodeid": "tests/test_two_center_integrals.py::test_real_harmonic_signs_match_fortran_overlap_off_axis[O-xb2]",
+      "category": "Pure unit tests",
+      "time_s": 1.222
+    },
+    {
+      "nodeid": "tests/test_irc.py::test_irc_3d_webgl_visualizer",
+      "category": "Pure unit tests",
+      "time_s": 1.211
+    },
+    {
+      "nodeid": "tests/test_stage3_model_potential.py::test_stage3_gate_model_potential_matches_exact_joint_pk_calibration_set[C-6.0-4-2-O-8.0-wb5-7.5]",
+      "category": "Pure unit tests",
+      "time_s": 1.153
+    },
+    {
+      "nodeid": "tests/test_stage3_model_potential.py::test_stage3_gate_model_potential_matches_exact_joint_pk_calibration_set[N-7.0-5-2-N-7.0-wb4-6.8]",
+      "category": "Pure unit tests",
+      "time_s": 1.095
+    },
+    {
+      "nodeid": "tests/test_ni_chemisorption.py::test_atomic_ni_rohf_and_ar_core_embedding",
+      "category": "Slab / cluster calculations",
+      "time_s": 1.09
+    },
+    {
+      "nodeid": "tests/test_vb_driver.py::test_schema_localized_vb_roundtrip_and_default_backward_compatibility",
+      "category": "Pure unit tests",
+      "time_s": 1.074
+    },
+    {
+      "nodeid": "tests/test_api_stage3.py::test_neb_and_dimer_cli_parity",
+      "category": "API / CLI smoke tests",
+      "time_s": 1.055
+    },
+    {
+      "nodeid": "tests/test_scf_convergence.py::test_n2_unseeded_and_seeded_honest_convergence_and_state_match[1e-08-DZ]",
+      "category": "Pure unit tests",
+      "time_s": 1.048
+    },
+    {
+      "nodeid": "tests/test_env_diagnostics.py::test_exact_sum_rule_and_rr_backprojection_identity[Li-H-3.0]",
+      "category": "Validation-dataset gates",
+      "time_s": 1.04
+    },
+    {
+      "nodeid": "tests/test_api_stage6.py::test_job_viz_four_generators",
+      "category": "API / CLI smoke tests",
+      "time_s": 1.037
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[HF]",
+      "category": "Pure unit tests",
+      "time_s": 1.034
+    },
+    {
+      "nodeid": "tests/test_eom.py::test_dipole_origin_invariance",
+      "category": "Pure unit tests",
+      "time_s": 1.012
+    },
+    {
+      "nodeid": "tests/test_no_ni100_dissociation.py::test_stage1_and_stage2_json_artifacts_and_anti_circularity",
+      "category": "Validation-dataset gates",
+      "time_s": 0.98
+    },
+    {
+      "nodeid": "tests/test_scf_convergence.py::test_n2_unseeded_and_seeded_honest_convergence_and_state_match[1e-06-DZ]",
+      "category": "Pure unit tests",
+      "time_s": 0.967
+    },
+    {
+      "nodeid": "tests/test_stage3_model_potential.py::test_stage3_gate_model_potential_matches_exact_joint_pk_calibration_set[Ne-10.0-5-5-Ne-10.0-wb1-5.5]",
+      "category": "Pure unit tests",
+      "time_s": 0.937
+    },
+    {
+      "nodeid": "tests/test_dimer.py::test_dimer_visualizer",
+      "category": "Pure unit tests",
+      "time_s": 0.916
+    },
+    {
+      "nodeid": "tests/test_mc_pdft.py::test_internal_ao_evaluator_and_grid_vs_pyscf_oracle",
+      "category": "PySCF parity",
+      "time_s": 0.911
+    },
+    {
+      "nodeid": "tests/test_vb_driver.py::test_stage2_zero_iteration_casci_parity_and_analytic_grad_guard",
+      "category": "Pure unit tests",
+      "time_s": 0.903
+    },
+    {
+      "nodeid": "tests/test_benchmarks.py::test_bulk_ni_unit_scale_benchmark",
+      "category": "Validation-dataset gates",
+      "time_s": 0.854
+    },
+    {
+      "nodeid": "tests/test_phatpsy_regression.py::test_modernized_cli_matches_legacy_n2",
+      "category": "Validation-dataset gates",
+      "time_s": 0.84
+    },
+    {
+      "nodeid": "tests/test_api_stage4.py::test_console_covers_all_25_endpoints_and_grid_viewer",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.814
+    },
+    {
+      "nodeid": "tests/test_localized_vb.py::test_full_nonorthogonal_ci_with_singular_blocks_equals_orthonormal_fci",
+      "category": "Pure unit tests",
+      "time_s": 0.811
+    },
+    {
+      "nodeid": "tests/test_api_stage3.py::test_freq_cli_parity",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.81
+    },
+    {
+      "nodeid": "tests/test_vb_correction.py::test_determinant_energy_opposite_and_same_spin_closed_forms[1.4]",
+      "category": "Pure unit tests",
+      "time_s": 0.775
+    },
+    {
+      "nodeid": "tests/test_eo_to_aa_localized_vb.py::test_cross_coulomb_cached_vs_uncached_parity",
+      "category": "Validation-dataset gates",
+      "time_s": 0.735
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_compute_hessian_scf_finite_difference",
+      "category": "Pure unit tests",
+      "time_s": 0.71
+    },
+    {
+      "nodeid": "tests/test_vb_correction.py::test_determinant_energy_opposite_and_same_spin_closed_forms[2.5]",
+      "category": "Pure unit tests",
+      "time_s": 0.706
+    },
+    {
+      "nodeid": "tests/test_stage3_model_potential.py::test_stage3_gate_model_potential_matches_exact_joint_pk_calibration_set[H-1.0-1-0-F-9.0-wb3-5.5]",
+      "category": "Pure unit tests",
+      "time_s": 0.704
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_screened_multipole_lv_neg_matches_prolate_grid",
+      "category": "Pure unit tests",
+      "time_s": 0.701
+    },
+    {
+      "nodeid": "tests/test_localized_vb.py::test_closed_shell_determinant_matches_pyscf_rhf",
+      "category": "PySCF parity",
+      "time_s": 0.691
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[LiH_1.5Re-Li-H-4.5225-DZ]",
+      "category": "Pure unit tests",
+      "time_s": 0.656
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[LiH_Re-Li-H-3.015-DZ]",
+      "category": "Pure unit tests",
+      "time_s": 0.635
+    },
+    {
+      "nodeid": "tests/test_validation_baselines.py::test_ni_slab_fixed_centers_invariants",
+      "category": "Validation-dataset gates",
+      "time_s": 0.629
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_default_relaxed_cphf_hessian_and_vibrations_match_scf_surface[LiH-geom2-2-SZ-1e-08]",
+      "category": "Pure unit tests",
+      "time_s": 0.624
+    },
+    {
+      "nodeid": "tests/test_vb_cli_and_volumetric.py::test_visualize_vb_orbitals_html_and_top_level_exports",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.615
+    },
+    {
+      "nodeid": "tests/test_two_center_integrals.py::test_real_harmonic_signs_match_fortran_overlap_off_axis[H-xb0]",
+      "category": "Pure unit tests",
+      "time_s": 0.604
+    },
+    {
+      "nodeid": "tests/test_localized_vb.py::test_stage1_horizontal_tangent_polyatomic_nested_and_partial_overlap",
+      "category": "Pure unit tests",
+      "time_s": 0.595
+    },
+    {
+      "nodeid": "tests/test_eom.py::test_water_nonlinear_dipole_and_polarizability",
+      "category": "Pure unit tests",
+      "time_s": 0.589
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_default_relaxed_cphf_hessian_and_vibrations_match_scf_surface[HF-geom1-2-SZ-1e-06]",
+      "category": "Pure unit tests",
+      "time_s": 0.585
+    },
+    {
+      "nodeid": "tests/test_api_stage2.py::test_vb_endpoint_cli_parity_and_cube_export",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.563
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_vibrations_serialization_and_json",
+      "category": "Pure unit tests",
+      "time_s": 0.561
+    },
+    {
+      "nodeid": "tests/test_coords_pes_optimize.py::test_cli_scan_1d",
+      "category": "Pure unit tests",
+      "time_s": 0.551
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_vibrations_3d_webgl_visualizer",
+      "category": "Pure unit tests",
+      "time_s": 0.549
+    },
+    {
+      "nodeid": "tests/test_eom.py::test_eom_cli_execution",
+      "category": "Pure unit tests",
+      "time_s": 0.527
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_default_relaxed_cphf_hessian_and_vibrations_match_scf_surface[H2-geom0-2-SZ-1e-06]",
+      "category": "Pure unit tests",
+      "time_s": 0.511
+    },
+    {
+      "nodeid": "tests/test_api_stage3.py::test_eom_cli_parity",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.506
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_nonlinear_triatomic_vibrational_frequencies",
+      "category": "Pure unit tests",
+      "time_s": 0.496
+    },
+    {
+      "nodeid": "tests/test_mc_pdft.py::test_mc_pdft_yaml_roundtrip_defaults_off_and_parity",
+      "category": "Pure unit tests",
+      "time_s": 0.484
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestNonCircularAcceptanceGate::test_co_non_circular_gradient_vs_scf_surface",
+      "category": "Pure unit tests",
+      "time_s": 0.482
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_cli_neb",
+      "category": "Pure unit tests",
+      "time_s": 0.465
+    },
+    {
+      "nodeid": "tests/test_volumetric.py::test_cli_cube_subcommand",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.424
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_two_center_overlap_matches_prolate_grid[C-O-DZP-cB2]",
+      "category": "Pure unit tests",
+      "time_s": 0.417
+    },
+    {
+      "nodeid": "tests/test_api_stage3.py::test_cube_fresh_job_and_sync_stored_download",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.414
+    },
+    {
+      "nodeid": "tests/test_eo_to_aa_localized_vb.py::test_acetaldehyde_carbonyl_vb_setup",
+      "category": "Validation-dataset gates",
+      "time_s": 0.404
+    },
+    {
+      "nodeid": "tests/test_api_stage1.py::test_examples_top_level_only_excludes_backup_yaml",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.389
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage4_nested_domain_monotonicity_and_decomposition[LiH]",
+      "category": "Pure unit tests",
+      "time_s": 0.389
+    },
+    {
+      "nodeid": "tests/test_embedding.py::test_one_center_coulomb_potential_matches_neumann_grid",
+      "category": "Pure unit tests",
+      "time_s": 0.387
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_neb_molecular_eo_to_aa_isomerization",
+      "category": "Pure unit tests",
+      "time_s": 0.367
+    },
+    {
+      "nodeid": "tests/test_eom.py::test_n2_permanent_dipole_zero",
+      "category": "Pure unit tests",
+      "time_s": 0.364
+    },
+    {
+      "nodeid": "tests/test_correlation_remainder.py::test_homonuclear_symmetry_expansion_regression",
+      "category": "Validation-dataset gates",
+      "time_s": 0.357
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_analytical_gradient_vibrational_frequencies_water",
+      "category": "Pure unit tests",
+      "time_s": 0.355
+    },
+    {
+      "nodeid": "tests/test_validation_baselines.py::test_h2o_physics_invariants",
+      "category": "Validation-dataset gates",
+      "time_s": 0.353
+    },
+    {
+      "nodeid": "tests/test_md.py::test_md_result_exports_and_visualization",
+      "category": "Pure unit tests",
+      "time_s": 0.351
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestPolyatomicAnalyticalGradients::test_water_polyatomic_analytical_gradient_invariants",
+      "category": "Pure unit tests",
+      "time_s": 0.348
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_compute_vibrations_co_calculation",
+      "category": "Pure unit tests",
+      "time_s": 0.326
+    },
+    {
+      "nodeid": "tests/test_api_stage3.py::test_md_cli_parity",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.324
+    },
+    {
+      "nodeid": "tests/test_correlation_remainder.py::test_measure_entry_h2_dz_smoke",
+      "category": "Validation-dataset gates",
+      "time_s": 0.324
+    },
+    {
+      "nodeid": "tests/test_vb_cli_and_volumetric.py::test_volumetric_vb_orbitals_density_integral_and_cube_cli",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.32
+    },
+    {
+      "nodeid": "tests/test_volumetric.py::test_n2_volumetric_electron_density_and_orbitals",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.319
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestPhillipsKleinmanPseudopotentialGradients::test_pk_heteronuclear_invariance_and_symmetry_co",
+      "category": "Pure unit tests",
+      "time_s": 0.316
+    },
+    {
+      "nodeid": "tests/test_eom.py::test_eom_plotting_and_visualization",
+      "category": "Pure unit tests",
+      "time_s": 0.316
+    },
+    {
+      "nodeid": "tests/test_localized_vb.py::test_stage1_b1_wavefunction_not_implemented_guard",
+      "category": "Pure unit tests",
+      "time_s": 0.316
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestNonCircularAcceptanceGate::test_h2o_non_circular_gradient_vs_scf_surface",
+      "category": "Pure unit tests",
+      "time_s": 0.311
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[H2_Re-H-H-1.401-DZP]",
+      "category": "Pure unit tests",
+      "time_s": 0.291
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_translation_and_rotation_invariance",
+      "category": "Pure unit tests",
+      "time_s": 0.288
+    },
+    {
+      "nodeid": "tests/test_api_stage2.py::test_opt_endpoint_and_cli_parity",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.273
+    },
+    {
+      "nodeid": "tests/test_pyscf_bridge.py::test_single_system_pyscf_calculation",
+      "category": "PySCF parity",
+      "time_s": 0.272
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_neb_result_export_and_visualization",
+      "category": "Pure unit tests",
+      "time_s": 0.268
+    },
+    {
+      "nodeid": "tests/test_grid_fit.py::test_automatic_annealing_and_gap_floor_on_unseeded_and_seeded_atoms",
+      "category": "Pure unit tests",
+      "time_s": 0.266
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestNonCircularAcceptanceGate::test_n2_non_circular_gradient_vs_scf_surface",
+      "category": "Pure unit tests",
+      "time_s": 0.261
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_two_center_overlap_matches_prolate_grid[Ne-Ne-DZ-cB1]",
+      "category": "Pure unit tests",
+      "time_s": 0.256
+    },
+    {
+      "nodeid": "tests/test_api_stage6.py::test_job_history_and_rerun_single_and_multi_deck",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.253
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage3_seed_independence_diatomics_re_and_stretched[H2_1.5Re-H-H-2.1015-DZP]",
+      "category": "Pure unit tests",
+      "time_s": 0.246
+    },
+    {
+      "nodeid": "tests/test_api_stage2.py::test_openapi_lists_exact_16_stage2_routes",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.239
+    },
+    {
+      "nodeid": "tests/test_stage3_model_potential.py::test_stage3_gate_model_potential_matches_exact_joint_pk_calibration_set[He-2.0-1-1-He-2.0-wb0-5.3]",
+      "category": "Pure unit tests",
+      "time_s": 0.235
+    },
+    {
+      "nodeid": "tests/test_api_stage2.py::test_failed_job_error_and_422_validation",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.232
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_neb_search_n2_stretch",
+      "category": "Pure unit tests",
+      "time_s": 0.231
+    },
+    {
+      "nodeid": "tests/test_vb_cli_and_volumetric.py::test_cli_vb_json_stdout_and_output",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.227
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_two_center_overlap_matches_prolate_grid[Li-H-DZP-cB3]",
+      "category": "Pure unit tests",
+      "time_s": 0.218
+    },
+    {
+      "nodeid": "tests/test_api_stage3.py::test_openapi_lists_exact_25_stage3_routes",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.199
+    },
+    {
+      "nodeid": "tests/test_localized_vb.py::test_h2_pp_covalent_cas_match_closed_forms",
+      "category": "Pure unit tests",
+      "time_s": 0.187
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestDiatomicAnalyticalGradientBenchmarks::test_hf_analytical_gradient_vs_scf_finite_difference",
+      "category": "Pure unit tests",
+      "time_s": 0.186
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_diis_charge_acceleration",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.183
+    },
+    {
+      "nodeid": "tests/test_two_center_integrals.py::test_coulomb_stable_at_high_angular_truncation",
+      "category": "Pure unit tests",
+      "time_s": 0.183
+    },
+    {
+      "nodeid": "tests/test_basis_polarized.py::TestPolarizedCalculations::test_h2_seeded_and_unseeded_electron_conservation_and_gradient_parity",
+      "category": "Pure unit tests",
+      "time_s": 0.182
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_model_potential_and_multipole_moments",
+      "category": "Pure unit tests",
+      "time_s": 0.171
+    },
+    {
+      "nodeid": "tests/test_api_stage5.py::test_openapi_unchanged_exact_25_and_console_auth_seam",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.168
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_compute_hessian_analytical_gradients",
+      "category": "Pure unit tests",
+      "time_s": 0.164
+    },
+    {
+      "nodeid": "tests/test_basis_polarized.py::TestPolarizedCalculations::test_n2_dzp_convergence",
+      "category": "Pure unit tests",
+      "time_s": 0.163
+    },
+    {
+      "nodeid": "tests/test_basis_adf.py::test_adf_electron_conservation",
+      "category": "Pure unit tests",
+      "time_s": 0.16
+    },
+    {
+      "nodeid": "tests/test_cphf.py::TestCPHFRelaxedGradients::test_cphf_h2o_c2v_relaxed_gradient",
+      "category": "Pure unit tests",
+      "time_s": 0.156
+    },
+    {
+      "nodeid": "tests/test_api_stage1.py::test_elements_list_and_detail",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.151
+    },
+    {
+      "nodeid": "tests/test_localized_vb.py::test_stage1_horizontal_tangent_embedded_integrals",
+      "category": "Pure unit tests",
+      "time_s": 0.144
+    },
+    {
+      "nodeid": "tests/test_subsystem_energy.py::test_cycle_history_and_diagnostics",
+      "category": "Pure unit tests",
+      "time_s": 0.144
+    },
+    {
+      "nodeid": "tests/test_api_stage6.py::test_docs_reference_matches_live_openapi_and_exact_25_routes",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.137
+    },
+    {
+      "nodeid": "tests/test_api_stage1.py::test_openapi_lists_exact_stage1_routes",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.136
+    },
+    {
+      "nodeid": "tests/test_clementi_basis.py::test_clementi_all_elements_orthonormality_and_variational_energy",
+      "category": "Pure unit tests",
+      "time_s": 0.129
+    },
+    {
+      "nodeid": "tests/test_stage3_model_potential.py::test_stage3_gate_model_potential_matches_exact_joint_pk_calibration_set[Li-3.0-2-1-H-1.0-wb2-7.5]",
+      "category": "Pure unit tests",
+      "time_s": 0.129
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestDiatomicAnalyticalGradientBenchmarks::test_h2_analytical_gradient_vs_scf_finite_difference",
+      "category": "Pure unit tests",
+      "time_s": 0.128
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_two_center_overlap_matches_prolate_grid[He-He-DZ-cB0]",
+      "category": "Pure unit tests",
+      "time_s": 0.123
+    },
+    {
+      "nodeid": "tests/test_clementi_basis.py::test_all_53_clementi_elements_structure[SZ-False]",
+      "category": "Pure unit tests",
+      "time_s": 0.121
+    },
+    {
+      "nodeid": "tests/test_api_stage4.py::test_openapi_unchanged_exact_25_routes",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.12
+    },
+    {
+      "nodeid": "tests/test_vb_correction.py::test_cas_equals_two_configuration_mo_ci[2.0]",
+      "category": "Pure unit tests",
+      "time_s": 0.12
+    },
+    {
+      "nodeid": "tests/test_vb_correction.py::test_cas_equals_two_configuration_mo_ci[1.4]",
+      "category": "Pure unit tests",
+      "time_s": 0.119
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestPhillipsKleinmanPseudopotentialGradients::test_pk_translational_invariance_and_symmetry_n2",
+      "category": "Pure unit tests",
+      "time_s": 0.107
+    },
+    {
+      "nodeid": "tests/test_vb_correction.py::test_heitler_london_matches_sugiura_closed_form[1.64]",
+      "category": "Pure unit tests",
+      "time_s": 0.103
+    },
+    {
+      "nodeid": "tests/test_modelpot.py::test_constrained_model_potential_fit",
+      "category": "Pure unit tests",
+      "time_s": 0.101
+    },
+    {
+      "nodeid": "tests/test_state_and_restart.py::test_state_npz_checkpointing",
+      "category": "Pure unit tests",
+      "time_s": 0.101
+    },
+    {
+      "nodeid": "tests/test_two_center_integrals.py::test_sugiura_closed_forms[0.8]",
+      "category": "Pure unit tests",
+      "time_s": 0.1
+    },
+    {
+      "nodeid": "tests/test_validation_baselines.py::test_n2_physics_invariants",
+      "category": "Validation-dataset gates",
+      "time_s": 0.098
+    },
+    {
+      "nodeid": "tests/test_vb_correction.py::test_heitler_london_matches_sugiura_closed_form[2.5]",
+      "category": "Pure unit tests",
+      "time_s": 0.098
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_driver_run_file_and_json_export",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.095
+    },
+    {
+      "nodeid": "tests/test_two_center_integrals.py::test_sugiura_closed_forms[1.4]",
+      "category": "Pure unit tests",
+      "time_s": 0.095
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestNonCircularAcceptanceGate::test_n2_frozen_density_gradient_vs_finite_difference",
+      "category": "Pure unit tests",
+      "time_s": 0.094
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestNonCircularAcceptanceGate::test_pk_operator_gradient_vs_finite_difference",
+      "category": "Pure unit tests",
+      "time_s": 0.092
+    },
+    {
+      "nodeid": "tests/test_cphf.py::TestCPHFRelaxedGradients::test_cphf_hf_relaxed_gradient",
+      "category": "Pure unit tests",
+      "time_s": 0.092
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_exact_l0_poisson_neutral_charge_conservation",
+      "category": "Pure unit tests",
+      "time_s": 0.092
+    },
+    {
+      "nodeid": "tests/test_state_and_restart.py::test_warm_restart_on_modified_geometry",
+      "category": "Pure unit tests",
+      "time_s": 0.092
+    },
+    {
+      "nodeid": "tests/test_docs_examples.py::test_docs_yaml_blocks",
+      "category": "Notebook & docs execution",
+      "time_s": 0.091
+    },
+    {
+      "nodeid": "tests/test_state_and_restart.py::test_state_json_checkpointing",
+      "category": "Pure unit tests",
+      "time_s": 0.088
+    },
+    {
+      "nodeid": "tests/test_vb_correction.py::test_heitler_london_matches_sugiura_closed_form[1.0]",
+      "category": "Pure unit tests",
+      "time_s": 0.088
+    },
+    {
+      "nodeid": "tests/test_exact_2c_potentials.py::test_analytical_overlap_same_center_matches_one_center",
+      "category": "Pure unit tests",
+      "time_s": 0.087
+    },
+    {
+      "nodeid": "tests/test_basis_adf.py::test_adf_h2o_scf_convergence",
+      "category": "Pure unit tests",
+      "time_s": 0.086
+    },
+    {
+      "nodeid": "tests/test_cphf.py::TestCPHFRelaxedGradients::test_cphf_h2_variational_limit",
+      "category": "Pure unit tests",
+      "time_s": 0.085
+    },
+    {
+      "nodeid": "tests/test_cphf.py::TestCPHFRelaxedGradients::test_cphf_lih_relaxed_gradient",
+      "category": "Pure unit tests",
+      "time_s": 0.085
+    },
+    {
+      "nodeid": "tests/test_volumetric.py::test_marching_cubes_isosurface_extraction",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.085
+    },
+    {
+      "nodeid": "tests/test_vb_correction.py::test_heitler_london_matches_sugiura_closed_form[1.4]",
+      "category": "Pure unit tests",
+      "time_s": 0.084
+    },
+    {
+      "nodeid": "tests/test_two_center_integrals.py::test_sugiura_closed_forms[2.5]",
+      "category": "Pure unit tests",
+      "time_s": 0.082
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestDiatomicAnalyticalGradientBenchmarks::test_driver_gradient_method_dispatch",
+      "category": "Pure unit tests",
+      "time_s": 0.081
+    },
+    {
+      "nodeid": "tests/test_state_and_restart.py::test_calculation_state_extraction_and_parity",
+      "category": "Pure unit tests",
+      "time_s": 0.08
+    },
+    {
+      "nodeid": "tests/test_correlation_and_dispersion.py::test_milestone8_eo_reactant_stability_benchmark",
+      "category": "Pure unit tests",
+      "time_s": 0.079
+    },
+    {
+      "nodeid": "tests/test_state_and_restart.py::test_embedded_atom_save_and_load",
+      "category": "Pure unit tests",
+      "time_s": 0.079
+    },
+    {
+      "nodeid": "tests/test_two_center_integrals.py::test_neumann_expansion_matches_direct_inverse_distance",
+      "category": "Pure unit tests",
+      "time_s": 0.079
+    },
+    {
+      "nodeid": "tests/test_state_and_restart.py::test_override_reading_starting_orbitals_from_embedded_atom",
+      "category": "Pure unit tests",
+      "time_s": 0.078
+    },
+    {
+      "nodeid": "tests/test_eom.py::test_open_shell_curie_susceptibility",
+      "category": "Pure unit tests",
+      "time_s": 0.077
+    },
+    {
+      "nodeid": "tests/test_two_center_integrals.py::test_sugiura_closed_forms[4.0]",
+      "category": "Pure unit tests",
+      "time_s": 0.077
+    },
+    {
+      "nodeid": "tests/test_bovb_breathing_leg.py::test_fixed_config_energy_and_frechet_gradient_fd",
+      "category": "Validation-dataset gates",
+      "time_s": 0.076
+    },
+    {
+      "nodeid": "tests/test_state_and_restart.py::test_embedded_atom_state_extraction",
+      "category": "Pure unit tests",
+      "time_s": 0.073
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_driver_run_from_yaml",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.072
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_selected_exponents_reach_the_core_with_the_default_z_scale",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.071
+    },
+    {
+      "nodeid": "tests/test_state_and_restart.py::test_create_restart_deck_with_title",
+      "category": "Pure unit tests",
+      "time_s": 0.071
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_config_hybrid_seeding_mixed_spin_and_dative",
+      "category": "Pure unit tests",
+      "time_s": 0.071
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_neb_lbfgs_rollback_handles_nonconservative_overshoot",
+      "category": "Pure unit tests",
+      "time_s": 0.07
+    },
+    {
+      "nodeid": "tests/test_api_stage1.py::test_health_and_version_endpoints",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.069
+    },
+    {
+      "nodeid": "tests/test_api_stage3.py::test_decompose_ascii_tex_sum_rule_and_parity",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.069
+    },
+    {
+      "nodeid": "tests/test_subsystem_energy.py::test_subsystem_energy_conservation_pure_cluster",
+      "category": "Pure unit tests",
+      "time_s": 0.065
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_absolute_scale_reaches_the_core_unscaled",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.064
+    },
+    {
+      "nodeid": "tests/test_mc_pdft.py::test_ontop_closed_shell_and_high_spin_identities",
+      "category": "Pure unit tests",
+      "time_s": 0.063
+    },
+    {
+      "nodeid": "tests/test_modelpot.py::test_dynamic_exponents_deck",
+      "category": "Pure unit tests",
+      "time_s": 0.058
+    },
+    {
+      "nodeid": "tests/test_api_stage2.py::test_scan_endpoint_and_cli_parity",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.056
+    },
+    {
+      "nodeid": "tests/test_api_stage4.py::test_console_validate_flow_and_structure_viewer",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.053
+    },
+    {
+      "nodeid": "tests/test_api_stage6.py::test_pes_scan_result_and_console_plot_wiring",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.052
+    },
+    {
+      "nodeid": "tests/test_grid_fit.py::test_grid_fit_with_smearing_converges_honestly",
+      "category": "Pure unit tests",
+      "time_s": 0.052
+    },
+    {
+      "nodeid": "tests/test_grid_fit.py::test_grid_fit_with_smearing_is_reproducible",
+      "category": "Pure unit tests",
+      "time_s": 0.052
+    },
+    {
+      "nodeid": "tests/test_api_stage5.py::test_console_assembler_route_and_builder_panels",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.049
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_screening_residual_calculator_analytic_hydrogen_and_monotonicity",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.047
+    },
+    {
+      "nodeid": "tests/test_api_stage1.py::test_response_negotiation_json_yaml_html",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.046
+    },
+    {
+      "nodeid": "tests/test_api_stage4.py::test_console_page_and_static_assets_load",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.046
+    },
+    {
+      "nodeid": "tests/test_api_stage5.py::test_assemble_quick_start_path_unchanged",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.044
+    },
+    {
+      "nodeid": "tests/test_subsystem_energy.py::test_subsystem_energy_conservation_embedded_slab",
+      "category": "Pure unit tests",
+      "time_s": 0.043
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_driver_run_symmetry_scf",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.039
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_neb_sheet_guard_triggers_rollback_and_stops_on_repeated_snap",
+      "category": "Pure unit tests",
+      "time_s": 0.039
+    },
+    {
+      "nodeid": "tests/test_api_stage1.py::test_convert_yaml_json_and_validation_error",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.038
+    },
+    {
+      "nodeid": "tests/test_mc_pdft.py::test_mc_pdft_validation_dataset_gates",
+      "category": "Validation-dataset gates",
+      "time_s": 0.038
+    },
+    {
+      "nodeid": "tests/test_api_stage2.py::test_cancellation_queued_and_running",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.036
+    },
+    {
+      "nodeid": "tests/test_multicenter_integrals.py::test_potentials_at_match_closed_form_one_center_potential",
+      "category": "Pure unit tests",
+      "time_s": 0.036
+    },
+    {
+      "nodeid": "tests/test_clementi_basis.py::test_thakkar_orbital_centric_schema",
+      "category": "Pure unit tests",
+      "time_s": 0.035
+    },
+    {
+      "nodeid": "tests/test_masked_orbital_optimization.py::test_stage5_zero_iteration_casci_analytical_gradient_guard",
+      "category": "Pure unit tests",
+      "time_s": 0.035
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_interpolate_idpp_equal_chord_asymmetric_waypoint",
+      "category": "Pure unit tests",
+      "time_s": 0.035
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestDiatomicAnalyticalGradientBenchmarks::test_scf_finite_difference_symmetry_clearing",
+      "category": "Pure unit tests",
+      "time_s": 0.034
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_neb_lbfgs_climbs_steep_inflection_barrier",
+      "category": "Pure unit tests",
+      "time_s": 0.034
+    },
+    {
+      "nodeid": "tests/test_docs_examples.py::test_docs_python_blocks",
+      "category": "Notebook & docs execution",
+      "time_s": 0.031
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_compute_vibrations_n2_calculation",
+      "category": "Pure unit tests",
+      "time_s": 0.031
+    },
+    {
+      "nodeid": "tests/test_mc_pdft.py::test_zero_pyscf_in_production_mc_pdft_module",
+      "category": "PySCF parity",
+      "time_s": 0.03
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_scf_calculation_on_imported_pdb",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.029
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_neb_lbfgs_delayed_climbing_avoids_convex_wall_runaway",
+      "category": "Pure unit tests",
+      "time_s": 0.029
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_driver_run_molecule_scf",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.028
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_neb_lbfgs_optimizer_converges",
+      "category": "Pure unit tests",
+      "time_s": 0.027
+    },
+    {
+      "nodeid": "tests/test_spin_and_visualizer.py::test_cli_view_and_auto_spin",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.027
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_assembler_cli_subcommand",
+      "category": "Pure unit tests",
+      "time_s": 0.026
+    },
+    {
+      "nodeid": "tests/test_api_stage1.py::test_supercell_slab_and_adsorbate",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.025
+    },
+    {
+      "nodeid": "tests/test_api_stage1.py::test_build_from_xyz_and_localized_vb",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.024
+    },
+    {
+      "nodeid": "tests/test_api_stage2.py::test_sqlite_job_store_crud_and_restart_reopen",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.024
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_scf_calculation_on_assembled_water",
+      "category": "Pure unit tests",
+      "time_s": 0.024
+    },
+    {
+      "nodeid": "tests/test_docs_examples.py::test_docs_style_lint",
+      "category": "Notebook & docs execution",
+      "time_s": 0.024
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_cli_convert_to_cif_and_gro",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.024
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_cli_convert_to_mol2_and_cml",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.024
+    },
+    {
+      "nodeid": "tests/test_coords_pes_optimize.py::test_optimize_geometry_all_fixed",
+      "category": "Pure unit tests",
+      "time_s": 0.022
+    },
+    {
+      "nodeid": "tests/test_correlation_remainder.py::test_block_a_dataset_schema_and_gates",
+      "category": "Validation-dataset gates",
+      "time_s": 0.022
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestNonCircularAcceptanceGate::test_h2_variational_pulay_gradient_vs_scf_surface",
+      "category": "Pure unit tests",
+      "time_s": 0.021
+    },
+    {
+      "nodeid": "tests/test_api_stage1.py::test_assemble_hybrid_deck",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.021
+    },
+    {
+      "nodeid": "tests/test_correlation_remainder.py::test_stage5_assessment_numbers",
+      "category": "Validation-dataset gates",
+      "time_s": 0.021
+    },
+    {
+      "nodeid": "tests/test_bovb_breathing_leg.py::test_bovb_breathing_leg_schema_parity_and_gates",
+      "category": "Validation-dataset gates",
+      "time_s": 0.02
+    },
+    {
+      "nodeid": "tests/test_correlation_remainder.py::test_block_c_dataset_schema_and_gates",
+      "category": "Validation-dataset gates",
+      "time_s": 0.02
+    },
+    {
+      "nodeid": "tests/test_correlation_remainder.py::test_block_d_dataset_schema_and_gates",
+      "category": "Validation-dataset gates",
+      "time_s": 0.019
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_cli_build_and_convert_supported_formats",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.019
+    },
+    {
+      "nodeid": "tests/test_api_stage1.py::test_auth_seam_custom_provider_intercepts_requests",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.018
+    },
+    {
+      "nodeid": "tests/test_stage3_model_potential.py::test_stage3_internal_screening_preset_z1_to_36_and_opt_in_only",
+      "category": "Pure unit tests",
+      "time_s": 0.017
+    },
+    {
+      "nodeid": "tests/test_correlation_remainder.py::test_block_b_dataset_schema_and_gates",
+      "category": "Validation-dataset gates",
+      "time_s": 0.016
+    },
+    {
+      "nodeid": "tests/test_env_diagnostics.py::test_committed_stage1_report_integrity",
+      "category": "Validation-dataset gates",
+      "time_s": 0.016
+    },
+    {
+      "nodeid": "tests/test_correlation_remainder.py::test_block_e_dataset_schema_and_gates",
+      "category": "Validation-dataset gates",
+      "time_s": 0.015
+    },
+    {
+      "nodeid": "tests/test_dimer.py::test_dimer_muller_brown_saddle_convergence",
+      "category": "Pure unit tests",
+      "time_s": 0.015
+    },
+    {
+      "nodeid": "tests/test_cphf.py::TestCPHFRelaxedGradients::test_driver_gradient_method_relaxed",
+      "category": "Pure unit tests",
+      "time_s": 0.014
+    },
+    {
+      "nodeid": "tests/test_energy_decomposition.py::test_sum_rule_live_lightweight_h2_he_and_missing_virial",
+      "category": "Validation-dataset gates",
+      "time_s": 0.014
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_bond_pattern_electron_counts_and_spin[ADF-TZ2P]",
+      "category": "Pure unit tests",
+      "time_s": 0.014
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_global_fermi_equilibration",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.014
+    },
+    {
+      "nodeid": "tests/test_vb_cli_and_volumetric.py::test_assembler_to_localized_vb_deck_and_cli_assemble",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.014
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_parse_ase_cif_and_builder_integration",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.013
+    },
+    {
+      "nodeid": "tests/test_scf_numerical_determinism.py::test_screening_fit_qr_nnls_parity_cnof[C]",
+      "category": "Pure unit tests",
+      "time_s": 0.013
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_apply_hybrid_seeds_automated_without_bonds_or_valence_config",
+      "category": "Pure unit tests",
+      "time_s": 0.012
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_eo_oxygen_mixed_spins_example",
+      "category": "Pure unit tests",
+      "time_s": 0.012
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_empirical_gradient_vs_finite_difference_consistency",
+      "category": "Pure unit tests",
+      "time_s": 0.012
+    },
+    {
+      "nodeid": "tests/test_grid_fit.py::test_decision_3a_explicit_pure_maxovl_opt_out",
+      "category": "Pure unit tests",
+      "time_s": 0.011
+    },
+    {
+      "nodeid": "tests/test_stage3_model_potential.py::test_spectator_path_pins_removal_of_legacy_literals_and_quadrature",
+      "category": "Pure unit tests",
+      "time_s": 0.011
+    },
+    {
+      "nodeid": "tests/test_gradient_kernels.py::TestTwoCenterIntegralDerivatives::test_d_gensab_vs_finite_difference_homonuclear[4.5]",
+      "category": "Pure unit tests",
+      "time_s": 0.01
+    },
+    {
+      "nodeid": "tests/test_mc_pdft.py::test_spin_pbe_kernel_vs_exchange_dft_and_libxc_oracle",
+      "category": "PySCF parity",
+      "time_s": 0.01
+    },
+    {
+      "nodeid": "tests/test_spin_api.py::test_eo_mixed_spin_oxygen_eliminates_ferromagnetic_link",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.01
+    },
+    {
+      "nodeid": "tests/test_docs_examples.py::test_docs_cli_flags",
+      "category": "Notebook & docs execution",
+      "time_s": 0.009
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_exponents_round_trip_through_yaml",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.009
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestPhillipsKleinmanPseudopotentialGradients::test_pk_hydrogen_exemption_h2",
+      "category": "Pure unit tests",
+      "time_s": 0.008
+    },
+    {
+      "nodeid": "tests/test_atom_equivalency.py::test_yaml_roundtrip_with_atom_ids",
+      "category": "Pure unit tests",
+      "time_s": 0.008
+    },
+    {
+      "nodeid": "tests/test_basis_polarized.py::TestPolarizedBasisDefinition::test_polarization_parameters_presence",
+      "category": "Pure unit tests",
+      "time_s": 0.008
+    },
+    {
+      "nodeid": "tests/test_clementi_basis.py::test_all_53_clementi_elements_structure[DZ-True]",
+      "category": "Pure unit tests",
+      "time_s": 0.008
+    },
+    {
+      "nodeid": "tests/test_vb_cli_and_volumetric.py::test_cli_build_localized_vb_without_uhf_spins",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.008
+    },
+    {
+      "nodeid": "tests/test_bovb_breathing_leg.py::test_stage1_assessment_addendum_numbers",
+      "category": "Validation-dataset gates",
+      "time_s": 0.007
+    },
+    {
+      "nodeid": "tests/test_clementi_basis.py::test_clementi_dataset_file_exists",
+      "category": "Pure unit tests",
+      "time_s": 0.007
+    },
+    {
+      "nodeid": "tests/test_energy_decomposition.py::test_committed_reports_sum_rules_virial_and_dual_format[json_path0-md_path0-CO/Ni(100)]",
+      "category": "Validation-dataset gates",
+      "time_s": 0.007
+    },
+    {
+      "nodeid": "tests/test_energy_decomposition.py::test_committed_reports_sum_rules_virial_and_dual_format[json_path1-md_path1-NO/Ni4Ni9(100)]",
+      "category": "Validation-dataset gates",
+      "time_s": 0.007
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_calculation_deck_yaml_and_json_roundtrip",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.007
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_stdin_to_deck_conversion",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.007
+    },
+    {
+      "nodeid": "tests/test_scf_numerical_determinism.py::test_screening_fit_qr_nnls_parity_cnof[N]",
+      "category": "Pure unit tests",
+      "time_s": 0.007
+    },
+    {
+      "nodeid": "tests/test_scf_numerical_determinism.py::test_screening_fit_qr_nnls_parity_cnof[O]",
+      "category": "Pure unit tests",
+      "time_s": 0.007
+    },
+    {
+      "nodeid": "tests/test_volumetric.py::test_cube_io_roundtrip",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.007
+    },
+    {
+      "nodeid": "tests/test_eom.py::test_eom_serialization_and_summary",
+      "category": "Pure unit tests",
+      "time_s": 0.006
+    },
+    {
+      "nodeid": "tests/test_scf_numerical_determinism.py::test_screening_fit_qr_nnls_parity_cnof[F]",
+      "category": "Pure unit tests",
+      "time_s": 0.006
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_no_radical_non_alternant_pi_and_check_11",
+      "category": "Pure unit tests",
+      "time_s": 0.006
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_cli_build_command",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.005
+    },
+    {
+      "nodeid": "tests/test_generate_portal.py::test_render_portal_html_updates_all_slots_and_escapes_xss",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.005
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_d_orbital_rotation_matrix_orthonormality",
+      "category": "Pure unit tests",
+      "time_s": 0.005
+    },
+    {
+      "nodeid": "tests/test_maxovl.py::test_result_is_always_a_valid_permutation",
+      "category": "Pure unit tests",
+      "time_s": 0.005
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_bf3_rehybridization_free_and_adduct",
+      "category": "Pure unit tests",
+      "time_s": 0.005
+    },
+    {
+      "nodeid": "tests/test_volumetric.py::test_cube_roundtrip_from_stringio_and_path",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.005
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestCoordinateTransformationsAndKernels::test_model_potential_cartesian_gradient_off_axis",
+      "category": "Pure unit tests",
+      "time_s": 0.004
+    },
+    {
+      "nodeid": "tests/test_coords_pes_optimize.py::test_dihedral_coordinate_value_and_gradient",
+      "category": "Pure unit tests",
+      "time_s": 0.004
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_builder_parse_geometry_delegates_to_mol2_and_cml",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.004
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_from_openbabel_mock_object",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.004
+    },
+    {
+      "nodeid": "tests/test_generate_portal.py::test_snapshot_mode_byte_for_byte_parity",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.004
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_deck_explicit_named_hybridization_override",
+      "category": "Pure unit tests",
+      "time_s": 0.004
+    },
+    {
+      "nodeid": "tests/test_ni_chemisorption.py::test_phatpsy_embedded_states_core_level_shifts",
+      "category": "Slab / cluster calculations",
+      "time_s": 0.004
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_committed_stage4_exponent_study_artifact_schema",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.004
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_cli_convert_command",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.004
+    },
+    {
+      "nodeid": "tests/test_scf_convergence.py::test_co_attractor_survey_dataset_complete",
+      "category": "Pure unit tests",
+      "time_s": 0.004
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_fe_ii_octahedral_high_spin_d6_example",
+      "category": "Pure unit tests",
+      "time_s": 0.004
+    },
+    {
+      "nodeid": "tests/test_volumetric.py::test_cube_roundtrip_from_text",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.004
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_assembler_html_visualization",
+      "category": "Pure unit tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_clementi_basis.py::test_nitrogen_dz_numerical_accuracy",
+      "category": "Pure unit tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_parse_geometry_delegates_to_ase_for_gro",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_kabsch_alignment_of_named_hybridization",
+      "category": "Pure unit tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_build_atom_orbitals_with_named_hybridization",
+      "category": "Pure unit tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_transition_metal_nickel_dsp2_and_d2sp3",
+      "category": "Pure unit tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_diis_accelerator",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_scf_diagnostics.py::test_stage1_ablation_toggles_default_off_and_dataset_valid",
+      "category": "Pure unit tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestCLIIntegration::test_cli_supercell_slab_poscar",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_dative_pairing_nh3_bh3",
+      "category": "Pure unit tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_check_7_starting_orbitals_reconciliation_across_basis_sets",
+      "category": "Pure unit tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_atom_config_and_deck_yaml_round_trip",
+      "category": "Pure unit tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_validation_baselines.py::test_baseline_perturbation_detector",
+      "category": "Validation-dataset gates",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_volumetric.py::test_real_sto_basis_evaluation",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.003
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestNuclearRepulsionGradient::test_nuclear_repulsion_vs_finite_difference",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestCoordinateTransformationsAndKernels::test_overlap_cartesian_gradient_collinear",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestCoordinateTransformationsAndKernels::test_overlap_cartesian_gradient_off_axis_tilted",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_build_ethane_staggered_vs_eclipsed",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_stepwise_ethanol_construction",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_export_to_deck_and_starting_orbitals",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_basis_adf.py::test_adf_element_coverage_and_tiers",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_basis_adf.py::test_adf_basis_function_hierarchy",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_basis_adf.py::test_adf_available_elements_listing",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_benchmarks.py::test_load_experimental_benchmarks",
+      "category": "Validation-dataset gates",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_parse_geometry_xyz_file",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_conflicting_spin_and_starting_orbitals_raises_error",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_clementi_basis.py::test_silver_dz_numerical_accuracy",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_correlation_and_dispersion.py::test_fortran_python_correlation_parity",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_correlation_and_dispersion.py::test_d3_dispersion_gradient_analytical",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_dimer.py::test_dimer_cost_accounting",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_energy_decomposition.py::test_committed_stage4_co_ni100_table_regression",
+      "category": "Validation-dataset gates",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_energy_decomposition.py::test_committed_stage4_no_ni4ni9_totals_and_nonmonotonic_e3",
+      "category": "Validation-dataset gates",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_env_virial_ni.py::test_virial_report_metadata_and_provenance",
+      "category": "Validation-dataset gates",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_env_virial_ni.py::test_model_potential_virial_bound_and_exact_reference[CO/Ni(100)-3.8-True]",
+      "category": "Validation-dataset gates",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_eo_to_aa_localized_vb.py::test_prfo_step_muller_brown_saddle1",
+      "category": "Validation-dataset gates",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_eom.py::test_n2_electronic_excitations",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_exchange_dft.py::test_fortran_python_pointwise_parity",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_exchange_dft.py::test_hydrogen_1s_analytical_exchange",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_parse_pdb_file",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_build_molecule_from_gaussian_deck",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_parse_poscar_from_builder",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_from_ase_basic",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_to_ase_and_roundtrip",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_calculation_deck_from_ase_and_to_ase",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_grid_fit.py::test_default_grid_fit_and_smearing_settings",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_tetrahedral_sigma_hybrids_are_orthonormal_and_aligned",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_bond_pattern_electron_counts_and_spin[DZ]",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_bond_pattern_electron_counts_and_spin[ADF-DZ]",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_apply_to_water_deck_sets_orbitals_and_deck_text_is_consistent",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_dsp2_square_planar_hybrid_orthonormality",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_d2sp3_octahedral_hybrid_orthonormality",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_lone_pair_complement_is_rotation_invariant_across_axes",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_localized_vb.py::test_own_atom_character_closed_form_and_gauge_invariance",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_default_decks_are_unchanged",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_io_parse_n2_stdin",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_thakkar_basis_library_coverage",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_spin_and_visualizer.py::test_generate_html_content",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_spin_and_visualizer.py::test_interactive_parameter_editor",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_sto_phase_convention.py::test_seeded_bonding_hybrid_points_at_partner_in_any_orientation[h_xyz0]",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_sto_phase_convention.py::test_seeded_bonding_hybrid_points_at_partner_in_any_orientation[h_xyz1]",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_sto_phase_convention.py::test_seeded_bonding_hybrid_points_at_partner_in_any_orientation[h_xyz2]",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_sto_phase_convention.py::test_seeded_bonding_hybrid_points_at_partner_in_any_orientation[h_xyz3]",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestCLIIntegration::test_cli_supercell_slab_deck",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_ferromagnetic_declaration_ni_pair",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_ferromagnetic_link_orbital_level_validation_amendment_2",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_propose_valence_config_automation",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_project_translations_rotations_nonlinear",
+      "category": "Pure unit tests",
+      "time_s": 0.002
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestNuclearRepulsionGradient::test_nuclear_repulsion_translational_invariance",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_analytical_gradients.py::TestCoordinateTransformationsAndKernels::test_diatomic_frame_jacobians_against_fd",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_bond_length_heuristics",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_assembler_root_initialization",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_build_methane",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_build_ethylene_double_bond",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_build_acetylene_triple_bond",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_auto_lone_pairs_water_and_ammonia",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_transition_metal_delta_bond",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_assembler.py::test_assembler_to_xyz_and_ase",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_atom_equivalency.py::test_atom_config_intrinsic_properties",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_atom_equivalency.py::test_symmetry_helpers",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_atom_equivalency.py::test_permuted_atom_ordering_and_deck_generation",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_atom_equivalency.py::test_resolve_coordinates_for_equivalent_atoms",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_atom_equivalency.py::test_invalid_equivalent_reference_raises",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_basis_adf.py::test_adf_alias_resolution",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_basis_adf.py::test_adf_invalid_element_or_basis_errors",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_basis_polarized.py::TestPolarizedBasisDefinition::test_hydrogen_dzp",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_basis_polarized.py::TestPolarizedBasisDefinition::test_oxygen_dzp",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_basis_polarized.py::TestPolarizedBasisDefinition::test_list_available_elements_includes_dzp",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_basis_polarized.py::TestPolarizedBasisDefinition::test_calculation_deck_lmax_and_serialization",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_benchmarks.py::test_format_benchmark_summary_table",
+      "category": "Validation-dataset gates",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_parse_geometry_4tuples_and_angstrom",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_parse_geometry_xyz_string",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_build_diatomic_homonuclear_symmetry",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_build_diatomic_heteronuclear",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_build_molecule_water_mixed_basis",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_calculation_deck_classmethods",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_virtual_ghost_atoms",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_fixed_atoms",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_cascading_basis_hierarchy",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_mixed_basis_deck_stdin_generation",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_clementi_basis.py::test_nitrogen_sz_numerical_accuracy",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_clementi_basis.py::test_element_basis_selector_clementi_and_thakkar",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_coords_pes_optimize.py::test_bond_coordinate_value_and_gradient",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_coords_pes_optimize.py::test_angle_coordinate_value_and_gradient",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_coords_pes_optimize.py::test_internal_coordinates_from_atoms_and_b_matrix",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_coords_pes_optimize.py::test_zmatrix_roundtrip_cartesian",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_coords_pes_optimize.py::test_zmatrix_triatomic_ref_index_zero",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_correlation_and_dispersion.py::test_pw92_correlation_pointwise",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_correlation_and_dispersion.py::test_pbe_correlation_pointwise",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_correlation_and_dispersion.py::test_d3_dispersion_energy_and_distance_dependence",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_correlation_and_dispersion.py::test_d3_dispersion_translational_invariance",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_density_group6.py::test_denmat_construction",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_density_group6.py::test_averag_expectation_value",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_density_group6.py::test_chrgbo_and_mulpop",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_density_group6.py::test_neword_vector_permutation",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_density_group6.py::test_occmet_metric_weighting",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_density_group6.py::test_sfct_and_wfct",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_density_group6.py::test_lowdin_pop",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_density_group6.py::test_solve_fermi_level",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_diagnostics_group7.py::test_cdct_similarity_transform",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_diagnostics_group7.py::test_ctsc_similarity_transform",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_diagnostics_group7.py::test_pcct_projection_inverse",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_diagnostics_group7.py::test_insert_rectangular_block",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_diagnostics_group7.py::test_insrtd_diagonal_block",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_dimer.py::test_muller_brown_surface_analytic_properties",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_energy_decomposition.py::test_vnn_geometry_co_ni100_z3p8",
+      "category": "Validation-dataset gates",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_energy_decomposition.py::test_vnn_geometry_no_ni4ni9_z3p2",
+      "category": "Validation-dataset gates",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_env_boundary_validation.py::test_committed_stage4_held_out_report_completeness_and_gates",
+      "category": "Validation-dataset gates",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_env_diagnostics.py::test_compute_crossover_radius",
+      "category": "Validation-dataset gates",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_env_virial_ni.py::test_model_potential_virial_bound_and_exact_reference[NO/Ni4Ni9(100)-2.5-False]",
+      "category": "Validation-dataset gates",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_eom.py::test_n2_polarizability_symmetry_and_magnitude",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_eom.py::test_n2_magnetic_susceptibility_diamagnetism",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_exchange_dft.py::test_slater_exchange_pointwise",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_exchange_dft.py::test_becke88_exchange",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_exchange_dft.py::test_pbe_exchange",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_exchange_dft.py::test_fit_exchange_exponential",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_parse_pdb_water",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_parse_pdb_metallo_and_charge",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_parse_gaussian_cartesian",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_parse_gaussian_frozen_and_multiplicity",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_parse_poscar_direct_and_selective",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_parse_poscar_cartesian",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_detect_format_by_extension",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_detect_format_from_text_content",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_has_ase_flag",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_from_ase_charges_magmoms_and_constraints",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_missing_ase_graceful_error",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_detect_format_mol2_and_cml",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_parse_and_export_mol2",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_parse_and_export_cml",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_deck_mol2_and_cml_integration",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_formats.py::test_openbabel_missing_graceful_error",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_generate_portal.py::test_parse_total_count_from_link_header_per_page_1",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_generate_portal.py::test_parse_total_count_from_link_header_no_header",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_generate_portal.py::test_extract_pr_ref_and_summarize_paths",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_generate_portal.py::test_classify_commit",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_generate_portal.py::test_render_portal_html_raises_on_template_drift",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_generate_portal.py::test_format_relative_time",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_gradient_kernels.py::TestTwoCenterIntegralDerivatives::test_d_gensab_vs_finite_difference_homonuclear[1.0]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_gradient_kernels.py::TestTwoCenterIntegralDerivatives::test_d_gensab_vs_finite_difference_homonuclear[1.5]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_gradient_kernels.py::TestTwoCenterIntegralDerivatives::test_d_gensab_vs_finite_difference_homonuclear[2.0744]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_gradient_kernels.py::TestTwoCenterIntegralDerivatives::test_d_gensab_vs_finite_difference_homonuclear[3.0]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_gradient_kernels.py::TestTwoCenterIntegralDerivatives::test_d_gensab_vs_finite_difference_heteronuclear[1.2]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_gradient_kernels.py::TestTwoCenterIntegralDerivatives::test_d_gensab_vs_finite_difference_heteronuclear[2.132]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_gradient_kernels.py::TestTwoCenterIntegralDerivatives::test_d_gensab_vs_finite_difference_heteronuclear[3.5]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_gradient_kernels.py::TestTwoCenterIntegralDerivatives::test_d_genvab_vs_finite_difference[1.5]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_gradient_kernels.py::TestTwoCenterIntegralDerivatives::test_d_genvab_vs_finite_difference[2.2]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_gradient_kernels.py::TestTwoCenterIntegralDerivatives::test_d_genvab_vs_finite_difference[3.8]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_grid_fit.py::test_options_reach_the_namelist",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_grid_fit.py::test_negative_smearing_is_rejected",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_grid_fit.py::test_grid_fit_is_a_convex_screening_mixture",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_water_valence_vectors_span_the_valence_space_orthonormally",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_pi_orbital_is_perpendicular_to_the_sigma_plane",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_hydrogen_gets_only_the_bond_electron_spin",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_over_filled_valence_shell_is_rejected",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_engine_p_convention_mapping_is_the_documented_one",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_hybrids.py::test_hybridization_registry_and_aliases",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_irc.py::test_irc_point_and_result_dataclasses",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_irc.py::test_irc_mass_weighting_relation",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_linalg_group4.py::test_trisq",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_linalg_group4.py::test_tritri",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_linalg_group4.py::test_uthu",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_linalg_group4.py::test_invert_lapack",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_linalg_group4.py::test_matinv_lapack",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_linalg_group4.py::test_schmid_orthonormalization",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_linalg_group4.py::test_normlz_eigenvectors",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_maxovl.py::test_rotation_within_a_near_degenerate_pair_follows_the_larger_overlap[20.0-expected0]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_maxovl.py::test_rotation_within_a_near_degenerate_pair_follows_the_larger_overlap[70.0-expected1]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_md.py::test_velocity_initialization_and_temperature",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_md.py::test_fixed_atom_constraints",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_modelpot.py::test_dampv_matrix_scaling",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_modelpot.py::test_dynamic_exponent_scaling",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_interpolate_images_linear",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_interpolate_images_validation_errors",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_calculate_tangents_improved",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_neb.py::test_calculate_neb_forces_spring_and_climbing",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_phatpsy_regression.py::test_lapack_and_in_memory_tei_equivalence",
+      "category": "Validation-dataset gates",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_invalid_exponent_requests_are_rejected[kwargs0-between 2 and 19]",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_invalid_exponent_requests_are_rejected[kwargs1-between 2 and 19]",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_invalid_exponent_requests_are_rejected[kwargs2-finite and > 0]",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_invalid_exponent_requests_are_rejected[kwargs3-finite and > 0]",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_invalid_exponent_requests_are_rejected[kwargs4-finite and > 0]",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_invalid_exponent_requests_are_rejected[kwargs5-distinct]",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_invalid_exponent_requests_are_rejected[kwargs6-scale]",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_invalid_exponent_requests_are_rejected[kwargs7-only applies together]",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_element_config_round_trips_through_dict",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_selected_exponents_apply_to_the_requested_element_only",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_absolute_scale_is_written_as_rscale",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_potential_exponents.py::test_shared_basis_library_is_not_mutated",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_driver_observables_extraction",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_basis_library_lookup",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_calculation_deck_with_thakkar_basis",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_restricted_deck.py::test_restricted_deck_needs_no_atom_spins",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_restricted_deck.py::test_restricted_deck_ignores_optional_spin_labels",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_restricted_deck.py::test_restricted_diatomic_homonuclear_and_heteronuclear",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_non_finite_energy_aborts",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_disabled_policy_always_aborts",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_too_few_cycles_aborts",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_period4_limit_cycle_aborts",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_damped_oscillation_still_continues",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_adaptive_damping_raises_vdamp_on_oscillation",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_adaptive_damping_raises_vdamp_on_growing_changes",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_adaptive_damping_never_exceeds_vmax_or_drops_below_start",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_adaptive_damping_respects_cooldown",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_adaptive_damping_leaves_steady_state_alone",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_and_visualizer.py::test_solve_alternating_spin_frustrated_ag3",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_and_visualizer.py::test_assign_alternating_spin_on_deck",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_and_visualizer.py::test_explicit_spin_in_builder_and_xyz",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_and_visualizer.py::test_visualization_data_generation",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_api.py::test_none_spin_raises_at_deck_build_time",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_api.py::test_net_spin_mismatch_raises",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_api.py::test_frustrated_ring_raises_non_bipartite",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_api.py::test_heteronuclear_diatomic_no_flip_unless_requested",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_api.py::test_builder_default_spin_lists_pinned",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_api.py::test_deprecated_spin_flip_shims_emit_warnings",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_api.py::test_symmetry_pairing_sanity_checks",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_api.py::test_frustrated_ring_detects_and_reports_ferromagnetic_link",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_api.py::test_frustrated_ring_user_specified_ferromagnetic_link",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_api.py::test_ferromagnetic_links_deck_validation",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_first_atom.py::test_heteronuclear_antiparallel_total_spin_is_zero",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_first_atom.py::test_heteronuclear_parallel_total_spin_matches_net_spin",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_first_atom.py::test_spin_down_atom_is_mirror_of_spin_up_atom",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_first_atom.py::test_reversed_assignment_swaps_the_first_atom_instead",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_spin_first_atom.py::test_equivalent_atoms_still_use_qflip_not_swap",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_sto_phase_convention.py::test_grid_p_function_sign_matches_fortran_overlap[1-0]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_sto_phase_convention.py::test_grid_p_function_sign_matches_fortran_overlap[-1-1]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_sto_phase_convention.py::test_grid_p_function_sign_matches_fortran_overlap[0-2]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestLattice::test_cubic_lattice",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestLattice::test_reciprocal_lattice",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestPeriodicCellBulk::test_bulk_fcc_ni",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestPeriodicCellBulk::test_supercell_replication",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestSurfaceSlabs::test_fcc_100_slab",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestSurfaceSlabs::test_fcc_111_slab",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestSurfaceSlabs::test_fcc_110_slab",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestSurfaceSlabs::test_slab_with_virtual_perimeter",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestAdsorbateAttachment::test_attach_co_top_site",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestAdsorbateAttachment::test_attach_bridge_and_hollow",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestExporters::test_export_to_deck",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestExporters::test_export_to_poscar",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_symmetry_group5.py::test_genrot_euler",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_symmetry_group5.py::test_sympak_packing",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_symmetry_group5.py::test_sympro_projection_algebra",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_symmetry_group5.py::test_sympr1_onsite_fock",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_symmetry_group5.py::test_sympr2_offsite_pseudopotential",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_atomic_numbers_cross_check_against_formats_periodic_table",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[H-1-0-2-2-1-1]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[He-2-2-2-0-0-0]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[C-6-2-10-8-4-4]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[N-7-2-10-8-4-5]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[O-8-2-10-8-4-6]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[Ar-18-18-18-0-0-0]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[K-19-18-36-18-9-1]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[Fe-26-18-36-18-9-8]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[Ga-31-18-36-18-9-13]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[Rb-37-36-54-18-9-1]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[Xe-54-54-54-0-0-0]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[Cs-55-54-86-32-16-1]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[Rn-86-86-86-0-0-0]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_formula_table[Fr-87-86-118-32-16-1]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_occupied_valency_with_formal_charges[Fe-26-2.0-6]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_occupied_valency_with_formal_charges[Fe-26-3.0-5]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_occupied_valency_with_formal_charges[O-8--1.0-7]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_occupied_valency_with_formal_charges[N-7-1.0-4]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_occupied_valency_with_formal_charges[B-5--1.0-4]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_occupied_valency_with_formal_charges[C-6-1.0-3]",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_valence_config.py::test_valence_orbital_and_atom_config_error_cases",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_vibrational_physical_constants",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_project_translations_rotations_linear",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_vibrations.py::test_thermochemistry_analytical_n2",
+      "category": "Pure unit tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_volumetric.py::test_volumetric_grid_arithmetic_and_integration",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_volumetric.py::test_trilinear_interpolation",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_volumetric.py::test_red_white_blue_colormap_mapping",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.001
+    },
+    {
+      "nodeid": "tests/test_api_stage1.py::test_in_memory_job_store_interface",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_builder.py::test_parse_geometry_tuples",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_diagnostics_group7.py::test_noble_core_orbitals",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_diagnostics_group7.py::test_mapndx_grid_coordinates",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_grid_fit.py::test_options_accepted_from_dict",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_linalg_group4.py::test_round_function",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_linalg_group4.py::test_maxovl_ordering",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_maxovl.py::test_same_vectors_keep_their_order",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_maxovl.py::test_sign_flips_do_not_change_the_matching",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_maxovl.py::test_pair_swap_is_detected",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_maxovl.py::test_three_cycle_exercises_the_target_already_taken_path",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_md.py::test_atomic_masses_and_physical_constants",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_modelpot.py::test_genfac_factorials",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_modelpot.py::test_genbc_binomial_coefficients",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_modelpot.py::test_gennrm_spherical_harmonic_normalization",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_modelpot.py::test_intnrm_intermediate_normalization",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_pyscf_bridge.py::test_pyscf_availability_flag",
+      "category": "PySCF parity",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_pyscf_bridge.py::test_compute_l2_error_norm_exact",
+      "category": "PySCF parity",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_pyscf_bridge.py::test_compute_l2_error_norm_synthetic",
+      "category": "PySCF parity",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_pyscf_bridge.py::test_compute_l2_error_norm_pyscf_parity",
+      "category": "PySCF parity",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_pyscf_bridge.py::test_parity_suite_serialization_and_markdown",
+      "category": "PySCF parity",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_io_generate_diatomic_deck",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_python_driver.py::test_unpack_symmetric",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_restricted_deck.py::test_unrestricted_deck_still_requires_spins",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_geometric_convergence_is_extended",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_wild_oscillation_aborts",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_stagnation_aborts",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_divergence_aborts",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_very_slow_convergence_aborts",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_prediction_beyond_extension_limit_aborts",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_scf_control.py::test_hard_cap_aborts",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_spin_and_visualizer.py::test_connectivity_graph_linear",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_spin_and_visualizer.py::test_solve_alternating_spin_bipartite",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_spin_first_atom.py::test_spin_swapped_orbital_swaps_four_column_coefficients",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_subsystem_energy.py::test_reference_energies",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_subsystem_energy.py::test_ghost_virtual_atoms_in_subsystem",
+      "category": "Pure unit tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestLattice::test_hexagonal_lattice",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestLattice::test_coordinate_conversion_roundtrip",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestPeriodicCellBulk::test_bulk_bcc_fe",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestPeriodicCellBulk::test_bulk_diamond_c",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestExporters::test_export_to_cif",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    },
+    {
+      "nodeid": "tests/test_supercell.py::TestExporters::test_export_to_xyz",
+      "category": "API / CLI smoke tests",
+      "time_s": 0.0
+    }
+  ]
+}
