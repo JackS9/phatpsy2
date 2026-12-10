@@ -29,9 +29,10 @@ from __future__ import annotations
 import math
 import time
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Protocol, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Optional, Protocol, Sequence, Tuple
 
 import numpy as np
+from scipy import sparse
 from scipy.integrate import lebedev_rule
 from scipy.special import gamma as sp_gamma
 
@@ -1174,4 +1175,2185 @@ def compute_mc_pdft_spatial_grids(
             title=f"MC-PDFT ({func}) Total Electron Density",
             comment="rho(r) in Bohr^-3",
         ),
+    }
+
+
+# ---------------------------------------------------------------------------
+# 7. Step A Analytic Orbital Gradient (Pure NumPy/SciPy — Zero PySCF)
+# ---------------------------------------------------------------------------
+
+
+def _pw92_g_and_deriv(
+    rs: np.ndarray,
+    params: Tuple[float, ...],
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Return ``(G(r_s), dG/dr_s)`` for Perdew-Wang (1992) LDA correlation."""
+    A, a1, b1, b2, b3, b4 = params
+    rs_sqrt = np.sqrt(rs)
+    rs32 = rs * rs_sqrt
+    q = 2.0 * A * (b1 * rs_sqrt + b2 * rs + b3 * rs32 + b4 * rs * rs)
+    dq_drs = 2.0 * A * (0.5 * b1 / rs_sqrt + b2 + 1.5 * b3 * rs_sqrt + 2.0 * b4 * rs)
+    log_term = np.log1p(1.0 / q)
+    g = -2.0 * A * (1.0 + a1 * rs) * log_term
+    dg_drs = -2.0 * A * a1 * log_term + (2.0 * A * (1.0 + a1 * rs) / (q * (q + 1.0))) * dq_drs
+    return g, dg_drs
+
+
+def eval_pw92_correlation_spin_vxc(
+    rho: np.ndarray,
+    zeta: np.ndarray,
+    *,
+    rho_floor: float = 1.0e-15,
+) -> Dict[str, np.ndarray]:
+    """Evaluate PW92 spin correlation ``eps_c`` and derivatives wrt ``(rho, zeta)``.
+
+    Parameters:
+        rho: Total density array ``(N,)`` in Bohr^-3.
+        zeta: Spin polarization ``(N,)`` clipped to ``[-1, 1]``.
+        rho_floor: Low-density cutoff below which values and derivatives are zeroed.
+
+    Returns:
+        Dictionary containing ``eps_c``, ``deps_c_drho``, and ``deps_c_dzeta``.
+    """
+    rho_arr = np.asarray(rho, dtype=np.float64)
+    zeta_arr = np.clip(np.asarray(zeta, dtype=np.float64), -1.0, 1.0)
+    mask = rho_arr > rho_floor
+    rho_eff = np.maximum(rho_arr, rho_floor)
+
+    rs = (3.0 / (4.0 * PI * rho_eff)) ** (1.0 / 3.0)
+    ec0, dec0_drs = _pw92_g_and_deriv(rs, _PW92_0)
+    ec1, dec1_drs = _pw92_g_and_deriv(rs, _PW92_1)
+    g_a, dg_a_drs = _pw92_g_and_deriv(rs, _PW92_A)
+    ac = -g_a
+    dac_drs = -dg_a_drs
+
+    opz = np.maximum(1.0 + zeta_arr, 0.0)
+    omz = np.maximum(1.0 - zeta_arr, 0.0)
+    f_denom = 2.0 ** (4.0 / 3.0) - 2.0
+    f_z = (opz ** (4.0 / 3.0) + omz ** (4.0 / 3.0) - 2.0) / f_denom
+    df_dz = ((4.0 / 3.0) * (opz ** (1.0 / 3.0) - omz ** (1.0 / 3.0))) / f_denom
+
+    z3 = zeta_arr ** 3
+    z4 = zeta_arr * z3
+    ec = ec0 + (ac / _PW92_F20) * f_z * (1.0 - z4) + (ec1 - ec0) * f_z * z4
+
+    dec_drs = (
+        dec0_drs
+        + (dac_drs / _PW92_F20) * f_z * (1.0 - z4)
+        + (dec1_drs - dec0_drs) * f_z * z4
+    )
+    dec_drho = (-rs / (3.0 * rho_eff)) * dec_drs
+    dec_dzeta = (
+        (ac / _PW92_F20) * (df_dz * (1.0 - z4) - 4.0 * z3 * f_z)
+        + (ec1 - ec0) * (df_dz * z4 + 4.0 * z3 * f_z)
+    )
+
+    return {
+        "eps_c": np.where(mask, ec, 0.0),
+        "deps_c_drho": np.where(mask, dec_drho, 0.0),
+        "deps_c_dzeta": np.where(mask, dec_dzeta, 0.0),
+    }
+
+
+def _pbe_exchange_unpol_vxc(
+    rho: np.ndarray,
+    grad_sq: np.ndarray,
+    rho_floor: float,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Return ``(rho*eps_x, d(rho*eps_x)/drho, d(rho*eps_x)/d|grad rho|^2)`` for unpolarized PBE."""
+    mask = rho > rho_floor
+    rho_eff = np.maximum(rho, rho_floor)
+    eps_lda = -CX_LDA * (rho_eff ** (1.0 / 3.0))
+    kf = (3.0 * PI * PI * rho_eff) ** (1.0 / 3.0)
+    s2_denom = 4.0 * (kf * kf) * (rho_eff * rho_eff)
+    s2 = np.where(mask, grad_sq / s2_denom, 0.0)
+
+    denom_fx = 1.0 + (MU_PBE / KAPPA_PBE) * s2
+    fx = 1.0 + KAPPA_PBE - KAPPA_PBE / denom_fx
+    dfx_ds2 = MU_PBE / (denom_fx * denom_fx)
+
+    e_x = np.where(mask, rho_eff * eps_lda * fx, 0.0)
+    de_drho = np.where(
+        mask,
+        (4.0 / 3.0) * eps_lda * fx - (8.0 / 3.0) * eps_lda * s2 * dfx_ds2,
+        0.0,
+    )
+    de_dgrad_sq = np.where(mask, (eps_lda / (4.0 * kf * kf * rho_eff)) * dfx_ds2, 0.0)
+    return e_x, de_drho, de_dgrad_sq
+
+
+def eval_pbe_xc_spin_vxc(
+    rho_a: np.ndarray,
+    rho_b: np.ndarray,
+    grad_a: np.ndarray,
+    grad_b: np.ndarray,
+    *,
+    rho_floor: float = 1.0e-15,
+) -> Dict[str, np.ndarray]:
+    """Analytic pure-NumPy spin-polarized PBE exchange-correlation energy and derivatives.
+
+    Derivatives are returned with respect to ``(rho_a, rho_b, grad_a, grad_b)`` of the
+    energy density ``e_xc = (rho_a + rho_b) * (eps_x + eps_c)``, avoiding any
+    ``1/|grad rho|`` division singularities at stationary density points.
+
+    Parameters:
+        rho_a: Alpha spin density ``(N,)`` in Bohr^-3.
+        rho_b: Beta spin density ``(N,)`` in Bohr^-3.
+        grad_a: Alpha spin gradient ``(3, N)`` in Bohr^-4.
+        grad_b: Beta spin gradient ``(3, N)`` in Bohr^-4.
+        rho_floor: Density cutoff below which energy and derivatives are zeroed.
+
+    Returns:
+        Dictionary with ``eps_x``, ``eps_c``, ``v_rho_a``, ``v_rho_b``,
+        ``v_grad_a``, and ``v_grad_b`` (plus split exchange/correlation potentials).
+    """
+    ra = np.maximum(np.asarray(rho_a, dtype=np.float64), 0.0)
+    rb = np.maximum(np.asarray(rho_b, dtype=np.float64), 0.0)
+    ga = np.asarray(grad_a, dtype=np.float64)
+    gb = np.asarray(grad_b, dtype=np.float64)
+
+    rho = ra + rb
+    mask = rho > rho_floor
+    rho_eff = np.maximum(rho, rho_floor)
+
+    ga_sq = np.sum(ga * ga, axis=0)
+    gb_sq = np.sum(gb * gb, axis=0)
+    g_tot = ga + gb
+    g_tot_sq = np.sum(g_tot * g_tot, axis=0)
+
+    # Spin scaling of exchange: e_x(ra, rb) = 0.5*(e_unpol(2*ra, 4*ga^2) + e_unpol(2*rb, 4*gb^2))
+    ex_a, vx_rho_a, vx_gsq_a = _pbe_exchange_unpol_vxc(2.0 * ra, 4.0 * ga_sq, rho_floor)
+    ex_b, vx_rho_b, vx_gsq_b = _pbe_exchange_unpol_vxc(2.0 * rb, 4.0 * gb_sq, rho_floor)
+
+    eps_x = np.where(mask, (0.5 * ex_a + 0.5 * ex_b) / rho_eff, 0.0)
+    vx_ra = np.where(mask, vx_rho_a, 0.0)
+    vx_rb = np.where(mask, vx_rho_b, 0.0)
+    vx_ga = np.where(mask[None, :], (4.0 * vx_gsq_a)[None, :] * ga, 0.0)
+    vx_gb = np.where(mask[None, :], (4.0 * vx_gsq_b)[None, :] * gb, 0.0)
+
+    # Spin-polarized PBE correlation in (rho, zeta, sigma_tot = |grad_tot|^2)
+    zeta = np.where(mask, np.clip((ra - rb) / rho_eff, -1.0, 1.0), 0.0)
+    pw = eval_pw92_correlation_spin_vxc(rho_eff, zeta, rho_floor=rho_floor)
+    ec_unif = pw["eps_c"]
+    dec_unif_drho = pw["deps_c_drho"]
+    dec_unif_dzeta = pw["deps_c_dzeta"]
+
+    opz = np.maximum(1.0 + zeta, 1.0e-15)
+    omz = np.maximum(1.0 - zeta, 1.0e-15)
+    phi = 0.5 * (opz ** (2.0 / 3.0) + omz ** (2.0 / 3.0))
+    dphi_dz = (1.0 / 3.0) * (opz ** (-1.0 / 3.0) - omz ** (-1.0 / 3.0))
+    phi3 = phi ** 3
+
+    kf = (3.0 * PI * PI * rho_eff) ** (1.0 / 3.0)
+    ks_sq = 4.0 * kf / PI
+    t2_denom = 4.0 * (phi * phi) * ks_sq * (rho_eff * rho_eff)
+    t2 = np.where(mask, g_tot_sq / t2_denom, 0.0)
+    dt2_drho = -(7.0 / 3.0) * t2 / rho_eff
+    dt2_dz = -2.0 * (dphi_dz / phi) * t2
+    dt2_dsig = np.where(mask, 1.0 / t2_denom, 0.0)
+
+    x_raw = -ec_unif / (GAMMA_PBE_C * phi3)
+    x_unclipped = (x_raw >= -500.0) & (x_raw <= 500.0)
+    x_exp = np.clip(x_raw, -500.0, 500.0)
+    denom_a = np.expm1(x_exp)
+    a_active = mask & (denom_a > 1.0e-30)
+    a_param = np.where(
+        a_active,
+        (BETA_PBE_C / GAMMA_PBE_C) / np.maximum(denom_a, 1.0e-30),
+        0.0,
+    )
+    da_dx = np.where(
+        a_active & x_unclipped,
+        -a_param * (denom_a + 1.0) / np.maximum(denom_a, 1.0e-30),
+        0.0,
+    )
+    dx_drho = -dec_unif_drho / (GAMMA_PBE_C * phi3)
+    dx_dz = -dec_unif_dzeta / (GAMMA_PBE_C * phi3) - 3.0 * (dphi_dz / phi) * x_raw
+
+    y = a_param * t2
+    y_den = 1.0 + y + y * y
+    f_h = (1.0 + y) / y_den
+    dfh_dy = -y * (2.0 + y) / (y_den * y_den)
+
+    u = (BETA_PBE_C / GAMMA_PBE_C) * t2 * f_h
+    h_val = GAMMA_PBE_C * phi3 * np.log1p(u)
+    pref_h = GAMMA_PBE_C * phi3 / (1.0 + u)
+
+    du_dt2 = (BETA_PBE_C / GAMMA_PBE_C) * (1.0 + 2.0 * y) / (y_den * y_den)
+    du_da = (BETA_PBE_C / GAMMA_PBE_C) * (t2 * t2) * dfh_dy
+
+    dH_drho = pref_h * (du_dt2 * dt2_drho + du_da * da_dx * dx_drho)
+    dH_dz = 3.0 * (dphi_dz / phi) * h_val + pref_h * (du_dt2 * dt2_dz + du_da * da_dx * dx_dz)
+    dH_dsig = pref_h * (du_dt2 * dt2_dsig)
+
+    eps_c = np.where(mask, ec_unif + h_val, 0.0)
+    dec_tot_drho = ec_unif + h_val + rho_eff * (dec_unif_drho + dH_drho)
+    dec_tot_dz = rho_eff * (dec_unif_dzeta + dH_dz)
+    vc_gsq_tot = np.where(mask, rho_eff * dH_dsig, 0.0)
+
+    # d(rho, zeta)/d(ra, rb): drho/dra = drho/drb = 1; dz/dra = (1-z)/rho; dz/drb = -(1+z)/rho
+    vc_ra = np.where(mask, dec_tot_drho + ((1.0 - zeta) / rho_eff) * dec_tot_dz, 0.0)
+    vc_rb = np.where(mask, dec_tot_drho - ((1.0 + zeta) / rho_eff) * dec_tot_dz, 0.0)
+    vc_g_tot = np.where(mask[None, :], (2.0 * vc_gsq_tot)[None, :] * g_tot, 0.0)
+
+    return {
+        "eps_x": eps_x,
+        "eps_c": eps_c,
+        "vx_rho_a": vx_ra,
+        "vx_rho_b": vx_rb,
+        "vx_grad_a": vx_ga,
+        "vx_grad_b": vx_gb,
+        "vc_rho_a": vc_ra,
+        "vc_rho_b": vc_rb,
+        "vc_grad_a": vc_g_tot,
+        "vc_grad_b": vc_g_tot,
+        "v_rho_a": vx_ra + vc_ra,
+        "v_rho_b": vx_rb + vc_rb,
+        "v_grad_a": vx_ga + vc_g_tot,
+        "v_grad_b": vx_gb + vc_g_tot,
+    }
+
+
+def eval_ontop_xc_derivs(
+    rho: np.ndarray,
+    grad_rho: np.ndarray,
+    pi_val: np.ndarray,
+    grad_pi: Optional[np.ndarray] = None,
+    *,
+    functional: str = "ftpbe",
+    rho_floor: float = 1.0e-12,
+    zeta_floor: float = 1.0e-8,
+) -> Dict[str, np.ndarray]:
+    """Evaluate published tPBE/ftPBE on-top XC energy and exact analytical derivatives.
+
+    Computes ``eps_x``, ``eps_c``, ``eps_ot``, ``R``, ``zeta_tilde`` alongside the partial
+    derivatives of the local energy density ``e_ot = rho * eps_ot`` with respect to
+    ``rho``, ``grad_rho``, ``pi``, and ``grad_pi``.
+
+    Parameters:
+        rho: Total electron density ``(N,)`` in Bohr^-3.
+        grad_rho: Cartesian density gradient ``(3, N)`` in Bohr^-4.
+        pi_val: On-top pair density ``(N,)`` in Bohr^-6.
+        grad_pi: Cartesian gradient of on-top pair density ``(3, N)`` (required for ``ftpbe``).
+        functional: Translated PBE functional (``'ftpbe'`` or ``'tpbe'``).
+        rho_floor: Density floor below which energy and derivatives are zeroed.
+        zeta_floor: Minimum spin-polarization magnitude used to guard ``1/sqrt(1-R)``
+            in diagnostic ``tpbe`` mode when ``R -> 1^-``.
+
+    Returns:
+        Dictionary with ``eps_x``, ``eps_c``, ``eps_ot``, ``R``, ``zeta_tilde``,
+        ``v_rho``, ``v_grad_rho``, ``v_pi``, and ``v_grad_pi``.
+    """
+    func = functional.lower()
+    if func not in VALID_FUNCTIONALS:
+        raise ValueError(f"Unknown MC-PDFT functional {functional!r}; choose from {VALID_FUNCTIONALS}")
+
+    rho_arr = np.asarray(rho, dtype=np.float64)
+    grad_rho_arr = np.asarray(grad_rho, dtype=np.float64)
+    pi_arr = np.asarray(pi_val, dtype=np.float64)
+    pi_pos = pi_arr > 0.0
+    pi_clamped = np.maximum(pi_arr, 0.0)
+
+    mask = rho_arr > rho_floor
+    rho_eff = np.maximum(rho_arr, rho_floor)
+    R = np.where(mask, (4.0 * pi_clamped) / (rho_eff * rho_eff), 1.0)
+    n_pts = int(rho_arr.shape[0])
+
+    if func == "tpbe":
+        below = mask & (R < 1.0)
+        one_minus_R = np.maximum(1.0 - R, 0.0)
+        zeta_t = np.where(below, np.sqrt(one_minus_R), 0.0)
+        dz_dR = np.where(below, -0.5 / np.maximum(zeta_t, zeta_floor), 0.0)
+        dz2_dR2 = np.zeros(n_pts, dtype=np.float64)
+        grad_R = np.zeros((3, n_pts), dtype=np.float64)
+
+        ra = 0.5 * rho_arr * (1.0 + zeta_t)
+        rb = 0.5 * rho_arr * (1.0 - zeta_t)
+        ga = 0.5 * grad_rho_arr * (1.0 + zeta_t)[None, :]
+        gb = 0.5 * grad_rho_arr * (1.0 - zeta_t)[None, :]
+    else:
+        if grad_pi is None:
+            raise ValueError("ftPBE requires grad_pi")
+        grad_pi_arr = np.asarray(grad_pi, dtype=np.float64)
+        grad_R = np.where(
+            mask[None, :],
+            (4.0 * grad_pi_arr) / (rho_eff[None, :] ** 2)
+            - (2.0 * R[None, :] * grad_rho_arr) / rho_eff[None, :],
+            0.0,
+        )
+
+        low = mask & (R < FTPBE_R0)
+        mid = mask & (R >= FTPBE_R0) & (R <= FTPBE_R1)
+        dR = R - FTPBE_R1
+
+        zeta_low = np.sqrt(np.maximum(1.0 - np.minimum(R, FTPBE_R0), 0.0))
+        zeta_low_safe = np.maximum(zeta_low, 1.0e-12)
+        dz_dR_low = -0.5 / zeta_low_safe
+        dz2_dR2_low = -0.25 / (zeta_low_safe ** 3)
+
+        dR2 = dR * dR
+        dR3 = dR2 * dR
+        dR4 = dR3 * dR
+        zeta_mid = FTPBE_A * (dR4 * dR) + FTPBE_B * dR4 + FTPBE_C * dR3
+        dz_dR_mid = 5.0 * FTPBE_A * dR4 + 4.0 * FTPBE_B * dR3 + 3.0 * FTPBE_C * dR2
+        dz2_dR2_mid = 20.0 * FTPBE_A * dR3 + 12.0 * FTPBE_B * dR2 + 6.0 * FTPBE_C * dR
+
+        zeta_t = np.where(low, zeta_low, np.where(mid, zeta_mid, 0.0))
+        dz_dR = np.where(low, dz_dR_low, np.where(mid, dz_dR_mid, 0.0))
+        dz2_dR2 = np.where(low, dz2_dR2_low, np.where(mid, dz2_dR2_mid, 0.0))
+        grad_zeta = dz_dR[None, :] * grad_R
+
+        ra = 0.5 * rho_arr * (1.0 + zeta_t)
+        rb = 0.5 * rho_arr * (1.0 - zeta_t)
+        ga = 0.5 * grad_rho_arr * (1.0 + zeta_t)[None, :] + 0.5 * rho_arr[None, :] * grad_zeta
+        gb = 0.5 * grad_rho_arr * (1.0 - zeta_t)[None, :] - 0.5 * rho_arr[None, :] * grad_zeta
+
+    xc = eval_pbe_xc_spin_vxc(ra, rb, ga, gb, rho_floor=rho_floor)
+    eps_x = np.where(mask, xc["eps_x"], 0.0)
+    eps_c = np.where(mask, xc["eps_c"], 0.0)
+    v_ra = xc["v_rho_a"]
+    v_rb = xc["v_rho_b"]
+    v_ga = xc["v_grad_a"]
+    v_gb = xc["v_grad_b"]
+    v_g_diff = v_ga - v_gb
+
+    # Backpropagate (ra, rb, ga, gb) -> (rho, grad_rho, zeta_t, grad_zeta)
+    rho_bar_direct = (
+        0.5 * (1.0 + zeta_t) * v_ra
+        + 0.5 * (1.0 - zeta_t) * v_rb
+    )
+    if func == "ftpbe":
+        rho_bar_direct = rho_bar_direct + 0.5 * dz_dR * np.sum(grad_R * v_g_diff, axis=0)
+
+    grho_bar_direct = (
+        0.5 * (1.0 + zeta_t)[None, :] * v_ga
+        + 0.5 * (1.0 - zeta_t)[None, :] * v_gb
+    )
+    zeta_bar = 0.5 * rho_arr * (v_ra - v_rb) + 0.5 * np.sum(grad_rho_arr * v_g_diff, axis=0)
+
+    if func == "ftpbe":
+        gzeta_bar = 0.5 * rho_arr[None, :] * v_g_diff
+        R_bar = dz_dR * zeta_bar + dz2_dR2 * np.sum(grad_R * gzeta_bar, axis=0)
+        gR_bar = dz_dR[None, :] * gzeta_bar
+
+        v_grad_pi = np.where(mask[None, :], (4.0 / (rho_eff[None, :] ** 2)) * gR_bar, 0.0)
+        R_bar_tot = R_bar - (2.0 / rho_eff) * np.sum(gR_bar * grad_rho_arr, axis=0)
+        v_grad_rho = np.where(
+            mask[None, :],
+            grho_bar_direct - (2.0 * R / rho_eff)[None, :] * gR_bar,
+            0.0,
+        )
+        v_rho = np.where(
+            mask,
+            rho_bar_direct
+            - (2.0 * R / rho_eff) * R_bar_tot
+            - (8.0 / (rho_eff ** 3)) * np.sum(gR_bar * grad_pi_arr, axis=0)
+            + (2.0 * R / (rho_eff ** 2)) * np.sum(gR_bar * grad_rho_arr, axis=0),
+            0.0,
+        )
+    else:
+        v_grad_pi = np.zeros((3, n_pts), dtype=np.float64)
+        R_bar_tot = dz_dR * zeta_bar
+        v_grad_rho = np.where(mask[None, :], grho_bar_direct, 0.0)
+        v_rho = np.where(mask, rho_bar_direct - (2.0 * R / rho_eff) * R_bar_tot, 0.0)
+
+    v_pi = np.where(mask & pi_pos, (4.0 / (rho_eff * rho_eff)) * R_bar_tot, 0.0)
+    return {
+        "eps_x": eps_x,
+        "eps_c": eps_c,
+        "eps_ot": eps_x + eps_c,
+        "R": R,
+        "zeta_tilde": zeta_t,
+        "v_rho": v_rho,
+        "v_grad_rho": v_grad_rho,
+        "v_pi": v_pi,
+        "v_grad_pi": v_grad_pi,
+    }
+
+
+class _ActiveCASCIZVectorEngine:
+    """Pure-NumPy/SciPy spin-conserving CASCI + Z-vector + RDM engine (zero PySCF).
+
+    Builds symmetric spin-traced excitation operators ``E_sym[pq] = E_pq + E_qp`` (for
+    ``p < q``) and ``E_pp`` using SciPy CSR matrices on alpha and beta determinant string
+    sectors. Supports exact dense diagonalization for small spaces (``N_det <= 256``) and
+    preconditioned Davidson + Conjugate Gradient Z-vector solves for larger spaces such as
+    ``CAS(11e,11o)`` (``N_det = 108,900``).
+    """
+
+    def __init__(self, norb: int, nelec_act: Tuple[int, int]):
+        self.norb = int(norb)
+        self.na = int(nelec_act[0])
+        self.nb = int(nelec_act[1])
+        self.pair_indices: List[Tuple[int, int]] = [
+            (p, q) for p in range(self.norb) for q in range(p, self.norb)
+        ]
+        self.n_pairs = len(self.pair_indices)
+
+        if self.norb == 0:
+            self.n_dets = 1
+            return
+
+        self.alpha_strs, alpha_map = self._str_sector(self.norb, self.na)
+        self.beta_strs, beta_map = self._str_sector(self.norb, self.nb)
+        self.n_a_det = len(self.alpha_strs)
+        self.n_b_det = len(self.beta_strs)
+        self.n_dets = self.n_a_det * self.n_b_det
+        if self.n_dets <= 1:
+            return
+
+        # Precompute bit occupation tables for fast H diagonal evaluation
+        self.occ_a = np.array(
+            [[1.0 if (s & (1 << p)) else 0.0 for p in range(self.norb)] for s in self.alpha_strs],
+            dtype=np.float64,
+        )
+        self.occ_b = np.array(
+            [[1.0 if (s & (1 << p)) else 0.0 for p in range(self.norb)] for s in self.beta_strs],
+            dtype=np.float64,
+        )
+        self.esym_a = [
+            self._build_sym_csr(self.alpha_strs, alpha_map, p, q) for p, q in self.pair_indices
+        ]
+        self.esym_b = [
+            self._build_sym_csr(self.beta_strs, beta_map, p, q) for p, q in self.pair_indices
+        ]
+
+    @staticmethod
+    def _parity_below(bitstr: int, orb: int) -> float:
+        n_ones = (bitstr & ((1 << orb) - 1)).bit_count()
+        return -1.0 if (n_ones & 1) else 1.0
+
+    @staticmethod
+    def _str_sector(norb: int, nelec: int) -> Tuple[List[int], Dict[int, int]]:
+        from itertools import combinations
+
+        if nelec < 0 or nelec > norb:
+            return [], {}
+        strs = []
+        for occ in combinations(range(norb), nelec):
+            b = 0
+            for orb in occ:
+                b |= 1 << orb
+            strs.append(b)
+        strs.sort()
+        idx_map: Dict[int, int] = {b: i for i, b in enumerate(strs)}
+        return strs, idx_map
+
+    @classmethod
+    def _build_sym_csr(
+        cls,
+        strs: List[int],
+        idx_map: Dict[int, int],
+        p: int,
+        q: int,
+    ) -> sparse.csr_matrix:
+        n_det = len(strs)
+        rows: List[int] = []
+        cols: List[int] = []
+        vals: List[float] = []
+        bp = 1 << p
+        bq = 1 << q
+        if p == q:
+            for i, b in enumerate(strs):
+                if b & bp:
+                    rows.append(i)
+                    cols.append(i)
+                    vals.append(1.0)
+        else:
+            for i, b in enumerate(strs):
+                if (b & bq) and not (b & bp):
+                    s1 = cls._parity_below(b, q)
+                    b1 = b ^ bq
+                    s2 = cls._parity_below(b1, p)
+                    j = idx_map[b1 | bp]
+                    sgn = s1 * s2
+                    rows.append(j)
+                    cols.append(i)
+                    vals.append(sgn)
+                    rows.append(i)
+                    cols.append(j)
+                    vals.append(sgn)
+        return sparse.csr_matrix((vals, (rows, cols)), shape=(n_det, n_det), dtype=np.float64)
+
+    def _apply_esym_all(self, c_vec: np.ndarray) -> np.ndarray:
+        """Return ``D`` of shape ``(n_pairs, n_dets)`` with ``D[k] = E_sym[k] @ c_vec``."""
+        C = c_vec.reshape(self.n_a_det, self.n_b_det)
+        CT = np.ascontiguousarray(C.T)
+        D = np.empty((self.n_pairs, self.n_dets), dtype=np.float64)
+        for k in range(self.n_pairs):
+            term = self.esym_a[k].dot(C) + self.esym_b[k].dot(CT).T
+            D[k] = term.ravel()
+        return D
+
+    def _sigma(
+        self,
+        c_vec: np.ndarray,
+        h_eff_sym: np.ndarray,
+        eri_packed: np.ndarray,
+    ) -> np.ndarray:
+        D = self._apply_esym_all(c_vec)
+        W = 0.5 * (eri_packed @ D)
+        sigma = h_eff_sym @ D
+        for k in range(self.n_pairs):
+            Wk = W[k].reshape(self.n_a_det, self.n_b_det)
+            sigma += (self.esym_a[k].dot(Wk) + self.esym_b[k].dot(Wk.T).T).ravel()
+        return sigma
+
+    def _pack_h_and_eri(self, h1: np.ndarray, eri: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        h_s = 0.5 * (h1 + h1.T)
+        e_sym = 0.25 * (
+            eri
+            + eri.transpose(1, 0, 2, 3)
+            + eri.transpose(0, 1, 3, 2)
+            + eri.transpose(1, 0, 3, 2)
+        )
+        e_sym = 0.5 * (e_sym + e_sym.transpose(2, 3, 0, 1))
+        h_eff = h_s - 0.5 * np.einsum("prrq->pq", e_sym)
+        h_eff = 0.5 * (h_eff + h_eff.T)
+
+        p_idx = np.array([p for p, _ in self.pair_indices], dtype=int)
+        q_idx = np.array([q for _, q in self.pair_indices], dtype=int)
+        h_eff_sym = h_eff[p_idx, q_idx]
+        eri_packed = np.ascontiguousarray(e_sym[p_idx[:, None], q_idx[:, None], p_idx[None, :], q_idx[None, :]])
+        return h_eff_sym, eri_packed, h_s
+
+    def _slater_condon_diag(self, h_s: np.ndarray, eri: np.ndarray) -> np.ndarray:
+        """Exact Slater-Condon determinant diagonal ``<I|H|I>``."""
+        norb = self.norb
+        idx = np.arange(norb)
+        J_diag = eri[idx[:, None], idx[:, None], idx[None, :], idx[None, :]]
+        K_diag = eri[idx[:, None], idx[None, :], idx[:, None], idx[None, :]]
+        h_d = np.diag(h_s)
+
+        occ_a = self.occ_a
+        occ_b = self.occ_b
+        e_a = (
+            occ_a @ h_d
+            + 0.5 * np.einsum("ip,pq,iq->i", occ_a, J_diag - K_diag, occ_a)
+        )
+        e_b = (
+            occ_b @ h_d
+            + 0.5 * np.einsum("jp,pq,jq->j", occ_b, J_diag - K_diag, occ_b)
+        )
+        ab_cross = occ_a @ J_diag @ occ_b.T
+        return (e_a[:, None] + e_b[None, :] + ab_cross).ravel()
+
+    def solve_ground_state(
+        self,
+        h1: np.ndarray,
+        eri: np.ndarray,
+        *,
+        c0_guess: Optional[np.ndarray] = None,
+        tol: float = 1.0e-11,
+        max_iter: int = 300,
+        return_low_space: bool = False,
+    ) -> Any:
+        """Solve ground-state ``H_act |c> = E_act |c>`` via exact eigh or Block Davidson."""
+        if self.n_dets == 1:
+            if self.norb == 0:
+                e, c0 = 0.0, np.ones(1, dtype=np.float64)
+            else:
+                h_s = 0.5 * (h1 + h1.T)
+                if self.na == self.norb and self.nb == self.norb:
+                    J_m = np.einsum("pprr->pr", eri)
+                    K_m = np.einsum("prrp->pr", eri)
+                    e = float(2.0 * np.trace(h_s) + np.sum(2.0 * J_m - K_m))
+                elif self.na == self.norb and self.nb == 0:
+                    J_m = np.einsum("pprr->pr", eri)
+                    K_m = np.einsum("prrp->pr", eri)
+                    e = float(np.trace(h_s) + 0.5 * np.sum(J_m - K_m))
+                elif self.na == 0 and self.nb == 0:
+                    e = 0.0
+                else:
+                    e = float(self._slater_condon_diag(h_s, eri)[0])
+                c0 = np.ones(1, dtype=np.float64)
+            if return_low_space:
+                return e, c0, np.zeros(0, dtype=np.float64), np.zeros((1, 0), dtype=np.float64), np.zeros(0, dtype=np.float64)
+            return e, c0
+
+        h_eff_sym, eri_packed, h_s = self._pack_h_and_eri(h1, eri)
+
+        if self.n_dets <= 256:
+            H = np.empty((self.n_dets, self.n_dets), dtype=np.float64)
+            eye = np.eye(self.n_dets, dtype=np.float64)
+            for idx_col in range(self.n_dets):
+                H[:, idx_col] = self._sigma(eye[idx_col], h_eff_sym, eri_packed)
+            H = 0.5 * (H + H.T)
+            evals, evecs = np.linalg.eigh(H)
+            c0 = evecs[:, 0].copy()
+            c_ref_1d = c0_guess[:, 0] if (c0_guess is not None and c0_guess.ndim == 2) else c0_guess
+            if c_ref_1d is not None and c_ref_1d.shape == (self.n_dets,) and float(np.dot(c0, c_ref_1d)) < 0.0:
+                c0 = -c0
+            if return_low_space:
+                return float(evals[0]), c0, np.zeros(0, dtype=np.float64), np.zeros((self.n_dets, 0), dtype=np.float64), np.zeros(0, dtype=np.float64)
+            return float(evals[0]), c0
+
+        diag_h = self._slater_condon_diag(h_s, eri)
+        order = np.argsort(diag_h)
+        basis_vecs: List[np.ndarray] = []
+        c_ref_1d: Optional[np.ndarray] = None
+        if c0_guess is not None and c0_guess.ndim == 2 and c0_guess.shape[0] == self.n_dets and c0_guess.shape[1] >= 1:
+            for col in range(c0_guess.shape[1]):
+                vc = c0_guess[:, col]
+                nrm = float(np.linalg.norm(vc))
+                if nrm > 1.0e-14:
+                    basis_vecs.append(vc / nrm)
+            c_ref_1d = basis_vecs[0] if basis_vecs else None
+        elif c0_guess is not None and c0_guess.shape == (self.n_dets,):
+            nrm = float(np.linalg.norm(c0_guess))
+            if nrm > 1.0e-14:
+                c_ref_1d = c0_guess / nrm
+                basis_vecs.append(c_ref_1d)
+            for k in range(min(6, self.n_dets)):
+                vk = np.zeros(self.n_dets, dtype=np.float64)
+                vk[int(order[k])] = 1.0
+                basis_vecs.append(vk)
+        if not basis_vecs:
+            n_seed = min(12, self.n_dets)
+            for k in range(n_seed):
+                vk = np.zeros(self.n_dets, dtype=np.float64)
+                vk[int(order[k])] = 1.0
+                basis_vecs.append(vk)
+
+        # Orthonormalize initial basis safely via modified Gram-Schmidt
+        V_list: List[np.ndarray] = []
+        for cand in basis_vecs:
+            v = cand.copy()
+            for q in V_list:
+                v -= float(np.dot(q, v)) * q
+            for q in V_list:
+                v -= float(np.dot(q, v)) * q
+            nrm = float(np.linalg.norm(v))
+            if nrm > 1.0e-10:
+                V_list.append(v / nrm)
+        S_list = [self._sigma(v, h_eff_sym, eri_packed) for v in V_list]
+
+        n_track = min(4, self.n_dets)
+        max_sub = min(64, self.n_dets)
+        e0 = float("inf")
+        c0 = V_list[0]
+        low_evals = np.zeros(0, dtype=np.float64)
+        low_evecs = np.zeros((self.n_dets, 0), dtype=np.float64)
+        low_res = np.zeros(0, dtype=np.float64)
+        low_tol = min(float(tol), 1.0e-11)
+        near_gap = 5.0e-2
+
+        for _ in range(max_iter):
+            Vm = np.column_stack(V_list)
+            Sm = np.column_stack(S_list)
+            H_sub = Vm.T @ Sm
+            H_sub = 0.5 * (H_sub + H_sub.T)
+            evals, evecs = np.linalg.eigh(H_sub)
+            k_cur = min(n_track, len(evals))
+            alphas = evecs[:, :k_cur]
+            Ritz = Vm @ alphas
+            Res_mat = Sm @ alphas - Ritz * evals[:k_cur][None, :]
+            r_norms = np.linalg.norm(Res_mat, axis=0)
+
+            e0 = float(evals[0])
+            c0 = Ritz[:, 0]
+            low_evals = np.asarray(evals[:k_cur], dtype=np.float64)
+            low_evecs = np.asarray(Ritz, dtype=np.float64)
+            low_res = np.asarray(r_norms, dtype=np.float64)
+
+            c0_ok = float(r_norms[0]) < tol
+            if return_low_space:
+                near_ok = all(
+                    float(r_norms[k]) < low_tol
+                    for k in range(1, k_cur)
+                    if float(evals[k] - e0) < near_gap
+                )
+                if c0_ok and near_ok:
+                    break
+            elif c0_ok:
+                break
+
+            new_vecs: List[np.ndarray] = []
+            for k in range(k_cur):
+                need_k = (float(r_norms[0]) >= tol) if k == 0 else (
+                    float(evals[k] - e0) < near_gap and float(r_norms[k]) >= low_tol
+                )
+                if not need_k:
+                    continue
+                denom = diag_h - float(evals[k])
+                denom = np.where(np.abs(denom) < 1.0e-3, np.sign(denom + 1.0e-15) * 1.0e-3, denom)
+                t_vec = -Res_mat[:, k] / denom
+                for q in V_list:
+                    t_vec -= float(np.dot(q, t_vec)) * q
+                for q in new_vecs:
+                    t_vec -= float(np.dot(q, t_vec)) * q
+                for q in V_list:
+                    t_vec -= float(np.dot(q, t_vec)) * q
+                for q in new_vecs:
+                    t_vec -= float(np.dot(q, t_vec)) * q
+                t_norm = float(np.linalg.norm(t_vec))
+                if t_norm > 1.0e-12:
+                    new_vecs.append(t_vec / t_norm)
+
+            if not new_vecs:
+                break
+            if len(V_list) + len(new_vecs) > max_sub:
+                n_keep = min(8, len(evals))
+                V_keep = Vm @ evecs[:, :n_keep]
+                S_keep = Sm @ evecs[:, :n_keep]
+                V_list = [V_keep[:, j].copy() for j in range(n_keep)]
+                S_list = [S_keep[:, j].copy() for j in range(n_keep)]
+                # Re-orthogonalize new candidates cleanly against kept subspace
+                reorth: List[np.ndarray] = []
+                for nv in new_vecs:
+                    t_vec = nv.copy()
+                    for q in V_list:
+                        t_vec -= float(np.dot(q, t_vec)) * q
+                    for q in reorth:
+                        t_vec -= float(np.dot(q, t_vec)) * q
+                    nrm = float(np.linalg.norm(t_vec))
+                    if nrm > 1.0e-12:
+                        reorth.append(t_vec / nrm)
+                new_vecs = reorth
+                if not new_vecs:
+                    break
+            for nv in new_vecs:
+                V_list.append(nv)
+                S_list.append(self._sigma(nv, h_eff_sym, eri_packed))
+
+        c0 = c0 / max(float(np.linalg.norm(c0)), 1.0e-15)
+        if c_ref_1d is not None and float(np.dot(c0, c_ref_1d)) < 0.0:
+            c0 = -c0
+        if return_low_space:
+            return float(e0), c0, low_evals, low_evecs, low_res
+        return float(e0), c0
+
+    def solve_z_vector(
+        self,
+        h1_cas: np.ndarray,
+        eri_cas: np.ndarray,
+        e0_cas: float,
+        c0: np.ndarray,
+        h1_eff_pdft: np.ndarray,
+        eri_eff_pdft: np.ndarray,
+        *,
+        tol: float = 1.0e-10,
+        max_iter: int = 400,
+        low_evals: Optional[np.ndarray] = None,
+        low_evecs: Optional[np.ndarray] = None,
+        low_res: Optional[np.ndarray] = None,
+    ) -> Tuple[np.ndarray, float]:
+        """Solve ``(H_cas - E_0) z = -2 P_perp H_eff_pdft c0`` using deflated PCG."""
+        if self.n_dets <= 1:
+            return np.zeros(self.n_dets, dtype=np.float64), 0.0
+
+        h_eff_p, eri_p, _ = self._pack_h_and_eri(h1_eff_pdft, eri_eff_pdft)
+        sigma_pdft = self._sigma(c0, h_eff_p, eri_p)
+        g_ci = 2.0 * sigma_pdft
+        rhs = -(g_ci - float(np.dot(c0, g_ci)) * c0)
+        rhs_norm = float(np.linalg.norm(rhs))
+        if rhs_norm < 1.0e-15:
+            return np.zeros(self.n_dets, dtype=np.float64), 0.0
+
+        h_eff_c, eri_c, h_s_c = self._pack_h_and_eri(h1_cas, eri_cas)
+
+        if self.n_dets <= 256:
+            H = np.empty((self.n_dets, self.n_dets), dtype=np.float64)
+            eye = np.eye(self.n_dets, dtype=np.float64)
+            for idx_col in range(self.n_dets):
+                H[:, idx_col] = self._sigma(eye[idx_col], h_eff_c, eri_c)
+            H = 0.5 * (H + H.T)
+            A = H - float(e0_cas) * eye
+            P = eye - np.outer(c0, c0)
+            A_perp = P @ A @ P
+            evals, evecs = np.linalg.eigh(A_perp)
+            keep = np.abs(1.0 - np.abs(evecs.T @ c0)) > 1.0e-6
+            inv_vals = np.where(keep & (np.abs(evals) > 1.0e-12), 1.0 / np.where(np.abs(evals) > 1.0e-12, evals, 1.0), 0.0)
+            z = evecs @ (inv_vals * (evecs.T @ rhs))
+            z -= float(np.dot(c0, z)) * c0
+            res = A @ z - rhs
+            res -= float(np.dot(c0, res)) * c0
+            return z, float(np.linalg.norm(res))
+
+        # Deflate converged low-lying excited states out of PCG space
+        defl_vecs: List[np.ndarray] = [c0.copy()]
+        if low_evals is not None and low_evecs is not None and low_res is not None and low_evecs.ndim == 2:
+            for k in range(1, min(len(low_evals), low_evecs.shape[1])):
+                gap_k = float(low_evals[k]) - float(e0_cas)
+                if float(low_res[k]) < 1.0e-7 and gap_k > 1.0e-11:
+                    vk = low_evecs[:, k].copy()
+                    for q in defl_vecs:
+                        vk -= float(np.dot(q, vk)) * q
+                    nrm = float(np.linalg.norm(vk))
+                    if nrm > 1.0e-6:
+                        defl_vecs.append(vk / nrm)
+
+        V_defl = np.column_stack(defl_vecs)  # (N_det, 1 + m_defl)
+        if len(defl_vecs) > 1:
+            V_exc = V_defl[:, 1:]
+            H_exc = np.column_stack([self._sigma(V_exc[:, j], h_eff_c, eri_c) for j in range(V_exc.shape[1])])
+            A_exc = V_exc.T @ H_exc - float(e0_cas) * np.eye(V_exc.shape[1])
+            A_exc = 0.5 * (A_exc + A_exc.T)
+            c_exc = np.linalg.solve(A_exc, V_exc.T @ rhs)
+            z_low = V_exc @ c_exc
+            Hz_low = H_exc @ c_exc
+        else:
+            V_exc = np.zeros((self.n_dets, 0), dtype=np.float64)
+            A_exc = np.zeros((0, 0), dtype=np.float64)
+            z_low = np.zeros(self.n_dets, dtype=np.float64)
+            Hz_low = np.zeros(self.n_dets, dtype=np.float64)
+        diag_h = self._slater_condon_diag(h_s_c, eri_cas)
+        inv_prec = 1.0 / np.maximum(diag_h - float(e0_cas), 1.0e-3)
+
+        def _proj_defl(v: np.ndarray) -> np.ndarray:
+            return v - V_defl @ (V_defl.T @ v)
+
+        def _matvec_high(v: np.ndarray) -> np.ndarray:
+            v_p = _proj_defl(v)
+            av = self._sigma(v_p, h_eff_c, eri_c) - float(e0_cas) * v_p
+            return _proj_defl(av)
+
+        def _precond(r_vec: np.ndarray) -> np.ndarray:
+            return _proj_defl(r_vec * inv_prec)
+
+        rhs_high = _proj_defl(rhs - Hz_low)
+        z_high = np.zeros(self.n_dets, dtype=np.float64)
+        r = rhs_high.copy()
+        res_high_norm = float(np.linalg.norm(r))
+        target = max(tol * 0.01, 1.0e-13)
+        if res_high_norm > target:
+            p_pre = _precond(r)
+            d = p_pre.copy()
+            rz = float(np.dot(r, p_pre))
+            for _ in range(max_iter):
+                if res_high_norm <= target:
+                    break
+                Ad = _matvec_high(d)
+                dAd = float(np.dot(d, Ad))
+                d_n2 = float(np.dot(d, d))
+                if dAd <= 1.0e-16 * max(d_n2, 1.0e-30):
+                    break
+                alpha = rz / dAd
+                z_high = z_high + alpha * d
+                r = _proj_defl(r - alpha * Ad)
+                res_high_norm = float(np.linalg.norm(r))
+                if res_high_norm <= target:
+                    break
+                p_pre = _precond(r)
+                rz_new = float(np.dot(r, p_pre))
+                beta = rz_new / max(rz, 1.0e-30)
+                d = _proj_defl(p_pre + beta * d)
+                rz = rz_new
+
+        z_high = _proj_defl(z_high)
+        if V_exc.shape[1] > 0:
+            Hz_high = self._sigma(z_high, h_eff_c, eri_c)
+            c_exc = np.linalg.solve(A_exc, V_exc.T @ (rhs - Hz_high))
+            z_low = V_exc @ c_exc
+
+        z = z_low + z_high
+        z -= float(np.dot(c0, z)) * c0
+        true_res = self._sigma(z, h_eff_c, eri_c) - float(e0_cas) * z - rhs
+        true_res -= float(np.dot(c0, true_res)) * c0
+        return z, float(np.linalg.norm(true_res))
+
+    def make_rdm12(self, c_vec: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        """Compute exact active spin-summed ``(dm1, dm2)`` in chemists' 8-fold notation."""
+        norb = self.norb
+        if norb == 0:
+            return np.zeros((0, 0), dtype=np.float64), np.zeros((0, 0, 0, 0), dtype=np.float64)
+        if self.n_dets == 1:
+            dm1 = np.zeros((norb, norb), dtype=np.float64)
+            dm2 = np.zeros((norb, norb, norb, norb), dtype=np.float64)
+            if self.na == norb and self.nb == norb:
+                np.fill_diagonal(dm1, 2.0)
+                for p in range(norb):
+                    for r in range(norb):
+                        dm2[p, p, r, r] += 4.0
+                        dm2[p, r, r, p] -= 2.0
+            elif self.na == norb and self.nb == 0:
+                np.fill_diagonal(dm1, 1.0)
+                for p in range(norb):
+                    for r in range(norb):
+                        dm2[p, p, r, r] += 1.0
+                        dm2[p, r, r, p] -= 1.0
+            return dm1, dm2
+
+        D = self._apply_esym_all(c_vec)
+        M2 = D @ D.T
+        return self._rdm12_from_D_and_M2(c_vec, D, c_vec, M2, self_mode=True)
+
+    def make_transition_rdm12_sym(
+        self,
+        c_vec: np.ndarray,
+        z_vec: np.ndarray,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """Compute symmetrized Z-vector transition RDMs ``0.5 * (<z|E|c> + <c|E|z>)``."""
+        norb = self.norb
+        if self.n_dets <= 1 or norb == 0:
+            return np.zeros((norb, norb), dtype=np.float64), np.zeros((norb, norb, norb, norb), dtype=np.float64)
+        D = self._apply_esym_all(c_vec)
+        Z = self._apply_esym_all(z_vec)
+        M2 = 0.5 * (Z @ D.T + D @ Z.T)
+        return self._rdm12_from_D_and_M2(z_vec, D, z_vec, M2, self_mode=False)
+
+    def _rdm12_from_D_and_M2(
+        self,
+        bra_vec: np.ndarray,
+        D_ket: np.ndarray,
+        _unused: np.ndarray,
+        M2: np.ndarray,
+        *,
+        self_mode: bool,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        norb = self.norb
+        dm1 = np.zeros((norb, norb), dtype=np.float64)
+        d1_vec = D_ket @ bra_vec
+        for k, (p, q) in enumerate(self.pair_indices):
+            if p == q:
+                dm1[p, p] = float(d1_vec[k])
+            else:
+                val = 0.5 * float(d1_vec[k])
+                dm1[p, q] = val
+                dm1[q, p] = val
+
+        dm2 = np.zeros((norb, norb, norb, norb), dtype=np.float64)
+        for k, (p, q) in enumerate(self.pair_indices):
+            for l in range(k, self.n_pairs):
+                r, s = self.pair_indices[l]
+                m_val = float(M2[k, l])
+                if p == q and r == s:
+                    delta_val = dm1[p, p] if p == r else 0.0
+                    g_val = m_val - delta_val
+                    dm2[p, p, r, r] = g_val
+                    dm2[r, r, p, p] = g_val
+                elif p < q and r == s:
+                    d_term = (dm1[p, r] if q == r else 0.0) + (dm1[q, r] if p == r else 0.0)
+                    g_val = 0.5 * (m_val - d_term)
+                    dm2[p, q, r, r] = g_val
+                    dm2[q, p, r, r] = g_val
+                    dm2[r, r, p, q] = g_val
+                    dm2[r, r, q, p] = g_val
+                elif p == q and r < s:
+                    d_term = (dm1[p, s] if p == r else 0.0) + (dm1[p, r] if p == s else 0.0)
+                    g_val = 0.5 * (m_val - d_term)
+                    dm2[p, p, r, s] = g_val
+                    dm2[p, p, s, r] = g_val
+                    dm2[r, s, p, p] = g_val
+                    dm2[s, r, p, p] = g_val
+                else:
+                    d_term = (
+                        (dm1[p, s] if q == r else 0.0)
+                        + (dm1[q, s] if p == r else 0.0)
+                        + (dm1[p, r] if q == s else 0.0)
+                        + (dm1[q, r] if p == s else 0.0)
+                    )
+                    g_val = 0.25 * (m_val - d_term)
+                    dm2[p, q, r, s] = g_val
+                    dm2[q, p, r, s] = g_val
+                    dm2[p, q, s, r] = g_val
+                    dm2[q, p, s, r] = g_val
+                    dm2[r, s, p, q] = g_val
+                    dm2[s, r, p, q] = g_val
+                    dm2[r, s, q, p] = g_val
+                    dm2[s, r, q, p] = g_val
+        return dm1, dm2
+
+
+_CAS_ENGINE_CACHE: Dict[Tuple[int, int, int], "_ActiveCASCIZVectorEngine"] = {}
+
+
+def _get_cas_engine(norb: int, nelec_act: Tuple[int, int]) -> "_ActiveCASCIZVectorEngine":
+    """Return a cached ``_ActiveCASCIZVectorEngine`` with prebuilt sparse excitation operators."""
+    key = (int(norb), int(nelec_act[0]), int(nelec_act[1]))
+    eng = _CAS_ENGINE_CACHE.get(key)
+    if eng is None:
+        eng = _ActiveCASCIZVectorEngine(key[0], (key[1], key[2]))
+        _CAS_ENGINE_CACHE[key] = eng
+    return eng
+
+
+@dataclass
+class FrozenSlabPDFTContext:
+    """Precomputed frozen-environment S1 slab context for Option J1 OO-MC-PDFT.
+
+    Stores the frozen environment classical energy ``e_env_cl_ha``, modified S1 core
+    operator ``h_act_cl``, back-projection ``L_backproj``, quadrature ``grid``, and cached
+    grid-point ``(rho_env, grad_rho_env)`` evaluated once per geometry so iterative OO
+    gradient calls stay 100% PySCF-free and in memory.
+    """
+
+    ab_ints: Any
+    embedded_ints: Any
+    L_backproj: np.ndarray
+    ao_eval: AOBasisEvaluator
+    grid: MolecularGrid
+    e_env_cl_ha: float
+    h_act_cl: np.ndarray
+    rho_env: np.ndarray
+    grad_rho_env: np.ndarray
+    n_env_orb: int
+    n_ao_full: int
+    n_ao_act: int
+    setup_wall_time_s: float
+
+
+def build_frozen_slab_pdft_context(
+    ab_ints: Any,
+    embedded_ints: Any,
+    C_env_orth: np.ndarray,
+    L_backproj: np.ndarray,
+    all_atom_z: Sequence[int],
+    all_atom_xyz: Sequence[Sequence[float]],
+    *,
+    coulomb_eval_fn: Callable[[np.ndarray], np.ndarray],
+    grid_level: int = 4,
+    grid_prune: str = "nwchem_prune",
+    radii_adjust: str = "treutler",
+    n_prim: int = 6,
+    evaluator: Optional[AOBasisEvaluator] = None,
+    grid: Optional[MolecularGrid] = None,
+    batch_size: int = 2048,
+) -> FrozenSlabPDFTContext:
+    """Build Option J1 frozen-environment Option S1 context once per slab geometry.
+
+    Calls ``coulomb_eval_fn(D_env)`` exactly once and caches ``(rho_env, grad_rho_env)``
+    on ``grid`` (~10.6 MB on 15-atom NO/Ni(100)) so zero PySCF/full-cluster Coulomb calls
+    occur inside orbital-gradient or optimizer steps.
+    """
+    t0 = time.perf_counter()
+    C_env = np.asarray(C_env_orth, dtype=np.float64)
+    L_bp = np.asarray(L_backproj, dtype=np.float64)
+    D_env = 2.0 * (C_env @ C_env.T) if C_env.shape[1] > 0 else np.zeros((ab_ints.nao, ab_ints.nao), dtype=np.float64)
+
+    J_env_full = np.asarray(coulomb_eval_fn(D_env), dtype=np.float64) if C_env.shape[1] > 0 else np.zeros_like(ab_ints.h)
+    e_env_cl = (
+        float(ab_ints.vnn)
+        + float(np.sum(ab_ints.h * D_env))
+        + 0.5 * float(np.sum(D_env * J_env_full))
+    )
+    h_act_cl = L_bp.T @ (ab_ints.h + J_env_full) @ L_bp
+    h_act_cl = 0.5 * (h_act_cl + h_act_cl.T)
+
+    ao_eval = evaluator if evaluator is not None else STO6GAOEvaluator(ab_ints.basis, n_prim=n_prim)
+    mol_grid = (
+        grid
+        if grid is not None
+        else build_molecular_grid(
+            all_atom_z,
+            all_atom_xyz,
+            grid_level=grid_level,
+            grid_prune=grid_prune,
+            radii_adjust=radii_adjust,
+        )
+    )
+
+    n_g = mol_grid.n_points
+    rho_env = np.zeros(n_g, dtype=np.float64)
+    grad_rho_env = np.zeros((3, n_g), dtype=np.float64)
+    if C_env.shape[1] > 0:
+        for s0 in range(0, n_g, batch_size):
+            s1 = min(s0 + batch_size, n_g)
+            ao_v, ao_g = ao_eval.eval_ao_and_grad(mol_grid.coords[s0:s1])
+            phi_env = ao_v @ C_env
+            rho_env[s0:s1] = 2.0 * np.sum(phi_env * phi_env, axis=1)
+            for d in range(3):
+                gphi_env = ao_g[d] @ C_env
+                grad_rho_env[d, s0:s1] = 4.0 * np.sum(phi_env * gphi_env, axis=1)
+
+    return FrozenSlabPDFTContext(
+        ab_ints=ab_ints,
+        embedded_ints=embedded_ints,
+        L_backproj=L_bp,
+        ao_eval=ao_eval,
+        grid=mol_grid,
+        e_env_cl_ha=float(e_env_cl),
+        h_act_cl=h_act_cl,
+        rho_env=rho_env,
+        grad_rho_env=grad_rho_env,
+        n_env_orb=int(C_env.shape[1]),
+        n_ao_full=int(ab_ints.nao),
+        n_ao_act=int(embedded_ints.nao),
+        setup_wall_time_s=float(time.perf_counter() - t0),
+    )
+
+
+@dataclass
+class MCPDFTOrbitalGradientResult:
+    """Analytic Variant O1 OO-MC-PDFT energy and masked horizontal orbital gradient."""
+
+    functional: str
+    energy_ha: float
+    e_vnn_ha: float
+    e_1e_ha: float
+    e_coulomb_ha: float
+    e_ot_ha: float
+    e_ot_x_ha: float
+    e_ot_c_ha: float
+    e_cas_ha: float
+    g_xi: np.ndarray
+    g_u_proj_parts: List[np.ndarray]
+    gx_raw: np.ndarray
+    tangent: Any
+    gauge_grad_inf_norm: float
+    grad_pdft_norm_l2: float
+    grad_pdft_norm_inf: float
+    z_vector_norm: float
+    z_vector_residual: float
+    civec: np.ndarray
+    dm1_act: np.ndarray
+    dm2_act: np.ndarray
+    n_elec_integrated: float
+    min_pi_raw: float
+    n_pi_clamped: int
+    frac_r_gt_1_15: float
+    wall_time_s: float
+
+
+def _pullback_lowdin(X: np.ndarray, S: np.ndarray, G_C: np.ndarray) -> np.ndarray:
+    """Exact reverse-mode gradient pull-back through symmetric Lowdin orthogonalization."""
+    if X.shape[1] == 0:
+        return np.zeros_like(X)
+    G = 0.5 * (X.T @ S @ X + (X.T @ S @ X).T)
+    w, v = np.linalg.eigh(G)
+    w_safe = np.maximum(w, 1.0e-14)
+    sw = np.sqrt(w_safe)
+    inv_sqrt = 1.0 / sw
+    T = (v * inv_sqrt[None, :]) @ v.T
+
+    M = X.T @ G_C
+    M_v = v.T @ M @ v
+    M_sym = 0.5 * (M_v + M_v.T)
+    denom = (sw[:, None] * sw[None, :]) * (sw[:, None] + sw[None, :])
+    B_v = -M_sym / denom
+    B_G = v @ B_v @ v.T
+    return G_C @ T + 2.0 * (S @ X @ B_G)
+
+
+def _sequential_lowdin_pullback(
+    Xi: np.ndarray,
+    Xa: np.ndarray,
+    S: np.ndarray,
+    G_Ci: np.ndarray,
+    G_Ca: np.ndarray,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Pull back ``(dE/dCi, dE/dCa)`` sequentially through ``MaskedVB`` orthogonalization."""
+    n = S.shape[0]
+    if Xi.shape[1] > 0:
+        Gi = 0.5 * (Xi.T @ S @ Xi + (Xi.T @ S @ Xi).T)
+        wi, vi = np.linalg.eigh(Gi)
+        Ti = (vi * (np.maximum(wi, 1.0e-14) ** -0.5)[None, :]) @ vi.T
+        Ci = Xi @ Ti
+    else:
+        Ci = np.zeros((n, 0), dtype=np.float64)
+
+    if Xa.shape[1] > 0:
+        Y = Xa - Ci @ (Ci.T @ S @ Xa) if Ci.shape[1] > 0 else Xa.copy()
+        G_Y = _pullback_lowdin(Y, S, G_Ca)
+        G_Xa = G_Y - S @ (Ci @ (Ci.T @ G_Y)) if Ci.shape[1] > 0 else G_Y
+    else:
+        G_Y = np.zeros((n, 0), dtype=np.float64)
+        G_Xa = np.zeros((n, 0), dtype=np.float64)
+
+    if Xi.shape[1] > 0:
+        if Xa.shape[1] > 0:
+            G_Ci_tot = G_Ci - (S @ Xa @ G_Y.T + G_Y @ Xa.T @ S) @ Ci
+        else:
+            G_Ci_tot = G_Ci
+        G_Xi = _pullback_lowdin(Xi, S, G_Ci_tot)
+    else:
+        G_Xi = np.zeros((n, 0), dtype=np.float64)
+
+    return G_Xi, G_Xa
+
+
+def _infer_atom_coords_and_z(ints: Any) -> Tuple[List[int], List[List[float]]]:
+    """Recover per-atom atomic numbers and coordinates from ``ints`` metadata or ``ints.basis``."""
+    charges = getattr(ints, "charges", None)
+    coords = getattr(ints, "coords", None)
+    if charges is not None and coords is not None:
+        return (
+            [int(round(float(z))) for z in charges],
+            [[float(c) for c in row] for row in coords],
+        )
+    if hasattr(ints, "za") and hasattr(ints, "zb"):
+        centers = [list(map(float, bf.center)) for bf in ints.basis]
+        c0 = centers[0]
+        c1 = next((c for c in centers if np.linalg.norm(np.array(c) - np.array(c0)) > 1.0e-8), c0)
+        return [int(round(float(ints.za))), int(round(float(ints.zb)))], [c0, c1]
+    _SYM_TO_Z = {
+        "H": 1, "HE": 2, "LI": 3, "BE": 4, "B": 5, "C": 6, "N": 7, "O": 8, "F": 9, "NE": 10,
+        "NA": 11, "MG": 12, "AL": 13, "SI": 14, "P": 15, "S": 16, "CL": 17, "AR": 18,
+        "K": 19, "CA": 20, "SC": 21, "TI": 22, "V": 23, "CR": 24, "MN": 25, "FE": 26,
+        "CO": 27, "NI": 28, "CU": 29, "ZN": 30,
+    }
+    n_at = int(np.max(ints.atom_of)) + 1
+    z_list = [0] * n_at
+    xyz_list = [[0.0, 0.0, 0.0] for _ in range(n_at)]
+    seen = [False] * n_at
+    for ia, bf in zip(ints.atom_of, ints.basis):
+        idx = int(ia)
+        if not seen[idx]:
+            sym = str(getattr(bf, "atom_symbol", "") or "").strip().upper()
+            z_val = getattr(bf, "atom_z", None)
+            if z_val is None and sym not in _SYM_TO_Z:
+                raise ValueError("atom_z and atom_xyz must be supplied when ints does not expose charges/coords")
+            z_list[idx] = int(z_val) if z_val is not None else int(_SYM_TO_Z[sym])
+            xyz_list[idx] = [float(c) for c in bf.center]
+            seen[idx] = True
+    return z_list, xyz_list
+
+
+def _assemble_ontop_ao_terms(
+    ao_eval: AOBasisEvaluator,
+    mol_grid: MolecularGrid,
+    Ci_act: np.ndarray,
+    Ca_act: np.ndarray,
+    dm1_act: np.ndarray,
+    dm2_sym: np.ndarray,
+    *,
+    functional: str,
+    rho_floor: float,
+    zeta_floor: float,
+    batch_size: int,
+    L_backproj: Optional[np.ndarray] = None,
+    rho_env: Optional[np.ndarray] = None,
+    grad_rho_env: Optional[np.ndarray] = None,
+) -> Dict[str, Any]:
+    """Stream grid batches to compute ``E_ot``, ``(V_ot_inact, V_ot_act)``, active 2-RDM grad, and ``V_eff_int``."""
+    func = functional.lower()
+    need_gpi = func == "ftpbe"
+    nao = int(Ca_act.shape[0]) if Ca_act.shape[0] > 0 else int(Ci_act.shape[0])
+    n_a = int(Ca_act.shape[1])
+    n_g = mol_grid.n_points
+
+    V_inact = np.zeros((nao, nao), dtype=np.float64)
+    V_act = np.zeros((nao, nao), dtype=np.float64)
+    G_Ca_ot2 = np.zeros((nao, n_a), dtype=np.float64)
+    if n_a > 0:
+        G_int_eff = np.zeros((n_a * n_a, n_a * n_a), dtype=np.float64)
+        G_mat = np.ascontiguousarray(dm2_sym.reshape(n_a * n_a, n_a * n_a))
+    else:
+        G_int_eff = np.zeros((0, 0), dtype=np.float64)
+        G_mat = np.zeros((0, 0), dtype=np.float64)
+
+    e_ot_x = 0.0
+    e_ot_c = 0.0
+    n_elec_int = 0.0
+    rho_r_gt_1_15 = 0.0
+    min_pi_raw = float("inf")
+    n_pi_clamped = 0
+
+    for s0 in range(0, n_g, batch_size):
+        s1 = min(s0 + batch_size, n_g)
+        c_b = mol_grid.coords[s0:s1]
+        w_b = mol_grid.weights[s0:s1]
+        n_b = s1 - s0
+
+        ao_v_raw, ao_g_raw = ao_eval.eval_ao_and_grad(c_b)
+        if L_backproj is not None:
+            ao_v = ao_v_raw @ L_backproj
+            ao_g = np.einsum("dbm,mn->dbn", ao_g_raw, L_backproj, optimize=True)
+        else:
+            ao_v = ao_v_raw
+            ao_g = ao_g_raw
+
+        if Ci_act.shape[1] > 0:
+            phi_i = ao_v @ Ci_act
+            rho_i_act = 2.0 * np.sum(phi_i * phi_i, axis=1)
+            grho_i_act = np.empty((3, n_b), dtype=np.float64)
+            for d in range(3):
+                gphi_i = ao_g[d] @ Ci_act
+                grho_i_act[d] = 4.0 * np.sum(phi_i * gphi_i, axis=1)
+        else:
+            rho_i_act = np.zeros(n_b, dtype=np.float64)
+            grho_i_act = np.zeros((3, n_b), dtype=np.float64)
+
+        if rho_env is not None and grad_rho_env is not None:
+            rho_i = rho_env[s0:s1] + rho_i_act
+            grho_i = grad_rho_env[:, s0:s1] + grho_i_act
+        else:
+            rho_i = rho_i_act
+            grho_i = grho_i_act
+
+        if n_a > 0:
+            phi_a = ao_v @ Ca_act
+            gphi_a = np.einsum("dbn,np->dbp", ao_g, Ca_act, optimize=True)
+            D1_phi = phi_a @ dm1_act
+            rho_a = np.sum(phi_a * D1_phi, axis=1)
+            grho_a = 2.0 * np.einsum("dgp,gp->dg", gphi_a, D1_phi, optimize=True)
+            P = (phi_a[:, :, None] * phi_a[:, None, :]).reshape(n_b, n_a * n_a)
+            Q = P @ G_mat
+            pi_act = 0.5 * np.sum(P * Q, axis=1)
+            Q3 = Q.reshape(n_b, n_a, n_a)
+            Q_phi = np.einsum("gpq,gq->gp", Q3, phi_a, optimize=True)
+            gpi_act = 2.0 * np.einsum("dgp,gp->dg", gphi_a, Q_phi, optimize=True)
+        else:
+            phi_a = np.zeros((n_b, 0), dtype=np.float64)
+            gphi_a = np.zeros((3, n_b, 0), dtype=np.float64)
+            rho_a = np.zeros(n_b, dtype=np.float64)
+            grho_a = np.zeros((3, n_b), dtype=np.float64)
+            pi_act = np.zeros(n_b, dtype=np.float64)
+            gpi_act = np.zeros((3, n_b), dtype=np.float64)
+            P = np.zeros((n_b, 0), dtype=np.float64)
+            Q3 = np.zeros((n_b, 0, 0), dtype=np.float64)
+            Q_phi = np.zeros((n_b, 0), dtype=np.float64)
+
+        rho = rho_i + rho_a
+        grho = grho_i + grho_a
+        pi_tot = 0.25 * (rho_i * rho_i) + 0.5 * rho_i * rho_a + pi_act
+        gpi_tot = (
+            0.5 * rho_i[None, :] * grho_i
+            + 0.5 * (rho_i[None, :] * grho_a + rho_a[None, :] * grho_i)
+            + gpi_act
+        )
+
+        min_pi_raw = min(min_pi_raw, float(np.min(pi_tot)))
+        n_pi_clamped += int(np.sum(pi_tot < 0.0))
+
+        ot = eval_ontop_xc_derivs(
+            rho,
+            grho,
+            pi_tot,
+            gpi_tot if need_gpi else None,
+            functional=func,
+            rho_floor=rho_floor,
+            zeta_floor=zeta_floor,
+        )
+        wr = w_b * rho
+        n_elec_int += float(np.sum(wr))
+        rho_r_gt_1_15 += float(np.sum(wr * (ot["R"] > FTPBE_R1)))
+        e_ot_x += float(np.sum(wr * ot["eps_x"]))
+        e_ot_c += float(np.sum(wr * ot["eps_c"]))
+
+        # Weighted point partial derivatives
+        v_r = w_b * ot["v_rho"]
+        v_gr = w_b[None, :] * ot["v_grad_rho"]
+        v_p = w_b * ot["v_pi"]
+        v_gp = w_b[None, :] * ot["v_grad_pi"]
+
+        # 1. Inactive effective 1-body potential V_inact (contracts both C_i and L @ C_i)
+        w_inact = v_r + 0.5 * rho * v_p + 0.5 * np.sum(grho * v_gp, axis=0)
+        wg_inact = v_gr + 0.5 * rho[None, :] * v_gp
+        V_inact += (ao_v * w_inact[:, None]).T @ ao_v
+        ao_wg_in = np.einsum("dbm,db->bm", ao_g, wg_inact, optimize=True)
+        U_in = ao_v.T @ ao_wg_in
+        V_inact += U_in + U_in.T
+
+        # 2. Active 1-RDM effective 1-body potential V_act
+        w_act = v_r + 0.5 * rho_i * v_p + 0.5 * np.sum(grho_i * v_gp, axis=0)
+        wg_act = v_gr + 0.5 * rho_i[None, :] * v_gp
+        V_act += (ao_v * w_act[:, None]).T @ ao_v
+        ao_wg_ac = np.einsum("dbm,db->bm", ao_g, wg_act, optimize=True)
+        U_ac = ao_v.T @ ao_wg_ac
+        V_act += U_ac + U_ac.T
+
+        # 3. Active 2-RDM orbital gradient & effective CI 2-electron operator
+        if n_a > 0:
+            theta = 2.0 * Q_phi  # (B, n_a)
+            # AO derivative wrt nabla psi_t
+            G_Ca_ot2 += np.einsum("dbm,db,bp->mp", ao_g, v_gp, theta, optimize=True)
+            # AO derivative wrt psi_t
+            v_gp_gphi = np.einsum("db,dbp->bp", v_gp, gphi_a, optimize=True)  # (B, n_a)
+            P_grad = (v_gp_gphi[:, :, None] * phi_a[:, None, :]).reshape(n_b, n_a * n_a)
+            Q_grad3 = (P_grad @ G_mat).reshape(n_b, n_a, n_a)
+            c_phi_a = (
+                v_p[:, None] * theta
+                + 2.0 * np.einsum("gtp,gp->gt", Q3, v_gp_gphi, optimize=True)
+                + 4.0 * np.einsum("gts,gs->gt", Q_grad3, phi_a, optimize=True)
+            )
+            G_Ca_ot2 += ao_v.T @ c_phi_a
+
+            # Effective 2-electron integrals in active MO basis for Z-vector g_CI
+            G_mat_b = (v_gp_gphi[:, :, None] * phi_a[:, None, :] + phi_a[:, :, None] * v_gp_gphi[:, None, :]).reshape(
+                n_b, n_a * n_a
+            )
+            Pv = P * v_p[:, None]
+            G_int_eff += Pv.T @ P + G_mat_b.T @ P + P.T @ G_mat_b
+
+    V_inact = 0.5 * (V_inact + V_inact.T)
+    V_act = 0.5 * (V_act + V_act.T)
+    g_eff_4d = G_int_eff.reshape(n_a, n_a, n_a, n_a) if n_a > 0 else np.zeros((0, 0, 0, 0), dtype=np.float64)
+    return {
+        "e_ot_x_ha": float(e_ot_x),
+        "e_ot_c_ha": float(e_ot_c),
+        "e_ot_ha": float(e_ot_x + e_ot_c),
+        "V_inact": V_inact,
+        "V_act": V_act,
+        "G_Ca_ot2": G_Ca_ot2,
+        "g_eff_4d": g_eff_4d,
+        "n_elec_integrated": float(n_elec_int),
+        "min_pi_raw": float(min_pi_raw if math.isfinite(min_pi_raw) else 0.0),
+        "n_pi_clamped": int(n_pi_clamped),
+        "frac_r_gt_1_15": float(rho_r_gt_1_15 / max(n_elec_int, 1.0e-15)),
+    }
+
+
+def _eval_ontop_energy_only(
+    ao_eval: AOBasisEvaluator,
+    mol_grid: MolecularGrid,
+    Ci_act: np.ndarray,
+    Ca_act: np.ndarray,
+    dm1_act: np.ndarray,
+    dm2_sym: np.ndarray,
+    *,
+    functional: str,
+    rho_floor: float,
+    batch_size: int,
+    L_backproj: Optional[np.ndarray] = None,
+    rho_env: Optional[np.ndarray] = None,
+    grad_rho_env: Optional[np.ndarray] = None,
+    return_stats: bool = False,
+) -> Any:
+    """Energy-only streamed on-top integral supporting optional ``FrozenSlabPDFTContext``."""
+    func = functional.lower()
+    need_gpi = func == "ftpbe"
+    n_a = int(Ca_act.shape[1])
+    n_g = mol_grid.n_points
+    G_mat = np.ascontiguousarray(dm2_sym.reshape(n_a * n_a, n_a * n_a)) if n_a > 0 else np.zeros((0, 0), dtype=np.float64)
+    e_ot = 0.0
+    n_elec_int = 0.0
+    rho_r_gt_1_15 = 0.0
+    min_pi_raw = float("inf")
+    n_pi_clamped = 0
+
+    for s0 in range(0, n_g, batch_size):
+        s1 = min(s0 + batch_size, n_g)
+        c_b = mol_grid.coords[s0:s1]
+        w_b = mol_grid.weights[s0:s1]
+        n_b = s1 - s0
+
+        ao_v_raw, ao_g_raw = ao_eval.eval_ao_and_grad(c_b)
+        if L_backproj is not None:
+            ao_v = ao_v_raw @ L_backproj
+            ao_g = np.einsum("dbm,mn->dbn", ao_g_raw, L_backproj, optimize=True)
+        else:
+            ao_v = ao_v_raw
+            ao_g = ao_g_raw
+
+        if Ci_act.shape[1] > 0:
+            phi_i = ao_v @ Ci_act
+            rho_i_act = 2.0 * np.sum(phi_i * phi_i, axis=1)
+            grho_i_act = np.empty((3, n_b), dtype=np.float64)
+            for d in range(3):
+                gphi_i = ao_g[d] @ Ci_act
+                grho_i_act[d] = 4.0 * np.sum(phi_i * gphi_i, axis=1)
+        else:
+            rho_i_act = np.zeros(n_b, dtype=np.float64)
+            grho_i_act = np.zeros((3, n_b), dtype=np.float64)
+
+        if rho_env is not None and grad_rho_env is not None:
+            rho_i = rho_env[s0:s1] + rho_i_act
+            grho_i = grad_rho_env[:, s0:s1] + grho_i_act
+        else:
+            rho_i = rho_i_act
+            grho_i = grho_i_act
+
+        if n_a > 0:
+            phi_a = ao_v @ Ca_act
+            gphi_a = np.einsum("dbn,np->dbp", ao_g, Ca_act, optimize=True)
+            D1_phi = phi_a @ dm1_act
+            rho_a = np.sum(phi_a * D1_phi, axis=1)
+            grho_a = 2.0 * np.einsum("dgp,gp->dg", gphi_a, D1_phi, optimize=True)
+            P = (phi_a[:, :, None] * phi_a[:, None, :]).reshape(n_b, n_a * n_a)
+            Q = P @ G_mat
+            pi_act = 0.5 * np.sum(P * Q, axis=1)
+            if need_gpi:
+                Q_phi = np.einsum("gpq,gq->gp", Q.reshape(n_b, n_a, n_a), phi_a, optimize=True)
+                gpi_act = 2.0 * np.einsum("dgp,gp->dg", gphi_a, Q_phi, optimize=True)
+            else:
+                gpi_act = None
+        else:
+            rho_a = np.zeros(n_b, dtype=np.float64)
+            grho_a = np.zeros((3, n_b), dtype=np.float64)
+            pi_act = np.zeros(n_b, dtype=np.float64)
+            gpi_act = np.zeros((3, n_b), dtype=np.float64) if need_gpi else None
+
+        rho = rho_i + rho_a
+        grho = grho_i + grho_a
+        pi_tot = 0.25 * (rho_i * rho_i) + 0.5 * rho_i * rho_a + pi_act
+        gpi_tot = (
+            0.5 * rho_i[None, :] * grho_i
+            + 0.5 * (rho_i[None, :] * grho_a + rho_a[None, :] * grho_i)
+            + gpi_act
+        ) if need_gpi else None
+
+        min_pi_raw = min(min_pi_raw, float(np.min(pi_tot)))
+        n_pi_clamped += int(np.sum(pi_tot < 0.0))
+
+        ot = eval_ontop_xc(
+            rho, grho, pi_tot, gpi_tot, functional=func, rho_floor=rho_floor
+        )
+        wr = w_b * rho
+        e_ot += float(np.sum(wr * ot["eps_ot"]))
+        if return_stats:
+            n_elec_int += float(np.sum(wr))
+            rho_r_gt_1_15 += float(np.sum(wr * (ot["R"] > FTPBE_R1)))
+
+    if return_stats:
+        return {
+            "e_ot_ha": float(e_ot),
+            "n_elec_integrated": float(n_elec_int),
+            "min_pi_raw": float(min_pi_raw if math.isfinite(min_pi_raw) else 0.0),
+            "n_pi_clamped": int(n_pi_clamped),
+            "frac_r_gt_1_15": float(rho_r_gt_1_15 / max(n_elec_int, 1.0e-15)),
+        }
+    return float(e_ot)
+
+
+def _prepare_cas_and_grid_state(
+    model: Any,
+    x: np.ndarray,
+    *,
+    grid_level: int = 4,
+    grid_prune: str = "nwchem_prune",
+    radii_adjust: str = "treutler",
+    n_prim: int = 6,
+    evaluator: Optional[AOBasisEvaluator] = None,
+    grid: Optional[MolecularGrid] = None,
+    atom_z: Optional[Sequence[int]] = None,
+    atom_xyz: Optional[Sequence[Sequence[float]]] = None,
+    slab_ctx: Optional[FrozenSlabPDFTContext] = None,
+    ci_tol: float = 1.0e-11,
+    gauge_tol: float = 1.0e-8,
+    ci_state: Optional[List[Optional[np.ndarray]]] = None,
+    need_t3: bool = True,
+) -> Dict[str, Any]:
+    """Shared CASCI eigenstate + classical Fock + grid preparation for energy/gradient paths."""
+    ints = model.ints
+    n = int(ints.nao)
+    S = 0.5 * (np.asarray(ints.S, dtype=np.float64) + np.asarray(ints.S, dtype=np.float64).T)
+    Jm, Km = ints.jk_matrices()
+
+    ts = model.horizontal_tangent_space(x, gauge_tol=gauge_tol)
+    x_norm = model.unpack_u(ts.u_parts)
+    orbs = model.orbitals(x_norm)
+    Xi, Xa = model.spaces(orbs)
+
+    if Xi.shape[1] > 0:
+        Gi = 0.5 * (Xi.T @ S @ Xi + (Xi.T @ S @ Xi).T)
+        wi, vi = np.linalg.eigh(Gi)
+        Ci = Xi @ ((vi * (np.maximum(wi, 1.0e-14) ** -0.5)[None, :]) @ vi.T)
+        Dc = Ci @ Ci.T
+    else:
+        Ci = np.zeros((n, 0), dtype=np.float64)
+        Dc = np.zeros((n, n), dtype=np.float64)
+
+    if Xa.shape[1] > 0:
+        Y = Xa - Dc @ (S @ Xa) if Xi.shape[1] > 0 else Xa.copy()
+        Gy = 0.5 * (Y.T @ S @ Y + (Y.T @ S @ Y).T)
+        wy, vy = np.linalg.eigh(Gy)
+        Ca = Y @ ((vy * (np.maximum(wy, 1.0e-14) ** -0.5)[None, :]) @ vy.T)
+    else:
+        Ca = np.zeros((n, 0), dtype=np.float64)
+
+    nact = int(Ca.shape[1])
+    nelec_act = tuple(model.nelec_act)
+
+    Jc = (Jm @ Dc.ravel()).reshape(n, n)
+    Kc = (Km @ Dc.ravel()).reshape(n, n)
+    Fc_cas = 0.5 * ((ints.h + 2.0 * Jc - Kc) + (ints.h + 2.0 * Jc - Kc).T)
+    e_core_cas = float(np.sum(Dc * (ints.h + Fc_cas))) + float(ints.vnn)
+
+    cas_engine = _get_cas_engine(nact, nelec_act)
+    if nact > 0:
+        h1_cas = Ca.T @ Fc_cas @ Ca
+        Ca2 = (Ca[:, None, :, None] * Ca[None, :, None, :]).reshape(n * n, nact * nact)
+        V4 = (Jm @ Ca2).reshape(n, n, nact * nact)
+        t3 = np.einsum("mnk,nq->mqk", V4, Ca, optimize=True).reshape(n, nact, nact, nact)
+        eri_cas = np.tensordot(Ca.T, t3, axes=(1, 0))
+        if not need_t3:
+            t3 = np.zeros((n, 0, 0, 0), dtype=np.float64)
+    else:
+        h1_cas = np.zeros((0, 0), dtype=np.float64)
+        t3 = np.zeros((n, 0, 0, 0), dtype=np.float64)
+        eri_cas = np.zeros((0, 0, 0, 0), dtype=np.float64)
+
+    c0_guess = ci_state[0] if (ci_state is not None and len(ci_state) == 1) else None
+    if need_t3:
+        e_act_cas, civec, low_evals, low_evecs, low_res = cas_engine.solve_ground_state(
+            h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, return_low_space=True
+        )
+    else:
+        e_act_cas, civec = cas_engine.solve_ground_state(
+            h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, return_low_space=False
+        )
+        low_evals = np.zeros(0, dtype=np.float64)
+        low_evecs = np.zeros((cas_engine.n_dets, 0), dtype=np.float64)
+        low_res = np.zeros(0, dtype=np.float64)
+    if ci_state is not None and len(ci_state) == 1:
+        if need_t3 and low_evecs.ndim == 2 and low_evecs.shape[1] > 1:
+            ci_state[0] = low_evecs
+        elif c0_guess is None or c0_guess.ndim == 1:
+            ci_state[0] = civec
+    e_cas_tot = float(e_core_cas + e_act_cas)
+    dm1_act, dm2_act = cas_engine.make_rdm12(civec)
+    dm1_act = 0.5 * (dm1_act + dm1_act.T)
+    dm2_sym = 0.25 * (
+        dm2_act
+        + dm2_act.transpose(1, 0, 2, 3)
+        + dm2_act.transpose(0, 1, 3, 2)
+        + dm2_act.transpose(1, 0, 3, 2)
+    )
+    dm2_sym = 0.5 * (dm2_sym + dm2_sym.transpose(2, 3, 0, 1))
+
+    D_act_tot = 2.0 * Dc + (Ca @ dm1_act @ Ca.T if nact > 0 else 0.0)
+    J_act_mat = (Jm @ D_act_tot.ravel()).reshape(n, n)
+
+    if slab_ctx is not None:
+        h_cl = slab_ctx.h_act_cl
+        e_vnn_cl = float(slab_ctx.e_env_cl_ha)
+        ao_eval = slab_ctx.ao_eval
+        mol_grid = slab_ctx.grid
+        L_bp = slab_ctx.L_backproj
+        rho_env = slab_ctx.rho_env
+        grad_rho_env = slab_ctx.grad_rho_env
+    else:
+        h_cl = 0.5 * (np.asarray(ints.h, dtype=np.float64) + np.asarray(ints.h, dtype=np.float64).T)
+        e_vnn_cl = float(ints.vnn)
+        ao_eval = evaluator if evaluator is not None else STO6GAOEvaluator(ints.basis, n_prim=n_prim)
+        if grid is not None:
+            mol_grid = grid
+        else:
+            if atom_z is None or atom_xyz is None:
+                az, ax = _infer_atom_coords_and_z(ints)
+            else:
+                az, ax = atom_z, atom_xyz
+            mol_grid = build_molecular_grid(
+                az,
+                ax,
+                grid_level=grid_level,
+                grid_prune=grid_prune,
+                radii_adjust=radii_adjust,
+            )
+        L_bp = None
+        rho_env = None
+        grad_rho_env = None
+
+    e_1e = float(np.sum(h_cl * D_act_tot))
+    e_coul = 0.5 * float(np.sum(D_act_tot * J_act_mat))
+    F_cl = 0.5 * ((h_cl + J_act_mat) + (h_cl + J_act_mat).T)
+
+    return {
+        "n": n, "S": S, "Jm": Jm, "Km": Km, "ts": ts,
+        "Xi": Xi, "Xa": Xa, "Ci": Ci, "Ca": Ca, "nact": nact,
+        "cas_engine": cas_engine, "Fc_cas": Fc_cas, "h1_cas": h1_cas, "eri_cas": eri_cas, "t3": t3,
+        "e_act_cas": e_act_cas, "e_cas_tot": e_cas_tot, "civec": civec,
+        "low_evals": low_evals, "low_evecs": low_evecs, "low_res": low_res,
+        "dm1_act": dm1_act, "dm2_act": dm2_act, "dm2_sym": dm2_sym,
+        "e_vnn_cl": e_vnn_cl, "e_1e": e_1e, "e_coul": e_coul, "F_cl": F_cl,
+        "ao_eval": ao_eval, "mol_grid": mol_grid, "L_bp": L_bp,
+        "rho_env": rho_env, "grad_rho_env": grad_rho_env,
+    }
+
+
+def evaluate_mc_pdft_at_x(
+    model: Any,
+    x: np.ndarray,
+    *,
+    functional: str = "ftpbe",
+    grid_level: int = 4,
+    grid_prune: str = "nwchem_prune",
+    radii_adjust: str = "treutler",
+    rho_floor: float = 1.0e-12,
+    n_prim: int = 6,
+    evaluator: Optional[AOBasisEvaluator] = None,
+    grid: Optional[MolecularGrid] = None,
+    atom_z: Optional[Sequence[int]] = None,
+    atom_xyz: Optional[Sequence[Sequence[float]]] = None,
+    slab_ctx: Optional[FrozenSlabPDFTContext] = None,
+    batch_size: int = 2048,
+    ci_tol: float = 1.0e-11,
+    gauge_tol: float = 1.0e-8,
+    ci_state: Optional[List[Optional[np.ndarray]]] = None,
+    include_vnn: bool = True,
+) -> float:
+    """Evaluate total Variant O1 MC-PDFT energy at packed vector ``x`` (zero PySCF).
+
+    Reuses cached active excitation matrices, optional ``ci_state`` warm-starts,
+    and optional ``FrozenSlabPDFTContext`` without assembling gradient arrays or solving
+    the Z-vector equation. Intended for finite-difference verification and line searches.
+
+    Parameters:
+        model: Configured ``MaskedVB`` instance defining domains, roles, and active space.
+        x: Packed masked orbital parameter vector at which to evaluate ``E_MC-PDFT``.
+        functional: MC-PDFT functional (``'ftpbe'`` or ``'tpbe'``).
+        grid_level: Becke-Lebedev quadrature level ``1..5``.
+        grid_prune: Angular pruning policy (``'nwchem_prune'`` or ``'none'``).
+        radii_adjust: Becke radii adjustment (``'treutler'``, ``'becke'``, or ``'none'``).
+        rho_floor: Low-density cutoff for on-top functional evaluation.
+        n_prim: Gaussian primitives per STO shell.
+        evaluator: Optional custom ``AOBasisEvaluator``.
+        grid: Optional fixed ``MolecularGrid`` instance.
+        atom_z: Optional atomic numbers for all-electron grid construction.
+        atom_xyz: Optional Cartesian coordinates (Bohr).
+        slab_ctx: Optional ``FrozenSlabPDFTContext`` for embedded Option S1 slabs.
+        batch_size: Quadrature batch size.
+        ci_tol: Davidson residual tolerance for active CASCI eigenstate.
+        gauge_tol: Gauge-space singular-value tolerance.
+        ci_state: Optional mutable ``[civec]`` warm-start cache.
+        include_vnn: When ``True`` (default), include constant nuclear/environment energy ``e_vnn_cl``.
+
+    Returns:
+        MC-PDFT electronic (+ optional constant nuclear/environment) energy in Hartree.
+    """
+    st = _prepare_cas_and_grid_state(
+        model,
+        x,
+        grid_level=grid_level,
+        grid_prune=grid_prune,
+        radii_adjust=radii_adjust,
+        n_prim=n_prim,
+        evaluator=evaluator,
+        grid=grid,
+        atom_z=atom_z,
+        atom_xyz=atom_xyz,
+        slab_ctx=slab_ctx,
+        ci_tol=ci_tol,
+        gauge_tol=gauge_tol,
+        ci_state=ci_state,
+        need_t3=False,
+    )
+    e_ot = _eval_ontop_energy_only(
+        st["ao_eval"],
+        st["mol_grid"],
+        st["Ci"],
+        st["Ca"],
+        st["dm1_act"],
+        st["dm2_sym"],
+        functional=functional,
+        rho_floor=rho_floor,
+        batch_size=batch_size,
+        L_backproj=st["L_bp"],
+        rho_env=st["rho_env"],
+        grad_rho_env=st["grad_rho_env"],
+    )
+    base_vnn = st["e_vnn_cl"] if include_vnn else 0.0
+    return float(base_vnn + st["e_1e"] + st["e_coul"] + e_ot)
+
+
+def compute_mc_pdft_orbital_gradient(
+    model: Any,
+    x: np.ndarray,
+    *,
+    functional: str = "ftpbe",
+    grid_level: int = 4,
+    grid_prune: str = "nwchem_prune",
+    radii_adjust: str = "treutler",
+    rho_floor: float = 1.0e-12,
+    zeta_floor: float = 1.0e-8,
+    n_prim: int = 6,
+    evaluator: Optional[AOBasisEvaluator] = None,
+    grid: Optional[MolecularGrid] = None,
+    atom_z: Optional[Sequence[int]] = None,
+    atom_xyz: Optional[Sequence[Sequence[float]]] = None,
+    slab_ctx: Optional[FrozenSlabPDFTContext] = None,
+    batch_size: int = 2048,
+    z_tol: float = 1.0e-10,
+    ci_tol: float = 1.0e-11,
+    gauge_tol: float = 1.0e-8,
+    ci_state: Optional[List[Optional[np.ndarray]]] = None,
+) -> MCPDFTOrbitalGradientResult:
+    """Compute exact analytic Variant O1 MC-PDFT energy and masked horizontal orbital gradient.
+
+    Under Variant O1, the active CI vector ``c*(C)`` remains the ground eigenstate of the
+    underlying ``MaskedVB`` CAS Hamiltonian, while the Handy-Schaefer Z-vector accounts for
+    ``dc*/dC`` exactly at the cost of a single quadrature pass plus one active linear solve.
+    Supports both all-electron molecules and frozen-environment S1 slabs via ``slab_ctx``.
+
+    Parameters:
+        model: Configured ``MaskedVB`` instance defining domains, roles, and active space.
+        x: Packed masked orbital parameter vector at which to evaluate energy and gradient.
+        functional: MC-PDFT functional (``'ftpbe'`` primary or ``'tpbe'`` diagnostic).
+        grid_level: Becke-Lebedev quadrature level ``1..5`` (ignored if ``grid`` or ``slab_ctx`` is provided).
+        grid_prune: Angular pruning policy (``'nwchem_prune'`` or ``'none'``).
+        radii_adjust: Becke radii adjustment (``'treutler'``, ``'becke'``, or ``'none'``).
+        rho_floor: Low-density cutoff for on-top functional derivatives.
+        zeta_floor: Spin-polarization floor used in diagnostic ``tpbe`` mode near ``R = 1``.
+        n_prim: Gaussian primitives per STO shell for internal ``STO6GAOEvaluator``.
+        evaluator: Optional custom ``AOBasisEvaluator`` instance.
+        grid: Optional fixed ``MolecularGrid`` instance reused across gradient/FD steps.
+        atom_z: Optional atomic numbers for all-electron grid construction.
+        atom_xyz: Optional Cartesian coordinates (Bohr) for all-electron grid construction.
+        slab_ctx: Optional ``FrozenSlabPDFTContext`` for embedded Option S1 slab gradients.
+        batch_size: Quadrature batch size controlling peak scratch memory.
+        z_tol: Preconditioned CG residual tolerance for the Variant O1 Z-vector solve.
+        ci_tol: Davidson residual tolerance for active CASCI eigenstate.
+        gauge_tol: Singular-value threshold separating horizontal tangent vs gauge directions.
+        ci_state: Optional mutable ``[civec]`` warm-start cache.
+
+    Returns:
+        :class:`MCPDFTOrbitalGradientResult` with total energy, decomposition, projected
+        horizontal tangent gradient ``g_xi``, Z-vector diagnostics, and quadrature stats.
+    """
+    t0 = time.perf_counter()
+    st = _prepare_cas_and_grid_state(
+        model,
+        x,
+        grid_level=grid_level,
+        grid_prune=grid_prune,
+        radii_adjust=radii_adjust,
+        n_prim=n_prim,
+        evaluator=evaluator,
+        grid=grid,
+        atom_z=atom_z,
+        atom_xyz=atom_xyz,
+        slab_ctx=slab_ctx,
+        ci_tol=ci_tol,
+        gauge_tol=gauge_tol,
+        ci_state=ci_state,
+        need_t3=True,
+    )
+    ints = model.ints
+    n = st["n"]
+    S = st["S"]
+    Jm = st["Jm"]
+    Km = st["Km"]
+    ts = st["ts"]
+    Xi = st["Xi"]
+    Xa = st["Xa"]
+    Ci = st["Ci"]
+    Ca = st["Ca"]
+    nact = st["nact"]
+    cas_engine = st["cas_engine"]
+    Fc_cas = st["Fc_cas"]
+    h1_cas = st["h1_cas"]
+    eri_cas = st["eri_cas"]
+    t3 = st["t3"]
+    e_act_cas = st["e_act_cas"]
+    e_cas_tot = st["e_cas_tot"]
+    civec = st["civec"]
+    dm1_act = st["dm1_act"]
+    dm2_act = st["dm2_act"]
+    dm2_sym = st["dm2_sym"]
+    e_vnn_cl = st["e_vnn_cl"]
+    e_1e = st["e_1e"]
+    e_coul = st["e_coul"]
+    F_cl = st["F_cl"]
+
+    # 3. Single quadrature pass for E_ot and exact on-top orbital + CI derivatives
+    ot = _assemble_ontop_ao_terms(
+        st["ao_eval"],
+        st["mol_grid"],
+        Ci,
+        Ca,
+        dm1_act,
+        dm2_sym,
+        functional=functional,
+        rho_floor=rho_floor,
+        zeta_floor=zeta_floor,
+        batch_size=batch_size,
+        L_backproj=st["L_bp"],
+        rho_env=st["rho_env"],
+        grad_rho_env=st["grad_rho_env"],
+    )
+    e_pdft_tot = e_vnn_cl + e_1e + e_coul + ot["e_ot_ha"]
+
+    # Explicit MC-PDFT MO derivatives at fixed CI vector c0
+    G_Ci_explicit = 4.0 * ((F_cl + ot["V_inact"]) @ Ci) if Ci.shape[1] > 0 else np.zeros((n, 0), dtype=np.float64)
+    if nact > 0:
+        G_Ca_explicit = 2.0 * ((F_cl + ot["V_act"]) @ Ca @ dm1_act) + ot["G_Ca_ot2"]
+    else:
+        G_Ca_explicit = np.zeros((n, 0), dtype=np.float64)
+
+    # 4. Variant O1 Z-vector CI response wrt MaskedVB CAS Hamiltonian
+    if cas_engine.n_dets > 1 and nact > 0:
+        h1_eff_pdft = Ca.T @ (F_cl + ot["V_act"]) @ Ca
+        h1_eff_pdft = 0.5 * (h1_eff_pdft + h1_eff_pdft.T)
+        z_vec, z_res = cas_engine.solve_z_vector(
+            h1_cas,
+            eri_cas,
+            e_act_cas,
+            civec,
+            h1_eff_pdft,
+            ot["g_eff_4d"],
+            tol=z_tol,
+            low_evals=st["low_evals"],
+            low_evecs=st["low_evecs"],
+            low_res=st["low_res"],
+        )
+        z_norm = float(np.linalg.norm(z_vec))
+        dm1_z, dm2_z = cas_engine.make_transition_rdm12_sym(civec, z_vec)
+        Pa_z = Ca @ dm1_z @ Ca.T
+        Ja_z = (Jm @ Pa_z.ravel()).reshape(n, n)
+        Ka_z = (Km @ Pa_z.ravel()).reshape(n, n)
+        Q_z = np.einsum("mqrt,pqrt->mp", t3, dm2_z, optimize=True)
+        G_Ca_z = 2.0 * (Fc_cas @ Ca @ dm1_z) + 2.0 * Q_z
+        G_Ci_z = 2.0 * ((2.0 * Ja_z - Ka_z) @ Ci) if Ci.shape[1] > 0 else np.zeros((n, 0), dtype=np.float64)
+    else:
+        z_norm = 0.0
+        z_res = 0.0
+        G_Ca_z = np.zeros_like(G_Ca_explicit)
+        G_Ci_z = np.zeros_like(G_Ci_explicit)
+
+    # 5. Exact sequential Lowdin pull-back & horizontal tangent projection
+    G_Ci_tot = G_Ci_explicit + G_Ci_z
+    G_Ca_tot = G_Ca_explicit + G_Ca_z
+    G_Xi, G_Xa = _sequential_lowdin_pullback(Xi, Xa, S, G_Ci_tot, G_Ca_tot)
+
+    gi_iter = iter(G_Xi.T)
+    ga_iter = iter(G_Xa.T)
+    grads = [next(gi_iter) if role == "inactive" else next(ga_iter) for role in model.roles]
+    gx_raw = np.concatenate([g[m] for g, m in zip(grads, model.masks)])
+
+    B_list, _, _, _ = model.domain_bases()
+    g_xi_parts: List[np.ndarray] = []
+    g_u_proj_parts: List[np.ndarray] = []
+    gauge_max = 0.0
+    for p, Bp in enumerate(B_list):
+        s0, s1 = int(model.off[p]), int(model.off[p + 1])
+        gu_p = Bp.T @ gx_raw[s0:s1]
+        if ts.Q_R_list[p].shape[1] > 0:
+            g_r = ts.Q_R_list[p].T @ gu_p
+            gauge_max = max(gauge_max, float(np.max(np.abs(g_r))))
+        if ts.Q_T_list[p].shape[1] > 0:
+            g_xi_p = ts.Q_T_list[p].T @ gu_p
+            g_u_proj_p = ts.Q_T_list[p] @ g_xi_p
+        else:
+            g_xi_p = np.zeros(0, dtype=np.float64)
+            g_u_proj_p = np.zeros_like(gu_p)
+        g_xi_parts.append(g_xi_p)
+        g_u_proj_parts.append(g_u_proj_p)
+
+    g_xi = np.concatenate(g_xi_parts) if g_xi_parts else np.zeros(0, dtype=np.float64)
+    g_l2 = float(np.linalg.norm(g_xi)) if g_xi.size else 0.0
+    g_inf = float(np.max(np.abs(g_xi))) if g_xi.size else 0.0
+
+    return MCPDFTOrbitalGradientResult(
+        functional=functional.lower(),
+        energy_ha=float(e_pdft_tot),
+        e_vnn_ha=e_vnn_cl,
+        e_1e_ha=e_1e,
+        e_coulomb_ha=e_coul,
+        e_ot_ha=ot["e_ot_ha"],
+        e_ot_x_ha=ot["e_ot_x_ha"],
+        e_ot_c_ha=ot["e_ot_c_ha"],
+        e_cas_ha=e_cas_tot,
+        g_xi=g_xi,
+        g_u_proj_parts=g_u_proj_parts,
+        gx_raw=gx_raw,
+        tangent=ts,
+        gauge_grad_inf_norm=float(gauge_max),
+        grad_pdft_norm_l2=g_l2,
+        grad_pdft_norm_inf=g_inf,
+        z_vector_norm=z_norm,
+        z_vector_residual=z_res,
+        civec=civec,
+        dm1_act=dm1_act,
+        dm2_act=dm2_act,
+        n_elec_integrated=ot["n_elec_integrated"],
+        min_pi_raw=ot["min_pi_raw"],
+        n_pi_clamped=ot["n_pi_clamped"],
+        frac_r_gt_1_15=ot["frac_r_gt_1_15"],
+        wall_time_s=float(time.perf_counter() - t0),
+    )
+
+
+def _orbital_locality_profile(model: Any, x: np.ndarray) -> np.ndarray:
+    """Compute per-orbital own-atom Lowdin character vector across ``model.roles``."""
+    from phatpsy.localized_vb import own_atom_character
+
+    ints = model.ints
+    n_at = int(np.max(ints.atom_of)) + 1
+    S = 0.5 * (np.asarray(ints.S, dtype=np.float64) + np.asarray(ints.S, dtype=np.float64).T)
+    w, v = np.linalg.eigh(S)
+    S_half = (v * np.sqrt(np.maximum(w, 0.0))[None, :]) @ v.T
+    S_inv_half = (v * (np.maximum(w, 1.0e-12) ** -0.5)[None, :]) @ v.T
+    _ = S_inv_half  # keep convention aligned with own_atom_character
+
+    orbs = model.orbitals(x)
+    chars: List[float] = []
+    for col, mask in zip(orbs, model.masks):
+        # Assign dominant atom inside mask as orbital's home atom
+        atom_counts = np.bincount(np.asarray(ints.atom_of[mask], dtype=int), minlength=n_at)
+        home_atom = int(np.argmax(atom_counts))
+        # Own-atom Lowdin weight in atom subspace: (S^{1/2} col)_home^2 / ||S^{1/2} col||^2
+        sc = S_half @ col
+        nrm2 = max(float(np.dot(sc, sc)), 1.0e-15)
+        w_at = float(np.sum(sc[np.asarray(ints.atom_of, dtype=int) == home_atom] ** 2) / nrm2)
+        _ = own_atom_character
+        chars.append(w_at)
+    return np.asarray(chars, dtype=np.float64)
+
+
+def compute_mc_pdft_1step_diagnostic(
+    model: Any,
+    x_opt: np.ndarray,
+    *,
+    functional: str = "ftpbe",
+    grid_level: int = 4,
+    grid_prune: str = "nwchem_prune",
+    radii_adjust: str = "treutler",
+    rho_floor: float = 1.0e-12,
+    zeta_floor: float = 1.0e-8,
+    n_prim: int = 6,
+    evaluator: Optional[AOBasisEvaluator] = None,
+    grid: Optional[MolecularGrid] = None,
+    atom_z: Optional[Sequence[int]] = None,
+    atom_xyz: Optional[Sequence[Sequence[float]]] = None,
+    slab_ctx: Optional[FrozenSlabPDFTContext] = None,
+    batch_size: int = 2048,
+    r_trust: float = 0.10,
+    is_slab: bool = False,
+    ci_state: Optional[List[Optional[np.ndarray]]] = None,
+) -> Dict[str, Any]:
+    """Run Step A 1-step trust-region diagnostic at a converged ``MaskedVB`` reference.
+
+    Compares ``||g_PDFT^M||`` against ``||g_VB^M||`` and probes a backtracking
+    Riemannian steepest-descent step up to ``r_trust`` rad along ``-g_xi``. Does NOT
+    perform iterative OO optimization (Step B; deferred pending Jack's Step A gate ruling;
+    reuses Step A gradient and will share ``phatpsy/masked_trust_region.py`` in Step B).
+    """
+    t0 = time.perf_counter()
+    HA_TO_MHA = 1000.0
+
+    # Reuse single grid & AO evaluator for both point 0 and 1-step trial evaluation
+    if slab_ctx is None:
+        if evaluator is None:
+            evaluator = STO6GAOEvaluator(model.ints.basis, n_prim=n_prim)
+        if grid is None:
+            if atom_z is None or atom_xyz is None:
+                az, ax = _infer_atom_coords_and_z(model.ints)
+            else:
+                az, ax = atom_z, atom_xyz
+            grid = build_molecular_grid(
+                az,
+                ax,
+                grid_level=grid_level,
+                grid_prune=grid_prune,
+                radii_adjust=radii_adjust,
+            )
+
+    e_vb_0, g_vb_xi, _, _, _ = model.projected_energy_and_grad(x_opt)
+    grad_vb_l2 = float(np.linalg.norm(g_vb_xi)) if g_vb_xi.size else 0.0
+    grad_vb_inf = float(np.max(np.abs(g_vb_xi))) if g_vb_xi.size else 0.0
+
+    res_0 = compute_mc_pdft_orbital_gradient(
+        model,
+        x_opt,
+        functional=functional,
+        grid_level=grid_level,
+        grid_prune=grid_prune,
+        radii_adjust=radii_adjust,
+        rho_floor=rho_floor,
+        zeta_floor=zeta_floor,
+        n_prim=n_prim,
+        evaluator=evaluator,
+        grid=grid,
+        atom_z=atom_z,
+        atom_xyz=atom_xyz,
+        slab_ctx=slab_ctx,
+        batch_size=batch_size,
+        ci_state=ci_state,
+    )
+    own_0 = _orbital_locality_profile(model, x_opt)
+    occ_0 = np.sort(np.linalg.eigvalsh(res_0.dm1_act))[::-1] if res_0.dm1_act.size else np.zeros(0)
+
+    # Lightweight trial-state summary (energy-only quadrature + 1-root Davidson; avoids full gradient/Z-vector in backtracking)
+    delta_e_1step_ha = 0.0
+    delta_e_vb_1step_ha = 0.0
+    delta_e_ot_1step_ha = 0.0
+    step_norm = 0.0
+    safeguard_triggered = False
+    x_1 = x_opt
+    civec_1 = res_0.civec
+    dm1_1 = res_0.dm1_act
+    n_elec_int_1 = float(res_0.n_elec_integrated)
+    min_pi_raw_1 = float(res_0.min_pi_raw)
+    n_pi_clamped_1 = int(res_0.n_pi_clamped)
+    frac_r_1 = float(res_0.frac_r_gt_1_15)
+    e_elec_0 = float(res_0.e_1e_ha + res_0.e_coulomb_ha + res_0.e_ot_ha)
+
+    if res_0.grad_pdft_norm_l2 > 1.0e-12 and res_0.tangent.total_dim > 0:
+        for alpha in (r_trust, 0.5 * r_trust, 0.25 * r_trust, 0.1 * r_trust):
+            xi_step = -(alpha / res_0.grad_pdft_norm_l2) * res_0.g_xi
+            x_try = model.retract_xi(x_opt, xi_step, tangent=res_0.tangent)
+            st_try = _prepare_cas_and_grid_state(
+                model,
+                x_try,
+                grid_level=grid_level,
+                grid_prune=grid_prune,
+                radii_adjust=radii_adjust,
+                n_prim=n_prim,
+                evaluator=evaluator,
+                grid=grid,
+                atom_z=atom_z,
+                atom_xyz=atom_xyz,
+                slab_ctx=slab_ctx,
+                ci_state=[res_0.civec],
+                need_t3=False,
+            )
+            ot_try = _eval_ontop_energy_only(
+                st_try["ao_eval"],
+                st_try["mol_grid"],
+                st_try["Ci"],
+                st_try["Ca"],
+                st_try["dm1_act"],
+                st_try["dm2_sym"],
+                functional=functional,
+                rho_floor=rho_floor,
+                batch_size=batch_size,
+                L_backproj=st_try["L_bp"],
+                rho_env=st_try["rho_env"],
+                grad_rho_env=st_try["grad_rho_env"],
+                return_stats=True,
+            )
+            e_elec_try = float(st_try["e_1e"] + st_try["e_coul"] + ot_try["e_ot_ha"])
+            d_e_try = e_elec_try - e_elec_0
+            ci_ovlp = abs(float(np.dot(res_0.civec, st_try["civec"])))
+            vb_penalty_ha = float(st_try["e_cas_tot"] - e_vb_0)
+            vb_limit = 0.50 if is_slab else 0.25
+            if d_e_try <= 0.0 and ci_ovlp >= 0.70 and vb_penalty_ha <= vb_limit:
+                x_1 = x_try
+                civec_1 = st_try["civec"]
+                dm1_1 = st_try["dm1_act"]
+                n_elec_int_1 = float(ot_try["n_elec_integrated"])
+                min_pi_raw_1 = float(ot_try["min_pi_raw"])
+                n_pi_clamped_1 = int(ot_try["n_pi_clamped"])
+                frac_r_1 = float(ot_try["frac_r_gt_1_15"])
+                delta_e_1step_ha = d_e_try
+                delta_e_vb_1step_ha = vb_penalty_ha
+                delta_e_ot_1step_ha = float(ot_try["e_ot_ha"] - res_0.e_ot_ha)
+                step_norm = float(alpha)
+                break
+            safeguard_triggered = True
+
+    own_1 = _orbital_locality_profile(model, x_1)
+    occ_1 = np.sort(np.linalg.eigvalsh(dm1_1))[::-1] if dm1_1.size else np.zeros(0)
+    own_drift = own_1 - own_0
+    occ_drift = occ_1 - occ_0
+    ci_overlap_1step = abs(float(np.dot(res_0.civec, civec_1)))
+    stat_ratio = float(res_0.grad_pdft_norm_l2 / max(grad_vb_l2, 1.0e-12))
+
+    return {
+        "functional": functional.lower(),
+        "n_horiz_dirs": int(res_0.tangent.total_dim),
+        "e_vb_0_ha": float(e_vb_0),
+        "e_pdft_0_ha": float(res_0.energy_ha),
+        "e_ot_0_ha": float(res_0.e_ot_ha),
+        "e_cl_0_ha": float(res_0.e_vnn_ha + res_0.e_1e_ha + res_0.e_coulomb_ha),
+        "grad_vb_norm_l2": grad_vb_l2,
+        "grad_vb_norm_inf": grad_vb_inf,
+        "grad_pdft_norm_l2": res_0.grad_pdft_norm_l2,
+        "grad_pdft_norm_inf": res_0.grad_pdft_norm_inf,
+        "stationarity_ratio": stat_ratio,
+        "gauge_grad_inf_norm": res_0.gauge_grad_inf_norm,
+        "z_vector_norm": res_0.z_vector_norm,
+        "z_vector_residual": res_0.z_vector_residual,
+        "trust_step_norm": step_norm,
+        "delta_e_1step_ha": delta_e_1step_ha,
+        "delta_e_1step_mha": float(delta_e_1step_ha * HA_TO_MHA),
+        "delta_e_vb_1step_mha": float(delta_e_vb_1step_ha * HA_TO_MHA),
+        "delta_e_ot_1step_mha": float(delta_e_ot_1step_ha * HA_TO_MHA),
+        "delta_e_cl_1step_mha": float((delta_e_1step_ha - delta_e_ot_1step_ha) * HA_TO_MHA),
+        "ci_overlap_1step": float(ci_overlap_1step),
+        "max_own_atom_drift": float(np.max(np.abs(own_drift))) if own_drift.size else 0.0,
+        "rms_own_atom_drift": float(np.sqrt(np.mean(own_drift * own_drift))) if own_drift.size else 0.0,
+        "max_nat_occ_drift": float(np.max(np.abs(occ_drift))) if occ_drift.size else 0.0,
+        "n_elec_integrated_0": float(res_0.n_elec_integrated),
+        "n_elec_integrated_1": float(n_elec_int_1),
+        "min_pi_raw_0": float(res_0.min_pi_raw),
+        "min_pi_raw_1": float(min_pi_raw_1),
+        "n_pi_clamped_0": int(res_0.n_pi_clamped),
+        "n_pi_clamped_1": int(n_pi_clamped_1),
+        "frac_r_gt_1_15_0": float(res_0.frac_r_gt_1_15),
+        "frac_r_gt_1_15_1": float(frac_r_1),
+        "safeguard_triggered": bool(safeguard_triggered),
+        "grad_wall_time_s": float(res_0.wall_time_s),
+        "wall_time_s": float(time.perf_counter() - t0),
     }
