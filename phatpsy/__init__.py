@@ -307,6 +307,15 @@ from phatpsy.pair_domain_pt2 import (
     evaluate_pair_domain_pt2,
     compute_pt2_masked_orbital_gradient,
 )
+from phatpsy.masked_trust_region import (
+    MaskedTrustRegionConfig,
+    MaskedTrustRegionResult,
+    run_masked_trust_region,
+)
+from phatpsy.pair_domain_pt2_grad import (
+    evaluate_pair_domain_pt2_and_grad,
+    optimize_pair_domain_pt2_orbitals,
+)
 
 
 __all__ = [
@@ -543,6 +552,11 @@ __all__ = [
     "PairDomainPT2Result",
     "evaluate_pair_domain_pt2",
     "compute_pt2_masked_orbital_gradient",
+    "MaskedTrustRegionConfig",
+    "MaskedTrustRegionResult",
+    "run_masked_trust_region",
+    "evaluate_pair_domain_pt2_and_grad",
+    "optimize_pair_domain_pt2_orbitals",
 ]
 
 

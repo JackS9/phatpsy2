@@ -94,6 +94,27 @@ class VBRequest(BaseModel):
     pt2_level_shift: Optional[float] = Field(
         default=None, ge=0.0, description="Explicit Dyall denominator level shift (Ha; default 0.0)."
     )
+    pt2_orbital_feedback: Optional[bool] = Field(
+        default=None, description="Opt-in Stage 3c Level (iii) iterative masked orbital feedback (OO-PT2; default False)."
+    )
+    pt2_opt_max_iter: Optional[int] = Field(
+        default=None, ge=1, description="Max macro-iterations for OO-PT2 orbital feedback (default 25)."
+    )
+    pt2_trust_radius: Optional[float] = Field(
+        default=None, gt=0.0, description="Initial Riemannian trust-region radius in rad (default 0.10)."
+    )
+    pt2_denom_min: Optional[float] = Field(
+        default=None, gt=0.0, description="Explicit Dyall denominator floor guard in Ha (default 0.05)."
+    )
+    pt2_max_ref_rise_ha: Optional[float] = Field(
+        default=None, gt=0.0, description="Anti-collapse max CAS reference energy rise guard in Ha (default 0.05)."
+    )
+    pt2_max_orb_rotation_rad: Optional[float] = Field(
+        default=None, gt=0.0, description="Interpretability max orbital rotation guard in rad (default 0.50)."
+    )
+    pt2_large_cas_fast_koopmans: Optional[bool] = Field(
+        default=None, description="Explicit opt-in fast Koopmans approximation for large CAS (default False)."
+    )
 
 
 class ScanRequest(BaseModel):
@@ -435,6 +456,20 @@ def post_vb(
         deck.control.pt2_integral_mode = body.pt2_integral_mode
     if body.pt2_level_shift is not None:
         deck.control.pt2_level_shift = float(body.pt2_level_shift)
+    if body.pt2_orbital_feedback is not None:
+        deck.control.pt2_orbital_feedback = bool(body.pt2_orbital_feedback)
+    if body.pt2_opt_max_iter is not None:
+        deck.control.pt2_opt_max_iter = int(body.pt2_opt_max_iter)
+    if body.pt2_trust_radius is not None:
+        deck.control.pt2_trust_radius = float(body.pt2_trust_radius)
+    if body.pt2_denom_min is not None:
+        deck.control.pt2_denom_min = float(body.pt2_denom_min)
+    if body.pt2_max_ref_rise_ha is not None:
+        deck.control.pt2_max_ref_rise_ha = float(body.pt2_max_ref_rise_ha)
+    if body.pt2_max_orb_rotation_rad is not None:
+        deck.control.pt2_max_orb_rotation_rad = float(body.pt2_max_orb_rotation_rad)
+    if body.pt2_large_cas_fast_koopmans is not None:
+        deck.control.pt2_large_cas_fast_koopmans = bool(body.pt2_large_cas_fast_koopmans)
     if deck.control.mc_pdft_functional is not None and deck.control.pt2_method is not None:
         raise APIError(
             status_code=400,

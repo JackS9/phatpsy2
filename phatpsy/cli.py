@@ -911,6 +911,20 @@ def handle_vb(args):
         deck.control.pt2_integral_mode = args.pt2_integral_mode
     if getattr(args, "pt2_level_shift", None) is not None:
         deck.control.pt2_level_shift = float(args.pt2_level_shift)
+    if getattr(args, "pt2_orbital_feedback", False):
+        deck.control.pt2_orbital_feedback = True
+    if getattr(args, "pt2_opt_max_iter", None) is not None:
+        deck.control.pt2_opt_max_iter = int(args.pt2_opt_max_iter)
+    if getattr(args, "pt2_trust_radius", None) is not None:
+        deck.control.pt2_trust_radius = float(args.pt2_trust_radius)
+    if getattr(args, "pt2_denom_min", None) is not None:
+        deck.control.pt2_denom_min = float(args.pt2_denom_min)
+    if getattr(args, "pt2_max_ref_rise_ha", None) is not None:
+        deck.control.pt2_max_ref_rise_ha = float(args.pt2_max_ref_rise_ha)
+    if getattr(args, "pt2_max_orb_rotation_rad", None) is not None:
+        deck.control.pt2_max_orb_rotation_rad = float(args.pt2_max_orb_rotation_rad)
+    if getattr(args, "pt2_large_cas_fast_koopmans", False):
+        deck.control.pt2_large_cas_fast_koopmans = True
 
     state = run_localized_vb(deck, quiet=True, compare_regimes=args.compare_regimes)
     res = state
@@ -1064,6 +1078,13 @@ def main(argv=None):
         parser.add_argument("--pt2-domain-mode", choices=["fixed_path", "tapered"], default=None, help="PT2 smooth-PES mode (fixed_path or tapered)")
         parser.add_argument("--pt2-integral-mode", choices=["exact", "two_center_only"], default=None, help="PT2 integral mode (exact or two_center_only diagnostic)")
         parser.add_argument("--pt2-level-shift", type=float, default=None, help="Explicit Dyall denominator level shift (Ha; default 0.0)")
+        parser.add_argument("--pt2-orbital-feedback", action="store_true", help="Enable Stage 3c Level (iii) iterative masked orbital feedback (OO-PT2)")
+        parser.add_argument("--pt2-opt-max-iter", type=int, default=None, help="Max macro-iterations for OO-PT2 orbital feedback (default 25)")
+        parser.add_argument("--pt2-trust-radius", type=float, default=None, help="Initial Riemannian trust-region radius (rad; default 0.10)")
+        parser.add_argument("--pt2-denom-min", type=float, default=None, help="Explicit Dyall denominator floor guard (Ha; default 0.05)")
+        parser.add_argument("--pt2-max-ref-rise", dest="pt2_max_ref_rise_ha", type=float, default=None, help="Anti-collapse max CAS reference energy rise guard (Ha; default 0.05)")
+        parser.add_argument("--pt2-max-orb-rotation", dest="pt2_max_orb_rotation_rad", type=float, default=None, help="Interpretability max orbital rotation guard (rad; default 0.50)")
+        parser.add_argument("--pt2-fast-koopmans", dest="pt2_large_cas_fast_koopmans", action="store_true", help="Explicit opt-in fast Koopmans approximation for large CAS")
         parser.add_argument("--compare-regimes", action="store_true", help="Evaluate strict_1c -> bond_local -> delocalized or Blyholder regimes")
         parser.add_argument("-o", "--output", default=None, help="Output JSON results path")
         parser.add_argument("--json-stdout", action="store_true", help="Write structured JSON summary to standard output")
