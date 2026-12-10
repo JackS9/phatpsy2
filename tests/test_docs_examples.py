@@ -139,6 +139,10 @@ def test_docs_cli_flags():
             "--mc-pdft-radii-adjust", "--mc-pdft-slab-mode", "--mc-pdft-cube-prefix",
             "--pt2", "--pt2-domain-tier", "--pt2-domain-mode",
             "--pt2-integral-mode", "--pt2-level-shift",
+            "--pt2-orbital-feedback", "--pt2-opt-max-iter",
+            "--pt2-trust-radius", "--pt2-denom-min",
+            "--pt2-max-ref-rise", "--pt2-max-orb-rotation",
+            "--pt2-fast-koopmans",
         },
         "cube": {
             "-h", "--help", "--mo", "--ao", "--vb-orbital", "--density", "--spin-density",
