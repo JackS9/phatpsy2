@@ -901,6 +901,16 @@ def handle_vb(args):
         deck.control.mc_pdft_radii_adjust = args.mc_pdft_radii_adjust
     if getattr(args, "mc_pdft_slab_mode", None):
         deck.control.mc_pdft_slab_mode = args.mc_pdft_slab_mode
+    if getattr(args, "mc_pdft_optimize_orbitals", False):
+        deck.control.mc_pdft_optimize_orbitals = True
+    if getattr(args, "mc_pdft_opt_max_iter", None) is not None:
+        deck.control.mc_pdft_opt_max_iter = int(args.mc_pdft_opt_max_iter)
+    if getattr(args, "mc_pdft_trust_radius", None) is not None:
+        deck.control.mc_pdft_trust_radius = float(args.mc_pdft_trust_radius)
+    if getattr(args, "mc_pdft_max_ref_rise_ha", None) is not None:
+        deck.control.mc_pdft_max_ref_rise_ha = float(args.mc_pdft_max_ref_rise_ha)
+    if getattr(args, "mc_pdft_max_orb_rotation_rad", None) is not None:
+        deck.control.mc_pdft_max_orb_rotation_rad = float(args.mc_pdft_max_orb_rotation_rad)
     if getattr(args, "pt2_method", None):
         deck.control.pt2_method = args.pt2_method
     if getattr(args, "pt2_domain_tier", None):
@@ -961,6 +971,15 @@ def handle_vb(args):
         if mp:
             if "energy_ha" in mp:
                 print(f"  MC-PDFT ({mp['functional']}):  {mp['energy_ha']:18.8f} Hartree  (E_ot={mp['e_ot_ha']:+.8f}, N_e={mp['n_elec_integrated']:.6f}, grid={mp['n_grid_points']} pts)")
+                oo_mp = mp.get("orbital_optimization")
+                if oo_mp:
+                    print(
+                        f"  OO-MC-PDFT ({oo_mp['stop_reason']}, {oo_mp['n_iter']} it): "
+                        f"dE_OO={oo_mp['delta_e_oo_mha']:+.4f} mHa, "
+                        f"dE_VB={oo_mp['delta_e_vb_relax_mha']:+.4f} mHa, "
+                        f"||g||_inf={oo_mp['grad_final_norm_inf']:.3e}, "
+                        f"max_rot={oo_mp['drift_metrics']['max_orb_rotation_rad']:.4f} rad"
+                    )
             else:
                 for sm_k, sm_v in mp.items():
                     print(f"  MC-PDFT ({sm_v['functional']}, {sm_k}): {sm_v['energy_ha']:18.8f} Hartree  (E_ot={sm_v['e_ot_ha']:+.8f})")
@@ -1073,6 +1092,11 @@ def main(argv=None):
         parser.add_argument("--mc-pdft-radii-adjust", choices=["treutler", "becke", "none"], default=None, help="MC-PDFT Becke atomic radii adjustment")
         parser.add_argument("--mc-pdft-slab-mode", choices=["s1", "s2"], default=None, help="Embedded-slab MC-PDFT mode (s1 or s2; omit to report both)")
         parser.add_argument("--mc-pdft-cube-prefix", default=None, help="Export MC-PDFT R(r) and rho*eps_ot(r) Gaussian Cube (.cube) files with this prefix")
+        parser.add_argument("--mc-pdft-optimize-orbitals", action="store_true", help="Enable opt-in OO-MC-PDFT iterative masked orbital relaxation")
+        parser.add_argument("--mc-pdft-opt-max-iter", type=int, default=None, help="Max macro-iterations for OO-MC-PDFT orbital optimization (default 60)")
+        parser.add_argument("--mc-pdft-trust-radius", type=float, default=None, help="Initial Riemannian trust-region radius (rad; default 0.10)")
+        parser.add_argument("--mc-pdft-max-ref-rise", dest="mc_pdft_max_ref_rise_ha", type=float, default=None, help="Anti-collapse max CAS reference energy rise guard (Ha; default 0.25)")
+        parser.add_argument("--mc-pdft-max-orb-rotation", dest="mc_pdft_max_orb_rotation_rad", type=float, default=None, help="Interpretability max orbital rotation guard (rad; default 0.50)")
         parser.add_argument("--pt2", dest="pt2_method", choices=["pair_domain_pt2", "nevpt2"], default=None, help="Enable post-VB pair-domain PT2 (mutually exclusive with --mc-pdft per C1)")
         parser.add_argument("--pt2-domain-tier", choices=["tier_0", "tier_1", "tier_2", "tier_full"], default=None, help="PT2 chemical PAO virtual domain tier (default tier_1)")
         parser.add_argument("--pt2-domain-mode", choices=["fixed_path", "tapered"], default=None, help="PT2 smooth-PES mode (fixed_path or tapered)")

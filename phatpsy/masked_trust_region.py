@@ -51,6 +51,8 @@ class MaskedTrustRegionConfig:
     min_ci_overlap: float = DEFAULT_MIN_CI_OVERLAP
     use_diag_precond: bool = True
     diag_hess_floor: float = DEFAULT_DIAG_HESS_FLOOR
+    use_lbfgs: bool = False
+    lbfgs_memory: int = 8
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -68,6 +70,8 @@ class MaskedTrustRegionConfig:
             "min_ci_overlap": float(self.min_ci_overlap),
             "use_diag_precond": bool(self.use_diag_precond),
             "diag_hess_floor": float(self.diag_hess_floor),
+            "use_lbfgs": bool(self.use_lbfgs),
+            "lbfgs_memory": int(self.lbfgs_memory),
         }
 
 
@@ -203,6 +207,57 @@ def retract_masked_step(
     return model.unpack_u(u_parts)
 
 
+def _xi_to_amb(ts: Any, vec_xi: np.ndarray) -> np.ndarray:
+    """Lift flat horizontal tangent vector ``xi`` to ambient ``F_p``-basis flat vector."""
+    parts: List[np.ndarray] = []
+    for p, Q_T in enumerate(ts.Q_T_list):
+        dim_fp = int(ts.u_parts[p].shape[0])
+        if Q_T.shape[1] > 0:
+            x0, x1 = int(ts.xi_off[p]), int(ts.xi_off[p + 1])
+            parts.append(Q_T @ vec_xi[x0:x1])
+        else:
+            parts.append(np.zeros(dim_fp, dtype=float))
+    return np.concatenate(parts) if parts else np.zeros(0, dtype=float)
+
+
+def _amb_to_xi(ts: Any, vec_amb: np.ndarray) -> np.ndarray:
+    """Project ambient ``F_p``-basis flat vector onto current horizontal tangent coordinates ``xi``."""
+    parts: List[np.ndarray] = []
+    pos = 0
+    for p, Q_T in enumerate(ts.Q_T_list):
+        dim_fp = int(ts.u_parts[p].shape[0])
+        vp = vec_amb[pos : pos + dim_fp]
+        pos += dim_fp
+        if Q_T.shape[1] > 0:
+            parts.append(Q_T.T @ vp)
+    return np.concatenate(parts) if parts else np.zeros(0, dtype=float)
+
+
+def _transport_amb_along_step(
+    u_old_parts: Sequence[np.ndarray],
+    step_amb: np.ndarray,
+    vec_amb: np.ndarray,
+) -> np.ndarray:
+    """Parallel-transport ambient tangent vector ``vec_amb`` along spherical step ``step_amb``."""
+    out = vec_amb.copy()
+    pos = 0
+    for up in u_old_parts:
+        dim_fp = int(up.shape[0])
+        dp = step_amb[pos : pos + dim_fp]
+        vp = vec_amb[pos : pos + dim_fp]
+        # Orthogonalize dp to u_old
+        dp = dp - float(np.dot(up, dp)) * up
+        theta = float(np.linalg.norm(dp))
+        if theta > 1.0e-15:
+            d_hat = dp / theta
+            coef = float(np.dot(d_hat, vp))
+            out[pos : pos + dim_fp] = vp - coef * (
+                math.sin(theta) * up + (1.0 - math.cos(theta)) * d_hat
+            )
+        pos += dim_fp
+    return out
+
+
 def run_masked_trust_region(
     model: Any,
     x0: np.ndarray,
@@ -246,6 +301,7 @@ def run_masked_trust_region(
     stop_reason = "max_iter"
     min_ci_ov = 1.0
     history: List[Dict[str, Any]] = []
+    lbfgs_hist: List[Tuple[np.ndarray, np.ndarray]] = []
 
     if grad_inf <= cfg.gtol:
         converged = True
@@ -255,6 +311,7 @@ def run_masked_trust_region(
     for it in range(int(cfg.max_iter)):
         if converged:
             break
+        t_iter0 = time.perf_counter()
         g_xi = np.asarray(state_cur["g_xi"], dtype=float)
         ts = state_cur["tangent"]
         grad_l2 = float(np.linalg.norm(g_xi)) if g_xi.size else 0.0
@@ -264,16 +321,69 @@ def run_masked_trust_region(
             stop_reason = "converged"
             break
 
-        # Diagonal Hessian preconditioning (positive-definite floor)
-        if cfg.use_diag_precond and state_cur.get("diag_hess") is not None:
+        # Base diagonal Hessian preconditioning (positive-definite floor)
+        has_diag = cfg.use_diag_precond and state_cur.get("diag_hess") is not None
+        if has_diag:
             dh = np.asarray(state_cur["diag_hess"], dtype=float)
             if dh.shape == g_xi.shape:
                 dh_eff = np.maximum(np.abs(dh), float(cfg.diag_hess_floor))
-                p_dir = -g_xi / dh_eff
+                h0_diag = 1.0 / dh_eff
+                p_diag = -g_xi * h0_diag
+                base_step_type = "diag_precond"
             else:
-                p_dir = -g_xi
+                has_diag = False
+                dh_eff = np.ones_like(g_xi)
+                h0_diag = np.ones_like(g_xi)
+                p_diag = -g_xi
+                base_step_type = "steepest"
         else:
-            p_dir = -g_xi
+            dh_eff = np.ones_like(g_xi)
+            h0_diag = np.ones_like(g_xi)
+            p_diag = -g_xi
+            base_step_type = "steepest"
+
+        step_type = base_step_type
+        p_dir = p_diag
+        if cfg.use_lbfgs and lbfgs_hist:
+            proj_pairs: List[Tuple[np.ndarray, np.ndarray, float]] = []
+            for s_amb, y_amb in lbfgs_hist:
+                s_k = _amb_to_xi(ts, s_amb)
+                y_k = _amb_to_xi(ts, y_amb)
+                sy = float(np.dot(s_k, y_k))
+                sn = float(np.linalg.norm(s_k))
+                yn = float(np.linalg.norm(y_k))
+                if sy > 1.0e-10 * sn * yn:
+                    proj_pairs.append((s_k, y_k, 1.0 / sy))
+            if proj_pairs:
+                q = g_xi.copy()
+                m_pairs = len(proj_pairs)
+                alpha_buf = [0.0] * m_pairs
+                for idx_p in range(m_pairs - 1, -1, -1):
+                    s_k, y_k, rho_k = proj_pairs[idx_p]
+                    a_k = rho_k * float(np.dot(s_k, q))
+                    alpha_buf[idx_p] = a_k
+                    q = q - a_k * y_k
+                s_last, y_last, _ = proj_pairs[-1]
+                y_h0_y = float(np.dot(y_last, h0_diag * y_last))
+                gamma = float(np.dot(s_last, y_last)) / max(y_h0_y, 1.0e-30)
+                gamma = min(max(gamma, 1.0e-4), 1.0e4)
+                r_vec = q * (gamma * h0_diag)
+                for idx_p in range(m_pairs):
+                    s_k, y_k, rho_k = proj_pairs[idx_p]
+                    b_k = rho_k * float(np.dot(y_k, r_vec))
+                    r_vec = r_vec + (alpha_buf[idx_p] - b_k) * s_k
+                p_cand = -r_vec
+                cand_norm = float(np.linalg.norm(p_cand))
+                g_dot_p = float(np.dot(g_xi, p_cand))
+                if math.isfinite(g_dot_p) and cand_norm > 1.0e-15 and g_dot_p < -1.0e-14 * grad_l2 * cand_norm:
+                    p_dir = p_cand
+                    step_type = "lbfgs"
+                else:
+                    lbfgs_hist.clear()
+                    p_dir = p_diag
+                    step_type = base_step_type
+            else:
+                lbfgs_hist.clear()
 
         p_norm = float(np.linalg.norm(p_dir))
         if p_norm < 1.0e-15:
@@ -283,107 +393,161 @@ def run_masked_trust_region(
 
         accepted = False
         last_reject_reason = "trust_radius_collapsed"
-        while r_trust >= cfg.trust_radius_min:
-            scale = min(1.0, r_trust / p_norm)
-            step_xi = scale * p_dir
-            step_norm = float(np.linalg.norm(step_xi))
-            # Predicted linear/quadratic decrease q_k(step)
-            if cfg.use_diag_precond and state_cur.get("diag_hess") is not None:
-                dh_eff = np.maximum(np.abs(np.asarray(state_cur["diag_hess"], dtype=float)), float(cfg.diag_hess_floor))
-                pred_red = -float(np.dot(g_xi, step_xi) + 0.5 * np.dot(step_xi * dh_eff, step_xi))
-            else:
-                pred_red = -float(np.dot(g_xi, step_xi))
-            pred_red = max(pred_red, 1.0e-14)
+        iter_reject_reasons: List[str] = []
+        r_trust_iter_start = r_trust
+        while True:
+            while r_trust >= cfg.trust_radius_min:
+                scale = min(1.0, r_trust / p_norm)
+                step_xi = scale * p_dir
+                step_norm = float(np.linalg.norm(step_xi))
+                # Predicted linear/quadratic decrease q_k(step)
+                if step_type == "lbfgs":
+                    pred_red = max(
+                        -(scale - 0.5 * scale * scale) * float(np.dot(g_xi, p_dir)),
+                        1.0e-14,
+                    )
+                elif has_diag:
+                    pred_red = -float(np.dot(g_xi, step_xi) + 0.5 * np.dot(step_xi * dh_eff, step_xi))
+                else:
+                    pred_red = -float(np.dot(g_xi, step_xi))
+                pred_red = max(pred_red, 1.0e-14)
 
-            x_try = retract_masked_step(model, x_cur, ts, step_xi)
+                x_try = retract_masked_step(model, x_cur, ts, step_xi)
 
-            # Interpretability rotation guard (check before expensive eval)
-            max_rot_try, _, _ = compute_orbital_rotation_drift(model, x_ref_anchor, x_try)
-            if max_rot_try > cfg.max_orb_rotation_rad:
-                last_reject_reason = "interpretability_rotation_guard"
-                r_trust *= 0.5
-                continue
-
-            trial = eval_fn(x_try, state_cur, False)
-            n_evals += 1
-
-            e_try = float(trial["e_tot_ha"])
-            e_ref_try = float(trial["e_ref_ha"])
-            min_d_try = float(trial.get("min_denom_ha", 1.0))
-            max_a_try = float(trial.get("max_amp", 0.0))
-
-            # Check safeguards
-            if min_d_try > 0.0 and min_d_try < cfg.denom_min:
-                last_reject_reason = "denom_guard"
-                r_trust *= 0.5
-                continue
-            if max_a_try > cfg.t_max:
-                last_reject_reason = "amp_guard"
-                r_trust *= 0.5
-                continue
-            if (e_ref_try - e_ref_0) > cfg.max_ref_rise_ha:
-                last_reject_reason = "ref_rise_guard"
-                r_trust *= 0.5
-                continue
-
-            # CI state-overlap root-flipping guard
-            ci_prev = state_cur.get("ci_vec")
-            ci_try = trial.get("ci_vec")
-            ci_ov = 1.0
-            if ci_prev is not None and ci_try is not None and ci_prev.shape == ci_try.shape:
-                ci_ov = abs(float(np.sum(ci_prev * ci_try)))
-                if ci_ov < cfg.min_ci_overlap:
-                    last_reject_reason = "root_flip_guard"
+                # Interpretability rotation guard (check before expensive eval)
+                max_rot_try, _, _ = compute_orbital_rotation_drift(model, x_ref_anchor, x_try)
+                if max_rot_try > cfg.max_orb_rotation_rad:
+                    last_reject_reason = "interpretability_rotation_guard"
+                    iter_reject_reasons.append(last_reject_reason)
                     r_trust *= 0.5
                     continue
 
-            actual_red = float(state_cur["e_tot_ha"] - e_try)
-            rho = actual_red / pred_red
+                trial = eval_fn(x_try, state_cur, False)
+                n_evals += 1
 
-            if actual_red < -1.0e-10:
-                last_reject_reason = "energy_increase"
-                r_trust *= 0.5
+                e_try = float(trial["e_tot_ha"])
+                e_ref_try = float(trial["e_ref_ha"])
+                min_d_try = float(trial.get("min_denom_ha", 1.0))
+                max_a_try = float(trial.get("max_amp", 0.0))
+
+                # Check safeguards
+                if min_d_try > 0.0 and min_d_try < cfg.denom_min:
+                    last_reject_reason = "denom_guard"
+                    iter_reject_reasons.append(last_reject_reason)
+                    r_trust *= 0.5
+                    continue
+                if max_a_try > cfg.t_max:
+                    last_reject_reason = "amp_guard"
+                    iter_reject_reasons.append(last_reject_reason)
+                    r_trust *= 0.5
+                    continue
+                if (e_ref_try - e_ref_0) > cfg.max_ref_rise_ha:
+                    last_reject_reason = "ref_rise_guard"
+                    iter_reject_reasons.append(last_reject_reason)
+                    r_trust *= 0.5
+                    continue
+
+                # CI state-overlap root-flipping guard
+                ci_prev = state_cur.get("ci_vec")
+                ci_try = trial.get("ci_vec")
+                ci_ov = 1.0
+                if ci_prev is not None and ci_try is not None and ci_prev.shape == ci_try.shape:
+                    ci_ov = abs(float(np.sum(ci_prev * ci_try)))
+                    if ci_ov < cfg.min_ci_overlap:
+                        last_reject_reason = "root_flip_guard"
+                        iter_reject_reasons.append(last_reject_reason)
+                        r_trust *= 0.5
+                        continue
+
+                actual_red = float(state_cur["e_tot_ha"] - e_try)
+                rho = actual_red / pred_red
+
+                if actual_red < -1.0e-10:
+                    last_reject_reason = "energy_increase"
+                    iter_reject_reasons.append(last_reject_reason)
+                    r_trust *= 0.5
+                    continue
+
+                # Accept step and compute gradient at new point
+                g_old_amb = _xi_to_amb(ts, g_xi) if cfg.use_lbfgs else None
+                step_amb = _xi_to_amb(ts, step_xi) if cfg.use_lbfgs else None
+                u_old_parts = [u.copy() for u in ts.u_parts] if cfg.use_lbfgs else None
+
+                x_cur = x_try
+                state_cur = eval_fn(x_cur, state_cur, True)
+                n_evals += 1
+                if ci_ov < min_ci_ov:
+                    min_ci_ov = ci_ov
+                n_iter_done += 1
+                accepted = True
+
+                # Update trust radius via Fletcher ratio
+                if rho < 0.25:
+                    r_trust = max(cfg.trust_radius_min, 0.5 * r_trust)
+                elif rho > 0.75 and abs(step_norm - r_trust) <= 1.0e-8:
+                    r_trust = min(cfg.trust_radius_max, 1.5 * r_trust)
+
+                g_new = np.asarray(state_cur["g_xi"], dtype=float)
+                grad_l2 = float(np.linalg.norm(g_new)) if g_new.size else 0.0
+                grad_inf = float(np.max(np.abs(g_new))) if g_new.size else 0.0
+                amp_diff = float(state_cur.get("amp_diff", 0.0))
+
+                if cfg.use_lbfgs and g_old_amb is not None and step_amb is not None and u_old_parts is not None:
+                    ts_new = state_cur["tangent"]
+                    # Transport prior L-BFGS pairs and update secant pair
+                    new_hist: List[Tuple[np.ndarray, np.ndarray]] = []
+                    for s_h, y_h in lbfgs_hist:
+                        new_hist.append((
+                            _transport_amb_along_step(u_old_parts, step_amb, s_h),
+                            _transport_amb_along_step(u_old_parts, step_amb, y_h),
+                        ))
+                    s_trans_amb = _transport_amb_along_step(u_old_parts, step_amb, step_amb)
+                    g_old_trans_amb = _transport_amb_along_step(u_old_parts, step_amb, g_old_amb)
+                    g_new_amb = _xi_to_amb(ts_new, g_new)
+                    y_new_amb = g_new_amb - g_old_trans_amb
+                    s_check = _amb_to_xi(ts_new, s_trans_amb)
+                    y_check = _amb_to_xi(ts_new, y_new_amb)
+                    sy_new = float(np.dot(s_check, y_check))
+                    if sy_new > 1.0e-10 * float(np.linalg.norm(s_check)) * float(np.linalg.norm(y_check)):
+                        new_hist.append((s_trans_amb, y_new_amb))
+                    max_m = max(1, int(cfg.lbfgs_memory))
+                    lbfgs_hist = new_hist[-max_m:]
+
+                history.append({
+                    "iter": n_iter_done,
+                    "e_tot_ha": float(state_cur["e_tot_ha"]),
+                    "e_ref_ha": float(state_cur["e_ref_ha"]),
+                    "delta_e_step_ha": float(-actual_red),
+                    "grad_norm_l2": grad_l2,
+                    "grad_norm_inf": grad_inf,
+                    "step_norm": step_norm,
+                    "trust_radius": r_trust,
+                    "rho": float(rho),
+                    "min_denom_ha": float(state_cur.get("min_denom_ha", 0.0)),
+                    "max_amp": float(state_cur.get("max_amp", 0.0)),
+                    "ci_overlap": float(ci_ov),
+                    "max_orb_rotation_rad": float(max_rot_try),
+                    "n_rejects": len(iter_reject_reasons),
+                    "reject_reasons": list(iter_reject_reasons),
+                    "step_type": step_type,
+                    "iter_wall_time_s": float(time.perf_counter() - t_iter0),
+                })
+
+                if abs(actual_red) <= cfg.etol and (grad_inf <= cfg.gtol or amp_diff <= cfg.ttol):
+                    converged = True
+                    stop_reason = "converged"
+                break
+
+            if not accepted and step_type == "lbfgs":
+                # Reset L-BFGS curvature memory and retry this iteration along safe diagonal/steepest direction
+                lbfgs_hist.clear()
+                p_dir = p_diag
+                p_norm = float(np.linalg.norm(p_dir))
+                step_type = base_step_type
+                r_trust = r_trust_iter_start
+                if p_norm < 1.0e-15:
+                    break
                 continue
-
-            # Accept step and compute gradient at new point
-            x_cur = x_try
-            state_cur = eval_fn(x_cur, state_cur, True)
-            n_evals += 1
-            if ci_ov < min_ci_ov:
-                min_ci_ov = ci_ov
-            n_iter_done += 1
-            accepted = True
-
-            # Update trust radius via Fletcher ratio
-            if rho < 0.25:
-                r_trust = max(cfg.trust_radius_min, 0.5 * r_trust)
-            elif rho > 0.75 and abs(step_norm - r_trust) <= 1.0e-8:
-                r_trust = min(cfg.trust_radius_max, 1.5 * r_trust)
-
-            g_new = np.asarray(state_cur["g_xi"], dtype=float)
-            grad_l2 = float(np.linalg.norm(g_new)) if g_new.size else 0.0
-            grad_inf = float(np.max(np.abs(g_new))) if g_new.size else 0.0
-            amp_diff = float(state_cur.get("amp_diff", 0.0))
-
-            history.append({
-                "iter": n_iter_done,
-                "e_tot_ha": float(state_cur["e_tot_ha"]),
-                "e_ref_ha": float(state_cur["e_ref_ha"]),
-                "delta_e_step_ha": float(-actual_red),
-                "grad_norm_l2": grad_l2,
-                "grad_norm_inf": grad_inf,
-                "step_norm": step_norm,
-                "trust_radius": r_trust,
-                "rho": float(rho),
-                "min_denom_ha": float(state_cur.get("min_denom_ha", 0.0)),
-                "max_amp": float(state_cur.get("max_amp", 0.0)),
-                "ci_overlap": float(ci_ov),
-                "max_orb_rotation_rad": float(max_rot_try),
-            })
-
-            if abs(actual_red) <= cfg.etol and (grad_inf <= cfg.gtol or amp_diff <= cfg.ttol):
-                converged = True
-                stop_reason = "converged"
             break
 
         if not accepted:
