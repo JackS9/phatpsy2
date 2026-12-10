@@ -273,6 +273,18 @@ class ControlConfig:
     pt2_tau_weak: float = 1.0e-8  # Weak-pair dispersion threshold (Ha)
     pt2_tau_orth: float = 1.0e-6  # PAO canonical orthogonalization eigenvalue threshold
     pt2_level_shift: float = 0.0  # Explicit Dyall denominator shift (Ha; 0.0 = zero shift, zero IPEA)
+    pt2_orbital_feedback: bool = False  # Opt-in Stage 3c Level (iii) iterative masked orbital feedback (False = unrelaxed Stage 3b)
+    pt2_grad_mode: str = "analytic_full"  # OO-PT2 gradient mode ('analytic_full')
+    pt2_opt_max_iter: int = 25  # Max macro-iterations for OO-PT2 masked orbital feedback
+    pt2_opt_etol: float = 1.0e-6  # Energy convergence tolerance (Ha) for OO-PT2 feedback
+    pt2_opt_gtol: float = 1.0e-4  # Projected gradient infinity-norm tolerance (Ha) for OO-PT2 feedback
+    pt2_opt_ttol: float = 1.0e-4  # Max amplitude change tolerance for OO-PT2 feedback
+    pt2_trust_radius: float = 0.10  # Initial Riemannian trust-region radius (rad)
+    pt2_denom_min: float = 0.05  # Explicit Dyall denominator floor guard (Ha)
+    pt2_t_max: float = 0.25  # Maximum single amplitude ceiling guard
+    pt2_max_ref_rise_ha: float = 0.05  # Anti-collapse max CAS reference energy rise guard (Ha)
+    pt2_max_orb_rotation_rad: float = 0.50  # Interpretability max orbital rotation guard (rad)
+    pt2_large_cas_fast_koopmans: bool = False  # Explicit opt-in fast Koopmans approximation for large CAS (never silent)
     spin_unrestricted: bool = True
     max_cycles: int = 200
     convergence: float = 1.0e-6
@@ -499,6 +511,33 @@ class ControlConfig:
                 f"ControlConfig.pt2_level_shift must be a non-negative finite float, got {self.pt2_level_shift!r}"
             )
         self.pt2_level_shift = ls_v
+        self.pt2_orbital_feedback = bool(self.pt2_orbital_feedback)
+        self.pt2_large_cas_fast_koopmans = bool(self.pt2_large_cas_fast_koopmans)
+        gm_v = str(self.pt2_grad_mode).strip().lower()
+        if gm_v not in ("analytic_full",):
+            raise ValueError(
+                f"ControlConfig.pt2_grad_mode must be 'analytic_full', got {self.pt2_grad_mode!r}"
+            )
+        self.pt2_grad_mode = gm_v
+        if int(self.pt2_opt_max_iter) < 1:
+            raise ValueError(
+                f"ControlConfig.pt2_opt_max_iter must be >= 1, got {self.pt2_opt_max_iter!r}"
+            )
+        self.pt2_opt_max_iter = int(self.pt2_opt_max_iter)
+        for fname in (
+            "pt2_opt_etol",
+            "pt2_opt_gtol",
+            "pt2_opt_ttol",
+            "pt2_trust_radius",
+            "pt2_denom_min",
+            "pt2_t_max",
+            "pt2_max_ref_rise_ha",
+            "pt2_max_orb_rotation_rad",
+        ):
+            fv = float(getattr(self, fname))
+            if not math.isfinite(fv) or fv <= 0.0:
+                raise ValueError(f"ControlConfig.{fname} must be a positive finite float, got {fv!r}")
+            setattr(self, fname, fv)
         # Combination contract C1: MC-PDFT and pair-domain PT2 are distinct opt-in alternatives
         if self.mc_pdft_functional is not None and self.pt2_method is not None:
             raise ValueError(
@@ -583,8 +622,38 @@ class ControlConfig:
                 "pt2_tau_weak",
                 "pt2_tau_orth",
                 "pt2_level_shift",
+                "pt2_orbital_feedback",
+                "pt2_grad_mode",
+                "pt2_opt_max_iter",
+                "pt2_opt_etol",
+                "pt2_opt_gtol",
+                "pt2_opt_ttol",
+                "pt2_trust_radius",
+                "pt2_denom_min",
+                "pt2_t_max",
+                "pt2_max_ref_rise_ha",
+                "pt2_max_orb_rotation_rad",
+                "pt2_large_cas_fast_koopmans",
             ):
                 d.pop(k, None)
+        else:
+            if not self.pt2_orbital_feedback:
+                for k in (
+                    "pt2_orbital_feedback",
+                    "pt2_grad_mode",
+                    "pt2_opt_max_iter",
+                    "pt2_opt_etol",
+                    "pt2_opt_gtol",
+                    "pt2_opt_ttol",
+                    "pt2_trust_radius",
+                    "pt2_denom_min",
+                    "pt2_t_max",
+                    "pt2_max_ref_rise_ha",
+                    "pt2_max_orb_rotation_rad",
+                ):
+                    d.pop(k, None)
+            if not self.pt2_large_cas_fast_koopmans:
+                d.pop("pt2_large_cas_fast_koopmans", None)
         if not self.extra_namelist:
             del d["extra_namelist"]
         if self.default_basis is None:
@@ -606,6 +675,11 @@ class ControlConfig:
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
             "pt2_method", "pt2_domain_tier", "pt2_domain_mode", "pt2_integral_mode",
             "pt2_tau_pair", "pt2_tau_weak", "pt2_tau_orth", "pt2_level_shift",
+            "pt2_orbital_feedback", "pt2_grad_mode", "pt2_opt_max_iter",
+            "pt2_opt_etol", "pt2_opt_gtol", "pt2_opt_ttol",
+            "pt2_trust_radius", "pt2_denom_min", "pt2_t_max",
+            "pt2_max_ref_rise_ha", "pt2_max_orb_rotation_rad",
+            "pt2_large_cas_fast_koopmans",
             "spin_unrestricted", "max_cycles", "convergence", "time_limit",
             "charge_damp", "charge_accel", "potential_damp", "potential_accel",
             "pk_scale", "use_pseudometric", "pk_energy", "use_constrained_fit",

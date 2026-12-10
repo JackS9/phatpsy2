@@ -3029,31 +3029,75 @@ class LocalizedVBDriver:
                 pair_of_act_pt2 = [0] * n_a_pt2
                 pair_of_inact_pt2 = [0] * n_i_pt2
 
-            r_pt2 = evaluate_pair_domain_pt2(
-                S_pt2,
-                h_pt2,
-                eri_pt2,
-                vnn_pt2,
-                Ci_pt2,
-                Ca_pt2,
-                tuple(nelec_act),
-                atom_of=ints.atom_of,
-                coords=act_coords_pt2,
-                pair_of_inact=pair_of_inact_pt2,
-                pair_of_act=pair_of_act_pt2,
-                pair_labels=grp_labels_pt2,
-                group_atoms=grp_atoms_pt2,
-                method=pt2_meth,
-                domain_tier=str(getattr(ctrl, "pt2_domain_tier", "tier_1")),
-                domain_mode=str(getattr(ctrl, "pt2_domain_mode", "fixed_path")),
-                integral_mode=str(getattr(ctrl, "pt2_integral_mode", "exact")),
-                tau_pair=float(getattr(ctrl, "pt2_tau_pair", 1.0e-6)),
-                tau_weak=float(getattr(ctrl, "pt2_tau_weak", 1.0e-8)),
-                tau_orth=float(getattr(ctrl, "pt2_tau_orth", 1.0e-6)),
-                level_shift=float(getattr(ctrl, "pt2_level_shift", 0.0)),
-                embedded_slab=is_emb_slab,
-            )
-            state_dict["pair_domain_pt2"] = r_pt2.to_dict()
+            pt2_feedback = bool(getattr(ctrl, "pt2_orbital_feedback", False))
+            pt2_fast_k = bool(getattr(ctrl, "pt2_large_cas_fast_koopmans", False))
+            if pt2_feedback and model is not None and opt_res is not None and hasattr(opt_res, "x"):
+                from phatpsy.masked_trust_region import MaskedTrustRegionConfig
+                from phatpsy.pair_domain_pt2_grad import optimize_pair_domain_pt2_orbitals
+
+                tr_cfg = MaskedTrustRegionConfig(
+                    max_iter=int(getattr(ctrl, "pt2_opt_max_iter", 25)),
+                    etol=float(getattr(ctrl, "pt2_opt_etol", 1.0e-6)),
+                    gtol=float(getattr(ctrl, "pt2_opt_gtol", 1.0e-4)),
+                    ttol=float(getattr(ctrl, "pt2_opt_ttol", 1.0e-4)),
+                    trust_radius=float(getattr(ctrl, "pt2_trust_radius", 0.10)),
+                    denom_min=float(getattr(ctrl, "pt2_denom_min", 0.05)),
+                    t_max=float(getattr(ctrl, "pt2_t_max", 0.25)),
+                    max_ref_rise_ha=float(getattr(ctrl, "pt2_max_ref_rise_ha", 0.05)),
+                    max_orb_rotation_rad=float(getattr(ctrl, "pt2_max_orb_rotation_rad", 0.50)),
+                )
+                fb_out = optimize_pair_domain_pt2_orbitals(
+                    model,
+                    np.asarray(opt_res.x, dtype=float),
+                    e_vb_expected_ha=float(opt_res.fun),
+                    pair_of_inact=pair_of_inact_pt2,
+                    pair_of_act=pair_of_act_pt2,
+                    pair_labels=grp_labels_pt2,
+                    group_atoms=grp_atoms_pt2,
+                    domain_tier=str(getattr(ctrl, "pt2_domain_tier", "tier_1")),
+                    domain_mode=str(getattr(ctrl, "pt2_domain_mode", "fixed_path")),
+                    integral_mode=str(getattr(ctrl, "pt2_integral_mode", "exact")),
+                    tau_pair=float(getattr(ctrl, "pt2_tau_pair", 1.0e-6)),
+                    tau_weak=float(getattr(ctrl, "pt2_tau_weak", 1.0e-8)),
+                    tau_orth=float(getattr(ctrl, "pt2_tau_orth", 1.0e-6)),
+                    level_shift=float(getattr(ctrl, "pt2_level_shift", 0.0)),
+                    embedded_slab=is_emb_slab,
+                    large_cas_fast_koopmans=pt2_fast_k,
+                    trust_config=tr_cfg,
+                )
+                pt2_dict = fb_out["pt2_result"].to_dict()
+                pt2_dict["orbital_feedback"] = {
+                    k: v for k, v in fb_out.items()
+                    if k not in ("pt2_result", "x_opt", "Ci_opt", "Ca_opt", "trust_result")
+                }
+                state_dict["pair_domain_pt2"] = pt2_dict
+            else:
+                r_pt2 = evaluate_pair_domain_pt2(
+                    S_pt2,
+                    h_pt2,
+                    eri_pt2,
+                    vnn_pt2,
+                    Ci_pt2,
+                    Ca_pt2,
+                    tuple(nelec_act),
+                    atom_of=ints.atom_of,
+                    coords=act_coords_pt2,
+                    pair_of_inact=pair_of_inact_pt2,
+                    pair_of_act=pair_of_act_pt2,
+                    pair_labels=grp_labels_pt2,
+                    group_atoms=grp_atoms_pt2,
+                    method=pt2_meth,
+                    domain_tier=str(getattr(ctrl, "pt2_domain_tier", "tier_1")),
+                    domain_mode=str(getattr(ctrl, "pt2_domain_mode", "fixed_path")),
+                    integral_mode=str(getattr(ctrl, "pt2_integral_mode", "exact")),
+                    tau_pair=float(getattr(ctrl, "pt2_tau_pair", 1.0e-6)),
+                    tau_weak=float(getattr(ctrl, "pt2_tau_weak", 1.0e-8)),
+                    tau_orth=float(getattr(ctrl, "pt2_tau_orth", 1.0e-6)),
+                    level_shift=float(getattr(ctrl, "pt2_level_shift", 0.0)),
+                    embedded_slab=is_emb_slab,
+                    large_cas_fast_koopmans=pt2_fast_k,
+                )
+                state_dict["pair_domain_pt2"] = r_pt2.to_dict()
 
         state = CalculationState(state_dict, deck=deck)
         if _mc_pdft_wf_attr is not None:

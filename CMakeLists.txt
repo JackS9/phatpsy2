@@ -34,6 +34,7 @@ set(MODERN_F90_MODULES
     "${CMAKE_CURRENT_SOURCE_DIR}/src/ewmo.f90"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/contrl.f90"
     "${CMAKE_CURRENT_SOURCE_DIR}/src/modern_bridge.f90"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/fci_kernel.f90"
 )
 
 # Compiler flags for legacy fixed-form (.f) vs modern free-form (.f90)
