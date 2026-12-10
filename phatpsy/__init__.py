@@ -295,6 +295,7 @@ from phatpsy.mc_pdft import (
     MCPDFTOrbitalGradientResult,
     MCPDFTResult,
     MolecularGrid,
+    OOMCPDFTResult,
     STO6GAOEvaluator,
     build_frozen_slab_pdft_context,
     build_molecular_grid,
@@ -310,6 +311,7 @@ from phatpsy.mc_pdft import (
     evaluate_mc_pdft,
     evaluate_mc_pdft_at_x,
     evaluate_mc_pdft_embedded,
+    optimize_mc_pdft_orbitals,
 )
 from phatpsy.pair_domain_pt2 import (
     PairDomainPT2Result,
@@ -552,6 +554,7 @@ __all__ = [
     "MCPDFTOrbitalGradientResult",
     "MCPDFTResult",
     "MolecularGrid",
+    "OOMCPDFTResult",
     "STO6GAOEvaluator",
     "build_frozen_slab_pdft_context",
     "build_molecular_grid",
@@ -567,6 +570,7 @@ __all__ = [
     "evaluate_mc_pdft",
     "evaluate_mc_pdft_at_x",
     "evaluate_mc_pdft_embedded",
+    "optimize_mc_pdft_orbitals",
     "PairDomainPT2Result",
     "evaluate_pair_domain_pt2",
     "compute_pt2_masked_orbital_gradient",

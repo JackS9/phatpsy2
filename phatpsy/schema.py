@@ -265,7 +265,13 @@ class ControlConfig:
     mc_pdft_radii_adjust: str = "treutler"  # Becke atomic radii adjustment ('treutler', 'becke', or 'none')
     mc_pdft_rho_floor: float = 1.0e-12  # Low-density floor (Bohr^-3) for MC-PDFT on-top evaluation
     mc_pdft_slab_mode: Optional[str] = None  # Embedded-slab MC-PDFT treatment ('s1', 's2', or None = report both)
-    mc_pdft_optimize_orbitals: bool = False  # Opt-in OO-MC-PDFT orbital relaxation inside MaskedVB domains (Step A diagnostic flag; CLI/REST parity deferred to Step B)
+    mc_pdft_optimize_orbitals: bool = False  # Opt-in OO-MC-PDFT orbital relaxation inside MaskedVB domains (defaults-off)
+    mc_pdft_opt_max_iter: int = 60  # Max macro-iterations for OO-MC-PDFT masked orbital optimization
+    mc_pdft_opt_etol: float = 1.0e-6  # Energy convergence tolerance (Ha) for OO-MC-PDFT
+    mc_pdft_opt_gtol: float = 1.0e-4  # Projected gradient infinity-norm tolerance (Ha/rad) for OO-MC-PDFT
+    mc_pdft_trust_radius: float = 0.10  # Initial Riemannian trust-region radius (rad) for OO-MC-PDFT
+    mc_pdft_max_ref_rise_ha: float = 0.25  # Anti-collapse max CAS reference energy rise guard (Ha) for OO-MC-PDFT
+    mc_pdft_max_orb_rotation_rad: float = 0.50  # Interpretability max orbital rotation guard (rad) for OO-MC-PDFT
     pt2_method: Optional[str] = None  # Optional post-VB pair-domain PT2 ('pair_domain_pt2' or 'nevpt2'; None = off)
     pt2_domain_tier: str = "tier_1"  # Chemical PAO virtual domain tier ('tier_0', 'tier_1', 'tier_2', 'tier_full')
     pt2_domain_mode: str = "fixed_path"  # Smooth-PES mode ('fixed_path' or 'tapered')
@@ -474,6 +480,22 @@ class ControlConfig:
                     f"ControlConfig.mc_pdft_slab_mode must be 's1', 's2', or None, got {self.mc_pdft_slab_mode!r}"
                 )
         self.mc_pdft_optimize_orbitals = bool(self.mc_pdft_optimize_orbitals)
+        if int(self.mc_pdft_opt_max_iter) < 1:
+            raise ValueError(
+                f"ControlConfig.mc_pdft_opt_max_iter must be >= 1, got {self.mc_pdft_opt_max_iter!r}"
+            )
+        self.mc_pdft_opt_max_iter = int(self.mc_pdft_opt_max_iter)
+        for fname in (
+            "mc_pdft_opt_etol",
+            "mc_pdft_opt_gtol",
+            "mc_pdft_trust_radius",
+            "mc_pdft_max_ref_rise_ha",
+            "mc_pdft_max_orb_rotation_rad",
+        ):
+            fv = float(getattr(self, fname))
+            if not math.isfinite(fv) or fv <= 0.0:
+                raise ValueError(f"ControlConfig.{fname} must be a positive finite float, got {fv!r}")
+            setattr(self, fname, fv)
         if self.pt2_method is not None:
             pm = str(self.pt2_method).strip().lower()
             if pm in ("", "none", "off"):
@@ -614,6 +636,16 @@ class ControlConfig:
                 d.pop(k, None)
         elif self.mc_pdft_slab_mode is None:
             d.pop("mc_pdft_slab_mode", None)
+        if self.mc_pdft_functional is None or not self.mc_pdft_optimize_orbitals:
+            for k in (
+                "mc_pdft_opt_max_iter",
+                "mc_pdft_opt_etol",
+                "mc_pdft_opt_gtol",
+                "mc_pdft_trust_radius",
+                "mc_pdft_max_ref_rise_ha",
+                "mc_pdft_max_orb_rotation_rad",
+            ):
+                d.pop(k, None)
         if not self.mc_pdft_optimize_orbitals:
             d.pop("mc_pdft_optimize_orbitals", None)
         if self.pt2_method is None:
@@ -677,7 +709,10 @@ class ControlConfig:
             "vb_orbital_specs", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
-            "mc_pdft_optimize_orbitals",
+            "mc_pdft_optimize_orbitals", "mc_pdft_opt_max_iter",
+            "mc_pdft_opt_etol", "mc_pdft_opt_gtol",
+            "mc_pdft_trust_radius", "mc_pdft_max_ref_rise_ha",
+            "mc_pdft_max_orb_rotation_rad",
             "pt2_method", "pt2_domain_tier", "pt2_domain_mode", "pt2_integral_mode",
             "pt2_tau_pair", "pt2_tau_weak", "pt2_tau_orth", "pt2_level_shift",
             "pt2_orbital_feedback", "pt2_grad_mode", "pt2_opt_max_iter",

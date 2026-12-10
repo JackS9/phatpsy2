@@ -2848,23 +2848,25 @@ class LocalizedVBDriver:
 
         # Optional post-VB MC-PDFT evaluation (opt-in; zero overhead when mc_pdft_functional is None)
         mc_pdft_func = getattr(ctrl, "mc_pdft_functional", None)
+        mc_pdft_oo = bool(getattr(ctrl, "mc_pdft_optimize_orbitals", False))
         pt2_meth = getattr(ctrl, "pt2_method", None)
-        if mc_pdft_func is not None and pt2_meth is not None:
+        if (mc_pdft_func is not None or mc_pdft_oo) and pt2_meth is not None:
             raise ValueError(
-                "Combination contract C1: mc_pdft_functional and pt2_method are distinct "
+                "Combination contract C1: mc_pdft_functional/mc_pdft_optimize_orbitals and pt2_method are distinct "
                 "opt-in alternatives and cannot be enabled simultaneously."
             )
         if mc_pdft_func is not None and Xi_opt is not None and Xa_opt is not None:
             from phatpsy.correlation_remainder import _orthonormalize_spaces, solve_active_rdm12
             from phatpsy.mc_pdft import (
                 STO6GAOEvaluator,
+                build_frozen_slab_pdft_context,
                 build_molecular_grid,
                 evaluate_mc_pdft,
                 evaluate_mc_pdft_embedded,
+                optimize_mc_pdft_orbitals,
             )
 
             Ci_pdft, Ca_pdft = _orthonormalize_spaces(Xi_opt, Xa_opt, ints.S)
-            rdm_state = solve_active_rdm12(ints, Ci_pdft, Ca_pdft, nelec_act)
             g_lvl = int(getattr(ctrl, "mc_pdft_grid_level", 3))
             g_prune = str(getattr(ctrl, "mc_pdft_grid_prune", "nwchem_prune"))
             g_rad = str(getattr(ctrl, "mc_pdft_radii_adjust", "treutler"))
@@ -2873,13 +2875,109 @@ class LocalizedVBDriver:
             n_prim_pdft = int(sto_ng_k) if integral_backend == "sto_ng" else 6
 
             L_bp = getattr(ints, "L_backproj", None)
-            if (
+            is_embedded_pdft = (
                 ab_ints is not None
                 and C_env_all is not None
                 and C_env_all.shape[1] > 0
                 and L_bp is not None
                 and L_bp.shape[0] == ab_ints.nao
-            ):
+            )
+
+            if mc_pdft_oo and model is not None and opt_res is not None and hasattr(opt_res, "x"):
+                from phatpsy.masked_trust_region import MaskedTrustRegionConfig
+
+                tr_cfg = MaskedTrustRegionConfig(
+                    max_iter=int(getattr(ctrl, "mc_pdft_opt_max_iter", 60)),
+                    etol=float(getattr(ctrl, "mc_pdft_opt_etol", 1.0e-6)),
+                    gtol=float(getattr(ctrl, "mc_pdft_opt_gtol", 1.0e-4)),
+                    ttol=1.0e-4,
+                    trust_radius=float(getattr(ctrl, "mc_pdft_trust_radius", 0.10)),
+                    trust_radius_max=0.25,
+                    denom_min=0.0,
+                    t_max=1.0e9,
+                    max_ref_rise_ha=float(getattr(ctrl, "mc_pdft_max_ref_rise_ha", 0.25)),
+                    max_orb_rotation_rad=float(getattr(ctrl, "mc_pdft_max_orb_rotation_rad", 0.50)),
+                    min_ci_overlap=0.70,
+                    use_diag_precond=True,
+                    diag_hess_floor=0.10,
+                    use_lbfgs=True,
+                    lbfgs_memory=8,
+                )
+                if is_embedded_pdft:
+                    if s_mode not in (None, "s1"):
+                        raise ValueError(
+                            f"OO-MC-PDFT Option J1 supports embedded slab_mode='s1' only, got {s_mode!r}."
+                        )
+                    all_atoms_pdft = list(active_atoms) + list(spectator_atoms)
+                    all_z = [int(_atomic_num(a)) for a in all_atoms_pdft]
+                    all_xyz = [[float(c) for c in a.xyz] for a in all_atoms_pdft]
+                    Ge = 0.5 * (C_env_all.T @ ab_ints.S @ C_env_all + (C_env_all.T @ ab_ints.S @ C_env_all).T)
+                    we, ve = np.linalg.eigh(Ge)
+                    C_env_orth = C_env_all @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
+                    if getattr(ab_ints, "eri", None) is not None:
+                        Jm_ab, _ = ab_ints.jk_matrices()
+                        coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(ab_ints.nao, ab_ints.nao)
+                    elif pyscf_ctx_ab is not None:
+                        coul_fn = lambda D_mat: pyscf_jk_from_ctx(pyscf_ctx_ab, D_mat)[0]
+                    else:
+                        raise RuntimeError("Embedded MC-PDFT requires ab_ints ERI or pyscf_ctx_ab Coulomb/exchange")
+
+                    slab_ctx = build_frozen_slab_pdft_context(
+                        ab_ints,
+                        ints,
+                        C_env_orth,
+                        L_bp,
+                        all_z,
+                        all_xyz,
+                        coulomb_eval_fn=coul_fn,
+                        grid_level=g_lvl,
+                        grid_prune=g_prune,
+                        radii_adjust=g_rad,
+                        n_prim=n_prim_pdft,
+                    )
+                    oo_res = optimize_mc_pdft_orbitals(
+                        model,
+                        np.asarray(opt_res.x, dtype=float),
+                        functional=mc_pdft_func,
+                        grid_level=g_lvl,
+                        grid_prune=g_prune,
+                        radii_adjust=g_rad,
+                        rho_floor=g_floor,
+                        n_prim=n_prim_pdft,
+                        slab_ctx=slab_ctx,
+                        trust_config=tr_cfg,
+                        is_slab=True,
+                    )
+                else:
+                    act_z = [int(_atomic_num(a)) for a in active_atoms]
+                    act_xyz = [[float(c) for c in a.xyz] for a in active_atoms]
+                    oo_res = optimize_mc_pdft_orbitals(
+                        model,
+                        np.asarray(opt_res.x, dtype=float),
+                        functional=mc_pdft_func,
+                        grid_level=g_lvl,
+                        grid_prune=g_prune,
+                        radii_adjust=g_rad,
+                        rho_floor=g_floor,
+                        n_prim=n_prim_pdft,
+                        atom_z=act_z,
+                        atom_xyz=act_xyz,
+                        trust_config=tr_cfg,
+                        is_slab=False,
+                    )
+                pdft_dict = oo_res.mc_pdft_result.to_dict()
+                pdft_dict["orbital_optimization"] = oo_res.summary_dict()
+                state_dict["mc_pdft"] = pdft_dict
+                _mc_pdft_wf_attr = {
+                    "basis": list(ints.basis),
+                    "Ci": oo_res.Ci_opt,
+                    "Ca": oo_res.Ca_opt,
+                    "dm1_act": oo_res.dm1_act,
+                    "dm2_act": oo_res.dm2_act,
+                    "n_prim": n_prim_pdft,
+                }
+            elif is_embedded_pdft:
+                rdm_state = solve_active_rdm12(ints, Ci_pdft, Ca_pdft, nelec_act)
                 all_atoms_pdft = list(active_atoms) + list(spectator_atoms)
                 all_z = [int(_atomic_num(a)) for a in all_atoms_pdft]
                 all_xyz = [[float(c) for c in a.xyz] for a in all_atoms_pdft]
@@ -2932,7 +3030,16 @@ class LocalizedVBDriver:
                     )
                     emb_out[sm] = r_sm.to_dict()
                 state_dict["mc_pdft"] = emb_out[modes_to_run[0]] if len(modes_to_run) == 1 else emb_out
+                _mc_pdft_wf_attr = {
+                    "basis": list(ints.basis),
+                    "Ci": Ci_pdft,
+                    "Ca": Ca_pdft,
+                    "dm1_act": rdm_state["dm1_act"],
+                    "dm2_act": rdm_state["dm2_act"],
+                    "n_prim": n_prim_pdft,
+                }
             else:
+                rdm_state = solve_active_rdm12(ints, Ci_pdft, Ca_pdft, nelec_act)
                 act_z = [int(_atomic_num(a)) for a in active_atoms]
                 act_xyz = [[float(c) for c in a.xyz] for a in active_atoms]
                 r_pdft = evaluate_mc_pdft(
@@ -2951,14 +3058,14 @@ class LocalizedVBDriver:
                     n_prim=n_prim_pdft,
                 )
                 state_dict["mc_pdft"] = r_pdft.to_dict()
-            _mc_pdft_wf_attr = {
-                "basis": list(ints.basis),
-                "Ci": Ci_pdft,
-                "Ca": Ca_pdft,
-                "dm1_act": rdm_state["dm1_act"],
-                "dm2_act": rdm_state["dm2_act"],
-                "n_prim": n_prim_pdft,
-            }
+                _mc_pdft_wf_attr = {
+                    "basis": list(ints.basis),
+                    "Ci": Ci_pdft,
+                    "Ca": Ca_pdft,
+                    "dm1_act": rdm_state["dm1_act"],
+                    "dm2_act": rdm_state["dm2_act"],
+                    "n_prim": n_prim_pdft,
+                }
         else:
             _mc_pdft_wf_attr = None
 

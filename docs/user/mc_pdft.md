@@ -141,3 +141,45 @@ The full Stage 2b validation matrix (`data/diagnostics/mc_pdft_validation.json`,
 | `NO_mol_C4v_S3` | `55.8617` / `55.8617` | `-7.112` / `-7.112` | `-7.128` / `-7.128` | `-256.227` / `-329.980` | `27.1` / `47.2` |
 
 Both treatments give **identical** Column A `|ΔE_PDFT^loc|` (`0.0000 mHa` difference) and agree to **`<= 0.002 eV`** on all relative adsorption/dissociation energies across `NO/Ni(100)`, with S1 running ~2× faster per geometry.
+
+---
+
+## Orbital-Optimized MC-PDFT (OO-MC-PDFT)
+
+Enabling `mc_pdft_optimize_orbitals: true` (opt-in; `false` by default) relaxes the localized VB reference orbitals against $E_{\text{MC-PDFT}}$ strictly inside their fixed `MaskedVB` orbital domain masks using exact analytic Variant O1 orbital gradients + Handy–Schaefer active CI Z-vector response (`phatpsy.mc_pdft`), preconditioned Riemannian trust-region L-BFGS (`phatpsy.masked_trust_region`), and frozen-environment Option S1 slab decomposition (Option J1). For the full list of `mc_pdft_opt_*` and safeguard fields, see the [YAML Reference](yaml/reference.md), [CLI Reference](cli/reference.md), [REST API Reference](api/reference.md), and [Python API Reference](python/reference.md).
+
+!!! note "Contract & Defaults-Off Guarantee"
+    - **`mc_pdft_optimize_orbitals: false` (default):** Bit-identical (`0.0` Ha diff) to post-VB Stage 2b MC-PDFT.
+    - **Primary OO functional:** `ftpbe` ($C^2$-smooth across $R = 1$); `tpbe` uses explicit $\tilde{\zeta}$-floor clamping and is diagnostic only.
+    - **Option C1 unchanged:** OO-MC-PDFT cannot be enabled together with `pt2_method`.
+
+### CLI & Python Examples
+
+```bash
+phatpsy vb h2_vb.yaml --mc-pdft ftpbe --mc-pdft-optimize-orbitals -o h2_oo_pdft.json
+```
+
+```python
+from phatpsy.schema import CalculationDeck
+from phatpsy.vb_driver import run_localized_vb
+
+deck = CalculationDeck.from_yaml("h2_mc_pdft.yaml")
+deck.control.mc_pdft_functional = "ftpbe"
+deck.control.mc_pdft_optimize_orbitals = True
+state = run_localized_vb(deck, quiet=True)
+oo = state["mc_pdft"]["orbital_optimization"]
+print(oo["stop_reason"], oo["delta_e_oo_mha"], oo["drift_metrics"]["mask_leakage"])
+```
+
+### Step B Validation Summary (`THREADS=1`, `grid_level=4`, `ftPBE`)
+
+Measured in `data/diagnostics/oo_mc_pdft_step_b.json`:
+
+| Benchmark / Metric | Unrelaxed Stage 2b | Step B OO-`ftPBE` (`VB` / `OO-CAS`) | Key Observation |
+| :--- | :---: | :---: | :--- |
+| **Block (b) `\|ΔE_loc\|` (`EO→AA` `DZ`, mHa)** | `16.93–32.32` | `2.91–17.04` (vs unrel.) / `22.55–42.99` (vs OO-CAS) | Both VB (`-13.2` to `-20.0 mHa`) and CAS (`-18.8` to `-35.3 mHa`) relax; `rot=0.500` guard hit |
+| **Block (b) `\|ΔE_loc\|` (`EO→AA` `DZP`, mHa)** | `23.56–36.94` | `2.90–13.43` (vs unrel.) / `30.25–45.72` (vs OO-CAS) | Same-level localization gap widens slightly under GGA relaxation |
+| **`EO → TS1` `DZ` barrier (Col. B / Col. A gap, kcal/mol)** | `44.57` (`-5.96`) | `46.31` (`-6.18` vs OO-CAS) | Column A barrier gap does not close below `2.0 kcal/mol` |
+| **`EO → TS1` `DZP` barrier (Col. B / Col. A gap, kcal/mol)** | `57.85` (`-7.20`) | `60.87` (`-6.58` vs OO-CAS) | `EO` relaxes more than `TS1` (`-25.48` vs `-20.66 mHa`), shifting barrier up |
+| **Block (e) `butadiene` / `benzene` `DZ` (mHa)** | `31.29` / `50.65` | `+14.81` / `+31.67` (vs unrel.) / `+33.56` / `+68.01` (vs OO-CAS) | `benzene DZ` converges cleanly (`23` iters, `rot=0.033`); zero mask leakage |
+| **Block (d) `NO_mol_tilted_S3` (`SZ` S1)** | `71.69 mHa` (`264 s` Step A grad) | `dE_OO=-34.64 mHa`, `loc_vs_2bCAS=+37.10 mHa` (`8` iters) | `rot=0.312`, `mask_leakage=0.0`, halted at `root_flip_guard` (`ci_ov < 0.70`) |

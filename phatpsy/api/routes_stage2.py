@@ -79,6 +79,21 @@ class VBRequest(BaseModel):
     mc_pdft_slab_mode: Optional[str] = Field(
         default=None, description="Embedded-slab MC-PDFT treatment: 's1', 's2', or null (report both)."
     )
+    mc_pdft_optimize_orbitals: Optional[bool] = Field(
+        default=None, description="Opt-in OO-MC-PDFT iterative masked orbital relaxation (default False)."
+    )
+    mc_pdft_opt_max_iter: Optional[int] = Field(
+        default=None, ge=1, description="Max macro-iterations for OO-MC-PDFT orbital relaxation (default 60)."
+    )
+    mc_pdft_trust_radius: Optional[float] = Field(
+        default=None, gt=0.0, description="Initial Riemannian trust-region radius in rad (default 0.10)."
+    )
+    mc_pdft_max_ref_rise_ha: Optional[float] = Field(
+        default=None, gt=0.0, description="Anti-collapse max CAS reference energy rise guard in Ha (default 0.25)."
+    )
+    mc_pdft_max_orb_rotation_rad: Optional[float] = Field(
+        default=None, gt=0.0, description="Interpretability max orbital rotation guard in rad (default 0.50)."
+    )
     pt2_method: Optional[str] = Field(
         default=None, description="Optional post-VB pair-domain PT2: 'pair_domain_pt2' or 'nevpt2' (mutually exclusive with MC-PDFT per C1)."
     )
@@ -446,6 +461,16 @@ def post_vb(
         deck.control.mc_pdft_radii_adjust = body.mc_pdft_radii_adjust
     if body.mc_pdft_slab_mode:
         deck.control.mc_pdft_slab_mode = body.mc_pdft_slab_mode
+    if body.mc_pdft_optimize_orbitals is not None:
+        deck.control.mc_pdft_optimize_orbitals = bool(body.mc_pdft_optimize_orbitals)
+    if body.mc_pdft_opt_max_iter is not None:
+        deck.control.mc_pdft_opt_max_iter = int(body.mc_pdft_opt_max_iter)
+    if body.mc_pdft_trust_radius is not None:
+        deck.control.mc_pdft_trust_radius = float(body.mc_pdft_trust_radius)
+    if body.mc_pdft_max_ref_rise_ha is not None:
+        deck.control.mc_pdft_max_ref_rise_ha = float(body.mc_pdft_max_ref_rise_ha)
+    if body.mc_pdft_max_orb_rotation_rad is not None:
+        deck.control.mc_pdft_max_orb_rotation_rad = float(body.mc_pdft_max_orb_rotation_rad)
     if body.pt2_method:
         deck.control.pt2_method = body.pt2_method
     if body.pt2_domain_tier:
@@ -470,11 +495,11 @@ def post_vb(
         deck.control.pt2_max_orb_rotation_rad = float(body.pt2_max_orb_rotation_rad)
     if body.pt2_large_cas_fast_koopmans is not None:
         deck.control.pt2_large_cas_fast_koopmans = bool(body.pt2_large_cas_fast_koopmans)
-    if deck.control.mc_pdft_functional is not None and deck.control.pt2_method is not None:
+    if (deck.control.mc_pdft_functional is not None or deck.control.mc_pdft_optimize_orbitals) and deck.control.pt2_method is not None:
         raise APIError(
             status_code=400,
             code="C1_COMBINATION_CONFLICT",
-            message="Combination contract C1: mc_pdft_functional and pt2_method cannot be enabled simultaneously.",
+            message="Combination contract C1: mc_pdft_functional/mc_pdft_optimize_orbitals and pt2_method cannot be enabled simultaneously.",
             field="pt2_method",
         )
 
