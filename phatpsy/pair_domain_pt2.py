@@ -29,6 +29,12 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+try:
+    import _phatpsy_core as _fci_ext
+    _FCI_KERNEL = getattr(_fci_ext, "fci_kernel", None)
+except Exception:
+    _FCI_KERNEL = None
+
 
 # ---------------------------------------------------------------------------
 # Constants & valid option enums
@@ -169,8 +175,11 @@ class _ActiveSpaceEngine:
         self.h_eff = self.h1 - 0.5 * np.einsum("prrq->pq", self.eri)
         self._sectors: Dict[int, Tuple[List[int], Dict[int, int]]] = {}
         self._epq_links: Dict[int, List[Tuple[np.ndarray, np.ndarray, np.ndarray]]] = {}
+        self._epq_csr: Dict[int, Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
         self._cre_links: Dict[int, List[Tuple[np.ndarray, np.ndarray, np.ndarray]]] = {}
         self._ann_links: Dict[int, List[Tuple[np.ndarray, np.ndarray, np.ndarray]]] = {}
+        self._h_eff_f = np.asfortranarray(self.h_eff.reshape(-1), dtype=np.float64)
+        self._eri_g_f = np.asfortranarray(self.eri.reshape(self.norb * self.norb, self.norb * self.norb), dtype=np.float64)
 
     def sector_size(self, n: int) -> int:
         if n < 0 or n > self.norb:
@@ -219,6 +228,35 @@ class _ActiveSpaceEngine:
                 ))
         self._epq_links[n] = links
         return links
+
+    def _get_epq_csr(self, n: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Return 1-based Fortran CSR arrays (ptr, src, dst, sgn) for E^sigma_{pq} in sector n."""
+        if n in self._epq_csr:
+            return self._epq_csr[n]
+        links = self._get_epq_links(n)
+        n2 = len(links)
+        ptr = np.empty(n2 + 1, dtype=np.int32)
+        ptr[0] = 1
+        src_list, dst_list, sgn_list = [], [], []
+        pos = 1
+        for pq, (s, d, g) in enumerate(links):
+            if s.size:
+                src_list.append(s.astype(np.int32) + 1)
+                dst_list.append(d.astype(np.int32) + 1)
+                sgn_list.append(g.astype(np.float64))
+                pos += int(s.size)
+            ptr[pq + 1] = pos
+        if src_list:
+            src_arr = np.asfortranarray(np.concatenate(src_list), dtype=np.int32)
+            dst_arr = np.asfortranarray(np.concatenate(dst_list), dtype=np.int32)
+            sgn_arr = np.asfortranarray(np.concatenate(sgn_list), dtype=np.float64)
+        else:
+            src_arr = np.asfortranarray(np.ones(1, dtype=np.int32))
+            dst_arr = np.asfortranarray(np.ones(1, dtype=np.int32))
+            sgn_arr = np.asfortranarray(np.zeros(1, dtype=np.float64))
+        res = (np.asfortranarray(ptr, dtype=np.int32), src_arr, dst_arr, sgn_arr)
+        self._epq_csr[n] = res
+        return res
 
     def _get_cre_links(self, n: int) -> List[Tuple[np.ndarray, np.ndarray, np.ndarray]]:
         """For each orbital p, return (src_idx in n, dst_idx in n+1, sign) for a^dag_p |I>."""
@@ -334,9 +372,18 @@ class _ActiveSpaceEngine:
 
     def apply_one_body(self, vec: np.ndarray, na: int, nb: int, mat: np.ndarray) -> np.ndarray:
         """Apply sum_{p,q} mat[p, q] E_{pq} to vec."""
-        out = np.zeros_like(vec)
         if vec.size == 0:
-            return out
+            return np.zeros_like(vec)
+        if _FCI_KERNEL is not None and vec.size >= 16:
+            pa, sa, da, ga = self._get_epq_csr(na)
+            pb, sb, db, gb = self._get_epq_csr(nb)
+            mat_f = np.asfortranarray(np.asarray(mat, dtype=np.float64).reshape(-1))
+            vec_f = np.asfortranarray(vec, dtype=np.float64)
+            return np.asarray(
+                _FCI_KERNEL.fci_apply_one_body(vec_f, mat_f, pa, sa, da, ga, pb, sb, db, gb),
+                dtype=float,
+            )
+        out = np.zeros_like(vec)
         norb = self.norb
         links_a = self._get_epq_links(na)
         links_b = self._get_epq_links(nb)
@@ -358,6 +405,17 @@ class _ActiveSpaceEngine:
         """Exact Knowles-Handy application of H_act |vec> in sector (na, nb)."""
         if vec.size == 0:
             return np.zeros_like(vec)
+        if _FCI_KERNEL is not None and vec.size >= 16:
+            pa, sa, da, ga = self._get_epq_csr(na)
+            pb, sb, db, gb = self._get_epq_csr(nb)
+            vec_f = np.asfortranarray(vec, dtype=np.float64)
+            return np.asarray(
+                _FCI_KERNEL.fci_apply_h_act(
+                    vec_f, self._h_eff_f, self._eri_g_f,
+                    pa, sa, da, ga, pb, sb, db, gb,
+                ),
+                dtype=float,
+            )
         norb = self.norb
         n2 = norb * norb
         n_a, n_b = vec.shape
@@ -422,10 +480,10 @@ class _ActiveSpaceEngine:
     def solve_ground_state(
         self,
         ci0: Optional[np.ndarray] = None,
-        tol: float = 1.0e-11,
-        max_iter: int = 80,
+        tol: float = 1.0e-12,
+        max_iter: int = 150,
     ) -> Tuple[float, np.ndarray]:
-        """Solve ground state of H_act in (na0, nb0) in pure NumPy."""
+        """Solve ground state of H_act in (na0, nb0) (exact eigh <= 1024, top-6 Ritz Davidson above)."""
         n_a = self.sector_size(self.na0)
         n_b = self.sector_size(self.nb0)
         ndet = n_a * n_b
@@ -434,7 +492,7 @@ class _ActiveSpaceEngine:
             e = float(np.sum(v * self.apply_h_act(v, self.na0, self.nb0)))
             return e, v
 
-        if ndet <= 256:
+        if ndet <= 1024:
             H = np.zeros((ndet, ndet), dtype=float)
             for idx in range(ndet):
                 e_vec = np.zeros(ndet, dtype=float)
@@ -444,7 +502,7 @@ class _ActiveSpaceEngine:
             w, v = np.linalg.eigh(H)
             return float(w[0]), v[:, 0].reshape(n_a, n_b)
 
-        # Davidson iterative eigensolver
+        # Davidson iterative eigensolver with top-6 Ritz subspace restart
         hdiag = self.diagonal_h_act(self.na0, self.nb0).ravel()
         if ci0 is not None and ci0.shape == (n_a, n_b):
             v0 = ci0.ravel().astype(float, copy=True)
@@ -479,15 +537,32 @@ class _ActiveSpaceEngine:
                 for b in basis:
                     t -= np.dot(b, t) * b
             tnorm = float(np.linalg.norm(t))
-            if tnorm < 1.0e-12:
+            if tnorm < 1.0e-13:
                 break
             t /= tnorm
-            if m >= 35:
-                basis = [c_best / np.linalg.norm(c_best), t]
-                sigma = [
-                    self.apply_h_act(basis[0].reshape(n_a, n_b), self.na0, self.nb0).ravel(),
-                    self.apply_h_act(t.reshape(n_a, n_b), self.na0, self.nb0).ravel(),
-                ]
+            if m >= 40:
+                n_keep = min(6, m)
+                B_keep = B @ u[:, :n_keep]
+                S_keep = S @ u[:, :n_keep]
+                # Re-orthonormalize kept Ritz vectors for numerical stability
+                basis = []
+                sigma = []
+                for k_r in range(n_keep):
+                    vk = B_keep[:, k_r]
+                    sk = S_keep[:, k_r]
+                    nrm = float(np.linalg.norm(vk))
+                    if nrm > 1.0e-14:
+                        basis.append(vk / nrm)
+                        sigma.append(sk / nrm)
+                # Orthogonalize t against kept Ritz vectors
+                for _orth in range(2):
+                    for b in basis:
+                        t -= np.dot(b, t) * b
+                tnorm2 = float(np.linalg.norm(t))
+                if tnorm2 >= 1.0e-13:
+                    t /= tnorm2
+                    basis.append(t)
+                    sigma.append(self.apply_h_act(t.reshape(n_a, n_b), self.na0, self.nb0).ravel())
             else:
                 basis.append(t)
                 sigma.append(self.apply_h_act(t.reshape(n_a, n_b), self.na0, self.nb0).ravel())
@@ -643,6 +718,9 @@ def evaluate_pair_domain_pt2(
     tau_orth: float = DEFAULT_TAU_ORTH,
     level_shift: float = DEFAULT_LEVEL_SHIFT,
     embedded_slab: bool = False,
+    large_cas_fast_koopmans: bool = False,
+    Cv_override: Optional[np.ndarray] = None,
+    ci_seed: Optional[np.ndarray] = None,
 ) -> PairDomainPT2Result:
     """Evaluate local pair-domain SC-NEVPT2 (Dyall H_0) on a converged VB-CAS reference.
 
@@ -791,10 +869,16 @@ def evaluate_pair_domain_pt2(
     C_occ = np.hstack([Ci_use, Ca]) if (n_i > 0 and n_a > 0) else (Ci_use if n_i > 0 else Ca)
     P_virt = np.eye(nao, dtype=float) - C_occ @ (C_occ.T @ S)
 
-    # Full virtual space (semi-canonicalized)
-    Cv_full, eps_v_full, min_pao_full = _canonical_pao_domain(
-        P_virt, S, F_ao, atom_of, all_atoms, tau_orth
-    )
+    # Full virtual space (semi-canonicalized, or explicit canonical gauge for tier_full oracle checks)
+    if domain_tier == "tier_full" and Cv_override is not None:
+        Cv_full = np.asarray(Cv_override, dtype=float)
+        Fv_ov = Cv_full.T @ F_ao @ Cv_full
+        eps_v_full = np.diag(0.5 * (Fv_ov + Fv_ov.T)).copy()
+        min_pao_full = 1.0
+    else:
+        Cv_full, eps_v_full, min_pao_full = _canonical_pao_domain(
+            P_virt, S, F_ao, atom_of, all_atoms, tau_orth
+        )
     n_v = Cv_full.shape[1]
 
     # Bond graph & pair screening
@@ -925,11 +1009,8 @@ def evaluate_pair_domain_pt2(
     # Precompute active-space Koopmans building blocks (exact, zero 4-RDM!)
     # -----------------------------------------------------------------------
     ndet_act = eng.sector_size(na0) * eng.sector_size(nb0)
-    # For very large active spaces (e.g. CAS(11,11), ndet=213444), avoid O(N_a^2)
-    # full-space H_act applications on 2-hole/2-particle sectors by using exact
-    # 1-hole/1-particle Koopmans matrices + additive 2-body Dyall diagonal shifts
-    # (explicitly recorded in result.diagnostics['large_cas_fast_koopmans']).
-    large_cas_fast = bool(ndet_act > 10000)
+    # Explicit opt-in fast Koopmans mode (never applied silently; default False)
+    large_cas_fast = bool(large_cas_fast_koopmans)
 
     # 1-hole vectors: h_t^a = a_{t,alpha} |0>, h_t^b = a_{t,beta} |0>
     h_a = [eng.apply_ann_alpha(ci0, na0, nb0, t) for t in range(n_a)]

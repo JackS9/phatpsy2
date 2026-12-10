@@ -1,0 +1,430 @@
+"""Shared Masked Riemannian Trust-Region Optimizer (Zero-PySCF).
+
+Reusable manifold optimization engine over the ``MaskedVB`` horizontal tangent
+space ``T_x M`` (unit-sphere retraction per orbital domain mask). Designed for
+both Stage 3c orbital-optimized pair-domain PT2 (``phatpsy.pair_domain_pt2``)
+and parallel orbital-optimized MC-PDFT (``phatpsy.mc_pdft``) without coupling
+their energy or gradient implementations.
+
+Zero PySCF imports (AST-enforced).
+"""
+
+from __future__ import annotations
+
+import math
+import time
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+import numpy as np
+
+DEFAULT_TRUST_RADIUS = 0.10
+DEFAULT_TRUST_RADIUS_MIN = 1.0e-4
+DEFAULT_TRUST_RADIUS_MAX = 0.20
+DEFAULT_DENOM_MIN = 0.05
+DEFAULT_T_MAX = 0.25
+DEFAULT_MAX_REF_RISE_HA = 0.05
+DEFAULT_MAX_ORB_ROTATION_RAD = 0.50
+DEFAULT_MIN_CI_OVERLAP = 0.70
+DEFAULT_OPT_MAX_ITER = 25
+DEFAULT_OPT_ETOL = 1.0e-6
+DEFAULT_OPT_GTOL = 1.0e-4
+DEFAULT_OPT_TTOL = 1.0e-4
+DEFAULT_DIAG_HESS_FLOOR = 0.10
+
+
+@dataclass
+class MaskedTrustRegionConfig:
+    """Explicit recorded configuration for masked Riemannian trust-region optimization."""
+
+    max_iter: int = DEFAULT_OPT_MAX_ITER
+    etol: float = DEFAULT_OPT_ETOL
+    gtol: float = DEFAULT_OPT_GTOL
+    ttol: float = DEFAULT_OPT_TTOL
+    trust_radius: float = DEFAULT_TRUST_RADIUS
+    trust_radius_min: float = DEFAULT_TRUST_RADIUS_MIN
+    trust_radius_max: float = DEFAULT_TRUST_RADIUS_MAX
+    denom_min: float = DEFAULT_DENOM_MIN
+    t_max: float = DEFAULT_T_MAX
+    max_ref_rise_ha: float = DEFAULT_MAX_REF_RISE_HA
+    max_orb_rotation_rad: float = DEFAULT_MAX_ORB_ROTATION_RAD
+    min_ci_overlap: float = DEFAULT_MIN_CI_OVERLAP
+    use_diag_precond: bool = True
+    diag_hess_floor: float = DEFAULT_DIAG_HESS_FLOOR
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "max_iter": int(self.max_iter),
+            "etol": float(self.etol),
+            "gtol": float(self.gtol),
+            "ttol": float(self.ttol),
+            "trust_radius": float(self.trust_radius),
+            "trust_radius_min": float(self.trust_radius_min),
+            "trust_radius_max": float(self.trust_radius_max),
+            "denom_min": float(self.denom_min),
+            "t_max": float(self.t_max),
+            "max_ref_rise_ha": float(self.max_ref_rise_ha),
+            "max_orb_rotation_rad": float(self.max_orb_rotation_rad),
+            "min_ci_overlap": float(self.min_ci_overlap),
+            "use_diag_precond": bool(self.use_diag_precond),
+            "diag_hess_floor": float(self.diag_hess_floor),
+        }
+
+
+@dataclass
+class MaskedTrustRegionResult:
+    """Structured output from masked Riemannian trust-region optimization."""
+
+    x_opt: np.ndarray
+    e_tot_0_ha: float
+    e_tot_ha: float
+    e_ref_0_ha: float
+    e_ref_ha: float
+    delta_e_tot_ha: float
+    delta_e_ref_ha: float
+    converged: bool
+    stop_reason: str
+    n_iter: int
+    n_evals: int
+    grad_norm_l2: float
+    grad_norm_inf: float
+    grad_0_norm_l2: float
+    max_orb_rotation_rad: float
+    rms_orb_rotation_rad: float
+    max_pop_drift_e: float
+    mask_leakage: float
+    min_denom_ha: float
+    max_amp: float
+    min_ci_overlap_seen: float
+    wall_time_s: float
+    final_state: Dict[str, Any] = field(default_factory=dict)
+    history: List[Dict[str, Any]] = field(default_factory=list)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "e_tot_0_ha": float(self.e_tot_0_ha),
+            "e_tot_ha": float(self.e_tot_ha),
+            "e_ref_0_ha": float(self.e_ref_0_ha),
+            "e_ref_ha": float(self.e_ref_ha),
+            "delta_e_tot_ha": float(self.delta_e_tot_ha),
+            "delta_e_tot_mha": float(self.delta_e_tot_ha * 1.0e3),
+            "delta_e_ref_ha": float(self.delta_e_ref_ha),
+            "delta_e_ref_mha": float(self.delta_e_ref_ha * 1.0e3),
+            "converged": bool(self.converged),
+            "stop_reason": str(self.stop_reason),
+            "n_iter": int(self.n_iter),
+            "n_evals": int(self.n_evals),
+            "grad_norm_l2": float(self.grad_norm_l2),
+            "grad_norm_inf": float(self.grad_norm_inf),
+            "grad_0_norm_l2": float(self.grad_0_norm_l2),
+            "max_orb_rotation_rad": float(self.max_orb_rotation_rad),
+            "rms_orb_rotation_rad": float(self.rms_orb_rotation_rad),
+            "max_pop_drift_e": float(self.max_pop_drift_e),
+            "mask_leakage": float(self.mask_leakage),
+            "min_denom_ha": float(self.min_denom_ha),
+            "max_amp": float(self.max_amp),
+            "min_ci_overlap_seen": float(self.min_ci_overlap_seen),
+            "wall_time_s": float(self.wall_time_s),
+            "history": list(self.history),
+        }
+
+
+def compute_orbital_rotation_drift(
+    model: Any,
+    x_ref: np.ndarray,
+    x_cur: np.ndarray,
+) -> Tuple[float, float, float]:
+    """Compute (max_angle_rad, rms_angle_rad, mask_leakage) between two masked orbital vectors.
+
+    By construction of ``MaskedVB.orbitals(x)``, amplitude outside each mask is identically 0.0.
+    """
+    S = np.asarray(model.ints.S, dtype=float)
+    orbs_0 = model.orbitals(x_ref)
+    orbs_c = model.orbitals(x_cur)
+    angles: List[float] = []
+    max_leak = 0.0
+    for p, (v0, vc) in enumerate(zip(orbs_0, orbs_c)):
+        n0 = math.sqrt(max(float(v0 @ S @ v0), 1.0e-30))
+        nc = math.sqrt(max(float(vc @ S @ vc), 1.0e-30))
+        ov = abs(float(v0 @ S @ vc)) / (n0 * nc)
+        ov = min(1.0, max(0.0, ov))
+        angles.append(math.acos(ov))
+        # Verify zero amplitude outside mask M_p
+        mask_p = np.zeros(S.shape[0], dtype=bool)
+        mask_p[model.masks[p]] = True
+        if np.any(~mask_p):
+            leak = float(np.max(np.abs(vc[~mask_p])))
+            if leak > max_leak:
+                max_leak = leak
+    if not angles:
+        return 0.0, 0.0, max_leak
+    arr = np.asarray(angles, dtype=float)
+    return float(np.max(arr)), float(math.sqrt(float(np.mean(arr * arr)))), float(max_leak)
+
+
+def compute_lowdin_population_drift(
+    S: np.ndarray,
+    atom_of: np.ndarray,
+    D_ref: np.ndarray,
+    D_cur: np.ndarray,
+) -> float:
+    """Compute max atomic Lowdin gross population drift |q_A(cur) - q_A(ref)|."""
+    w, v = np.linalg.eigh(0.5 * (S + S.T))
+    s_half = v @ np.diag(np.sqrt(np.maximum(w, 1.0e-14))) @ v.T
+    pop_0 = np.diag(s_half @ D_ref @ s_half)
+    pop_c = np.diag(s_half @ D_cur @ s_half)
+    n_at = int(np.max(atom_of)) + 1
+    max_drift = 0.0
+    for a in range(n_at):
+        idx = (atom_of == a)
+        drift = abs(float(np.sum(pop_c[idx]) - np.sum(pop_0[idx])))
+        if drift > max_drift:
+            max_drift = drift
+    return float(max_drift)
+
+
+def retract_masked_step(
+    model: Any,
+    x_cur: np.ndarray,
+    ts: Any,
+    step_xi: np.ndarray,
+) -> np.ndarray:
+    """Retract a horizontal tangent step ``step_xi`` onto the masked unit-sphere manifold."""
+    u_parts = [u.copy() for u in model.pack_u(x_cur, normalize=True)]
+    offset = 0
+    for p, Q_T in enumerate(ts.Q_T_list):
+        d_p = Q_T.shape[1]
+        if d_p > 0:
+            du = Q_T @ step_xi[offset : offset + d_p]
+            u_new = u_parts[p] + du
+            nrm = float(np.linalg.norm(u_new))
+            u_parts[p] = u_new / max(nrm, 1.0e-15)
+            offset += d_p
+    return model.unpack_u(u_parts)
+
+
+def run_masked_trust_region(
+    model: Any,
+    x0: np.ndarray,
+    eval_fn: Callable[[np.ndarray, Optional[Dict[str, Any]], bool], Dict[str, Any]],
+    *,
+    config: Optional[MaskedTrustRegionConfig] = None,
+    x_anchor: Optional[np.ndarray] = None,
+) -> MaskedTrustRegionResult:
+    """Run safeguarded Riemannian trust-region optimization on ``MaskedVB`` horizontal tangent space.
+
+    ``eval_fn(x, prev_state, need_grad)`` must return a dict containing:
+      - ``e_tot_ha`` (float): total objective energy (e.g. ``E_CAS + E_PT2`` or ``E_MC_PDFT``)
+      - ``e_ref_ha`` (float): reference VB-CAS energy ``E_CAS``
+      - ``g_xi`` (np.ndarray, required when ``need_grad=True``): horizontal tangent gradient
+      - ``tangent`` (HorizontalTangentSpace, required when ``need_grad=True``)
+      - Optional: ``diag_hess`` (np.ndarray of length ``len(g_xi)``), ``min_denom_ha`` (float),
+        ``max_amp`` (float), ``ci_vec`` (np.ndarray), ``D_tot_ao`` (np.ndarray),
+        ``amp_diff`` (float, max amplitude change vs previous step).
+    """
+    t0 = time.perf_counter()
+    cfg = config if config is not None else MaskedTrustRegionConfig()
+    x_ref_anchor = np.asarray(x0 if x_anchor is None else x_anchor, dtype=float).copy()
+    x_cur = np.asarray(x0, dtype=float).copy()
+
+    n_evals = 0
+    state_0 = eval_fn(x_cur, None, True)
+    n_evals += 1
+
+    e_tot_0 = float(state_0["e_tot_ha"])
+    e_ref_0 = float(state_0["e_ref_ha"])
+    D_ao_0 = state_0.get("D_tot_ao", None)
+    state_cur = state_0
+
+    g_xi = np.asarray(state_cur["g_xi"], dtype=float)
+    grad_0_l2 = float(np.linalg.norm(g_xi)) if g_xi.size else 0.0
+    grad_l2 = grad_0_l2
+    grad_inf = float(np.max(np.abs(g_xi))) if g_xi.size else 0.0
+
+    r_trust = float(cfg.trust_radius)
+    converged = False
+    stop_reason = "max_iter"
+    min_ci_ov = 1.0
+    history: List[Dict[str, Any]] = []
+
+    if grad_inf <= cfg.gtol:
+        converged = True
+        stop_reason = "converged"
+
+    n_iter_done = 0
+    for it in range(int(cfg.max_iter)):
+        if converged:
+            break
+        g_xi = np.asarray(state_cur["g_xi"], dtype=float)
+        ts = state_cur["tangent"]
+        grad_l2 = float(np.linalg.norm(g_xi)) if g_xi.size else 0.0
+        grad_inf = float(np.max(np.abs(g_xi))) if g_xi.size else 0.0
+        if grad_inf <= cfg.gtol or grad_l2 < 1.0e-13:
+            converged = True
+            stop_reason = "converged"
+            break
+
+        # Diagonal Hessian preconditioning (positive-definite floor)
+        if cfg.use_diag_precond and state_cur.get("diag_hess") is not None:
+            dh = np.asarray(state_cur["diag_hess"], dtype=float)
+            if dh.shape == g_xi.shape:
+                dh_eff = np.maximum(np.abs(dh), float(cfg.diag_hess_floor))
+                p_dir = -g_xi / dh_eff
+            else:
+                p_dir = -g_xi
+        else:
+            p_dir = -g_xi
+
+        p_norm = float(np.linalg.norm(p_dir))
+        if p_norm < 1.0e-15:
+            converged = True
+            stop_reason = "converged"
+            break
+
+        accepted = False
+        last_reject_reason = "trust_radius_collapsed"
+        while r_trust >= cfg.trust_radius_min:
+            scale = min(1.0, r_trust / p_norm)
+            step_xi = scale * p_dir
+            step_norm = float(np.linalg.norm(step_xi))
+            # Predicted linear/quadratic decrease q_k(step)
+            if cfg.use_diag_precond and state_cur.get("diag_hess") is not None:
+                dh_eff = np.maximum(np.abs(np.asarray(state_cur["diag_hess"], dtype=float)), float(cfg.diag_hess_floor))
+                pred_red = -float(np.dot(g_xi, step_xi) + 0.5 * np.dot(step_xi * dh_eff, step_xi))
+            else:
+                pred_red = -float(np.dot(g_xi, step_xi))
+            pred_red = max(pred_red, 1.0e-14)
+
+            x_try = retract_masked_step(model, x_cur, ts, step_xi)
+
+            # Interpretability rotation guard (check before expensive eval)
+            max_rot_try, _, _ = compute_orbital_rotation_drift(model, x_ref_anchor, x_try)
+            if max_rot_try > cfg.max_orb_rotation_rad:
+                last_reject_reason = "interpretability_rotation_guard"
+                r_trust *= 0.5
+                continue
+
+            trial = eval_fn(x_try, state_cur, False)
+            n_evals += 1
+
+            e_try = float(trial["e_tot_ha"])
+            e_ref_try = float(trial["e_ref_ha"])
+            min_d_try = float(trial.get("min_denom_ha", 1.0))
+            max_a_try = float(trial.get("max_amp", 0.0))
+
+            # Check safeguards
+            if min_d_try > 0.0 and min_d_try < cfg.denom_min:
+                last_reject_reason = "denom_guard"
+                r_trust *= 0.5
+                continue
+            if max_a_try > cfg.t_max:
+                last_reject_reason = "amp_guard"
+                r_trust *= 0.5
+                continue
+            if (e_ref_try - e_ref_0) > cfg.max_ref_rise_ha:
+                last_reject_reason = "ref_rise_guard"
+                r_trust *= 0.5
+                continue
+
+            # CI state-overlap root-flipping guard
+            ci_prev = state_cur.get("ci_vec")
+            ci_try = trial.get("ci_vec")
+            ci_ov = 1.0
+            if ci_prev is not None and ci_try is not None and ci_prev.shape == ci_try.shape:
+                ci_ov = abs(float(np.sum(ci_prev * ci_try)))
+                if ci_ov < cfg.min_ci_overlap:
+                    last_reject_reason = "root_flip_guard"
+                    r_trust *= 0.5
+                    continue
+
+            actual_red = float(state_cur["e_tot_ha"] - e_try)
+            rho = actual_red / pred_red
+
+            if actual_red < -1.0e-10:
+                last_reject_reason = "energy_increase"
+                r_trust *= 0.5
+                continue
+
+            # Accept step and compute gradient at new point
+            x_cur = x_try
+            state_cur = eval_fn(x_cur, state_cur, True)
+            n_evals += 1
+            if ci_ov < min_ci_ov:
+                min_ci_ov = ci_ov
+            n_iter_done += 1
+            accepted = True
+
+            # Update trust radius via Fletcher ratio
+            if rho < 0.25:
+                r_trust = max(cfg.trust_radius_min, 0.5 * r_trust)
+            elif rho > 0.75 and abs(step_norm - r_trust) <= 1.0e-8:
+                r_trust = min(cfg.trust_radius_max, 1.5 * r_trust)
+
+            g_new = np.asarray(state_cur["g_xi"], dtype=float)
+            grad_l2 = float(np.linalg.norm(g_new)) if g_new.size else 0.0
+            grad_inf = float(np.max(np.abs(g_new))) if g_new.size else 0.0
+            amp_diff = float(state_cur.get("amp_diff", 0.0))
+
+            history.append({
+                "iter": n_iter_done,
+                "e_tot_ha": float(state_cur["e_tot_ha"]),
+                "e_ref_ha": float(state_cur["e_ref_ha"]),
+                "delta_e_step_ha": float(-actual_red),
+                "grad_norm_l2": grad_l2,
+                "grad_norm_inf": grad_inf,
+                "step_norm": step_norm,
+                "trust_radius": r_trust,
+                "rho": float(rho),
+                "min_denom_ha": float(state_cur.get("min_denom_ha", 0.0)),
+                "max_amp": float(state_cur.get("max_amp", 0.0)),
+                "ci_overlap": float(ci_ov),
+                "max_orb_rotation_rad": float(max_rot_try),
+            })
+
+            if abs(actual_red) <= cfg.etol and (grad_inf <= cfg.gtol or amp_diff <= cfg.ttol):
+                converged = True
+                stop_reason = "converged"
+            break
+
+        if not accepted:
+            stop_reason = last_reject_reason
+            break
+
+    max_rot, rms_rot, mask_leak = compute_orbital_rotation_drift(model, x_ref_anchor, x_cur)
+    D_ao_cur = state_cur.get("D_tot_ao", None)
+    if D_ao_0 is not None and D_ao_cur is not None:
+        max_pop_drift = compute_lowdin_population_drift(
+            np.asarray(model.ints.S, dtype=float),
+            np.asarray(model.ints.atom_of, dtype=int),
+            D_ao_0,
+            D_ao_cur,
+        )
+    else:
+        max_pop_drift = 0.0
+
+    return MaskedTrustRegionResult(
+        x_opt=x_cur,
+        e_tot_0_ha=e_tot_0,
+        e_tot_ha=float(state_cur["e_tot_ha"]),
+        e_ref_0_ha=e_ref_0,
+        e_ref_ha=float(state_cur["e_ref_ha"]),
+        delta_e_tot_ha=float(state_cur["e_tot_ha"] - e_tot_0),
+        delta_e_ref_ha=float(state_cur["e_ref_ha"] - e_ref_0),
+        converged=bool(converged),
+        stop_reason=str(stop_reason),
+        n_iter=int(n_iter_done),
+        n_evals=int(n_evals),
+        grad_norm_l2=float(grad_l2),
+        grad_norm_inf=float(grad_inf),
+        grad_0_norm_l2=float(grad_0_l2),
+        max_orb_rotation_rad=float(max_rot),
+        rms_orb_rotation_rad=float(rms_rot),
+        max_pop_drift_e=float(max_pop_drift),
+        mask_leakage=float(mask_leak),
+        min_denom_ha=float(state_cur.get("min_denom_ha", 0.0)),
+        max_amp=float(state_cur.get("max_amp", 0.0)),
+        min_ci_overlap_seen=float(min_ci_ov),
+        wall_time_s=float(time.perf_counter() - t0),
+        final_state=state_cur,
+        history=history,
+    )

@@ -605,5 +605,42 @@ python module _phatpsy_core
                 real(kind=real64) intent(out) :: dc
             end subroutine compute_dcoef
         end module twocenter
+        module fci_kernel
+            subroutine fci_apply_h_act(n_a, n_b, n2, vec, h_eff, eri_g, ptr_a, src_a, dst_a, sgn_a, nlink_a, ptr_b, src_b, dst_b, sgn_b, nlink_b, out_vec)
+                integer(kind=int32) optional, depend(vec) :: n_a = shape(vec, 0)
+                integer(kind=int32) optional, depend(vec) :: n_b = shape(vec, 1)
+                integer(kind=int32) optional, depend(h_eff) :: n2 = shape(h_eff, 0)
+                real(kind=real64) intent(in), dimension(n_a, n_b) :: vec
+                real(kind=real64) intent(in), dimension(n2) :: h_eff
+                real(kind=real64) intent(in), dimension(n2, n2), depend(n2) :: eri_g
+                integer(kind=int32) intent(in), dimension(n2 + 1), depend(n2) :: ptr_a, ptr_b
+                integer(kind=int32) optional, depend(src_a) :: nlink_a = shape(src_a, 0)
+                integer(kind=int32) intent(in), dimension(nlink_a) :: src_a
+                integer(kind=int32) intent(in), dimension(nlink_a), depend(nlink_a) :: dst_a
+                real(kind=real64) intent(in), dimension(nlink_a), depend(nlink_a) :: sgn_a
+                integer(kind=int32) optional, depend(src_b) :: nlink_b = shape(src_b, 0)
+                integer(kind=int32) intent(in), dimension(nlink_b) :: src_b
+                integer(kind=int32) intent(in), dimension(nlink_b), depend(nlink_b) :: dst_b
+                real(kind=real64) intent(in), dimension(nlink_b), depend(nlink_b) :: sgn_b
+                real(kind=real64) intent(out), dimension(n_a, n_b), depend(n_a, n_b) :: out_vec
+            end subroutine fci_apply_h_act
+            subroutine fci_apply_one_body(n_a, n_b, n2, vec, mat_flat, ptr_a, src_a, dst_a, sgn_a, nlink_a, ptr_b, src_b, dst_b, sgn_b, nlink_b, out_vec)
+                integer(kind=int32) optional, depend(vec) :: n_a = shape(vec, 0)
+                integer(kind=int32) optional, depend(vec) :: n_b = shape(vec, 1)
+                integer(kind=int32) optional, depend(mat_flat) :: n2 = shape(mat_flat, 0)
+                real(kind=real64) intent(in), dimension(n_a, n_b) :: vec
+                real(kind=real64) intent(in), dimension(n2) :: mat_flat
+                integer(kind=int32) intent(in), dimension(n2 + 1), depend(n2) :: ptr_a, ptr_b
+                integer(kind=int32) optional, depend(src_a) :: nlink_a = shape(src_a, 0)
+                integer(kind=int32) intent(in), dimension(nlink_a) :: src_a
+                integer(kind=int32) intent(in), dimension(nlink_a), depend(nlink_a) :: dst_a
+                real(kind=real64) intent(in), dimension(nlink_a), depend(nlink_a) :: sgn_a
+                integer(kind=int32) optional, depend(src_b) :: nlink_b = shape(src_b, 0)
+                integer(kind=int32) intent(in), dimension(nlink_b) :: src_b
+                integer(kind=int32) intent(in), dimension(nlink_b), depend(nlink_b) :: dst_b
+                real(kind=real64) intent(in), dimension(nlink_b), depend(nlink_b) :: sgn_b
+                real(kind=real64) intent(out), dimension(n_a, n_b), depend(n_a, n_b) :: out_vec
+            end subroutine fci_apply_one_body
+        end module fci_kernel
     end interface
 end python module _phatpsy_core
