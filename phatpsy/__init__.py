@@ -5,6 +5,11 @@ Modernized Python API and driver.
 """
 
 from phatpsy.driver import PhatpsyDriver, silence_stdout
+from phatpsy.mask_expansion import (
+    LOCALITY_BUDGET_ACTIVE_TAIL_WARN,
+    compute_lowdin_tail_weights,
+    resolve_effective_mask_hops,
+)
 from phatpsy.diis import DIISAccelerator
 from phatpsy.ewmo import solve_ewmo_propagator, unpack_symmetric
 from phatpsy.io import (

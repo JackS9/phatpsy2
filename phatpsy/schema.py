@@ -256,6 +256,7 @@ class ControlConfig:
     integral_backend: str = "prolate"  # Integral evaluation backend for localized_vb/masked_vb ('prolate' or 'sto_ng')
     sto_ng_primitives: int = 6  # Stewart (1970) L2-optimal Gaussian primitives per STO shell when integral_backend='sto_ng' (3..20)
     vb_orbital_specs: Optional[List[Dict[str, Any]]] = None  # Optional explicit orbital domain specs ([{'role': 'inactive'|'active', 'atoms': ['C1', ...]}])
+    mask_hops: Optional[int] = None  # Orbital domain mask expansion hops (0=strict, 1=1-hop bonded neighbors, None=auto: 1 for OO-MC-PDFT, 0 elsewhere)
     optimize_orbitals: bool = True  # Variationally optimize MaskedVB/LocalizedVB orbitals inside their domains (False = exact zero-iteration CASCI over seeds)
     vb_orbital_grad_tol: Optional[float] = None  # Optional projected horizontal orbital-gradient infinity-norm threshold (Ha); defaults to convergence (or min(convergence, 1e-7) inside energy_and_gradient)
     target_spin: Optional[int] = None  # Optional active spin excess override (n_alpha - n_beta >= 0) for LocalizedVB/MaskedVB
@@ -595,6 +596,31 @@ class ControlConfig:
                 "Combination contract C1: mc_pdft_functional/mc_pdft_optimize_orbitals and pt2_method are distinct "
                 "opt-in alternatives and cannot be enabled simultaneously."
             )
+        # 1-hop mask expansion validation and OO-PT2 pairing restriction (Dec 10 ruling)
+        from phatpsy.mask_expansion import resolve_effective_mask_hops
+
+        if self.mask_hops is not None:
+            if isinstance(self.mask_hops, bool) or int(self.mask_hops) not in (0, 1):
+                raise ValueError(
+                    f"ControlConfig.mask_hops must be 0 (strict), 1 (1-hop), or None (auto), got {self.mask_hops!r}"
+                )
+            self.mask_hops = int(self.mask_hops)
+        resolve_effective_mask_hops(
+            self.mask_hops,
+            mc_pdft_optimize_orbitals=self.mc_pdft_optimize_orbitals,
+            pt2_orbital_feedback=self.pt2_orbital_feedback,
+        )
+
+    @property
+    def effective_mask_hops(self) -> int:
+        """Resolved mask expansion hops (0=strict, 1=1-hop) accounting for OO-MC-PDFT default."""
+        from phatpsy.mask_expansion import resolve_effective_mask_hops
+
+        return resolve_effective_mask_hops(
+            self.mask_hops,
+            mc_pdft_optimize_orbitals=self.mc_pdft_optimize_orbitals,
+            pt2_orbital_feedback=self.pt2_orbital_feedback,
+        )
 
     @classmethod
     def localized_vb(
@@ -720,6 +746,8 @@ class ControlConfig:
                     d.pop(k, None)
             if not self.pt2_large_cas_fast_koopmans:
                 d.pop("pt2_large_cas_fast_koopmans", None)
+        if self.mask_hops is None:
+            d.pop("mask_hops", None)
         if not self.extra_namelist:
             del d["extra_namelist"]
         if self.default_basis is None:
@@ -736,7 +764,7 @@ class ControlConfig:
         valid_keys = {
             "method", "vb_wavefunction", "domain_mode", "core_embedding",
             "environment_embedding", "integral_backend", "sto_ng_primitives",
-            "vb_orbital_specs", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
+            "vb_orbital_specs", "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
             "mc_pdft_optimize_orbitals", "mc_pdft_opt_max_iter",
