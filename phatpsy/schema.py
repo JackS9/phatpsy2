@@ -272,6 +272,9 @@ class ControlConfig:
     mc_pdft_trust_radius: float = 0.10  # Initial Riemannian trust-region radius (rad) for OO-MC-PDFT
     mc_pdft_max_ref_rise_ha: float = 0.25  # Anti-collapse max CAS reference energy rise guard (Ha) for OO-MC-PDFT
     mc_pdft_max_orb_rotation_rad: float = 0.50  # Interpretability max orbital rotation guard (rad) for OO-MC-PDFT
+    mc_pdft_min_ci_overlap: float = 0.70  # Root-flip guard minimum active CI overlap for OO-MC-PDFT
+    mc_pdft_cache_ao_grid: bool = True  # Cache fixed-geometry AO values/gradients on quadrature grid during OO-MC-PDFT (capped at 1024 MB)
+    mc_pdft_skip_trial_grid_on_guard: bool = True  # Skip trial on-top grid evaluation when CAS ref-rise or root-flip guard triggers
     pt2_method: Optional[str] = None  # Optional post-VB pair-domain PT2 ('pair_domain_pt2' or 'nevpt2'; None = off)
     pt2_domain_tier: str = "tier_1"  # Chemical PAO virtual domain tier ('tier_0', 'tier_1', 'tier_2', 'tier_full')
     pt2_domain_mode: str = "fixed_path"  # Smooth-PES mode ('fixed_path' or 'tapered')
@@ -496,6 +499,14 @@ class ControlConfig:
             if not math.isfinite(fv) or fv <= 0.0:
                 raise ValueError(f"ControlConfig.{fname} must be a positive finite float, got {fv!r}")
             setattr(self, fname, fv)
+        ci_ov = float(self.mc_pdft_min_ci_overlap)
+        if not math.isfinite(ci_ov) or ci_ov <= 0.0 or ci_ov > 1.0:
+            raise ValueError(
+                f"ControlConfig.mc_pdft_min_ci_overlap must be in (0.0, 1.0], got {self.mc_pdft_min_ci_overlap!r}"
+            )
+        self.mc_pdft_min_ci_overlap = ci_ov
+        self.mc_pdft_cache_ao_grid = bool(self.mc_pdft_cache_ao_grid)
+        self.mc_pdft_skip_trial_grid_on_guard = bool(self.mc_pdft_skip_trial_grid_on_guard)
         if self.pt2_method is not None:
             pm = str(self.pt2_method).strip().lower()
             if pm in ("", "none", "off"):
@@ -529,6 +540,14 @@ class ControlConfig:
             if not math.isfinite(fv) or fv <= 0.0:
                 raise ValueError(f"ControlConfig.{fname} must be a positive finite float, got {fv!r}")
             setattr(self, fname, fv)
+        ci_ov = float(self.mc_pdft_min_ci_overlap)
+        if not math.isfinite(ci_ov) or ci_ov <= 0.0 or ci_ov > 1.0:
+            raise ValueError(
+                f"ControlConfig.mc_pdft_min_ci_overlap must be in (0.0, 1.0], got {self.mc_pdft_min_ci_overlap!r}"
+            )
+        self.mc_pdft_min_ci_overlap = ci_ov
+        self.mc_pdft_cache_ao_grid = bool(self.mc_pdft_cache_ao_grid)
+        self.mc_pdft_skip_trial_grid_on_guard = bool(self.mc_pdft_skip_trial_grid_on_guard)
         ls_v = float(self.pt2_level_shift)
         if not math.isfinite(ls_v) or ls_v < 0.0:
             raise ValueError(
@@ -562,6 +581,14 @@ class ControlConfig:
             if not math.isfinite(fv) or fv <= 0.0:
                 raise ValueError(f"ControlConfig.{fname} must be a positive finite float, got {fv!r}")
             setattr(self, fname, fv)
+        ci_ov = float(self.mc_pdft_min_ci_overlap)
+        if not math.isfinite(ci_ov) or ci_ov <= 0.0 or ci_ov > 1.0:
+            raise ValueError(
+                f"ControlConfig.mc_pdft_min_ci_overlap must be in (0.0, 1.0], got {self.mc_pdft_min_ci_overlap!r}"
+            )
+        self.mc_pdft_min_ci_overlap = ci_ov
+        self.mc_pdft_cache_ao_grid = bool(self.mc_pdft_cache_ao_grid)
+        self.mc_pdft_skip_trial_grid_on_guard = bool(self.mc_pdft_skip_trial_grid_on_guard)
         # Combination contract C1: MC-PDFT and pair-domain PT2 are distinct opt-in alternatives
         if (self.mc_pdft_functional is not None or self.mc_pdft_optimize_orbitals) and self.pt2_method is not None:
             raise ValueError(
@@ -644,6 +671,9 @@ class ControlConfig:
                 "mc_pdft_trust_radius",
                 "mc_pdft_max_ref_rise_ha",
                 "mc_pdft_max_orb_rotation_rad",
+                "mc_pdft_min_ci_overlap",
+                "mc_pdft_cache_ao_grid",
+                "mc_pdft_skip_trial_grid_on_guard",
             ):
                 d.pop(k, None)
         if not self.mc_pdft_optimize_orbitals:
@@ -712,7 +742,8 @@ class ControlConfig:
             "mc_pdft_optimize_orbitals", "mc_pdft_opt_max_iter",
             "mc_pdft_opt_etol", "mc_pdft_opt_gtol",
             "mc_pdft_trust_radius", "mc_pdft_max_ref_rise_ha",
-            "mc_pdft_max_orb_rotation_rad",
+            "mc_pdft_max_orb_rotation_rad", "mc_pdft_min_ci_overlap",
+            "mc_pdft_cache_ao_grid", "mc_pdft_skip_trial_grid_on_guard",
             "pt2_method", "pt2_domain_tier", "pt2_domain_mode", "pt2_integral_mode",
             "pt2_tau_pair", "pt2_tau_weak", "pt2_tau_orth", "pt2_level_shift",
             "pt2_orbital_feedback", "pt2_grad_mode", "pt2_opt_max_iter",

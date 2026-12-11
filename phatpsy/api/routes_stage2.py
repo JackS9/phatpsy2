@@ -94,6 +94,15 @@ class VBRequest(BaseModel):
     mc_pdft_max_orb_rotation_rad: Optional[float] = Field(
         default=None, gt=0.0, description="Interpretability max orbital rotation guard in rad (default 0.50)."
     )
+    mc_pdft_min_ci_overlap: Optional[float] = Field(
+        default=None, gt=0.0, le=1.0, description="Root-flip guard minimum active CI overlap for OO-MC-PDFT (default 0.70)."
+    )
+    mc_pdft_cache_ao_grid: Optional[bool] = Field(
+        default=None, description="Cache fixed-geometry AO values and gradients on quadrature grid during OO-MC-PDFT (default True)."
+    )
+    mc_pdft_skip_trial_grid_on_guard: Optional[bool] = Field(
+        default=None, description="Skip trial on-top grid evaluation when CAS ref-rise or root-flip guard triggers (default True)."
+    )
     pt2_method: Optional[str] = Field(
         default=None, description="Optional post-VB pair-domain PT2: 'pair_domain_pt2' or 'nevpt2' (mutually exclusive with MC-PDFT per C1)."
     )
@@ -471,6 +480,12 @@ def post_vb(
         deck.control.mc_pdft_max_ref_rise_ha = float(body.mc_pdft_max_ref_rise_ha)
     if body.mc_pdft_max_orb_rotation_rad is not None:
         deck.control.mc_pdft_max_orb_rotation_rad = float(body.mc_pdft_max_orb_rotation_rad)
+    if body.mc_pdft_min_ci_overlap is not None:
+        deck.control.mc_pdft_min_ci_overlap = float(body.mc_pdft_min_ci_overlap)
+    if body.mc_pdft_cache_ao_grid is not None:
+        deck.control.mc_pdft_cache_ao_grid = bool(body.mc_pdft_cache_ao_grid)
+    if body.mc_pdft_skip_trial_grid_on_guard is not None:
+        deck.control.mc_pdft_skip_trial_grid_on_guard = bool(body.mc_pdft_skip_trial_grid_on_guard)
     if body.pt2_method:
         deck.control.pt2_method = body.pt2_method
     if body.pt2_domain_tier:
