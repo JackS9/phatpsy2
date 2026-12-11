@@ -717,6 +717,78 @@ class STO6GAOEvaluator:
         return ao_val, ao_grad
 
 
+@dataclass
+class CachedAOGrid:
+    """In-memory cached AO values and Cartesian gradients on a fixed quadrature grid.
+
+    Opt-in acceleration for fixed-geometry iterative OO-MC-PDFT so ``eval_ao_and_grad``
+    (and optional ``L_backproj``) runs once per optimization instead of twice per iteration.
+    """
+
+    ao_v: np.ndarray  # (N_g, n_ao_eff)
+    ao_g: np.ndarray  # (3, N_g, n_ao_eff)
+    n_points: int
+    n_ao: int
+    memory_mb: float
+    build_wall_time_s: float
+    r2_cutoff_exp: Optional[float]
+    projected: bool
+
+
+def build_cached_ao_grid(
+    ao_eval: AOBasisEvaluator,
+    mol_grid: MolecularGrid,
+    *,
+    L_backproj: Optional[np.ndarray] = None,
+    r2_cutoff_exp: Optional[float] = 50.0,
+    batch_size: int = 2048,
+    max_memory_mb: float = 1024.0,
+) -> Optional[CachedAOGrid]:
+    """Precompute ``(ao_v, ao_g)`` on ``mol_grid`` in memory if within ``max_memory_mb``.
+
+    Returns ``None`` cleanly without error if the required array footprint exceeds
+    ``max_memory_mb``.
+    """
+    t0 = time.perf_counter()
+    n_g = int(mol_grid.n_points)
+    L_bp = np.asarray(L_backproj, dtype=np.float64) if L_backproj is not None else None
+    n_ao_eff = int(L_bp.shape[1]) if L_bp is not None else int(ao_eval.nao)
+    est_mb = (4.0 * float(n_g) * float(n_ao_eff) * 8.0) / (1024.0 * 1024.0)
+    if est_mb > float(max_memory_mb):
+        return None
+
+    ao_v = np.empty((n_g, n_ao_eff), dtype=np.float64)
+    ao_g = np.empty((3, n_g, n_ao_eff), dtype=np.float64)
+    use_r2_cut = r2_cutoff_exp is not None and isinstance(ao_eval, STO6GAOEvaluator)
+
+    for s0 in range(0, n_g, batch_size):
+        s1 = min(s0 + batch_size, n_g)
+        n_b = s1 - s0
+        c_b = mol_grid.coords[s0:s1]
+        if use_r2_cut:
+            v_raw, g_raw = ao_eval.eval_ao_and_grad(c_b, r2_cutoff_exp=r2_cutoff_exp)
+        else:
+            v_raw, g_raw = ao_eval.eval_ao_and_grad(c_b)
+        if L_bp is not None:
+            ao_v[s0:s1] = v_raw @ L_bp
+            ao_g[:, s0:s1, :] = (g_raw.reshape(3 * n_b, L_bp.shape[0]) @ L_bp).reshape(3, n_b, n_ao_eff)
+        else:
+            ao_v[s0:s1] = v_raw
+            ao_g[:, s0:s1, :] = g_raw
+
+    mem_mb = float((ao_v.nbytes + ao_g.nbytes) / (1024.0 * 1024.0))
+    return CachedAOGrid(
+        ao_v=ao_v,
+        ao_g=ao_g,
+        n_points=n_g,
+        n_ao=n_ao_eff,
+        memory_mb=mem_mb,
+        build_wall_time_s=float(time.perf_counter() - t0),
+        r2_cutoff_exp=float(r2_cutoff_exp) if use_r2_cut else None,
+        projected=(L_bp is not None),
+    )
+
+
 # ---------------------------------------------------------------------------
 # 5. Density / On-Top Contraction and MC-PDFT Total Energy Assembly
 # ---------------------------------------------------------------------------
@@ -1872,8 +1944,12 @@ class _ActiveCASCIZVectorEngine:
         tol: float = 1.0e-11,
         max_iter: int = 300,
         return_low_space: bool = False,
+        low_tol: Optional[float] = None,
+        n_sigma_out: Optional[List[int]] = None,
     ) -> Any:
         """Solve ground-state ``H_act |c> = E_act |c>`` via exact eigh or Block Davidson."""
+        sigma_calls = 0
+
         if self.n_dets == 1:
             if self.norb == 0:
                 e, c0 = 0.0, np.ones(1, dtype=np.float64)
@@ -1892,6 +1968,8 @@ class _ActiveCASCIZVectorEngine:
                 else:
                     e = float(self._slater_condon_diag(h_s, eri)[0])
                 c0 = np.ones(1, dtype=np.float64)
+            if n_sigma_out is not None:
+                n_sigma_out.append(sigma_calls)
             if return_low_space:
                 return e, c0, np.zeros(0, dtype=np.float64), np.zeros((1, 0), dtype=np.float64), np.zeros(0, dtype=np.float64)
             return e, c0
@@ -1901,6 +1979,8 @@ class _ActiveCASCIZVectorEngine:
         h_eff_f, eri_g_f = self._last_h_eff_f, self._last_eri_g_f
 
         def _apply_h(vec: np.ndarray) -> np.ndarray:
+            nonlocal sigma_calls
+            sigma_calls += 1
             if use_fci_kern:
                 return self._sigma_fortran(vec, h_eff_f, eri_g_f)
             return self._sigma(vec, h_eff_sym, eri_packed)
@@ -1916,6 +1996,8 @@ class _ActiveCASCIZVectorEngine:
             c_ref_1d = c0_guess[:, 0] if (c0_guess is not None and c0_guess.ndim == 2) else c0_guess
             if c_ref_1d is not None and c_ref_1d.shape == (self.n_dets,) and float(np.dot(c0, c_ref_1d)) < 0.0:
                 c0 = -c0
+            if n_sigma_out is not None:
+                n_sigma_out.append(sigma_calls)
             if return_low_space:
                 return float(evals[0]), c0, np.zeros(0, dtype=np.float64), np.zeros((self.n_dets, 0), dtype=np.float64), np.zeros(0, dtype=np.float64)
             return float(evals[0]), c0
@@ -1960,14 +2042,14 @@ class _ActiveCASCIZVectorEngine:
                 V_list.append(v / nrm)
         S_list = [_apply_h(v) for v in V_list]
 
-        n_track = min(4, self.n_dets)
+        n_track = min(4, self.n_dets) if return_low_space else 1
         max_sub = min(64, self.n_dets)
         e0 = float("inf")
         c0 = V_list[0]
         low_evals = np.zeros(0, dtype=np.float64)
         low_evecs = np.zeros((self.n_dets, 0), dtype=np.float64)
         low_res = np.zeros(0, dtype=np.float64)
-        low_tol = min(float(tol), 1.0e-7)
+        low_tol_eff = float(low_tol) if low_tol is not None else min(float(tol), 1.0e-7)
         near_gap = 5.0e-2
 
         for _ in range(max_iter):
@@ -1991,7 +2073,7 @@ class _ActiveCASCIZVectorEngine:
             c0_ok = float(r_norms[0]) < tol
             if return_low_space:
                 near_ok = all(
-                    float(r_norms[k]) < low_tol
+                    float(r_norms[k]) < low_tol_eff
                     for k in range(1, k_cur)
                     if float(evals[k] - e0) < near_gap
                 )
@@ -2003,7 +2085,7 @@ class _ActiveCASCIZVectorEngine:
             new_vecs: List[np.ndarray] = []
             for k in range(k_cur):
                 need_k = (float(r_norms[0]) >= tol) if k == 0 else (
-                    float(evals[k] - e0) < near_gap and float(r_norms[k]) >= low_tol
+                    return_low_space and float(evals[k] - e0) < near_gap and float(r_norms[k]) >= low_tol_eff
                 )
                 if not need_k:
                     continue
@@ -2051,6 +2133,8 @@ class _ActiveCASCIZVectorEngine:
         c0 = c0 / max(float(np.linalg.norm(c0)), 1.0e-15)
         if c_ref_1d is not None and float(np.dot(c0, c_ref_1d)) < 0.0:
             c0 = -c0
+        if n_sigma_out is not None:
+            n_sigma_out.append(sigma_calls)
         if return_low_space:
             return float(e0), c0, low_evals, low_evecs, low_res
         return float(e0), c0
@@ -2070,13 +2154,19 @@ class _ActiveCASCIZVectorEngine:
         low_evecs: Optional[np.ndarray] = None,
         low_res: Optional[np.ndarray] = None,
         z_init: Optional[np.ndarray] = None,
+        low_res_defl_tol: float = 1.0e-6,
+        n_sigma_out: Optional[List[int]] = None,
     ) -> Tuple[np.ndarray, float]:
         """Solve ``(H_cas - E_0) z = -2 P_perp H_eff_pdft c0`` using deflated PCG."""
+        sigma_calls = 0
         if self.n_dets <= 1:
+            if n_sigma_out is not None:
+                n_sigma_out.append(sigma_calls)
             return np.zeros(self.n_dets, dtype=np.float64), 0.0
 
         use_fci_kern = False  # Symmetric CSR _sigma (0.238 s) is 1.43x faster on CAS(11,11) than unsymmetric fci_apply_h_act (0.340 s)
         h_eff_p, eri_p, _ = self._pack_h_and_eri(h1_eff_pdft, eri_eff_pdft)
+        sigma_calls += 1
         if use_fci_kern:
             sigma_pdft = self._sigma_fortran(c0, self._last_h_eff_f, self._last_eri_g_f)
         else:
@@ -2085,12 +2175,16 @@ class _ActiveCASCIZVectorEngine:
         rhs = -(g_ci - float(np.dot(c0, g_ci)) * c0)
         rhs_norm = float(np.linalg.norm(rhs))
         if rhs_norm < 1.0e-15:
+            if n_sigma_out is not None:
+                n_sigma_out.append(sigma_calls)
             return np.zeros(self.n_dets, dtype=np.float64), 0.0
 
         h_eff_c, eri_c, h_s_c = self._pack_h_and_eri(h1_cas, eri_cas)
         h_eff_cf, eri_cf = self._last_h_eff_f, self._last_eri_g_f
 
         def _apply_h_cas(vec: np.ndarray) -> np.ndarray:
+            nonlocal sigma_calls
+            sigma_calls += 1
             if use_fci_kern:
                 return self._sigma_fortran(vec, h_eff_cf, eri_cf)
             return self._sigma(vec, h_eff_c, eri_c)
@@ -2111,6 +2205,8 @@ class _ActiveCASCIZVectorEngine:
             z -= float(np.dot(c0, z)) * c0
             res = A @ z - rhs
             res -= float(np.dot(c0, res)) * c0
+            if n_sigma_out is not None:
+                n_sigma_out.append(sigma_calls)
             return z, float(np.linalg.norm(res))
 
         # Deflate converged low-lying excited states out of PCG space
@@ -2118,7 +2214,7 @@ class _ActiveCASCIZVectorEngine:
         if low_evals is not None and low_evecs is not None and low_res is not None and low_evecs.ndim == 2:
             for k in range(1, min(len(low_evals), low_evecs.shape[1])):
                 gap_k = float(low_evals[k]) - float(e0_cas)
-                if float(low_res[k]) < 1.0e-6 and gap_k > 1.0e-11:
+                if float(low_res[k]) < float(low_res_defl_tol) and gap_k > 1.0e-11:
                     vk = low_evecs[:, k].copy()
                     for q in defl_vecs:
                         vk -= float(np.dot(q, vk)) * q
@@ -2202,6 +2298,8 @@ class _ActiveCASCIZVectorEngine:
         z -= float(np.dot(c0, z)) * c0
         true_res = _apply_h_cas(z) - float(e0_cas) * z - rhs
         true_res -= float(np.dot(c0, true_res)) * c0
+        if n_sigma_out is not None:
+            n_sigma_out.append(sigma_calls)
         return z, float(np.linalg.norm(true_res))
 
     def make_rdm1_spin_diff(self, c_vec: np.ndarray) -> np.ndarray:
@@ -2366,6 +2464,8 @@ class FrozenSlabPDFTContext:
     n_ao_full: int
     n_ao_act: int
     setup_wall_time_s: float
+    ao_cache: Optional[CachedAOGrid] = None
+    setup_breakdown: Dict[str, float] = field(default_factory=dict)
 
 
 def build_frozen_slab_pdft_context(
@@ -2384,18 +2484,23 @@ def build_frozen_slab_pdft_context(
     evaluator: Optional[AOBasisEvaluator] = None,
     grid: Optional[MolecularGrid] = None,
     batch_size: int = 2048,
+    r2_cutoff_exp: Optional[float] = None,
+    cache_ao_grid: bool = False,
+    ao_cache_max_mb: float = 1024.0,
 ) -> FrozenSlabPDFTContext:
     """Build Option J1 frozen-environment Option S1 context once per slab geometry.
 
     Calls ``coulomb_eval_fn(D_env)`` exactly once and caches ``(rho_env, grad_rho_env)``
     on ``grid`` (~10.6 MB on 15-atom NO/Ni(100)) so zero PySCF/full-cluster Coulomb calls
-    occur inside orbital-gradient or optimizer steps.
+    occur inside orbital-gradient or optimizer steps. Optionally populates ``ao_cache`` in
+    the active embedded basis inside the same quadrature pass when ``cache_ao_grid=True``.
     """
     t0 = time.perf_counter()
     C_env = np.asarray(C_env_orth, dtype=np.float64)
     L_bp = np.asarray(L_backproj, dtype=np.float64)
     D_env = 2.0 * (C_env @ C_env.T) if C_env.shape[1] > 0 else np.zeros((ab_ints.nao, ab_ints.nao), dtype=np.float64)
 
+    t_j0 = time.perf_counter()
     J_env_full = np.asarray(coulomb_eval_fn(D_env), dtype=np.float64) if C_env.shape[1] > 0 else np.zeros_like(ab_ints.h)
     e_env_cl = (
         float(ab_ints.vnn)
@@ -2404,7 +2509,9 @@ def build_frozen_slab_pdft_context(
     )
     h_act_cl = L_bp.T @ (ab_ints.h + J_env_full) @ L_bp
     h_act_cl = 0.5 * (h_act_cl + h_act_cl.T)
+    j_env_s = float(time.perf_counter() - t_j0)
 
+    t_g0 = time.perf_counter()
     ao_eval = evaluator if evaluator is not None else STO6GAOEvaluator(ab_ints.basis, n_prim=n_prim)
     mol_grid = (
         grid
@@ -2417,19 +2524,56 @@ def build_frozen_slab_pdft_context(
             radii_adjust=radii_adjust,
         )
     )
+    grid_build_s = float(time.perf_counter() - t_g0)
 
+    t_rho0 = time.perf_counter()
     n_g = mol_grid.n_points
     rho_env = np.zeros(n_g, dtype=np.float64)
     grad_rho_env = np.zeros((3, n_g), dtype=np.float64)
-    if C_env.shape[1] > 0:
+    n_ao_act = int(L_bp.shape[1]) if L_bp.ndim == 2 else int(embedded_ints.nao)
+    use_r2_cut = r2_cutoff_exp is not None and isinstance(ao_eval, STO6GAOEvaluator)
+
+    ao_cache: Optional[CachedAOGrid] = None
+    ao_v_buf: Optional[np.ndarray] = None
+    ao_g_buf: Optional[np.ndarray] = None
+    if cache_ao_grid:
+        est_mb = (4.0 * float(n_g) * float(n_ao_act) * 8.0) / (1024.0 * 1024.0)
+        if est_mb <= float(ao_cache_max_mb):
+            ao_v_buf = np.empty((n_g, n_ao_act), dtype=np.float64)
+            ao_g_buf = np.empty((3, n_g, n_ao_act), dtype=np.float64)
+
+    if C_env.shape[1] > 0 or ao_v_buf is not None:
         for s0 in range(0, n_g, batch_size):
             s1 = min(s0 + batch_size, n_g)
-            ao_v, ao_g = ao_eval.eval_ao_and_grad(mol_grid.coords[s0:s1])
-            phi_env = ao_v @ C_env
-            rho_env[s0:s1] = 2.0 * np.sum(phi_env * phi_env, axis=1)
-            for d in range(3):
-                gphi_env = ao_g[d] @ C_env
-                grad_rho_env[d, s0:s1] = 4.0 * np.sum(phi_env * gphi_env, axis=1)
+            n_b = s1 - s0
+            if use_r2_cut:
+                ao_v, ao_g = ao_eval.eval_ao_and_grad(mol_grid.coords[s0:s1], r2_cutoff_exp=r2_cutoff_exp)
+            else:
+                ao_v, ao_g = ao_eval.eval_ao_and_grad(mol_grid.coords[s0:s1])
+            if C_env.shape[1] > 0:
+                phi_env = ao_v @ C_env
+                rho_env[s0:s1] = 2.0 * np.sum(phi_env * phi_env, axis=1)
+                for d in range(3):
+                    gphi_env = ao_g[d] @ C_env
+                    grad_rho_env[d, s0:s1] = 4.0 * np.sum(phi_env * gphi_env, axis=1)
+            if ao_v_buf is not None and ao_g_buf is not None:
+                ao_v_buf[s0:s1] = ao_v @ L_bp
+                ao_g_buf[:, s0:s1, :] = (
+                    ao_g.reshape(3 * n_b, L_bp.shape[0]) @ L_bp
+                ).reshape(3, n_b, n_ao_act)
+
+    rho_and_cache_s = float(time.perf_counter() - t_rho0)
+    if ao_v_buf is not None and ao_g_buf is not None:
+        ao_cache = CachedAOGrid(
+            ao_v=ao_v_buf,
+            ao_g=ao_g_buf,
+            n_points=n_g,
+            n_ao=n_ao_act,
+            memory_mb=float((ao_v_buf.nbytes + ao_g_buf.nbytes) / (1024.0 * 1024.0)),
+            build_wall_time_s=rho_and_cache_s,
+            r2_cutoff_exp=float(r2_cutoff_exp) if use_r2_cut else None,
+            projected=True,
+        )
 
     return FrozenSlabPDFTContext(
         ab_ints=ab_ints,
@@ -2445,6 +2589,13 @@ def build_frozen_slab_pdft_context(
         n_ao_full=int(ab_ints.nao),
         n_ao_act=int(embedded_ints.nao),
         setup_wall_time_s=float(time.perf_counter() - t0),
+        ao_cache=ao_cache,
+        setup_breakdown={
+            "j_env_s": j_env_s,
+            "grid_build_s": grid_build_s,
+            "rho_env_and_ao_cache_s": rho_and_cache_s,
+            "ao_cache_memory_mb": float(ao_cache.memory_mb) if ao_cache is not None else 0.0,
+        },
     )
 
 
@@ -2598,13 +2749,25 @@ def _assemble_ontop_ao_terms(
     grad_rho_env: Optional[np.ndarray] = None,
     r2_cutoff_exp: Optional[float] = None,
     return_atom_ot: bool = False,
+    ao_cache: Optional[CachedAOGrid] = None,
+    timing_out: Optional[Dict[str, float]] = None,
 ) -> Dict[str, Any]:
     """Stream grid batches to compute ``E_ot``, ``(V_ot_inact, V_ot_act)``, active 2-RDM grad, and ``V_eff_int``."""
+    t_fn0 = time.perf_counter()
+    t_ao_eval_s = 0.0
+    t_lbp_s = 0.0
+    t_xc_s = 0.0
     func = functional.lower()
     need_gpi = func == "ftpbe"
     nao = int(Ca_act.shape[0]) if Ca_act.shape[0] > 0 else int(Ci_act.shape[0])
     n_a = int(Ca_act.shape[1])
     n_g = mol_grid.n_points
+    use_cache = (
+        ao_cache is not None
+        and ao_cache.n_points == n_g
+        and ao_cache.n_ao == nao
+        and (ao_cache.projected == (L_backproj is not None))
+    )
     use_r2_cut = r2_cutoff_exp is not None and isinstance(ao_eval, STO6GAOEvaluator)
     atom_idx_arr = mol_grid.atom_indices if (return_atom_ot and mol_grid.atom_indices is not None) else None
     n_atoms_grid = int(np.max(atom_idx_arr)) + 1 if (atom_idx_arr is not None and atom_idx_arr.size > 0) else 0
@@ -2633,16 +2796,24 @@ def _assemble_ontop_ao_terms(
         w_b = mol_grid.weights[s0:s1]
         n_b = s1 - s0
 
-        if use_r2_cut:
-            ao_v_raw, ao_g_raw = ao_eval.eval_ao_and_grad(c_b, r2_cutoff_exp=r2_cutoff_exp)
+        if use_cache and ao_cache is not None:
+            ao_v = ao_cache.ao_v[s0:s1]
+            ao_g = ao_cache.ao_g[:, s0:s1, :]
         else:
-            ao_v_raw, ao_g_raw = ao_eval.eval_ao_and_grad(c_b)
-        if L_backproj is not None:
-            ao_v = ao_v_raw @ L_backproj
-            ao_g = (ao_g_raw.reshape(3 * n_b, L_backproj.shape[0]) @ L_backproj).reshape(3, n_b, L_backproj.shape[1])
-        else:
-            ao_v = ao_v_raw
-            ao_g = ao_g_raw
+            ta = time.perf_counter()
+            if use_r2_cut:
+                ao_v_raw, ao_g_raw = ao_eval.eval_ao_and_grad(c_b, r2_cutoff_exp=r2_cutoff_exp)
+            else:
+                ao_v_raw, ao_g_raw = ao_eval.eval_ao_and_grad(c_b)
+            tb = time.perf_counter()
+            t_ao_eval_s += float(tb - ta)
+            if L_backproj is not None:
+                ao_v = ao_v_raw @ L_backproj
+                ao_g = (ao_g_raw.reshape(3 * n_b, L_backproj.shape[0]) @ L_backproj).reshape(3, n_b, L_backproj.shape[1])
+                t_lbp_s += float(time.perf_counter() - tb)
+            else:
+                ao_v = ao_v_raw
+                ao_g = ao_g_raw
 
         if Ci_act.shape[1] > 0:
             phi_i = ao_v @ Ci_act
@@ -2697,6 +2868,7 @@ def _assemble_ontop_ao_terms(
         min_pi_raw = min(min_pi_raw, float(np.min(pi_tot)))
         n_pi_clamped += int(np.sum(pi_tot < 0.0))
 
+        tx = time.perf_counter()
         ot = eval_ontop_xc_derivs(
             rho,
             grho,
@@ -2706,6 +2878,7 @@ def _assemble_ontop_ao_terms(
             rho_floor=rho_floor,
             zeta_floor=zeta_floor,
         )
+        t_xc_s += float(time.perf_counter() - tx)
         wr = w_b * rho
         n_elec_int += float(np.sum(wr))
         rho_r_gt_1_15 += float(np.sum(wr * (ot["R"] > FTPBE_R1)))
@@ -2771,6 +2944,15 @@ def _assemble_ontop_ao_terms(
     V_inact = 0.5 * (V_inact + V_inact.T)
     V_act = 0.5 * (V_act + V_act.T)
     g_eff_4d = G_int_eff.reshape(n_a, n_a, n_a, n_a) if n_a > 0 else np.zeros((0, 0, 0, 0), dtype=np.float64)
+    if timing_out is not None:
+        t_tot = float(time.perf_counter() - t_fn0)
+        timing_out["grad_ao_eval_s"] = timing_out.get("grad_ao_eval_s", 0.0) + t_ao_eval_s
+        timing_out["grad_l_backproj_s"] = timing_out.get("grad_l_backproj_s", 0.0) + t_lbp_s
+        timing_out["grad_ontop_xc_derivs_s"] = timing_out.get("grad_ontop_xc_derivs_s", 0.0) + t_xc_s
+        timing_out["grad_ontop_contract_s"] = timing_out.get("grad_ontop_contract_s", 0.0) + max(
+            0.0, t_tot - t_ao_eval_s - t_lbp_s - t_xc_s
+        )
+        timing_out["grad_ontop_total_s"] = timing_out.get("grad_ontop_total_s", 0.0) + t_tot
     return {
         "e_ot_x_ha": float(e_ot_x),
         "e_ot_c_ha": float(e_ot_c),
@@ -2803,13 +2985,25 @@ def _eval_ontop_energy_only(
     grad_rho_env: Optional[np.ndarray] = None,
     return_stats: bool = False,
     r2_cutoff_exp: Optional[float] = None,
+    ao_cache: Optional[CachedAOGrid] = None,
+    timing_out: Optional[Dict[str, float]] = None,
 ) -> Any:
     """Energy-only streamed on-top integral supporting optional ``FrozenSlabPDFTContext``."""
+    t_fn0 = time.perf_counter()
+    t_ao_eval_s = 0.0
+    t_lbp_s = 0.0
+    t_xc_s = 0.0
     func = functional.lower()
     need_gpi = func == "ftpbe"
     nao = int(Ca_act.shape[0]) if Ca_act.shape[0] > 0 else int(Ci_act.shape[0])
     n_a = int(Ca_act.shape[1])
     n_g = mol_grid.n_points
+    use_cache = (
+        ao_cache is not None
+        and ao_cache.n_points == n_g
+        and ao_cache.n_ao == nao
+        and (ao_cache.projected == (L_backproj is not None))
+    )
     use_r2_cut = r2_cutoff_exp is not None and isinstance(ao_eval, STO6GAOEvaluator)
     G_mat = np.ascontiguousarray(dm2_sym.reshape(n_a * n_a, n_a * n_a)) if n_a > 0 else np.zeros((0, 0), dtype=np.float64)
     e_ot = 0.0
@@ -2824,16 +3018,24 @@ def _eval_ontop_energy_only(
         w_b = mol_grid.weights[s0:s1]
         n_b = s1 - s0
 
-        if use_r2_cut:
-            ao_v_raw, ao_g_raw = ao_eval.eval_ao_and_grad(c_b, r2_cutoff_exp=r2_cutoff_exp)
+        if use_cache and ao_cache is not None:
+            ao_v = ao_cache.ao_v[s0:s1]
+            ao_g = ao_cache.ao_g[:, s0:s1, :]
         else:
-            ao_v_raw, ao_g_raw = ao_eval.eval_ao_and_grad(c_b)
-        if L_backproj is not None:
-            ao_v = ao_v_raw @ L_backproj
-            ao_g = (ao_g_raw.reshape(3 * n_b, L_backproj.shape[0]) @ L_backproj).reshape(3, n_b, L_backproj.shape[1])
-        else:
-            ao_v = ao_v_raw
-            ao_g = ao_g_raw
+            ta = time.perf_counter()
+            if use_r2_cut:
+                ao_v_raw, ao_g_raw = ao_eval.eval_ao_and_grad(c_b, r2_cutoff_exp=r2_cutoff_exp)
+            else:
+                ao_v_raw, ao_g_raw = ao_eval.eval_ao_and_grad(c_b)
+            tb = time.perf_counter()
+            t_ao_eval_s += float(tb - ta)
+            if L_backproj is not None:
+                ao_v = ao_v_raw @ L_backproj
+                ao_g = (ao_g_raw.reshape(3 * n_b, L_backproj.shape[0]) @ L_backproj).reshape(3, n_b, L_backproj.shape[1])
+                t_lbp_s += float(time.perf_counter() - tb)
+            else:
+                ao_v = ao_v_raw
+                ao_g = ao_g_raw
 
         if Ci_act.shape[1] > 0:
             phi_i = ao_v @ Ci_act
@@ -2885,14 +3087,26 @@ def _eval_ontop_energy_only(
         min_pi_raw = min(min_pi_raw, float(np.min(pi_tot)))
         n_pi_clamped += int(np.sum(pi_tot < 0.0))
 
+        tx = time.perf_counter()
         ot = eval_ontop_xc(
             rho, grho, pi_tot, gpi_tot, functional=func, rho_floor=rho_floor
         )
+        t_xc_s += float(time.perf_counter() - tx)
         wr = w_b * rho
         e_ot += float(np.sum(wr * ot["eps_ot"]))
         if return_stats:
             n_elec_int += float(np.sum(wr))
             rho_r_gt_1_15 += float(np.sum(wr * (ot["R"] > FTPBE_R1)))
+
+    if timing_out is not None:
+        t_tot = float(time.perf_counter() - t_fn0)
+        timing_out["trial_ao_eval_s"] = timing_out.get("trial_ao_eval_s", 0.0) + t_ao_eval_s
+        timing_out["trial_l_backproj_s"] = timing_out.get("trial_l_backproj_s", 0.0) + t_lbp_s
+        timing_out["trial_ontop_xc_s"] = timing_out.get("trial_ontop_xc_s", 0.0) + t_xc_s
+        timing_out["trial_ontop_contract_s"] = timing_out.get("trial_ontop_contract_s", 0.0) + max(
+            0.0, t_tot - t_ao_eval_s - t_lbp_s - t_xc_s
+        )
+        timing_out["trial_ontop_total_s"] = timing_out.get("trial_ontop_total_s", 0.0) + t_tot
 
     if return_stats:
         return {
@@ -2924,19 +3138,82 @@ def _prepare_cas_and_grid_state(
     need_t3: bool = True,
     prepared_state: Optional[Dict[str, Any]] = None,
     need_low_space: Optional[bool] = None,
+    low_tol: Optional[float] = None,
+    timing_out: Optional[Dict[str, float]] = None,
 ) -> Dict[str, Any]:
     """Shared CASCI eigenstate + classical Fock + grid preparation for energy/gradient paths."""
+    want_low = bool(need_t3) if need_low_space is None else bool(need_low_space)
     if prepared_state is not None:
-        if need_t3 and prepared_state["nact"] > 0 and prepared_state["t3"].size == 0:
-            n_st = prepared_state["n"]
-            nact_st = prepared_state["nact"]
-            Ca_st = prepared_state["Ca"]
-            Jm_st = prepared_state["Jm"]
+        n_st = prepared_state["n"]
+        nact_st = prepared_state["nact"]
+        Ca_st = prepared_state["Ca"]
+        Jm_st = prepared_state["Jm"]
+        if need_t3 and nact_st > 0 and prepared_state["t3"].size == 0:
+            t_eri0 = time.perf_counter()
             Ca2 = (Ca_st[:, None, :, None] * Ca_st[None, :, None, :]).reshape(n_st * n_st, nact_st * nact_st)
             V4 = (Jm_st @ Ca2).reshape(n_st, n_st, nact_st * nact_st)
             prepared_state["t3"] = np.einsum("mnk,nq->mqk", V4, Ca_st, optimize=True).reshape(
                 n_st, nact_st, nact_st, nact_st
             )
+            if timing_out is not None:
+                timing_out["cas_eri_s"] = timing_out.get("cas_eri_s", 0.0) + float(time.perf_counter() - t_eri0)
+        if want_low and prepared_state["cas_engine"].n_dets > 256 and prepared_state["low_evecs"].shape[1] < 2:
+            t_ci0 = time.perf_counter()
+            sigma_box: List[int] = []
+            c_old = prepared_state["civec"]
+            prev_guess = ci_state[0] if (ci_state is not None and len(ci_state) == 1) else None
+            if prev_guess is not None and prev_guess.ndim == 2 and prev_guess.shape[0] == prepared_state["cas_engine"].n_dets:
+                comb_guess: Optional[np.ndarray] = np.column_stack([c_old, prev_guess])
+            else:
+                comb_guess = c_old
+            e_act_cas, civec, low_evals, low_evecs, low_res = prepared_state["cas_engine"].solve_ground_state(
+                prepared_state["h1_cas"],
+                prepared_state["eri_cas"],
+                c0_guess=comb_guess,
+                tol=ci_tol,
+                low_tol=low_tol,
+                return_low_space=True,
+                n_sigma_out=sigma_box,
+            )
+            if timing_out is not None:
+                timing_out["cas_ci_s"] = timing_out.get("cas_ci_s", 0.0) + float(time.perf_counter() - t_ci0)
+                if sigma_box:
+                    timing_out["n_sigma_ci"] = timing_out.get("n_sigma_ci", 0) + int(sigma_box[0])
+            prepared_state["e_act_cas"] = e_act_cas
+            prepared_state["e_cas_tot"] = float(prepared_state["e_core_cas"] + e_act_cas)
+            prepared_state["civec"] = civec
+            prepared_state["low_evals"] = low_evals
+            prepared_state["low_evecs"] = low_evecs
+            prepared_state["low_res"] = low_res
+            if ci_state is not None and len(ci_state) == 1 and low_evecs.ndim == 2 and low_evecs.shape[1] > 1:
+                ci_state[0] = low_evecs
+            if float(np.linalg.norm(civec - c_old)) > 1.0e-12:
+                t_rdm0 = time.perf_counter()
+                dm1_act, dm2_act = prepared_state["cas_engine"].make_rdm12(civec)
+                dm1_act = 0.5 * (dm1_act + dm1_act.T)
+                dm2_sym = 0.25 * (
+                    dm2_act
+                    + dm2_act.transpose(1, 0, 2, 3)
+                    + dm2_act.transpose(0, 1, 3, 2)
+                    + dm2_act.transpose(1, 0, 3, 2)
+                )
+                dm2_sym = 0.5 * (dm2_sym + dm2_sym.transpose(2, 3, 0, 1))
+                if timing_out is not None:
+                    timing_out["rdm12_s"] = timing_out.get("rdm12_s", 0.0) + float(time.perf_counter() - t_rdm0)
+                Dc_st = prepared_state["Ci"] @ prepared_state["Ci"].T if prepared_state["Ci"].shape[1] > 0 else np.zeros((n_st, n_st), dtype=np.float64)
+                D_act_tot = 2.0 * Dc_st + (Ca_st @ dm1_act @ Ca_st.T if nact_st > 0 else 0.0)
+                t_j0 = time.perf_counter()
+                J_act_mat = (Jm_st @ D_act_tot.ravel()).reshape(n_st, n_st)
+                if timing_out is not None:
+                    timing_out["j_build_s"] = timing_out.get("j_build_s", 0.0) + float(time.perf_counter() - t_j0)
+                h_cl_st = prepared_state["h_cl"]
+                prepared_state["dm1_act"] = dm1_act
+                prepared_state["dm2_act"] = dm2_act
+                prepared_state["dm2_sym"] = dm2_sym
+                prepared_state["D_act_tot"] = D_act_tot
+                prepared_state["e_1e"] = float(np.sum(h_cl_st * D_act_tot))
+                prepared_state["e_coul"] = 0.5 * float(np.sum(D_act_tot * J_act_mat))
+                prepared_state["F_cl"] = 0.5 * ((h_cl_st + J_act_mat) + (h_cl_st + J_act_mat).T)
         return prepared_state
 
     ints = model.ints
@@ -2969,12 +3246,16 @@ def _prepare_cas_and_grid_state(
     nact = int(Ca.shape[1])
     nelec_act = tuple(model.nelec_act)
 
+    t_j0 = time.perf_counter()
     Jc = (Jm @ Dc.ravel()).reshape(n, n)
     Kc = (Km @ Dc.ravel()).reshape(n, n)
+    if timing_out is not None:
+        timing_out["j_build_s"] = timing_out.get("j_build_s", 0.0) + float(time.perf_counter() - t_j0)
     Fc_cas = 0.5 * ((ints.h + 2.0 * Jc - Kc) + (ints.h + 2.0 * Jc - Kc).T)
     e_core_cas = float(np.sum(Dc * (ints.h + Fc_cas))) + float(ints.vnn)
 
     cas_engine = _get_cas_engine(nact, nelec_act)
+    t_eri0 = time.perf_counter()
     if nact > 0:
         h1_cas = Ca.T @ Fc_cas @ Ca
         Ca2 = (Ca[:, None, :, None] * Ca[None, :, None, :]).reshape(n * n, nact * nact)
@@ -2987,26 +3268,34 @@ def _prepare_cas_and_grid_state(
         h1_cas = np.zeros((0, 0), dtype=np.float64)
         t3 = np.zeros((n, 0, 0, 0), dtype=np.float64)
         eri_cas = np.zeros((0, 0, 0, 0), dtype=np.float64)
+    if timing_out is not None:
+        timing_out["cas_eri_s"] = timing_out.get("cas_eri_s", 0.0) + float(time.perf_counter() - t_eri0)
 
-    want_low = bool(need_t3) if need_low_space is None else bool(need_low_space)
     c0_guess = ci_state[0] if (ci_state is not None and len(ci_state) == 1) else None
+    t_ci0 = time.perf_counter()
+    sigma_box_ci: List[int] = []
     if want_low:
         e_act_cas, civec, low_evals, low_evecs, low_res = cas_engine.solve_ground_state(
-            h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, return_low_space=True
+            h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, low_tol=low_tol, return_low_space=True, n_sigma_out=sigma_box_ci
         )
     else:
         e_act_cas, civec = cas_engine.solve_ground_state(
-            h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, return_low_space=False
+            h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, low_tol=low_tol, return_low_space=False, n_sigma_out=sigma_box_ci
         )
         low_evals = np.zeros(0, dtype=np.float64)
         low_evecs = np.zeros((cas_engine.n_dets, 0), dtype=np.float64)
         low_res = np.zeros(0, dtype=np.float64)
+    if timing_out is not None:
+        timing_out["cas_ci_s"] = timing_out.get("cas_ci_s", 0.0) + float(time.perf_counter() - t_ci0)
+        if sigma_box_ci:
+            timing_out["n_sigma_ci"] = timing_out.get("n_sigma_ci", 0) + int(sigma_box_ci[0])
     if ci_state is not None and len(ci_state) == 1:
         if want_low and low_evecs.ndim == 2 and low_evecs.shape[1] > 1:
             ci_state[0] = low_evecs
         elif c0_guess is None or c0_guess.ndim == 1:
             ci_state[0] = civec
     e_cas_tot = float(e_core_cas + e_act_cas)
+    t_rdm0 = time.perf_counter()
     dm1_act, dm2_act = cas_engine.make_rdm12(civec)
     dm1_act = 0.5 * (dm1_act + dm1_act.T)
     dm2_sym = 0.25 * (
@@ -3016,9 +3305,14 @@ def _prepare_cas_and_grid_state(
         + dm2_act.transpose(1, 0, 3, 2)
     )
     dm2_sym = 0.5 * (dm2_sym + dm2_sym.transpose(2, 3, 0, 1))
+    if timing_out is not None:
+        timing_out["rdm12_s"] = timing_out.get("rdm12_s", 0.0) + float(time.perf_counter() - t_rdm0)
 
     D_act_tot = 2.0 * Dc + (Ca @ dm1_act @ Ca.T if nact > 0 else 0.0)
+    t_j1 = time.perf_counter()
     J_act_mat = (Jm @ D_act_tot.ravel()).reshape(n, n)
+    if timing_out is not None:
+        timing_out["j_build_s"] = timing_out.get("j_build_s", 0.0) + float(time.perf_counter() - t_j1)
 
     if slab_ctx is not None:
         h_cl = slab_ctx.h_act_cl
@@ -3057,7 +3351,8 @@ def _prepare_cas_and_grid_state(
     return {
         "n": n, "S": S, "Jm": Jm, "Km": Km, "ts": ts,
         "Xi": Xi, "Xa": Xa, "Ci": Ci, "Ca": Ca, "nact": nact,
-        "cas_engine": cas_engine, "Fc_cas": Fc_cas, "h1_cas": h1_cas, "eri_cas": eri_cas, "t3": t3,
+        "cas_engine": cas_engine, "Fc_cas": Fc_cas, "e_core_cas": e_core_cas, "h_cl": h_cl,
+        "h1_cas": h1_cas, "eri_cas": eri_cas, "t3": t3,
         "e_act_cas": e_act_cas, "e_cas_tot": e_cas_tot, "civec": civec,
         "low_evals": low_evals, "low_evecs": low_evecs, "low_res": low_res,
         "dm1_act": dm1_act, "dm2_act": dm2_act, "dm2_sym": dm2_sym, "D_act_tot": D_act_tot,
@@ -3087,6 +3382,8 @@ def evaluate_mc_pdft_at_x(
     gauge_tol: float = 1.0e-8,
     ci_state: Optional[List[Optional[np.ndarray]]] = None,
     include_vnn: bool = True,
+    r2_cutoff_exp: Optional[float] = None,
+    ao_cache: Optional[CachedAOGrid] = None,
 ) -> float:
     """Evaluate total Variant O1 MC-PDFT energy at packed vector ``x`` (zero PySCF).
 
@@ -3147,6 +3444,8 @@ def evaluate_mc_pdft_at_x(
         L_backproj=st["L_bp"],
         rho_env=st["rho_env"],
         grad_rho_env=st["grad_rho_env"],
+        r2_cutoff_exp=r2_cutoff_exp,
+        ao_cache=ao_cache if ao_cache is not None else (slab_ctx.ao_cache if slab_ctx is not None else None),
     )
     base_vnn = st["e_vnn_cl"] if include_vnn else 0.0
     return float(base_vnn + st["e_1e"] + st["e_coul"] + e_ot)
@@ -3178,6 +3477,11 @@ def compute_mc_pdft_orbital_gradient(
     r2_cutoff_exp: Optional[float] = None,
     return_atom_ot: bool = False,
     compute_diag_hess: bool = False,
+    diag_hess_mode: str = "pdft_fock",
+    ao_cache: Optional[CachedAOGrid] = None,
+    low_tol: Optional[float] = None,
+    low_res_defl_tol: Optional[float] = None,
+    timing_out: Optional[Dict[str, float]] = None,
 ) -> MCPDFTOrbitalGradientResult:
     """Compute exact analytic Variant O1 MC-PDFT energy and masked horizontal orbital gradient.
 
@@ -3212,6 +3516,8 @@ def compute_mc_pdft_orbital_gradient(
         horizontal tangent gradient ``g_xi``, Z-vector diagnostics, and quadrature stats.
     """
     t0 = time.perf_counter()
+    if diag_hess_mode not in ("pdft_fock", "cas_fock"):
+        raise ValueError(f"Unknown diag_hess_mode={diag_hess_mode!r}; expected 'pdft_fock' or 'cas_fock'")
     st = _prepare_cas_and_grid_state(
         model,
         x,
@@ -3229,6 +3535,8 @@ def compute_mc_pdft_orbital_gradient(
         ci_state=ci_state,
         need_t3=True,
         prepared_state=prepared_state,
+        low_tol=low_tol,
+        timing_out=timing_out,
     )
     ints = model.ints
     n = st["n"]
@@ -3258,6 +3566,7 @@ def compute_mc_pdft_orbital_gradient(
     F_cl = st["F_cl"]
 
     # 3. Single quadrature pass for E_ot and exact on-top orbital + CI derivatives
+    eff_ao_cache = ao_cache if ao_cache is not None else (slab_ctx.ao_cache if slab_ctx is not None else None)
     ot = _assemble_ontop_ao_terms(
         st["ao_eval"],
         st["mol_grid"],
@@ -3274,6 +3583,8 @@ def compute_mc_pdft_orbital_gradient(
         grad_rho_env=st["grad_rho_env"],
         r2_cutoff_exp=r2_cutoff_exp,
         return_atom_ot=return_atom_ot,
+        ao_cache=eff_ao_cache,
+        timing_out=timing_out,
     )
     e_pdft_tot = e_vnn_cl + e_1e + e_coul + ot["e_ot_ha"]
 
@@ -3288,6 +3599,13 @@ def compute_mc_pdft_orbital_gradient(
     if cas_engine.n_dets > 1 and nact > 0:
         h1_eff_pdft = Ca.T @ (F_cl + ot["V_act"]) @ Ca
         h1_eff_pdft = 0.5 * (h1_eff_pdft + h1_eff_pdft.T)
+        t_z0 = time.perf_counter()
+        sigma_box_z: List[int] = []
+        eff_defl_tol = (
+            float(low_res_defl_tol)
+            if low_res_defl_tol is not None
+            else (max(1.0e-6, 2.0 * float(low_tol)) if low_tol is not None else 1.0e-6)
+        )
         z_vec, z_res = cas_engine.solve_z_vector(
             h1_cas,
             eri_cas,
@@ -3300,7 +3618,14 @@ def compute_mc_pdft_orbital_gradient(
             low_evecs=st["low_evecs"],
             low_res=st["low_res"],
             z_init=z_init,
+            low_res_defl_tol=eff_defl_tol,
+            n_sigma_out=sigma_box_z,
         )
+        if timing_out is not None:
+            timing_out["z_vector_s"] = timing_out.get("z_vector_s", 0.0) + float(time.perf_counter() - t_z0)
+            if sigma_box_z:
+                timing_out["n_sigma_z"] = timing_out.get("n_sigma_z", 0) + int(sigma_box_z[0])
+        t_trdm0 = time.perf_counter()
         z_norm = float(np.linalg.norm(z_vec))
         dm1_z, dm2_z = cas_engine.make_transition_rdm12_sym(civec, z_vec)
         Pa_z = Ca @ dm1_z @ Ca.T
@@ -3309,6 +3634,8 @@ def compute_mc_pdft_orbital_gradient(
         Q_z = np.einsum("mqrt,pqrt->mp", t3, dm2_z, optimize=True)
         G_Ca_z = 2.0 * (Fc_cas @ Ca @ dm1_z) + 2.0 * Q_z
         G_Ci_z = 2.0 * ((2.0 * Ja_z - Ka_z) @ Ci) if Ci.shape[1] > 0 else np.zeros((n, 0), dtype=np.float64)
+        if timing_out is not None:
+            timing_out["trdm12_and_zgrad_s"] = timing_out.get("trdm12_and_zgrad_s", 0.0) + float(time.perf_counter() - t_trdm0)
     else:
         z_vec = np.zeros(cas_engine.n_dets, dtype=np.float64)
         z_norm = 0.0
@@ -3317,6 +3644,7 @@ def compute_mc_pdft_orbital_gradient(
         G_Ci_z = np.zeros_like(G_Ci_explicit)
 
     # 5. Exact sequential Lowdin pull-back & horizontal tangent projection
+    t_pb0 = time.perf_counter()
     G_Ci_tot = G_Ci_explicit + G_Ci_z
     G_Ca_tot = G_Ca_explicit + G_Ca_z
     G_Xi, G_Xa = _sequential_lowdin_pullback(Xi, Xa, S, G_Ci_tot, G_Ca_tot)
@@ -3351,22 +3679,41 @@ def compute_mc_pdft_orbital_gradient(
 
     diag_hess: Optional[np.ndarray] = None
     if compute_diag_hess:
-        F_inact_pdft = 0.5 * ((F_cl + ot["V_inact"]) + (F_cl + ot["V_inact"]).T)
-        F_act_pdft = 0.5 * ((F_cl + ot["V_act"]) + (F_cl + ot["V_act"]).T)
         orbs_cur = model.orbitals(model.unpack_u(ts.u_parts))
         dh_parts: List[np.ndarray] = []
-        for p, (m_p, Bp, Q_T) in enumerate(zip(model.masks, B_list, ts.Q_T_list)):
-            d_p = Q_T.shape[1]
-            if d_p == 0:
-                continue
-            F_ao = F_inact_pdft if model.roles[p] == "inactive" else F_act_pdft
-            occ_w = 2.0 if model.roles[p] == "inactive" else 1.0
-            v_p = orbs_cur[p]
-            e_p = float(v_p @ F_ao @ v_p) / max(float(v_p @ S @ v_p), 1.0e-14)
-            F_u = Bp.T @ F_ao[np.ix_(m_p, m_p)] @ Bp
-            F_t = Q_T.T @ F_u @ Q_T
-            dh_parts.append(2.0 * occ_w * np.maximum(np.diag(F_t) - e_p, 0.10))
+        if diag_hess_mode == "cas_fock":
+            # PT2-style generalized CAS Fock diagonal Hessian estimate: 2 * occ_w * max(diag(F_t) - e_p, 0.05)
+            Pa_cas = Ca @ dm1_act @ Ca.T if nact > 0 else np.zeros((n, n), dtype=np.float64)
+            Ja_cas = (Jm @ Pa_cas.ravel()).reshape(n, n)
+            Ka_cas = (Km @ Pa_cas.ravel()).reshape(n, n)
+            F_cas_ao = 0.5 * ((Fc_cas + Ja_cas - 0.5 * Ka_cas) + (Fc_cas + Ja_cas - 0.5 * Ka_cas).T)
+            for p, (m_p, Bp, Q_T) in enumerate(zip(model.masks, B_list, ts.Q_T_list)):
+                d_p = Q_T.shape[1]
+                if d_p == 0:
+                    continue
+                occ_w = 2.0 if model.roles[p] == "inactive" else 1.0
+                v_p = orbs_cur[p]
+                e_p = float(v_p @ F_cas_ao @ v_p) / max(float(v_p @ S @ v_p), 1.0e-14)
+                F_u = Bp.T @ F_cas_ao[np.ix_(m_p, m_p)] @ Bp
+                F_t = Q_T.T @ F_u @ Q_T
+                dh_parts.append(2.0 * occ_w * np.maximum(np.diag(F_t) - e_p, 0.05))
+        else:
+            F_inact_pdft = 0.5 * ((F_cl + ot["V_inact"]) + (F_cl + ot["V_inact"]).T)
+            F_act_pdft = 0.5 * ((F_cl + ot["V_act"]) + (F_cl + ot["V_act"]).T)
+            for p, (m_p, Bp, Q_T) in enumerate(zip(model.masks, B_list, ts.Q_T_list)):
+                d_p = Q_T.shape[1]
+                if d_p == 0:
+                    continue
+                F_ao = F_inact_pdft if model.roles[p] == "inactive" else F_act_pdft
+                occ_w = 2.0 if model.roles[p] == "inactive" else 1.0
+                v_p = orbs_cur[p]
+                e_p = float(v_p @ F_ao @ v_p) / max(float(v_p @ S @ v_p), 1.0e-14)
+                F_u = Bp.T @ F_ao[np.ix_(m_p, m_p)] @ Bp
+                F_t = Q_T.T @ F_u @ Q_T
+                dh_parts.append(2.0 * occ_w * np.maximum(np.diag(F_t) - e_p, 0.10))
         diag_hess = np.concatenate(dh_parts) if dh_parts else np.zeros(0, dtype=np.float64)
+    if timing_out is not None:
+        timing_out["pullback_and_diag_s"] = timing_out.get("pullback_and_diag_s", 0.0) + float(time.perf_counter() - t_pb0)
 
     return MCPDFTOrbitalGradientResult(
         functional=functional.lower(),
@@ -3651,12 +3998,17 @@ class OOMCPDFTResult:
     dm1_act: np.ndarray
     dm2_act: np.ndarray
     wall_time_s: float
+    stop_category: str = ""
+    iter0_wall_time_s: float = 0.0
+    final_rejected_iter_wall_time_s: float = 0.0
+    timing_breakdown: Dict[str, Any] = field(default_factory=dict)
 
     def summary_dict(self) -> Dict[str, Any]:
         """JSON-serializable summary without large MO/RDM coefficient arrays."""
         return {
             "functional": str(self.functional),
             "converged": bool(self.converged),
+            "stop_category": str(self.stop_category),
             "stop_reason": str(self.stop_reason),
             "n_iter": int(self.n_iter),
             "n_evals": int(self.n_evals),
@@ -3676,6 +4028,9 @@ class OOMCPDFTResult:
             "safeguards": dict(self.safeguards),
             "history": list(self.history),
             "wall_time_s": float(self.wall_time_s),
+            "iter0_wall_time_s": float(self.iter0_wall_time_s),
+            "final_rejected_iter_wall_time_s": float(self.final_rejected_iter_wall_time_s),
+            "timing_breakdown": dict(self.timing_breakdown),
         }
 
     def to_dict(self) -> Dict[str, Any]:
@@ -3729,6 +4084,13 @@ def optimize_mc_pdft_orbitals(
     ci_tol: float = 1.0e-7,
     gauge_tol: float = 1.0e-8,
     ci_state: Optional[List[Optional[np.ndarray]]] = None,
+    diag_hess_mode: str = "pdft_fock",
+    cache_ao_grid: bool = False,
+    ao_cache_max_mb: float = 1024.0,
+    skip_trial_grid_on_guard: bool = False,
+    trial_need_low_space: bool = True,
+    low_tol: Optional[float] = None,
+    record_timing_breakdown: bool = False,
 ) -> OOMCPDFTResult:
     """Iteratively relax MaskedVB orbitals against ``E_MC-PDFT`` inside fixed domain masks (Step B).
 
@@ -3738,6 +4100,9 @@ def optimize_mc_pdft_orbitals(
     slab caching when ``slab_ctx`` is provided. Zero PySCF imports.
     """
     from phatpsy.masked_trust_region import MaskedTrustRegionConfig, run_masked_trust_region
+
+    if diag_hess_mode not in ("pdft_fock", "cas_fock"):
+        raise ValueError(f"Unknown diag_hess_mode={diag_hess_mode!r}; expected 'pdft_fock' or 'cas_fock'")
 
     t0 = time.perf_counter()
     HA_TO_MHA = 1000.0
@@ -3785,8 +4150,29 @@ def optimize_mc_pdft_orbitals(
                 radii_adjust=radii_adjust,
             )
 
+    ao_cache: Optional[CachedAOGrid] = None
+    ao_cache_build_s = 0.0
+    if cache_ao_grid:
+        if slab_ctx is not None and slab_ctx.ao_cache is not None:
+            ao_cache = slab_ctx.ao_cache
+        else:
+            ao_cache = build_cached_ao_grid(
+                ao_eval,
+                mol_grid,
+                L_backproj=(slab_ctx.L_backproj if slab_ctx is not None else None),
+                r2_cutoff_exp=r2_cutoff_exp,
+                batch_size=batch_size,
+                max_memory_mb=ao_cache_max_mb,
+            )
+            if ao_cache is not None:
+                ao_cache_build_s = float(ao_cache.build_wall_time_s)
+
+    timing_acc: Dict[str, Any] = {}
+    t_dict: Optional[Dict[str, float]] = timing_acc if record_timing_breakdown else None
+
     last_trial: Dict[str, Any] = {"x": None, "st": None}
     state_0_holder: Dict[str, Any] = {}
+    ref_0_holder: Dict[str, float] = {}
 
     def _eval_fn(x: np.ndarray, prev_state: Optional[Dict[str, Any]], need_grad: bool) -> Dict[str, Any]:
         if prev_state is not None:
@@ -3814,8 +4200,36 @@ def optimize_mc_pdft_orbitals(
                 gauge_tol=gauge_tol,
                 ci_state=ci_box,
                 need_t3=False,
-                need_low_space=True,
+                need_low_space=trial_need_low_space,
+                low_tol=low_tol,
+                timing_out=t_dict,
             )
+            if skip_trial_grid_on_guard:
+                e_ref_try = float(st["e_cas_tot"])
+                e_ref_0_val = ref_0_holder.get("e_ref_0")
+                prev_ci_1d = prev_state.get("ci_vec") if prev_state is not None else None
+                civec_try = st["civec"]
+                ref_rise_hit = (
+                    e_ref_0_val is not None and (e_ref_try - e_ref_0_val) > tr_cfg.max_ref_rise_ha
+                )
+                root_flip_hit = (
+                    prev_ci_1d is not None
+                    and civec_try is not None
+                    and prev_ci_1d.shape == civec_try.shape
+                    and abs(float(np.sum(prev_ci_1d * civec_try))) < tr_cfg.min_ci_overlap
+                )
+                if ref_rise_hit or root_flip_hit:
+                    timing_acc["n_trial_grid_skipped"] = int(timing_acc.get("n_trial_grid_skipped", 0)) + 1
+                    return {
+                        "e_tot_ha": float(prev_state["e_tot_ha"]) if prev_state is not None else float(st["e_vnn_cl"] + st["e_1e"] + st["e_coul"]),
+                        "e_ref_ha": e_ref_try,
+                        "ci_vec": civec_try,
+                        "low_evecs": None,
+                        "min_denom_ha": 0.0,
+                        "max_amp": 0.0,
+                        "amp_diff": float("inf"),
+                    }
+
             ot_trial = _eval_ontop_energy_only(
                 st["ao_eval"],
                 st["mol_grid"],
@@ -3831,6 +4245,8 @@ def optimize_mc_pdft_orbitals(
                 grad_rho_env=st["grad_rho_env"],
                 return_stats=True,
                 r2_cutoff_exp=r2_cutoff_exp,
+                ao_cache=ao_cache,
+                timing_out=t_dict,
             )
             last_trial["x"] = np.asarray(x, dtype=np.float64).copy()
             last_trial["st"] = st
@@ -3874,6 +4290,10 @@ def optimize_mc_pdft_orbitals(
             r2_cutoff_exp=r2_cutoff_exp,
             return_atom_ot=True,
             compute_diag_hess=True,
+            diag_hess_mode=diag_hess_mode,
+            ao_cache=ao_cache,
+            low_tol=low_tol,
+            timing_out=t_dict,
         )
         out = {
             "e_tot_ha": float(gres.energy_ha),
@@ -3892,6 +4312,7 @@ def optimize_mc_pdft_orbitals(
         }
         if prev_state is None:
             state_0_holder["state_0"] = out
+            ref_0_holder["e_ref_0"] = float(gres.e_cas_ha)
         return out
 
     x0_arr = np.asarray(x_opt, dtype=np.float64)
@@ -3969,6 +4390,21 @@ def optimize_mc_pdft_orbitals(
     safeguards["radii_adjust"] = str(mol_grid.radii_adjust)
     safeguards["z_tol"] = float(z_tol)
     safeguards["ci_tol"] = float(ci_tol)
+    safeguards["low_tol"] = float(low_tol) if low_tol is not None else None
+    safeguards["diag_hess_mode"] = str(diag_hess_mode)
+    safeguards["cache_ao_grid"] = bool(cache_ao_grid)
+    safeguards["ao_cache_used"] = bool(ao_cache is not None)
+    safeguards["ao_cache_memory_mb"] = float(ao_cache.memory_mb) if ao_cache is not None else 0.0
+    safeguards["skip_trial_grid_on_guard"] = bool(skip_trial_grid_on_guard)
+    safeguards["trial_need_low_space"] = bool(trial_need_low_space)
+
+    timing_breakdown_out: Dict[str, Any] = {}
+    if record_timing_breakdown:
+        timing_breakdown_out = {k: (int(v) if isinstance(v, int) else float(v)) for k, v in timing_acc.items()}
+        timing_breakdown_out["ao_cache_build_s"] = float(ao_cache_build_s)
+        timing_breakdown_out["ao_cache_memory_mb"] = float(ao_cache.memory_mb) if ao_cache is not None else 0.0
+    elif "n_trial_grid_skipped" in timing_acc:
+        timing_breakdown_out["n_trial_grid_skipped"] = int(timing_acc["n_trial_grid_skipped"])
 
     total_wall = float(time.perf_counter() - t0)
     mc_res_fin = MCPDFTResult(
@@ -4028,4 +4464,8 @@ def optimize_mc_pdft_orbitals(
         dm1_act=res_fin.dm1_act.copy(),
         dm2_act=res_fin.dm2_act.copy(),
         wall_time_s=total_wall,
+        stop_category=str(tr_res.stop_category),
+        iter0_wall_time_s=float(tr_res.iter0_wall_time_s),
+        final_rejected_iter_wall_time_s=float(tr_res.final_rejected_iter_wall_time_s),
+        timing_breakdown=timing_breakdown_out,
     )
