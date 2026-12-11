@@ -2,12 +2,12 @@
 
 !!! info "Plan Status"
     - **Status:** Draft — Plan of Record for Jack's Ruling (2026-12-11; design only, no code, no default or schema changes)
-    - **Authoring branch:** `docs/d4-flagship-scaling-plan` (branched off `master` `d62ae43`, post-PR #86)
+    - **Plan PR:** Merged as PR #87 (`c47ed46`, branched off `master` `d62ae43`, post-PR #86); roadmap citations aligned post-PR #88
     - **Governing specifications & rulings:**
       - Spin-catalysis flagship acceptance specification: `docs/development/spin-catalysis-flagship-acceptance-spec.md` (approved by Jack, Nov 22, 2026)
       - System architecture & memory model: `docs/development/architecture.md` §2
       - Dynamic-correlation build plan & reassessment: `docs/development/dynamic-correlation-build-plan.md`, `docs/development/sd-bovb-ppp-reassessment-design-note.md` (PR #79, `e23f6ba`)
-      - Roadmap items: `ROADMAP:245` (out-of-core ERI), `ROADMAP:246` (threaded parallelism), `ROADMAP:247` (near-linear pair handling), `ROADMAP:248` (scaling benchmark harness), `ROADMAP:249` (NO/Ni(100) flagship)
+      - Roadmap items: `ROADMAP:245` (Out-of-core integral and intermediate storage), plus the unnumbered `ROADMAP.md` items *Per-atom / per-pair threaded parallelism for the localized VB and embedding layers*, *Near-linear pair handling for the localized VB layer*, *Scaling benchmark harness*, and *Flagship demonstration as the adoption driver: NO dissociation on Ni(100) with experimental anchors*
     - **Baseline lock (read-only):** All committed diagnostic datasets (`data/diagnostics/correlation_remainder.json`, `bovb_breathing_leg.json`, `mc_pdft_validation.json`, `oo_mc_pdft_step_b.json`, `oo_mc_pdft_refinement.json`, `pair_domain_pt2_validation.json`, `pair_domain_pt2_stage3c_validation.json`, `pair_domain_pt2_stage3d_guard_scan.json`, `sd_vb_1hop_diagnostic.json`, `mask_hops_validation.json`, `eda_dynamic_correlation.json`) and Phase 18 records (`data/no_ni100_dissociation/*.json`) remain strictly read-only.
 
 !!! note "Governance & Attribution Boundary"
@@ -43,7 +43,7 @@ Execution of D4 starts from the settled post-dynamic-correlation state on `maste
 ### 1.2 Basis Strategy (`SZ` Now, `DZ` Gated on Track B)
 
 - **Immediate (`SZ/STO-6G`):** `Ni` 15 STOs, `N` 5 STOs, `O` 5 STOs → `nao_act = 70`, `nao_full = 205`, `108,900` determinants. Matches the entire Phase 18 Stage 2–3 stationary-point record (`data/no_ni100_dissociation/stage3_no_dissociation_cas11_11.json`) and all committed slab diagnostics (`PR #80`, `PR #81`, `PR #83`, `PR #84`).
-- **Double-zeta (`DZ/STO-6G`, `nao_act = 140`, `nao_full = 410`):** Strictly **gated on Scaling Track B (`ROADMAP:245`)** because the dense `410^4` ERI tensor requires **`226.1 GB`** RAM (`28.3 GB` even in 8-fold symmetric `s8` packing; `docs/development/correlation-remainder-stage4-design-note.md` §3). Once Track B lands, single-point `DZ` 1-hop OO-MC-PDFT (`ftPBE`) energies will be evaluated at the converged `SZ` stationary points and saddle/crossing geometry to report honest basis dependence per `ROADMAP:249` (without requiring full `DZ` geometry re-optimization unless Track A + Track B make it cheap).
+- **Double-zeta (`DZ/STO-6G`, `nao_act = 140`, `nao_full = 410`):** Strictly **gated on Scaling Track B (`ROADMAP:245`)** because the dense `410^4` ERI tensor requires **`226.1 GB`** RAM (`28.3 GB` even in 8-fold symmetric `s8` packing; `docs/development/correlation-remainder-stage4-design-note.md` §3). Once Track B lands, single-point `DZ` 1-hop OO-MC-PDFT (`ftPBE`) energies will be evaluated at the converged `SZ` stationary points and saddle/crossing geometry to report honest basis dependence per `ROADMAP.md` (*Flagship demonstration as the adoption driver: NO dissociation on Ni(100) with experimental anchors*) (without requiring full `DZ` geometry re-optimization unless Track A + Track B make it cheap).
 
 ### 1.3 Reaction Path Definition & Existing Stationary Points
 
@@ -124,7 +124,7 @@ Grounded directly in committed JSON telemetry (`NO_mol_tilted_S3`, `SZ`, `CAS(11
 ### 2.1 Sequencing Relative to NO/Ni(100)
 
 **Strictly sequenced after NO/Ni(100) SZ closes and Track B (out-of-core ERI) lands.** Rationale:
-1. The gas-phase `EO -> TS1 -> BIRAD -> TS2 -> AA` spine is already signed off at `CAS(4e, 4o)` (`ROADMAP:220`: `ΔE‡ = 55.88 kcal/mol` SZ bare VB; `57.9 kcal/mol` DZP `ftPBE` MC-PDFT; `+1.04 kcal/mol` vs OO-CAS at DZP 1-hop OO-MC-PDFT in PR #81/#83; biradical natural occupations `[1.973, 1.000, 1.000, 0.027]`).
+1. The gas-phase `EO -> TS1 -> BIRAD -> TS2 -> AA` spine is already signed off at `CAS(4e, 4o)` (`ROADMAP_HISTORY.md`, Phase 17: `ΔE‡ = 55.88 kcal/mol` SZ bare VB; `57.9 kcal/mol` DZP `ftPBE` MC-PDFT; `+1.04 kcal/mol` vs OO-CAS at DZP 1-hop OO-MC-PDFT in PR #81/#83; biradical natural occupations `[1.973, 1.000, 1.000, 0.027]`).
 2. The silver surface model (`Ag_n` cluster, triplet `O2` activation, surface oxametallacycle OMC, EO vs. AA branching, EO desorption race) has **not yet been built**. Silver ($Z = 47$) carries significantly more basis functions per atom than nickel ($Z = 28$): an `Ag4/Ag9` cluster will exceed `nao_full = 205` even in minimal/SZ tiers (and far exceed `410` in DZ), making Track B out-of-core ERI (and Track A fast CI) essential before launching Ag surface chemistry.
 
 ### 2.2 Acceptance Anchors (Nov 22 Spec, System 9 Checks 1–6)
@@ -171,7 +171,7 @@ On `NO_mol_tilted_S3` (`SZ`, `CAS(11e, 11o)`, `108,900` dets, `332,305` grid poi
 | :--- | :--- | :--- | :--- | :--- |
 | **A1 — Symmetric Fortran `fci_apply_h_act_sym` + persistent workspace** | Pack symmetric pairs `p >= q` (`n_pair = 66` vs `121`, `1.83×` fewer FLOPs, `45%` less RAM); reuse caller-owned workspace (zero per-call `210 MB` malloc/free); cache-blocked `dgemm` + fused CSR scatter in Fortran 2018 | Small (`1 PR`, `~250` LOC Fortran + f2py) | **`3–5×` per sigma call** (`0.29 s → ~0.06–0.09 s` at `THREADS=1`) | Bit-identical to `_sigma` (`<= 1e-12 Ha`) |
 | **A2 — Warm-start Ritz recycling + adaptive Davidson/CG tolerance** | Carry top-`k` (`k=4–6`) Ritz vectors across orbital iterations; dynamic CI/Z-vector tol `max(1e-8, 1e-3 * \|\|g\|\|)` during early macro-steps, tightening to `1e-12` at final convergence; active-diagonal preconditioning in Z-vector CG | Small (`1 PR`, `~150` LOC Python) | **`2–4×` fewer sigma calls** on warm OO-MC-PDFT iters (`225 → ~60–100` $\sigma$/iter) | Exact final energy/grad parity (`<= 1e-10 Ha`) |
-| **A3 — Opt-in OpenMP inside `fci_apply_h_act_sym`** (`ROADMAP:246`) | OpenMP parallel loops over `pq` / `j` blocks with indexed reduction; explicit `n_threads` parameter, `THREADS=1` deterministic serial fallback; portable Homebrew `gfortran` (macOS) + Ubuntu Linux | Small (`0.5 PR`, `~80` LOC Fortran + CMake) | Additional **`2.5–3.5×` on 4 cores** for flagship runs | Thread-count invariant (`<= 1e-12 Ha`) |
+| **A3 — Opt-in OpenMP inside `fci_apply_h_act_sym`** (`ROADMAP.md`, *Per-atom / per-pair threaded parallelism*) | OpenMP parallel loops over `pq` / `j` blocks with indexed reduction; explicit `n_threads` parameter, `THREADS=1` deterministic serial fallback; portable Homebrew `gfortran` (macOS) + Ubuntu Linux | Small (`0.5 PR`, `~80` LOC Fortran + CMake) | Additional **`2.5–3.5×` on 4 cores** for flagship runs | Thread-count invariant (`<= 1e-12 Ha`) |
 | **A4 — String-driven $\alpha\beta$-factored FCI (`H_aa + H_bb + H_ab`)** | Olsen / PySCF `direct_spin1`-style factorization avoiding full `ndet × n_pair` `D`/`T` buffers (`O(n_a n_b)` streaming memory) | High (`1–2 PRs`, `~800` LOC Fortran) | **`5–10×` per sigma** + `~10×` lower peak RAM (unlocks `CAS(11,12)` if ever needed) | Exact (`<= 1e-12 Ha`) |
 
 **Recommended Track A scope:** Implement **A1 + A2** first (`1–2 PRs`, low risk, combined **`4–7×` single-thread speedup** → cold slab grad `123 s → ~25–35 s`, warm OO-MC-PDFT iter `72 s → ~10–18 s`), plus **A3** (opt-in OpenMP) if Jack approves `n_threads > 1` for flagship production runs. Defer **A4** unless `CAS(11,12)` (`392k` dets) becomes necessary.
@@ -181,7 +181,7 @@ On `NO_mol_tilted_S3` (`SZ`, `CAS(11e, 11o)`, `108,900` dets, `332,305` grid poi
 1. **Numerical parity:** `|E_new - E_old| <= 1e-12 Ha` and `max|g_new - g_old| <= 1e-10 Ha/Bohr` on `NO_mol_tilted_S3` (`CAS(11,11)`); Stage 3c 6/6 oracle-parity gate (`<= 1e-8 Ha`) and all MC-PDFT / PT2 / EDA tests remain green.
 2. **Cross-platform parity:** macOS Accelerate and Linux OpenBLAS agree to `<= 1e-9 Ha` under `THREADS=1`.
 3. **Zero PySCF in production:** AST guard tests on `phatpsy/mc_pdft.py` and `phatpsy/pair_domain_pt2.py` remain enforced.
-4. **Wall-time target (local benchmark harness per `ROADMAP:248`, never a CI gate):** `NO_mol_tilted_S3` (`SZ`, `CAS(11,11)`, `THREADS=1`) cold cached gradient **`<= 35 s`** (`>= 3.5×` vs. `123.2 s`) and warm OO-MC-PDFT mean iteration **`<= 18 s`** (`>= 4×` vs. `71.6–73.7 s`).
+4. **Wall-time target (local benchmark harness per `ROADMAP.md`, *Scaling benchmark harness*, never a CI gate):** `NO_mol_tilted_S3` (`SZ`, `CAS(11,11)`, `THREADS=1`) cold cached gradient **`<= 35 s`** (`>= 3.5×` vs. `123.2 s`) and warm OO-MC-PDFT mean iteration **`<= 18 s`** (`>= 4×` vs. `71.6–73.7 s`).
 
 ---
 
@@ -270,4 +270,4 @@ flowchart LR
 - **Phase 18 Stage 4 (`N2` catalytic formation network on `Ni(100)`):** Remains shelved until System 8 (`NO` dissociation) closes.
 - **Periodic PBC slabs:** PHATPSY 2.0 is a cluster / embedded-plaquette code (Nov 22 spec); periodic boundary conditions are out of scope.
 - **True-STO MC-PDFT quadrature evaluation:** Remains a separate follow-on requiring native true-STO wavefunctions (PR #68).
-- **CI timing gates:** Per `ROADMAP:248`, Track A/B wall-time bars are verified on local hardware with recorded settings and are never enforced as flaky CI gates.
+- **CI timing gates:** Per `ROADMAP.md` (*Scaling benchmark harness*), Track A/B wall-time bars are verified on local hardware with recorded settings and are never enforced as flaky CI gates.
