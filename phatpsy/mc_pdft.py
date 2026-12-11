@@ -4003,10 +4003,11 @@ class OOMCPDFTResult:
     iter0_wall_time_s: float = 0.0
     final_rejected_iter_wall_time_s: float = 0.0
     timing_breakdown: Dict[str, Any] = field(default_factory=dict)
+    e_ot_by_atom: Optional[List[float]] = None
 
     def summary_dict(self) -> Dict[str, Any]:
         """JSON-serializable summary without large MO/RDM coefficient arrays."""
-        return {
+        out = {
             "functional": str(self.functional),
             "converged": bool(self.converged),
             "stop_category": str(self.stop_category),
@@ -4033,6 +4034,9 @@ class OOMCPDFTResult:
             "final_rejected_iter_wall_time_s": float(self.final_rejected_iter_wall_time_s),
             "timing_breakdown": dict(self.timing_breakdown),
         }
+        if self.e_ot_by_atom is not None:
+            out["e_ot_by_atom"] = [float(v) for v in self.e_ot_by_atom]
+        return out
 
     def to_dict(self) -> Dict[str, Any]:
         d = self.summary_dict()
@@ -4497,4 +4501,5 @@ def optimize_mc_pdft_orbitals(
         iter0_wall_time_s=float(tr_res.iter0_wall_time_s),
         final_rejected_iter_wall_time_s=float(tr_res.final_rejected_iter_wall_time_s),
         timing_breakdown=timing_breakdown_out,
+        e_ot_by_atom=([float(v) for v in otf] if otf is not None else None),
     )

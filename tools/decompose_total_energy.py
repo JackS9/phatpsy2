@@ -377,6 +377,42 @@ def main(argv: Optional[List[str]] = None) -> int:
         deck_path = Path(args.system)
         if not deck_path.exists():
             raise FileNotFoundError(f"Deck file not found: {deck_path}")
+        deck_path = Path(args.system)
+        from phatpsy.schema import CalculationDeck
+        deck_probe = CalculationDeck.from_yaml(deck_path)
+        if deck_probe.control.mc_pdft_functional is not None or deck_probe.control.pt2_method is not None:
+            from phatpsy.energy_decomposition import decompose_corrected_vb_energy
+            from phatpsy.vb_driver import run_localized_vb
+
+            state_vb = run_localized_vb(deck_probe, quiet=True)
+            dec_vb = state_vb.get("energy_decomposition") or decompose_corrected_vb_energy(
+                state_vb, system_name=deck_probe.title
+            )
+            payload_vb: Dict[str, Any] = {
+                "metadata": {
+                    "generated_utc": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                    "script": "tools/decompose_total_energy.py",
+                    "base_commit": _git_head_short(),
+                    "format": args.fmt,
+                },
+                "system": dec_vb["system"],
+                "decompositions": [dec_vb],
+            }
+            md_text = render_decomposition_markdown(payload_vb, fmt=args.fmt)
+            if args.json_out is not None:
+                args.json_out.parent.mkdir(parents=True, exist_ok=True)
+                args.json_out.write_text(json.dumps(payload_vb, indent=2) + "\n", encoding="utf-8")
+                md_out = args.md_out if args.md_out is not None else args.json_out.with_suffix(".md")
+                md_out.parent.mkdir(parents=True, exist_ok=True)
+                md_out.write_text(md_text + "\n", encoding="utf-8")
+                print(f"Wrote {args.json_out} and {md_out}", flush=True)
+            elif args.md_out is not None:
+                args.md_out.parent.mkdir(parents=True, exist_ok=True)
+                args.md_out.write_text(md_text + "\n", encoding="utf-8")
+                print(f"Wrote {args.md_out}", flush=True)
+            else:
+                print(md_text)
+            return 0
         sys_cfg = _build_deck_system(deck_path)
 
     methods = [args.method]

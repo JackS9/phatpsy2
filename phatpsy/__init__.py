@@ -5,6 +5,7 @@ Modernized Python API and driver.
 """
 
 from phatpsy.driver import PhatpsyDriver, silence_stdout
+from phatpsy.energy_decomposition import decompose_corrected_vb_energy
 from phatpsy.mask_expansion import (
     LOCALITY_BUDGET_ACTIVE_TAIL_WARN,
     compute_lowdin_tail_weights,

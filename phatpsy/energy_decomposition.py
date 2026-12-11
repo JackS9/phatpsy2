@@ -962,6 +962,49 @@ def render_decomposition_markdown(
             lines.append("")
             lines.extend(_render_term_table_lines(dec, use_tex=use_tex))
             lines.append("")
+            if dec.get("pair_energies_ha"):
+                lines.append(f"### {heading_prefix}Pair-Domain PT2 Nesbet Pair Breakdown")
+                lines.append("")
+                lines.append("| Pair Label | Energy (Ha) | Energy (mHa) |")
+                lines.append("| :--- | ---: | ---: |")
+                for pk, pv in sorted(dec["pair_energies_ha"].items(), key=lambda kv: -abs(kv[1])):
+                    lines.append(f"| `{pk}` | `{pv:+.8f}` | `{pv * 1000.0:+.4f}` |")
+                lines.append("")
+            if dec.get("e_ot_by_atom_ha"):
+                lines.append(f"### {heading_prefix}MC-PDFT On-Top XC Atomic Partition")
+                lines.append("")
+                lines.append("| Atom | E_ot (Ha) | E_ot (mHa) |")
+                lines.append("| :--- | ---: | ---: |")
+                for ak, av in dec["e_ot_by_atom_ha"].items():
+                    lines.append(f"| `{ak}` | `{av:+.8f}` | `{av * 1000.0:+.4f}` |")
+                lines.append("")
+            lp = dec.get("localization_price")
+            if lp:
+                lines.append(f"### {heading_prefix}Localization Price & Locality Diagnostics")
+                lines.append("")
+                if lp.get("delta_e_loc_vs_unrelaxed_cas_mha") is not None:
+                    lines.append(f"- **Signed vs unrelaxed CAS:** `{lp['delta_e_loc_vs_unrelaxed_cas_mha']:+.4f} mHa`")
+                if lp.get("delta_e_loc_vs_oo_cas_mha") is not None:
+                    lines.append(f"- **Signed vs OO-CAS (headline):** `{lp['delta_e_loc_vs_oo_cas_mha']:+.4f} mHa`")
+                tw = dec.get("tail_weights")
+                if tw:
+                    lines.append(
+                        f"- **1-hop tail weights:** valence mean=`{tw['mean_tail_weight_valence']:.4f}` "
+                        f"(max `{tw['max_tail_weight_valence']:.4f}`), active mean=`{tw['mean_tail_weight_active']:.4f}` "
+                        f"(max `{tw['max_tail_weight_active']:.4f}`)"
+                    )
+                lines.append("")
+            ca = dec.get("channel_attribution")
+            if ca:
+                lines.append(f"### {heading_prefix}(A)/(B) Channel Attribution")
+                lines.append("")
+                if ca.get("delta_1rdm_B_ha") is not None:
+                    lines.append(f"- **`(B)` 1-RDM channel:** `{ca['delta_1rdm_B_ha'] * 1000.0:+.4f} mHa`")
+                if ca.get("delta_2rdm_A_ha") is not None:
+                    lines.append(f"- **`(A)` 2-RDM channel:** `{ca['delta_2rdm_A_ha'] * 1000.0:+.4f} mHa`")
+                if ca.get("unattributed_remainder_ha") is not None:
+                    lines.append(f"- **Unattributed remainder:** `{ca['unattributed_remainder_ha'] * 1000.0:+.4f} mHa` ({ca.get('attribution_note', '')})")
+                lines.append("")
 
         offset = report.get("offset_analysis")
         if offset is not None:
@@ -1022,3 +1065,302 @@ def render_decomposition_markdown(
     tex_lines = _render_body(use_tex=True)
     ascii_lines = ["---", "", "# ASCII Rendering", ""] + _render_body(use_tex=False, heading_prefix="[ASCII] ")
     return "\n".join(tex_lines + ascii_lines)
+
+
+DYNAMIC_CORR_SUM_RULE_TOL_HA = 1.0e-8
+
+
+def _make_eda_row(
+    key: str,
+    label_ascii: str,
+    label_tex: str,
+    value: float,
+    routine: str,
+    notes: str = "",
+    unit: str = "Ha",
+) -> Dict[str, Any]:
+    return {
+        "key": key,
+        "label_ascii": label_ascii,
+        "label_tex": label_tex,
+        "value": float(value),
+        "unit": unit,
+        "routine": routine,
+        "notes": notes,
+    }
+
+
+def _build_channel_attribution(
+    total_corr_delta_ha: Optional[float],
+    remainder_channels: Optional[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Preserve (A)/(B) channel attribution where remainder machinery provides it;
+    explicitly label any unattributed remainder rather than inventing attribution."""
+    if not remainder_channels:
+        return {
+            "available": False,
+            "delta_1rdm_B_ha": None,
+            "delta_2rdm_A_ha": None,
+            "unattributed_remainder_ha": (float(total_corr_delta_ha) if total_corr_delta_ha is not None else None),
+            "attribution_note": "No remainder (A)/(B) decomposition supplied; full remainder left unattributed.",
+        }
+    b_val = remainder_channels.get("delta_1rdm_ha")
+    a_val = remainder_channels.get("delta_2rdm_ha")
+    b_f = float(b_val) if b_val is not None else None
+    a_f = float(a_val) if a_val is not None else None
+    if b_f is not None and a_f is not None and total_corr_delta_ha is not None:
+        unattr = float(total_corr_delta_ha - (b_f + a_f))
+        note = "Residual beyond bare-VB same-active-space (A)+(B) remainder (dynamic correlation / orbital relaxation)."
+    else:
+        unattr = float(total_corr_delta_ha) if total_corr_delta_ha is not None else None
+        note = "Partial (A)/(B) data; remainder not closed."
+    return {
+        "available": (b_f is not None and a_f is not None),
+        "delta_1rdm_B_ha": b_f,
+        "delta_2rdm_A_ha": a_f,
+        "unattributed_remainder_ha": unattr,
+        "attribution_note": note,
+    }
+
+
+def decompose_corrected_vb_energy(
+    state: Dict[str, Any],
+    *,
+    atom_ids: Optional[Sequence[str]] = None,
+    n_active_atoms: Optional[int] = None,
+    e_unrelaxed_cas_ha: Optional[float] = None,
+    e_oo_cas_ha: Optional[float] = None,
+    remainder_channels: Optional[Dict[str, Any]] = None,
+    system_name: Optional[str] = None,
+    sum_rule_tol_ha: float = DYNAMIC_CORR_SUM_RULE_TOL_HA,
+) -> Dict[str, Any]:
+    """Decompose the total energy of a localized VB or dynamically correlated VB calculation.
+
+    Supports:
+      - **Bare VB** (no ``mc_pdft`` or ``pair_domain_pt2``): exact reference breakdown.
+      - **Pair-Domain PT2 / OO-PT2**: ``E_tot = E_ref_0 + dE_ref_relax + sum_{I<=J} dE_IJ^PT2``,
+        with exact singles vs doubles split and Nesbet pair-label attribution.
+      - **MC-PDFT / OO-MC-PDFT (strict & 1-hop)**: ``E_tot = (V_nn + E_1e + E_J) + sum_A E_ot,A``,
+        with classical vs on-top split, per-atom Becke ``E_ot`` partition, orbital-relaxation
+        shift, and 1-hop Löwdin tail weights when ``mask_hops == 1``.
+
+    Every decomposition checks ``|reconstructed_total - reported_total| <= sum_rule_tol_ha``
+    (default ``1e-8 Ha``).
+    """
+    sys_label = str(system_name or state.get("title") or "LocalizedVB")
+    mask_hops = int(state.get("mask_hops", 0))
+    tail_weights = dict(state["tail_weights"]) if state.get("tail_weights") is not None else None
+    rows: List[Dict[str, Any]] = []
+
+    mp = state.get("mc_pdft")
+    pt2 = state.get("pair_domain_pt2")
+
+    # ------------------------------------------------------------------
+    # Case 1: MC-PDFT / OO-MC-PDFT
+    # ------------------------------------------------------------------
+    if isinstance(mp, dict) and ("energy_ha" in mp or "s1" in mp):
+        mp_entry = mp if "energy_ha" in mp else mp["s1"]
+        oo = mp_entry.get("orbital_optimization")
+        func = str(mp_entry.get("functional", "ftpbe"))
+        if oo is not None:
+            method_name = f"oo_mc_pdft_{func}_{'1hop' if mask_hops == 1 else 'strict'}"
+        else:
+            method_name = f"mc_pdft_{func}_{'1hop' if mask_hops == 1 else 'strict'}"
+
+        e_vnn = float(mp_entry["e_vnn_ha"])
+        e_1e = float(mp_entry["e_1e_ha"])
+        e_coul = float(mp_entry["e_coulomb_ha"])
+        e_ot = float(mp_entry["e_ot_ha"])
+        e_tot = float(mp_entry["energy_ha"])
+        e_classical = float(e_vnn + e_1e + e_coul)
+        reconstructed = float(e_classical + e_ot)
+        residual = float(abs(reconstructed - e_tot))
+
+        rows.append(_make_eda_row("e_vnn_ha", "V_nn (nuclear repulsion)", r"$V_{nn}$", e_vnn, "mc_pdft", "Analytic nuclear repulsion"))
+        rows.append(_make_eda_row("e_1e_ha", "E_1e (kinetic + nuclear attraction)", r"$E_{1e}$", e_1e, "mc_pdft", "Exact 1-RDM one-electron energy"))
+        rows.append(_make_eda_row("e_coulomb_ha", "E_J (classical Coulomb)", r"$E_J[\rho]$", e_coul, "mc_pdft", "Analytic classical Hartree Coulomb"))
+        rows.append(_make_eda_row("e_classical_ha", "E_classical = V_nn + E_1e + E_J", r"$E_{\mathrm{classical}}$", e_classical, "mc_pdft", "Total classical (non-XC) energy"))
+        rows.append(_make_eda_row("e_ot_ha", f"E_ot ({func} on-top XC)", rf"$E_{{\mathrm{{ot}}}}^{{\mathrm{{{func}}}}}$", e_ot, "mc_pdft", "Replaces VB 2e exchange-correlation"))
+        rows.append(_make_eda_row("e_total_ha", "E_total (MC-PDFT)", r"$E_{\mathrm{total}}^{\mathrm{MC\text{-}PDFT}}$", e_tot, "mc_pdft", f"Sum-rule residual = {residual:.2e} Ha"))
+
+        if oo is not None:
+            rows.append(_make_eda_row("e_pdft_0_ha", "E_MC-PDFT(0) (unrelaxed VB orbitals)", r"$E_{\mathrm{PDFT}}^{(0)}$", float(oo["e_pdft_0_ha"]), "optimize_mc_pdft_orbitals", "Starting energy before OO relaxation"))
+            rows.append(_make_eda_row("delta_e_oo_ha", "dE_OO (orbital relaxation lowering)", r"$\Delta E_{\mathrm{OO}}$", float(oo["delta_e_oo_ha"]), "optimize_mc_pdft_orbitals", f"stop={oo.get('stop_reason')}, n_iter={oo.get('n_iter')}"))
+            rows.append(_make_eda_row("delta_e_vb_relax_ha", "dE_VB_ref (CAS reference shift)", r"$\Delta E_{\mathrm{VB}}$", float(oo["delta_e_vb_relax_ha"]), "optimize_mc_pdft_orbitals", "Reference CAS rise under OO-MC-PDFT"))
+
+        # Per-atom on-top XC partition (exact sum = e_ot)
+        raw_ot_atoms = (oo.get("e_ot_by_atom") if isinstance(oo, dict) else None) or mp_entry.get("e_ot_by_atom")
+        e_ot_by_atom_map: Optional[Dict[str, float]] = None
+        e_ot_atom_residual: Optional[float] = None
+        e_ot_subtotals: Optional[Dict[str, float]] = None
+        if raw_ot_atoms is not None and len(raw_ot_atoms) > 0:
+            n_at = len(raw_ot_atoms)
+            labels = list(atom_ids) if (atom_ids is not None and len(atom_ids) == n_at) else [f"A{i}" for i in range(n_at)]
+            e_ot_by_atom_map = {str(lbl): float(val) for lbl, val in zip(labels, raw_ot_atoms)}
+            e_ot_atom_residual = float(abs(sum(e_ot_by_atom_map.values()) - e_ot))
+            if n_active_atoms is not None and 0 < n_active_atoms < n_at:
+                vals = [float(v) for v in raw_ot_atoms]
+                e_ot_subtotals = {
+                    "active_atoms_e_ot_ha": float(sum(vals[:n_active_atoms])),
+                    "spectator_atoms_e_ot_ha": float(sum(vals[n_active_atoms:])),
+                }
+
+        loc_price: Dict[str, Any] = {
+            "e_unrelaxed_cas_ha": (float(e_unrelaxed_cas_ha) if e_unrelaxed_cas_ha is not None else None),
+            "e_oo_cas_ha": (float(e_oo_cas_ha) if e_oo_cas_ha is not None else None),
+            "delta_e_loc_vs_unrelaxed_cas_mha": (
+                float((e_tot - e_unrelaxed_cas_ha) * 1000.0) if e_unrelaxed_cas_ha is not None else None
+            ),
+            "delta_e_loc_vs_oo_cas_mha": (
+                float((e_tot - e_oo_cas_ha) * 1000.0) if e_oo_cas_ha is not None else None
+            ),
+        }
+        loc_delta_ha = (e_tot - e_unrelaxed_cas_ha) if e_unrelaxed_cas_ha is not None else None
+        out_mc: Dict[str, Any] = {
+            "system": sys_label,
+            "method": method_name,
+            "correction_type": "oo_mc_pdft" if oo is not None else "mc_pdft",
+            "functional": func,
+            "mask_hops": mask_hops,
+            "rows": rows,
+            "classical_vs_ontop": {
+                "e_vnn_ha": e_vnn,
+                "e_1e_ha": e_1e,
+                "e_coulomb_ha": e_coul,
+                "e_classical_ha": e_classical,
+                "e_ot_ha": e_ot,
+                "e_total_ha": e_tot,
+            },
+            "e_ot_by_atom_ha": e_ot_by_atom_map,
+            "e_ot_atom_sum_residual_ha": e_ot_atom_residual,
+            "e_ot_subtotals_ha": e_ot_subtotals,
+            "localization_price": loc_price,
+            "tail_weights": tail_weights,
+            "channel_attribution": _build_channel_attribution(loc_delta_ha, remainder_channels),
+            "sum_rule": {
+                "total_ha": e_tot,
+                "reconstructed_ha": reconstructed,
+                "residual_ha": residual,
+                "tolerance_ha": float(sum_rule_tol_ha),
+                "passed": bool(residual <= sum_rule_tol_ha and (e_ot_atom_residual is None or e_ot_atom_residual <= sum_rule_tol_ha)),
+            },
+        }
+        return out_mc
+
+    # ------------------------------------------------------------------
+    # Case 2: Pair-Domain PT2 / OO-PT2
+    # ------------------------------------------------------------------
+    if isinstance(pt2, dict) and "e_tot_ha" in pt2:
+        fb = pt2.get("orbital_feedback")
+        is_oo = isinstance(fb, dict)
+        method_name = "oo_pt2_strict" if is_oo else "pair_domain_pt2_strict"
+
+        e_ref_final = float(pt2["e_ref_ha"])
+        e_pt2_corr = float(pt2["e_pt2_corr_ha"])
+        e_singles = float(pt2["e_singles_ha"])
+        e_doubles = float(pt2["e_doubles_ha"])
+        e_tot = float(pt2["e_tot_ha"])
+        pair_map = {str(k): float(v) for k, v in (pt2.get("pair_energies_ha") or {}).items()}
+        pair_sum = float(sum(pair_map.values())) if pair_map else e_pt2_corr
+        sd_sum = float(e_singles + e_doubles)
+
+        if is_oo:
+            e_ref_0 = float(fb["e_ref_0_ha"])
+            de_ref = float(fb["delta_e_ref_ha"])
+            rows.append(_make_eda_row("e_ref_0_ha", "E_VB(0) (unrelaxed reference)", r"$E_{\mathrm{VB}}^{(0)}$", e_ref_0, "pair_domain_pt2", "Converged MaskedVB reference before feedback"))
+            rows.append(_make_eda_row("delta_e_ref_ha", "dE_ref (feedback reference shift)", r"$\Delta E_{\mathrm{ref}}$", de_ref, "optimize_pair_domain_pt2_orbitals", f"stop={fb.get('stop_reason')}, n_iter={fb.get('n_iter')}"))
+            reconstructed = float(e_ref_0 + de_ref + pair_sum)
+        else:
+            rows.append(_make_eda_row("e_ref_ha", "E_VB (reference CAS)", r"$E_{\mathrm{VB}}$", e_ref_final, "pair_domain_pt2", "Converged MaskedVB reference"))
+            reconstructed = float(e_ref_final + pair_sum)
+
+        rows.append(_make_eda_row("e_singles_ha", "E_PT2(singles) [non-Brillouin]", r"$\Delta E_{\mathrm{PT2}}^{(\mathrm{S})}$", e_singles, "pair_domain_pt2", "Singles channel"))
+        rows.append(_make_eda_row("e_doubles_ha", "E_PT2(doubles) [pair correlation]", r"$\Delta E_{\mathrm{PT2}}^{(\mathrm{D})}$", e_doubles, "pair_domain_pt2", "Doubles channel"))
+        rows.append(_make_eda_row("e_pt2_corr_ha", "E_PT2(total) = sum_{I<=J} dE_IJ", r"$\Delta E_{\mathrm{PT2}}$", e_pt2_corr, "pair_domain_pt2", f"{len(pair_map)} Nesbet pairs"))
+        residual = float(abs(reconstructed - e_tot))
+        sd_residual = float(abs(sd_sum - e_pt2_corr))
+        pair_residual = float(abs(pair_sum - e_pt2_corr))
+        rows.append(_make_eda_row("e_total_ha", "E_total (OO-PT2)" if is_oo else "E_total (PT2)", r"$E_{\mathrm{total}}^{\mathrm{PT2}}$", e_tot, "pair_domain_pt2", f"Sum-rule residual = {residual:.2e} Ha"))
+
+        loc_price = {
+            "e_unrelaxed_cas_ha": (float(e_unrelaxed_cas_ha) if e_unrelaxed_cas_ha is not None else None),
+            "e_oo_cas_ha": (float(e_oo_cas_ha) if e_oo_cas_ha is not None else None),
+            "delta_e_loc_vs_unrelaxed_cas_mha": (
+                float((e_tot - e_unrelaxed_cas_ha) * 1000.0) if e_unrelaxed_cas_ha is not None else None
+            ),
+            "delta_e_loc_vs_oo_cas_mha": (
+                float((e_tot - e_oo_cas_ha) * 1000.0) if e_oo_cas_ha is not None else None
+            ),
+        }
+        loc_delta_ha = (e_tot - e_unrelaxed_cas_ha) if e_unrelaxed_cas_ha is not None else None
+        return {
+            "system": sys_label,
+            "method": method_name,
+            "correction_type": "oo_pt2" if is_oo else "pair_domain_pt2",
+            "mask_hops": mask_hops,
+            "rows": rows,
+            "singles_vs_doubles": {
+                "e_singles_ha": e_singles,
+                "e_doubles_ha": e_doubles,
+                "e_pt2_corr_ha": e_pt2_corr,
+                "residual_ha": sd_residual,
+            },
+            "pair_energies_ha": pair_map,
+            "pair_sum_residual_ha": pair_residual,
+            "localization_price": loc_price,
+            "tail_weights": tail_weights,
+            "channel_attribution": _build_channel_attribution(loc_delta_ha, remainder_channels),
+            "sum_rule": {
+                "total_ha": e_tot,
+                "reconstructed_ha": reconstructed,
+                "residual_ha": residual,
+                "tolerance_ha": float(sum_rule_tol_ha),
+                "passed": bool(
+                    residual <= sum_rule_tol_ha
+                    and sd_residual <= sum_rule_tol_ha
+                    and pair_residual <= sum_rule_tol_ha
+                ),
+            },
+        }
+
+    # ------------------------------------------------------------------
+    # Case 3: Bare VB (unchanged reference decomposition)
+    # ------------------------------------------------------------------
+    e_tot = float(state["total_energy"])
+    e_kin = state.get("kinetic_energy")
+    e_pot = state.get("potential_energy")
+    if e_kin is not None and e_pot is not None:
+        reconstructed = float(float(e_kin) + float(e_pot))
+        rows.append(_make_eda_row("kinetic_energy", "T (kinetic energy)", r"$T$", float(e_kin), "vb_driver", "Electronic kinetic energy"))
+        rows.append(_make_eda_row("potential_energy", "V (potential energy)", r"$V$", float(e_pot), "vb_driver", "Electronic + nuclear potential energy"))
+    else:
+        reconstructed = e_tot
+    residual = float(abs(reconstructed - e_tot))
+    rows.append(_make_eda_row("e_total_ha", "E_total (Bare MaskedVB)", r"$E_{\mathrm{total}}^{\mathrm{VB}}$", e_tot, "vb_driver", f"Sum-rule residual = {residual:.2e} Ha"))
+    loc_delta_ha = (e_tot - e_unrelaxed_cas_ha) if e_unrelaxed_cas_ha is not None else None
+    return {
+        "system": sys_label,
+        "method": "bare_vb",
+        "correction_type": "none",
+        "mask_hops": mask_hops,
+        "rows": rows,
+        "localization_price": {
+            "e_unrelaxed_cas_ha": (float(e_unrelaxed_cas_ha) if e_unrelaxed_cas_ha is not None else None),
+            "e_oo_cas_ha": (float(e_oo_cas_ha) if e_oo_cas_ha is not None else None),
+            "delta_e_loc_vs_unrelaxed_cas_mha": (
+                float((e_tot - e_unrelaxed_cas_ha) * 1000.0) if e_unrelaxed_cas_ha is not None else None
+            ),
+            "delta_e_loc_vs_oo_cas_mha": (
+                float((e_tot - e_oo_cas_ha) * 1000.0) if e_oo_cas_ha is not None else None
+            ),
+        },
+        "tail_weights": tail_weights,
+        "channel_attribution": _build_channel_attribution(loc_delta_ha, remainder_channels),
+        "sum_rule": {
+            "total_ha": e_tot,
+            "reconstructed_ha": reconstructed,
+            "residual_ha": residual,
+            "tolerance_ha": float(sum_rule_tol_ha),
+            "passed": bool(residual <= sum_rule_tol_ha),
+        },
+    }

@@ -951,14 +951,45 @@ def post_decompose(
     basis = infer_deck_basis(deck) if deck is not None else "SZ"
 
     def _run(_job_id: str) -> Dict[str, Any]:
-        from phatpsy.embedding import (
-            embed_model_potential_spectators,
-            embed_polyatomic_in_environment,
-        )
         from phatpsy.energy_decomposition import (
+            decompose_corrected_vb_energy,
             decompose_total_energy,
             render_decomposition_markdown,
             solve_embedded_uhf_densities,
+        )
+
+        # Dynamic-correlation VB path when deck enables MC-PDFT or Pair-Domain PT2
+        if deck is not None and (
+            deck.control.mc_pdft_functional is not None
+            or deck.control.pt2_method is not None
+        ):
+            from phatpsy.vb_driver import run_localized_vb
+
+            state = run_localized_vb(deck, quiet=True)
+            decomp = state.get("energy_decomposition") or decompose_corrected_vb_energy(
+                state, system_name=deck.title
+            )
+            md_ascii = render_decomposition_markdown(decomp, fmt="ascii")
+            md_tex = render_decomposition_markdown(decomp, fmt="tex")
+            md_both = render_decomposition_markdown(decomp, fmt="both")
+            return {
+                "system_name": decomp["system"],
+                "method": decomp["method"],
+                "z_bohr": body.z_bohr,
+                "decomposition": decomp,
+                "sum_rule_residual": float(decomp["sum_rule"]["residual_ha"]),
+                "sum_rule_passed": bool(decomp["sum_rule"]["passed"]),
+                "markdown_ascii": md_ascii,
+                "markdown_tex": md_tex,
+                "markdown_both": md_both,
+                "provenance": build_provenance(
+                    method=decomp["method"], basis=basis, deck_hash=deck_hash
+                ),
+            }
+
+        from phatpsy.embedding import (
+            embed_model_potential_spectators,
+            embed_polyatomic_in_environment,
         )
 
         sys_cfg = _build_embedded_system_for_decompose(

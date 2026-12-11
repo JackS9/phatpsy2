@@ -1,0 +1,1086 @@
+{
+  "schema_version": "1.0",
+  "generated_by": "tools/validate_eda_dynamic_correlation.py",
+  "threads_pinned": 1,
+  "sum_rule_tol_ha": 1e-08,
+  "molecules": [
+    {
+      "system": "EO",
+      "basis": "DZ",
+      "mode": "bare_vb",
+      "decomposition": {
+        "system": "EO (DZ)",
+        "method": "bare_vb",
+        "correction_type": "none",
+        "mask_hops": 0,
+        "rows": [
+          {
+            "key": "kinetic_energy",
+            "label_ascii": "T (kinetic energy)",
+            "label_tex": "$T$",
+            "value": 152.01465505077746,
+            "unit": "Ha",
+            "routine": "vb_driver",
+            "notes": "Electronic kinetic energy"
+          },
+          {
+            "key": "potential_energy",
+            "label_ascii": "V (potential energy)",
+            "label_tex": "$V$",
+            "value": -304.69601655970496,
+            "unit": "Ha",
+            "routine": "vb_driver",
+            "notes": "Electronic + nuclear potential energy"
+          },
+          {
+            "key": "e_total_ha",
+            "label_ascii": "E_total (Bare MaskedVB)",
+            "label_tex": "$E_{\\mathrm{total}}^{\\mathrm{VB}}$",
+            "value": -152.68136150892747,
+            "unit": "Ha",
+            "routine": "vb_driver",
+            "notes": "Sum-rule residual = 2.84e-14 Ha"
+          }
+        ],
+        "localization_price": {
+          "e_unrelaxed_cas_ha": -152.70627428748315,
+          "e_oo_cas_ha": null,
+          "delta_e_loc_vs_unrelaxed_cas_mha": 24.912778555687964,
+          "delta_e_loc_vs_oo_cas_mha": null
+        },
+        "tail_weights": null,
+        "channel_attribution": {
+          "available": true,
+          "delta_1rdm_B_ha": -0.02472713150979189,
+          "delta_2rdm_A_ha": -0.00018564704883097805,
+          "unattributed_remainder_ha": 0.04982555711431083,
+          "attribution_note": "Residual beyond bare-VB same-active-space (A)+(B) remainder (dynamic correlation / orbital relaxation)."
+        },
+        "sum_rule": {
+          "total_ha": -152.68136150892747,
+          "reconstructed_ha": -152.6813615089275,
+          "residual_ha": 2.842170943040401e-14,
+          "tolerance_ha": 1e-08,
+          "passed": true
+        }
+      },
+      "ref_comparison": {
+        "committed_dataset": "data/diagnostics/bovb_breathing_leg.json",
+        "e_ref_committed_ha": -152.6813615089242,
+        "abs_diff_ha": 3.268496584496461e-12
+      }
+    },
+    {
+      "system": "EO",
+      "basis": "DZ",
+      "mode": "oo_pt2_strict",
+      "decomposition": {
+        "system": "EO (DZ)",
+        "method": "oo_pt2_strict",
+        "correction_type": "oo_pt2",
+        "mask_hops": 0,
+        "rows": [
+          {
+            "key": "e_ref_0_ha",
+            "label_ascii": "E_VB(0) (unrelaxed reference)",
+            "label_tex": "$E_{\\mathrm{VB}}^{(0)}$",
+            "value": -152.68136150892744,
+            "unit": "Ha",
+            "routine": "pair_domain_pt2",
+            "notes": "Converged MaskedVB reference before feedback"
+          },
+          {
+            "key": "delta_e_ref_ha",
+            "label_ascii": "dE_ref (feedback reference shift)",
+            "label_tex": "$\\Delta E_{\\mathrm{ref}}$",
+            "value": 0.04996784642747798,
+            "unit": "Ha",
+            "routine": "optimize_pair_domain_pt2_orbitals",
+            "notes": "stop=ref_rise_guard, n_iter=8"
+          },
+          {
+            "key": "e_singles_ha",
+            "label_ascii": "E_PT2(singles) [non-Brillouin]",
+            "label_tex": "$\\Delta E_{\\mathrm{PT2}}^{(\\mathrm{S})}$",
+            "value": -0.0671532655028148,
+            "unit": "Ha",
+            "routine": "pair_domain_pt2",
+            "notes": "Singles channel"
+          },
+          {
+            "key": "e_doubles_ha",
+            "label_ascii": "E_PT2(doubles) [pair correlation]",
+            "label_tex": "$\\Delta E_{\\mathrm{PT2}}^{(\\mathrm{D})}$",
+            "value": -0.32718847244042243,
+            "unit": "Ha",
+            "routine": "pair_domain_pt2",
+            "notes": "Doubles channel"
+          },
+          {
+            "key": "e_pt2_corr_ha",
+            "label_ascii": "E_PT2(total) = sum_{I<=J} dE_IJ",
+            "label_tex": "$\\Delta E_{\\mathrm{PT2}}$",
+            "value": -0.39434173794323724,
+            "unit": "Ha",
+            "routine": "pair_domain_pt2",
+            "notes": "1 Nesbet pairs"
+          },
+          {
+            "key": "e_total_ha",
+            "label_ascii": "E_total (OO-PT2)",
+            "label_tex": "$E_{\\mathrm{total}}^{\\mathrm{PT2}}$",
+            "value": -153.0257354004432,
+            "unit": "Ha",
+            "routine": "pair_domain_pt2",
+            "notes": "Sum-rule residual = 0.00e+00 Ha"
+          }
+        ],
+        "singles_vs_doubles": {
+          "e_singles_ha": -0.0671532655028148,
+          "e_doubles_ha": -0.32718847244042243,
+          "e_pt2_corr_ha": -0.39434173794323724,
+          "residual_ha": 0.0
+        },
+        "pair_energies_ha": {
+          "C1_C2_O1_H3-C1_C2_O1_H3": -0.3943417379432371
+        },
+        "pair_sum_residual_ha": 1.1102230246251565e-16,
+        "localization_price": {
+          "e_unrelaxed_cas_ha": -153.0125635157594,
+          "e_oo_cas_ha": null,
+          "delta_e_loc_vs_unrelaxed_cas_mha": -13.171884683799817,
+          "delta_e_loc_vs_oo_cas_mha": null
+        },
+        "tail_weights": null,
+        "channel_attribution": {
+          "available": true,
+          "delta_1rdm_B_ha": -0.02472713150979189,
+          "delta_2rdm_A_ha": -0.00018564704883097805,
+          "unattributed_remainder_ha": 0.01174089387482305,
+          "attribution_note": "Residual beyond bare-VB same-active-space (A)+(B) remainder (dynamic correlation / orbital relaxation)."
+        },
+        "sum_rule": {
+          "total_ha": -153.0257354004432,
+          "reconstructed_ha": -153.0257354004432,
+          "residual_ha": 0.0,
+          "tolerance_ha": 1e-08,
+          "passed": true
+        }
+      },
+      "ref_comparison": {
+        "committed_dataset": "data/diagnostics/pair_domain_pt2_stage3c_validation.json",
+        "e_ref_committed_ha": -153.0257354796665,
+        "abs_diff_ha": 7.92232981439156e-08
+      }
+    },
+    {
+      "system": "EO",
+      "basis": "DZ",
+      "mode": "oo_mc_pdft_strict",
+      "decomposition": {
+        "system": "EO (DZ)",
+        "method": "oo_mc_pdft_ftpbe_strict",
+        "correction_type": "oo_mc_pdft",
+        "functional": "ftpbe",
+        "mask_hops": 0,
+        "rows": [
+          {
+            "key": "e_vnn_ha",
+            "label_ascii": "V_nn (nuclear repulsion)",
+            "label_tex": "$V_{nn}$",
+            "value": 69.86541140426463,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Analytic nuclear repulsion"
+          },
+          {
+            "key": "e_1e_ha",
+            "label_ascii": "E_1e (kinetic + nuclear attraction)",
+            "label_tex": "$E_{1e}$",
+            "value": -345.6093539040321,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Exact 1-RDM one-electron energy"
+          },
+          {
+            "key": "e_coulomb_ha",
+            "label_ascii": "E_J (classical Coulomb)",
+            "label_tex": "$E_J[\\rho]$",
+            "value": 142.76462941409693,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Analytic classical Hartree Coulomb"
+          },
+          {
+            "key": "e_classical_ha",
+            "label_ascii": "E_classical = V_nn + E_1e + E_J",
+            "label_tex": "$E_{\\mathrm{classical}}$",
+            "value": -132.97931308567053,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Total classical (non-XC) energy"
+          },
+          {
+            "key": "e_ot_ha",
+            "label_ascii": "E_ot (ftpbe on-top XC)",
+            "label_tex": "$E_{\\mathrm{ot}}^{\\mathrm{ftpbe}}$",
+            "value": -20.489244092731685,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Replaces VB 2e exchange-correlation"
+          },
+          {
+            "key": "e_total_ha",
+            "label_ascii": "E_total (MC-PDFT)",
+            "label_tex": "$E_{\\mathrm{total}}^{\\mathrm{MC\\text{-}PDFT}}$",
+            "value": -153.46855717840222,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Sum-rule residual = 0.00e+00 Ha"
+          },
+          {
+            "key": "e_pdft_0_ha",
+            "label_ascii": "E_MC-PDFT(0) (unrelaxed VB orbitals)",
+            "label_tex": "$E_{\\mathrm{PDFT}}^{(0)}$",
+            "value": -153.4517899474319,
+            "unit": "Ha",
+            "routine": "optimize_mc_pdft_orbitals",
+            "notes": "Starting energy before OO relaxation"
+          },
+          {
+            "key": "delta_e_oo_ha",
+            "label_ascii": "dE_OO (orbital relaxation lowering)",
+            "label_tex": "$\\Delta E_{\\mathrm{OO}}$",
+            "value": -0.016767230970316405,
+            "unit": "Ha",
+            "routine": "optimize_mc_pdft_orbitals",
+            "notes": "stop=interpretability_rotation_guard, n_iter=31"
+          },
+          {
+            "key": "delta_e_vb_relax_ha",
+            "label_ascii": "dE_VB_ref (CAS reference shift)",
+            "label_tex": "$\\Delta E_{\\mathrm{VB}}$",
+            "value": 0.04077195494329544,
+            "unit": "Ha",
+            "routine": "optimize_mc_pdft_orbitals",
+            "notes": "Reference CAS rise under OO-MC-PDFT"
+          }
+        ],
+        "classical_vs_ontop": {
+          "e_vnn_ha": 69.86541140426463,
+          "e_1e_ha": -345.6093539040321,
+          "e_coulomb_ha": 142.76462941409693,
+          "e_classical_ha": -132.97931308567053,
+          "e_ot_ha": -20.489244092731685,
+          "e_total_ha": -153.46855717840222
+        },
+        "e_ot_by_atom_ha": {
+          "C1": -5.229561729681245,
+          "C2": -5.22434439245295,
+          "O1": -8.567412092206885,
+          "H1": -0.3659704782479935,
+          "H2": -0.3612809278293085,
+          "H3": -0.3733703312563394,
+          "H4": -0.3673041410569451
+        },
+        "e_ot_atom_sum_residual_ha": 1.7763568394002505e-14,
+        "e_ot_subtotals_ha": null,
+        "localization_price": {
+          "e_unrelaxed_cas_ha": -153.47822527107775,
+          "e_oo_cas_ha": -153.50096945528315,
+          "delta_e_loc_vs_unrelaxed_cas_mha": 9.668092675525486,
+          "delta_e_loc_vs_oo_cas_mha": 32.41227688093318
+        },
+        "tail_weights": null,
+        "channel_attribution": {
+          "available": true,
+          "delta_1rdm_B_ha": -0.02472713150979189,
+          "delta_2rdm_A_ha": -0.00018564704883097805,
+          "unattributed_remainder_ha": 0.03458087123414835,
+          "attribution_note": "Residual beyond bare-VB same-active-space (A)+(B) remainder (dynamic correlation / orbital relaxation)."
+        },
+        "sum_rule": {
+          "total_ha": -153.46855717840222,
+          "reconstructed_ha": -153.46855717840222,
+          "residual_ha": 0.0,
+          "tolerance_ha": 1e-08,
+          "passed": true
+        }
+      },
+      "ref_comparison": {
+        "committed_dataset": "data/diagnostics/oo_mc_pdft_step_b.json",
+        "e_ref_committed_ha": -153.4685744952901,
+        "abs_diff_ha": 1.7316887891638544e-05
+      }
+    },
+    {
+      "system": "EO",
+      "basis": "DZ",
+      "mode": "oo_mc_pdft_1hop",
+      "decomposition": {
+        "system": "EO (DZ)",
+        "method": "oo_mc_pdft_ftpbe_1hop",
+        "correction_type": "oo_mc_pdft",
+        "functional": "ftpbe",
+        "mask_hops": 1,
+        "rows": [
+          {
+            "key": "e_vnn_ha",
+            "label_ascii": "V_nn (nuclear repulsion)",
+            "label_tex": "$V_{nn}$",
+            "value": 69.86541140426463,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Analytic nuclear repulsion"
+          },
+          {
+            "key": "e_1e_ha",
+            "label_ascii": "E_1e (kinetic + nuclear attraction)",
+            "label_tex": "$E_{1e}$",
+            "value": -345.4233734562787,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Exact 1-RDM one-electron energy"
+          },
+          {
+            "key": "e_coulomb_ha",
+            "label_ascii": "E_J (classical Coulomb)",
+            "label_tex": "$E_J[\\rho]$",
+            "value": 142.51636008891205,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Analytic classical Hartree Coulomb"
+          },
+          {
+            "key": "e_classical_ha",
+            "label_ascii": "E_classical = V_nn + E_1e + E_J",
+            "label_tex": "$E_{\\mathrm{classical}}$",
+            "value": -133.04160196310198,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Total classical (non-XC) energy"
+          },
+          {
+            "key": "e_ot_ha",
+            "label_ascii": "E_ot (ftpbe on-top XC)",
+            "label_tex": "$E_{\\mathrm{ot}}^{\\mathrm{ftpbe}}$",
+            "value": -20.46061443014418,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Replaces VB 2e exchange-correlation"
+          },
+          {
+            "key": "e_total_ha",
+            "label_ascii": "E_total (MC-PDFT)",
+            "label_tex": "$E_{\\mathrm{total}}^{\\mathrm{MC\\text{-}PDFT}}$",
+            "value": -153.50221639324616,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Sum-rule residual = 0.00e+00 Ha"
+          },
+          {
+            "key": "e_pdft_0_ha",
+            "label_ascii": "E_MC-PDFT(0) (unrelaxed VB orbitals)",
+            "label_tex": "$E_{\\mathrm{PDFT}}^{(0)}$",
+            "value": -153.47821939096661,
+            "unit": "Ha",
+            "routine": "optimize_mc_pdft_orbitals",
+            "notes": "Starting energy before OO relaxation"
+          },
+          {
+            "key": "delta_e_oo_ha",
+            "label_ascii": "dE_OO (orbital relaxation lowering)",
+            "label_tex": "$\\Delta E_{\\mathrm{OO}}$",
+            "value": -0.023997002279543267,
+            "unit": "Ha",
+            "routine": "optimize_mc_pdft_orbitals",
+            "notes": "stop=interpretability_rotation_guard, n_iter=30"
+          },
+          {
+            "key": "delta_e_vb_relax_ha",
+            "label_ascii": "dE_VB_ref (CAS reference shift)",
+            "label_tex": "$\\Delta E_{\\mathrm{VB}}$",
+            "value": 0.0513625530164461,
+            "unit": "Ha",
+            "routine": "optimize_mc_pdft_orbitals",
+            "notes": "Reference CAS rise under OO-MC-PDFT"
+          }
+        ],
+        "classical_vs_ontop": {
+          "e_vnn_ha": 69.86541140426463,
+          "e_1e_ha": -345.4233734562787,
+          "e_coulomb_ha": 142.51636008891205,
+          "e_classical_ha": -133.04160196310198,
+          "e_ot_ha": -20.46061443014418,
+          "e_total_ha": -153.50221639324616
+        },
+        "e_ot_by_atom_ha": {
+          "C1": -5.211588348846541,
+          "C2": -5.229993244261188,
+          "O1": -8.533777536731987,
+          "H1": -0.3674830440305671,
+          "H2": -0.36936561921207195,
+          "H3": -0.37854367978541487,
+          "H4": -0.36986295727639706
+        },
+        "e_ot_atom_sum_residual_ha": 1.4210854715202004e-14,
+        "e_ot_subtotals_ha": null,
+        "localization_price": {
+          "e_unrelaxed_cas_ha": -153.47822527107775,
+          "e_oo_cas_ha": -153.50096945528315,
+          "delta_e_loc_vs_unrelaxed_cas_mha": -23.99112216841104,
+          "delta_e_loc_vs_oo_cas_mha": -1.2469379630033472
+        },
+        "tail_weights": {
+          "mask_hops": 1,
+          "mean_tail_weight_valence": 0.078410418625961,
+          "max_tail_weight_valence": 0.39821813492390423,
+          "mean_tail_weight_active": 0.00702700322632957,
+          "max_tail_weight_active": 0.011234216945454012,
+          "locality_budget_threshold": 0.15,
+          "conjugated_pi_delocalization_warning": false,
+          "warning_message": null
+        },
+        "channel_attribution": {
+          "available": true,
+          "delta_1rdm_B_ha": -0.02472713150979189,
+          "delta_2rdm_A_ha": -0.00018564704883097805,
+          "unattributed_remainder_ha": 0.000921656390211828,
+          "attribution_note": "Residual beyond bare-VB same-active-space (A)+(B) remainder (dynamic correlation / orbital relaxation)."
+        },
+        "sum_rule": {
+          "total_ha": -153.50221639324616,
+          "reconstructed_ha": -153.50221639324616,
+          "residual_ha": 0.0,
+          "tolerance_ha": 1e-08,
+          "passed": true
+        }
+      },
+      "ref_comparison": {
+        "committed_dataset": "data/diagnostics/sd_vb_1hop_diagnostic.json",
+        "e_ref_committed_ha": -153.50218289647285,
+        "abs_diff_ha": 3.3496773312435835e-05
+      }
+    },
+    {
+      "system": "TS1",
+      "basis": "DZ",
+      "mode": "bare_vb",
+      "decomposition": {
+        "system": "TS1 (DZ)",
+        "method": "bare_vb",
+        "correction_type": "none",
+        "mask_hops": 0,
+        "rows": [
+          {
+            "key": "kinetic_energy",
+            "label_ascii": "T (kinetic energy)",
+            "label_tex": "$T$",
+            "value": 151.9536063159465,
+            "unit": "Ha",
+            "routine": "vb_driver",
+            "notes": "Electronic kinetic energy"
+          },
+          {
+            "key": "potential_energy",
+            "label_ascii": "V (potential energy)",
+            "label_tex": "$V$",
+            "value": -304.60746568756423,
+            "unit": "Ha",
+            "routine": "vb_driver",
+            "notes": "Electronic + nuclear potential energy"
+          },
+          {
+            "key": "e_total_ha",
+            "label_ascii": "E_total (Bare MaskedVB)",
+            "label_tex": "$E_{\\mathrm{total}}^{\\mathrm{VB}}$",
+            "value": -152.65385937161773,
+            "unit": "Ha",
+            "routine": "vb_driver",
+            "notes": "Sum-rule residual = 0.00e+00 Ha"
+          }
+        ],
+        "localization_price": {
+          "e_unrelaxed_cas_ha": -152.66814565872653,
+          "e_oo_cas_ha": null,
+          "delta_e_loc_vs_unrelaxed_cas_mha": 14.286287108802753,
+          "delta_e_loc_vs_oo_cas_mha": null
+        },
+        "tail_weights": null,
+        "channel_attribution": {
+          "available": true,
+          "delta_1rdm_B_ha": -0.016657187422993047,
+          "delta_2rdm_A_ha": 0.002370900310050744,
+          "unattributed_remainder_ha": 0.028572574221745056,
+          "attribution_note": "Residual beyond bare-VB same-active-space (A)+(B) remainder (dynamic correlation / orbital relaxation)."
+        },
+        "sum_rule": {
+          "total_ha": -152.65385937161773,
+          "reconstructed_ha": -152.65385937161773,
+          "residual_ha": 0.0,
+          "tolerance_ha": 1e-08,
+          "passed": true
+        }
+      },
+      "ref_comparison": {
+        "committed_dataset": "data/diagnostics/bovb_breathing_leg.json",
+        "e_ref_committed_ha": -152.653859371614,
+        "abs_diff_ha": 3.723243935382925e-12
+      }
+    },
+    {
+      "system": "TS1",
+      "basis": "DZ",
+      "mode": "oo_pt2_strict",
+      "decomposition": {
+        "system": "TS1 (DZ)",
+        "method": "oo_pt2_strict",
+        "correction_type": "oo_pt2",
+        "mask_hops": 0,
+        "rows": [
+          {
+            "key": "e_ref_0_ha",
+            "label_ascii": "E_VB(0) (unrelaxed reference)",
+            "label_tex": "$E_{\\mathrm{VB}}^{(0)}$",
+            "value": -152.6538593716178,
+            "unit": "Ha",
+            "routine": "pair_domain_pt2",
+            "notes": "Converged MaskedVB reference before feedback"
+          },
+          {
+            "key": "delta_e_ref_ha",
+            "label_ascii": "dE_ref (feedback reference shift)",
+            "label_tex": "$\\Delta E_{\\mathrm{ref}}$",
+            "value": 0.04995202452212766,
+            "unit": "Ha",
+            "routine": "optimize_pair_domain_pt2_orbitals",
+            "notes": "stop=ref_rise_guard, n_iter=7"
+          },
+          {
+            "key": "e_singles_ha",
+            "label_ascii": "E_PT2(singles) [non-Brillouin]",
+            "label_tex": "$\\Delta E_{\\mathrm{PT2}}^{(\\mathrm{S})}$",
+            "value": -0.059940077865121434,
+            "unit": "Ha",
+            "routine": "pair_domain_pt2",
+            "notes": "Singles channel"
+          },
+          {
+            "key": "e_doubles_ha",
+            "label_ascii": "E_PT2(doubles) [pair correlation]",
+            "label_tex": "$\\Delta E_{\\mathrm{PT2}}^{(\\mathrm{D})}$",
+            "value": -0.2925664161181697,
+            "unit": "Ha",
+            "routine": "pair_domain_pt2",
+            "notes": "Doubles channel"
+          },
+          {
+            "key": "e_pt2_corr_ha",
+            "label_ascii": "E_PT2(total) = sum_{I<=J} dE_IJ",
+            "label_tex": "$\\Delta E_{\\mathrm{PT2}}$",
+            "value": -0.35250649398329126,
+            "unit": "Ha",
+            "routine": "pair_domain_pt2",
+            "notes": "1 Nesbet pairs"
+          },
+          {
+            "key": "e_total_ha",
+            "label_ascii": "E_total (OO-PT2)",
+            "label_tex": "$E_{\\mathrm{total}}^{\\mathrm{PT2}}$",
+            "value": -152.95641384107898,
+            "unit": "Ha",
+            "routine": "pair_domain_pt2",
+            "notes": "Sum-rule residual = 0.00e+00 Ha"
+          }
+        ],
+        "singles_vs_doubles": {
+          "e_singles_ha": -0.059940077865121434,
+          "e_doubles_ha": -0.2925664161181697,
+          "e_pt2_corr_ha": -0.35250649398329126,
+          "residual_ha": 1.1102230246251565e-16
+        },
+        "pair_energies_ha": {
+          "C1_C2_O1_H3-C1_C2_O1_H3": -0.3525064939832914
+        },
+        "pair_sum_residual_ha": 1.6653345369377348e-16,
+        "localization_price": {
+          "e_unrelaxed_cas_ha": -152.94137767177259,
+          "e_oo_cas_ha": null,
+          "delta_e_loc_vs_unrelaxed_cas_mha": -15.036169306398506,
+          "delta_e_loc_vs_oo_cas_mha": null
+        },
+        "tail_weights": null,
+        "channel_attribution": {
+          "available": true,
+          "delta_1rdm_B_ha": -0.016657187422993047,
+          "delta_2rdm_A_ha": 0.002370900310050744,
+          "unattributed_remainder_ha": -0.0007498821934562028,
+          "attribution_note": "Residual beyond bare-VB same-active-space (A)+(B) remainder (dynamic correlation / orbital relaxation)."
+        },
+        "sum_rule": {
+          "total_ha": -152.95641384107898,
+          "reconstructed_ha": -152.95641384107898,
+          "residual_ha": 0.0,
+          "tolerance_ha": 1e-08,
+          "passed": true
+        }
+      },
+      "ref_comparison": {
+        "committed_dataset": "data/diagnostics/pair_domain_pt2_stage3c_validation.json",
+        "e_ref_committed_ha": -152.9564138006369,
+        "abs_diff_ha": 4.0442074578095344e-08
+      }
+    },
+    {
+      "system": "TS1",
+      "basis": "DZ",
+      "mode": "oo_mc_pdft_strict",
+      "decomposition": {
+        "system": "TS1 (DZ)",
+        "method": "oo_mc_pdft_ftpbe_strict",
+        "correction_type": "oo_mc_pdft",
+        "functional": "ftpbe",
+        "mask_hops": 0,
+        "rows": [
+          {
+            "key": "e_vnn_ha",
+            "label_ascii": "V_nn (nuclear repulsion)",
+            "label_tex": "$V_{nn}$",
+            "value": 62.909172024857995,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Analytic nuclear repulsion"
+          },
+          {
+            "key": "e_1e_ha",
+            "label_ascii": "E_1e (kinetic + nuclear attraction)",
+            "label_tex": "$E_{1e}$",
+            "value": -331.77632534976846,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Exact 1-RDM one-electron energy"
+          },
+          {
+            "key": "e_coulomb_ha",
+            "label_ascii": "E_J (classical Coulomb)",
+            "label_tex": "$E_J[\\rho]$",
+            "value": 135.88734656270464,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Analytic classical Hartree Coulomb"
+          },
+          {
+            "key": "e_classical_ha",
+            "label_ascii": "E_classical = V_nn + E_1e + E_J",
+            "label_tex": "$E_{\\mathrm{classical}}$",
+            "value": -132.97980676220584,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Total classical (non-XC) energy"
+          },
+          {
+            "key": "e_ot_ha",
+            "label_ascii": "E_ot (ftpbe on-top XC)",
+            "label_tex": "$E_{\\mathrm{ot}}^{\\mathrm{ftpbe}}$",
+            "value": -20.414968819408447,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Replaces VB 2e exchange-correlation"
+          },
+          {
+            "key": "e_total_ha",
+            "label_ascii": "E_total (MC-PDFT)",
+            "label_tex": "$E_{\\mathrm{total}}^{\\mathrm{MC\\text{-}PDFT}}$",
+            "value": -153.39477558161428,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Sum-rule residual = 0.00e+00 Ha"
+          },
+          {
+            "key": "e_pdft_0_ha",
+            "label_ascii": "E_MC-PDFT(0) (unrelaxed VB orbitals)",
+            "label_tex": "$E_{\\mathrm{PDFT}}^{(0)}$",
+            "value": -153.3807556786091,
+            "unit": "Ha",
+            "routine": "optimize_mc_pdft_orbitals",
+            "notes": "Starting energy before OO relaxation"
+          },
+          {
+            "key": "delta_e_oo_ha",
+            "label_ascii": "dE_OO (orbital relaxation lowering)",
+            "label_tex": "$\\Delta E_{\\mathrm{OO}}$",
+            "value": -0.014019903005191736,
+            "unit": "Ha",
+            "routine": "optimize_mc_pdft_orbitals",
+            "notes": "stop=interpretability_rotation_guard, n_iter=54"
+          },
+          {
+            "key": "delta_e_vb_relax_ha",
+            "label_ascii": "dE_VB_ref (CAS reference shift)",
+            "label_tex": "$\\Delta E_{\\mathrm{VB}}$",
+            "value": 0.019501160867747558,
+            "unit": "Ha",
+            "routine": "optimize_mc_pdft_orbitals",
+            "notes": "Reference CAS rise under OO-MC-PDFT"
+          }
+        ],
+        "classical_vs_ontop": {
+          "e_vnn_ha": 62.909172024857995,
+          "e_1e_ha": -331.77632534976846,
+          "e_coulomb_ha": 135.88734656270464,
+          "e_classical_ha": -132.97980676220584,
+          "e_ot_ha": -20.414968819408447,
+          "e_total_ha": -153.39477558161428
+        },
+        "e_ot_by_atom_ha": {
+          "C1": -5.200932586266621,
+          "C2": -5.229440371242254,
+          "O1": -8.490914078674002,
+          "H1": -0.3697715652062164,
+          "H2": -0.369644013097708,
+          "H3": -0.3820017501290834,
+          "H4": -0.37226445479255965
+        },
+        "e_ot_atom_sum_residual_ha": 3.552713678800501e-15,
+        "e_ot_subtotals_ha": null,
+        "localization_price": {
+          "e_unrelaxed_cas_ha": -153.39768533964119,
+          "e_oo_cas_ha": -153.41732654018534,
+          "delta_e_loc_vs_unrelaxed_cas_mha": 2.9097580269024093,
+          "delta_e_loc_vs_oo_cas_mha": 22.55095857105971
+        },
+        "tail_weights": null,
+        "channel_attribution": {
+          "available": true,
+          "delta_1rdm_B_ha": -0.016657187422993047,
+          "delta_2rdm_A_ha": 0.002370900310050744,
+          "unattributed_remainder_ha": 0.017196045139844712,
+          "attribution_note": "Residual beyond bare-VB same-active-space (A)+(B) remainder (dynamic correlation / orbital relaxation)."
+        },
+        "sum_rule": {
+          "total_ha": -153.39477558161428,
+          "reconstructed_ha": -153.39477558161428,
+          "residual_ha": 0.0,
+          "tolerance_ha": 1e-08,
+          "passed": true
+        }
+      },
+      "ref_comparison": {
+        "committed_dataset": "data/diagnostics/oo_mc_pdft_step_b.json",
+        "e_ref_committed_ha": -153.39477251017138,
+        "abs_diff_ha": 3.0714429044564895e-06
+      }
+    },
+    {
+      "system": "TS1",
+      "basis": "DZ",
+      "mode": "oo_mc_pdft_1hop",
+      "decomposition": {
+        "system": "TS1 (DZ)",
+        "method": "oo_mc_pdft_ftpbe_1hop",
+        "correction_type": "oo_mc_pdft",
+        "functional": "ftpbe",
+        "mask_hops": 1,
+        "rows": [
+          {
+            "key": "e_vnn_ha",
+            "label_ascii": "V_nn (nuclear repulsion)",
+            "label_tex": "$V_{nn}$",
+            "value": 62.909172024857995,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Analytic nuclear repulsion"
+          },
+          {
+            "key": "e_1e_ha",
+            "label_ascii": "E_1e (kinetic + nuclear attraction)",
+            "label_tex": "$E_{1e}$",
+            "value": -331.8175835677259,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Exact 1-RDM one-electron energy"
+          },
+          {
+            "key": "e_coulomb_ha",
+            "label_ascii": "E_J (classical Coulomb)",
+            "label_tex": "$E_J[\\rho]$",
+            "value": 135.8964629654983,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Analytic classical Hartree Coulomb"
+          },
+          {
+            "key": "e_classical_ha",
+            "label_ascii": "E_classical = V_nn + E_1e + E_J",
+            "label_tex": "$E_{\\mathrm{classical}}$",
+            "value": -133.0119485773696,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Total classical (non-XC) energy"
+          },
+          {
+            "key": "e_ot_ha",
+            "label_ascii": "E_ot (ftpbe on-top XC)",
+            "label_tex": "$E_{\\mathrm{ot}}^{\\mathrm{ftpbe}}$",
+            "value": -20.404597318660787,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Replaces VB 2e exchange-correlation"
+          },
+          {
+            "key": "e_total_ha",
+            "label_ascii": "E_total (MC-PDFT)",
+            "label_tex": "$E_{\\mathrm{total}}^{\\mathrm{MC\\text{-}PDFT}}$",
+            "value": -153.41654589603039,
+            "unit": "Ha",
+            "routine": "mc_pdft",
+            "notes": "Sum-rule residual = 0.00e+00 Ha"
+          },
+          {
+            "key": "e_pdft_0_ha",
+            "label_ascii": "E_MC-PDFT(0) (unrelaxed VB orbitals)",
+            "label_tex": "$E_{\\mathrm{PDFT}}^{(0)}$",
+            "value": -153.3971409692531,
+            "unit": "Ha",
+            "routine": "optimize_mc_pdft_orbitals",
+            "notes": "Starting energy before OO relaxation"
+          },
+          {
+            "key": "delta_e_oo_ha",
+            "label_ascii": "dE_OO (orbital relaxation lowering)",
+            "label_tex": "$\\Delta E_{\\mathrm{OO}}$",
+            "value": -0.019404926777298215,
+            "unit": "Ha",
+            "routine": "optimize_mc_pdft_orbitals",
+            "notes": "stop=max_iter, n_iter=60"
+          },
+          {
+            "key": "delta_e_vb_relax_ha",
+            "label_ascii": "dE_VB_ref (CAS reference shift)",
+            "label_tex": "$\\Delta E_{\\mathrm{VB}}$",
+            "value": 0.03184016027168468,
+            "unit": "Ha",
+            "routine": "optimize_mc_pdft_orbitals",
+            "notes": "Reference CAS rise under OO-MC-PDFT"
+          }
+        ],
+        "classical_vs_ontop": {
+          "e_vnn_ha": 62.909172024857995,
+          "e_1e_ha": -331.8175835677259,
+          "e_coulomb_ha": 135.8964629654983,
+          "e_classical_ha": -133.0119485773696,
+          "e_ot_ha": -20.404597318660787,
+          "e_total_ha": -153.41654589603039
+        },
+        "e_ot_by_atom_ha": {
+          "C1": -5.198229132294378,
+          "C2": -5.234599532353379,
+          "O1": -8.477792756695553,
+          "H1": -0.36854211624670014,
+          "H2": -0.3688935548930048,
+          "H3": -0.3829952704885068,
+          "H4": -0.3735449556892662
+        },
+        "e_ot_atom_sum_residual_ha": 0.0,
+        "e_ot_subtotals_ha": null,
+        "localization_price": {
+          "e_unrelaxed_cas_ha": -153.39768533964119,
+          "e_oo_cas_ha": -153.41732654018534,
+          "delta_e_loc_vs_unrelaxed_cas_mha": -18.8605563891997,
+          "delta_e_loc_vs_oo_cas_mha": 0.7806441549575993
+        },
+        "tail_weights": {
+          "mask_hops": 1,
+          "mean_tail_weight_valence": 0.06277029409484923,
+          "max_tail_weight_valence": 0.1511464413924939,
+          "mean_tail_weight_active": 0.0057314600134104055,
+          "max_tail_weight_active": 0.011990534592201674,
+          "locality_budget_threshold": 0.15,
+          "conjugated_pi_delocalization_warning": false,
+          "warning_message": null
+        },
+        "channel_attribution": {
+          "available": true,
+          "delta_1rdm_B_ha": -0.016657187422993047,
+          "delta_2rdm_A_ha": 0.002370900310050744,
+          "unattributed_remainder_ha": -0.004574269276257398,
+          "attribution_note": "Residual beyond bare-VB same-active-space (A)+(B) remainder (dynamic correlation / orbital relaxation)."
+        },
+        "sum_rule": {
+          "total_ha": -153.41654589603039,
+          "reconstructed_ha": -153.41654589603039,
+          "residual_ha": 0.0,
+          "tolerance_ha": 1e-08,
+          "passed": true
+        }
+      },
+      "ref_comparison": {
+        "committed_dataset": "data/diagnostics/sd_vb_1hop_diagnostic.json",
+        "e_ref_committed_ha": -153.41651604515917,
+        "abs_diff_ha": 2.985087121487595e-05
+      }
+    }
+  ],
+  "slab_no_tilted_s3_oo_mc_pdft_1hop": {
+    "slab_system": "NO_mol_tilted_S3",
+    "basis": "SZ",
+    "mode": "oo_mc_pdft_1hop",
+    "decomposition": {
+      "system": "NO_mol_tilted_S3 (SZ)",
+      "method": "oo_mc_pdft_ftpbe_1hop",
+      "correction_type": "oo_mc_pdft",
+      "functional": "ftpbe",
+      "mask_hops": 1,
+      "rows": [
+        {
+          "key": "e_vnn_ha",
+          "label_ascii": "V_nn (nuclear repulsion)",
+          "label_tex": "$V_{nn}$",
+          "value": -18424.24292428373,
+          "unit": "Ha",
+          "routine": "mc_pdft",
+          "notes": "Analytic nuclear repulsion"
+        },
+        {
+          "key": "e_1e_ha",
+          "label_ascii": "E_1e (kinetic + nuclear attraction)",
+          "label_tex": "$E_{1e}$",
+          "value": -760.8254196125291,
+          "unit": "Ha",
+          "routine": "mc_pdft",
+          "notes": "Exact 1-RDM one-electron energy"
+        },
+        {
+          "key": "e_coulomb_ha",
+          "label_ascii": "E_J (classical Coulomb)",
+          "label_tex": "$E_J[\\rho]$",
+          "value": 408.6369759010234,
+          "unit": "Ha",
+          "routine": "mc_pdft",
+          "notes": "Analytic classical Hartree Coulomb"
+        },
+        {
+          "key": "e_classical_ha",
+          "label_ascii": "E_classical = V_nn + E_1e + E_J",
+          "label_tex": "$E_{\\mathrm{classical}}$",
+          "value": -18776.43136799524,
+          "unit": "Ha",
+          "routine": "mc_pdft",
+          "notes": "Total classical (non-XC) energy"
+        },
+        {
+          "key": "e_ot_ha",
+          "label_ascii": "E_ot (ftpbe on-top XC)",
+          "label_tex": "$E_{\\mathrm{ot}}^{\\mathrm{ftpbe}}$",
+          "value": -865.9948162005977,
+          "unit": "Ha",
+          "routine": "mc_pdft",
+          "notes": "Replaces VB 2e exchange-correlation"
+        },
+        {
+          "key": "e_total_ha",
+          "label_ascii": "E_total (MC-PDFT)",
+          "label_tex": "$E_{\\mathrm{total}}^{\\mathrm{MC\\text{-}PDFT}}$",
+          "value": -19642.426184195836,
+          "unit": "Ha",
+          "routine": "mc_pdft",
+          "notes": "Sum-rule residual = 0.00e+00 Ha"
+        },
+        {
+          "key": "e_pdft_0_ha",
+          "label_ascii": "E_MC-PDFT(0) (unrelaxed VB orbitals)",
+          "label_tex": "$E_{\\mathrm{PDFT}}^{(0)}$",
+          "value": -19642.307730201654,
+          "unit": "Ha",
+          "routine": "optimize_mc_pdft_orbitals",
+          "notes": "Starting energy before OO relaxation"
+        },
+        {
+          "key": "delta_e_oo_ha",
+          "label_ascii": "dE_OO (orbital relaxation lowering)",
+          "label_tex": "$\\Delta E_{\\mathrm{OO}}$",
+          "value": -0.11845399418234592,
+          "unit": "Ha",
+          "routine": "optimize_mc_pdft_orbitals",
+          "notes": "stop=root_flip_guard, n_iter=10"
+        },
+        {
+          "key": "delta_e_vb_relax_ha",
+          "label_ascii": "dE_VB_ref (CAS reference shift)",
+          "label_tex": "$\\Delta E_{\\mathrm{VB}}$",
+          "value": 0.13514496568677714,
+          "unit": "Ha",
+          "routine": "optimize_mc_pdft_orbitals",
+          "notes": "Reference CAS rise under OO-MC-PDFT"
+        }
+      ],
+      "classical_vs_ontop": {
+        "e_vnn_ha": -18424.24292428373,
+        "e_1e_ha": -760.8254196125291,
+        "e_coulomb_ha": 408.6369759010234,
+        "e_classical_ha": -18776.43136799524,
+        "e_ot_ha": -865.9948162005977,
+        "e_total_ha": -19642.426184195836
+      },
+      "e_ot_by_atom_ha": {
+        "Ni1": -63.16333668762212,
+        "Ni2": -63.6937670352099,
+        "Ni3": -63.692357570327005,
+        "Ni4": -63.08727128326258,
+        "N1": -7.31636410078497,
+        "O1": -8.650213185492683,
+        "Ni_spec1": -66.33113605353284,
+        "Ni_spec2": -66.2586843548308,
+        "Ni_spec3": -66.25800073132089,
+        "Ni_spec4": -66.25721251820026,
+        "Ni_spec5": -66.25749014510977,
+        "Ni_spec6": -66.25796454198827,
+        "Ni_spec7": -66.25683096742424,
+        "Ni_spec8": -66.2571484453187,
+        "Ni_spec9": -66.25703858017253
+      },
+      "e_ot_atom_sum_residual_ha": 1.1368683772161603e-13,
+      "e_ot_subtotals_ha": {
+        "active_atoms_e_ot_ha": -269.60330986269923,
+        "spectator_atoms_e_ot_ha": -596.3915063378984
+      },
+      "localization_price": {
+        "e_unrelaxed_cas_ha": -19642.306991895133,
+        "e_oo_cas_ha": null,
+        "delta_e_loc_vs_unrelaxed_cas_mha": -119.19230070270714,
+        "delta_e_loc_vs_oo_cas_mha": null
+      },
+      "tail_weights": {
+        "mask_hops": 1,
+        "mean_tail_weight_valence": 0.04141162143138636,
+        "max_tail_weight_valence": 0.31738320599412395,
+        "mean_tail_weight_active": 0.007577268066792708,
+        "max_tail_weight_active": 0.03151716140503413,
+        "locality_budget_threshold": 0.15,
+        "conjugated_pi_delocalization_warning": false,
+        "warning_message": null
+      },
+      "channel_attribution": {
+        "available": true,
+        "delta_1rdm_B_ha": 0.9319619897360099,
+        "delta_2rdm_A_ha": -0.9684975014287054,
+        "unattributed_remainder_ha": -0.08265678901001161,
+        "attribution_note": "Residual beyond bare-VB same-active-space (A)+(B) remainder (dynamic correlation / orbital relaxation)."
+      },
+      "sum_rule": {
+        "total_ha": -19642.426184195836,
+        "reconstructed_ha": -19642.426184195836,
+        "residual_ha": 0.0,
+        "tolerance_ha": 1e-08,
+        "passed": true
+      }
+    },
+    "ref_comparison": {
+      "committed_dataset": "data/diagnostics/sd_vb_1hop_diagnostic.json",
+      "e_ref_committed_ha": -19642.43054778458,
+      "abs_diff_ha": 0.004363588745036395
+    },
+    "wall_time_s": 1228.9715005909093
+  },
+  "total_wall_time_s": 4037.310126987053
+}

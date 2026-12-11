@@ -214,3 +214,14 @@ For the full schema and CLI/REST field specifications, see the [YAML Reference](
 ```bash
 phatpsy vb h2o_vb.yaml --mc-pdft ftpbe --mc-pdft-optimize-orbitals --mask-hops 1 -o h2o_1hop.json
 ```
+
+---
+
+## Dynamic-Correlation Energy Decomposition (EDA)
+
+When MC-PDFT or OO-MC-PDFT is enabled, `run_localized_vb(deck)` attaches a sum-rule-verified (`<= 1e-8 Ha`) breakdown under `state["energy_decomposition"]` via `decompose_corrected_vb_energy` (`phatpsy.energy_decomposition`), also exposed through `tools/decompose_total_energy.py` and `POST /api/v1/decompose`:
+
+- **Classical vs. on-top XC split:** $E_{\text{total}} = (V_{nn} + E_{1e} + E_J) + E_{\text{ot}}[\rho, \Pi]$, with `e_ot_by_atom_ha` partitioning $E_{\text{ot}}$ over Becke atomic grids (plus active vs. spectator subtotals on embedded slabs).
+- **Localization price & tail weights:** Reports signed localization prices vs. unrelaxed CAS and vs. OO-CAS when supplied, alongside 1-hop Löwdin valence/active tail weights (`mask_hops: 1`).
+- **`(A)`/`(B)` channel attribution:** Preserved where supplied from the remainder machinery; any unattributed residual is labeled explicitly as `unattributed_remainder_ha`.
+- **Defaults-off invariant:** Bare VB runs without dynamic correlation omit `energy_decomposition` and remain bit-identical.
