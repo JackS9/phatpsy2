@@ -194,3 +194,23 @@ Measured in `data/diagnostics/oo_mc_pdft_step_b.json` (Step B) and `data/diagnos
 | **`EO → TS1` `DZP` barrier (Col. B / Col. A gap, kcal/mol)** *(Step B)* | `57.85` (`-7.20`) | `60.87` (`-6.58` vs OO-CAS) | `EO` relaxes more than `TS1` (`-25.48` vs `-20.66 mHa`), shifting barrier up |
 | **Block (e) `butadiene` / `benzene` `DZ` (mHa)** *(Step B)* | `31.29` / `50.65` | `+14.81` / `+31.67` / `+33.56` / `+68.01` | `benzene DZ` converges cleanly (`23` iters, `rot=0.033`); zero mask leakage |
 | **Block (d) `NO_mol_tilted_S3` (`SZ` S1)** *(Step B / Ref.)* | `71.69 mHa` (`264 s` Step A grad) | `dE_OO=-34.08 mHa` (`-25%` wall with AO cache + guard skip) | `mask_leakage=0.0`, halted at `root_flip_guard` (`ci_ov < 0.70`) |
+
+---
+
+## 1-Hop Semi-Delocalized Mask Mode (`mask_hops`)
+
+Following the 1-hop SD-VB diagnostic (`data/diagnostics/sd_vb_1hop_diagnostic.json`), `ControlConfig.mask_hops` (CLI `--mask-hops`, REST `mask_hops`) controls orbital domain expansion across bonded neighbor atoms:
+
+- **Automatic mode-based default (`mask_hops: null`):**
+  - Resolves to **`1`** (1-hop bonded neighbors, keeping `1s` core shells strictly atomic) for production OO-MC-PDFT (`mc_pdft_optimize_orbitals: true`).
+  - Resolves to **`0`** (strict bond-local masks, bit-identical to prior baselines) everywhere else — bare `MaskedVB`, unrelaxed MC-PDFT, unrelaxed pair-domain PT2, and OO-PT2.
+  - Set `mask_hops: 0` explicitly to force strict masks under OO-MC-PDFT.
+- **OO-PT2 pairing restriction:** Pairing `mask_hops: 1` with `pt2_orbital_feedback: true` raises a `ValueError` (HTTP `400`, `MASK_HOPS_PT2_CONFLICT` in the REST API) because 1-hop mask expansion deepens non-variational PT2 overshoot. OO-PT2 remains strictly `mask_hops: 0` with `pt2_max_ref_rise_ha: 0.05`.
+- **Tail-weight reporting:** Every 1-hop run reports gauge-invariant Löwdin neighbor-atom tail weights (`mean_tail_weight_valence`, `max_tail_weight_valence`, `mean_tail_weight_active`, `max_tail_weight_active`) in the result dictionary (`state["tail_weights"]` and `state["mc_pdft"]["orbital_optimization"]["tail_weights"]`), CLI summary, and REST response.
+- **Conjugated-$\pi$ locality budget warning:** Whenever `mean_tail_weight_active > 0.15`, the run sets `conjugated_pi_delocalization_warning: true`, emits a Python `UserWarning`, and prints a CLI warning (typical of planar conjugated $\pi$ systems such as butadiene or benzene; the PPP $\pi$ track remains parked).
+
+For the full schema and CLI/REST field specifications, see the [YAML Reference](yaml/reference.md), [CLI Reference](cli/reference.md), [REST API Reference](api/reference.md), and [Python API Reference](python/reference.md).
+
+```bash
+phatpsy vb h2o_vb.yaml --mc-pdft ftpbe --mc-pdft-optimize-orbitals --mask-hops 1 -o h2o_1hop.json
+```

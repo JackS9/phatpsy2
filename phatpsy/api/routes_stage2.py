@@ -79,6 +79,10 @@ class VBRequest(BaseModel):
     mc_pdft_slab_mode: Optional[str] = Field(
         default=None, description="Embedded-slab MC-PDFT treatment: 's1', 's2', or null (report both)."
     )
+    mask_hops: Optional[int] = Field(
+        default=None, ge=0, le=1,
+        description="Orbital domain mask expansion hops: 0=strict, 1=1-hop bonded neighbors (default 1 for OO-MC-PDFT, 0 elsewhere; incompatible with pt2_orbital_feedback=True).",
+    )
     mc_pdft_optimize_orbitals: Optional[bool] = Field(
         default=None, description="Opt-in OO-MC-PDFT iterative masked orbital relaxation (default False)."
     )
@@ -470,6 +474,8 @@ def post_vb(
         deck.control.mc_pdft_radii_adjust = body.mc_pdft_radii_adjust
     if body.mc_pdft_slab_mode:
         deck.control.mc_pdft_slab_mode = body.mc_pdft_slab_mode
+    if body.mask_hops is not None:
+        deck.control.mask_hops = int(body.mask_hops)
     if body.mc_pdft_optimize_orbitals is not None:
         deck.control.mc_pdft_optimize_orbitals = bool(body.mc_pdft_optimize_orbitals)
     if body.mc_pdft_opt_max_iter is not None:
@@ -516,6 +522,17 @@ def post_vb(
             code="C1_COMBINATION_CONFLICT",
             message="Combination contract C1: mc_pdft_functional/mc_pdft_optimize_orbitals and pt2_method cannot be enabled simultaneously.",
             field="pt2_method",
+        )
+    if deck.control.mask_hops == 1 and deck.control.pt2_orbital_feedback:
+        raise APIError(
+            status_code=400,
+            code="MASK_HOPS_PT2_CONFLICT",
+            message=(
+                "Mask-hops pairing conflict: mask_hops=1 cannot be combined with OO-PT2 "
+                "(pt2_orbital_feedback=True) because 1-hop mask expansion deepens non-variational "
+                "PT2 overshoot (PR #81). Use mask_hops=0 (strict) with pt2_max_ref_rise_ha=0.05 for OO-PT2."
+            ),
+            field="mask_hops",
         )
 
     deck_yaml = deck.to_yaml()

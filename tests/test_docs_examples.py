@@ -135,6 +135,7 @@ def test_docs_cli_flags():
             "--domain", "--core-embedding", "--environment-embedding",
             "--compare-regimes", "-o", "--output", "--json-stdout",
             "--cube", "--view", "-n", "--no-browser",
+            "--mask-hops",
             "--mc-pdft", "--mc-pdft-grid-level", "--mc-pdft-grid-prune",
             "--mc-pdft-radii-adjust", "--mc-pdft-slab-mode", "--mc-pdft-cube-prefix",
             "--mc-pdft-optimize-orbitals", "--mc-pdft-opt-max-iter",

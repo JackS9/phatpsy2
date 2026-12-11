@@ -891,6 +891,8 @@ def handle_vb(args):
         deck.control.core_embedding = args.core_embedding
     if args.environment_embedding:
         deck.control.environment_embedding = args.environment_embedding
+    if getattr(args, "mask_hops", None) is not None:
+        deck.control.mask_hops = int(args.mask_hops)
     if getattr(args, "mc_pdft_functional", None):
         deck.control.mc_pdft_functional = args.mc_pdft_functional
     if getattr(args, "mc_pdft_grid_level", None) is not None:
@@ -973,6 +975,16 @@ def handle_vb(args):
             print("  Regime Comparison (Hartree):")
             for r_name, r_e in rc.items():
                 print(f"    {r_name:<16s}: {r_e:18.8f}")
+        tw = res.get("tail_weights")
+        if tw:
+            print(
+                f"  1-Hop Tail Weights: val_mean={tw['mean_tail_weight_valence']:.4f} "
+                f"(max={tw['max_tail_weight_valence']:.4f}), "
+                f"act_mean={tw['mean_tail_weight_active']:.4f} "
+                f"(max={tw['max_tail_weight_active']:.4f})"
+            )
+            if tw.get("conjugated_pi_delocalization_warning"):
+                print(f"  [WARNING] {tw.get('warning_message')}")
         mp = res.get("mc_pdft")
         if mp:
             if "energy_ha" in mp:
@@ -1097,6 +1109,7 @@ def main(argv=None):
         parser.add_argument("--mc-pdft-grid-prune", choices=["nwchem_prune", "none"], default=None, help="MC-PDFT angular grid pruning policy")
         parser.add_argument("--mc-pdft-radii-adjust", choices=["treutler", "becke", "none"], default=None, help="MC-PDFT Becke atomic radii adjustment")
         parser.add_argument("--mc-pdft-slab-mode", choices=["s1", "s2"], default=None, help="Embedded-slab MC-PDFT mode (s1 or s2; omit to report both)")
+        parser.add_argument("--mask-hops", type=int, choices=[0, 1], default=None, help="Orbital domain mask expansion hops (0=strict, 1=1-hop bonded neighbors; default 1 for OO-MC-PDFT, 0 elsewhere; incompatible with --pt2-orbital-feedback)")
         parser.add_argument("--mc-pdft-cube-prefix", default=None, help="Export MC-PDFT R(r) and rho*eps_ot(r) Gaussian Cube (.cube) files with this prefix")
         parser.add_argument("--mc-pdft-optimize-orbitals", action="store_true", help="Enable opt-in OO-MC-PDFT iterative masked orbital relaxation")
         parser.add_argument("--mc-pdft-opt-max-iter", type=int, default=None, help="Max macro-iterations for OO-MC-PDFT orbital optimization (default 60)")

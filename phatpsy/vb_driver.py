@@ -1823,6 +1823,21 @@ class LocalizedVBDriver:
         deck.ensure_atom_ids()
         deck.resolve_coordinates()
         ctrl = deck.control
+        from phatpsy.mask_expansion import (
+            build_bonded_adjacency,
+            compute_lowdin_tail_weights,
+            expand_masks_by_hops,
+            identify_core_orbitals,
+            resolve_effective_mask_hops,
+        )
+        eff_mask_hops = resolve_effective_mask_hops(
+            getattr(ctrl, "mask_hops", None),
+            mc_pdft_optimize_orbitals=bool(getattr(ctrl, "mc_pdft_optimize_orbitals", False)),
+            pt2_orbital_feedback=bool(getattr(ctrl, "pt2_orbital_feedback", False)),
+        )
+        strict_masks_ref: Optional[List[np.ndarray]] = None
+        is_core_flags_mh: Optional[List[bool]] = None
+        tail_weights_info: Optional[Dict[str, Any]] = None
         elem_map = deck.resolve_elements()
 
         # Partition non-virtual atoms into Active (A) and Spectator (B)
@@ -2415,7 +2430,44 @@ class LocalizedVBDriver:
                     opt_res = optimize_masked_vb(model, x0, maxiter=maxiter, gtol=gtol)
 
         if not used_localized_vb_model:
+            if eff_mask_hops == 1 and model is not None and opt_res is not None and domain_mode != "delocalized":
+                strict_masks_ref = [np.asarray(m, dtype=int).copy() for m in model.masks]
+                orbs_strict_seed = model.orbitals(opt_res.x)
+                atom_of_mh = np.asarray(ints.atom_of, dtype=int)
+                az_mh = [int(_atomic_num(a)) for a in active_atoms]
+                axyz_mh = [[float(c) for c in a.xyz] for a in active_atoms]
+                adj_mh = build_bonded_adjacency(az_mh, axyz_mh, strict_masks_ref, atom_of_mh)
+                is_core_flags_mh = identify_core_orbitals(
+                    strict_masks_ref,
+                    model.roles,
+                    atom_of_mh,
+                    az_mh,
+                    all_valence=(core_mode != "all_electron"),
+                )
+                masks_1hop = expand_masks_by_hops(
+                    strict_masks_ref,
+                    model.roles,
+                    atom_of_mh,
+                    adj_mh,
+                    1,
+                    is_core_flags=is_core_flags_mh,
+                )
+                model = MaskedVB(ints, model.roles, masks_1hop, model.nelec_act)
+                x0_1hop = model.pack(orbs_strict_seed)
+                if casci_no_opt:
+                    opt_res = _eval_masked_vb_casci_no_opt(model, x0_1hop)
+                else:
+                    opt_res = optimize_masked_vb(model, x0_1hop, maxiter=maxiter, gtol=gtol)
             orbs_conv = model.orbitals(opt_res.x)
+            if eff_mask_hops == 1 and strict_masks_ref is not None and is_core_flags_mh is not None:
+                tail_weights_info = compute_lowdin_tail_weights(
+                    ints.S,
+                    orbs_conv,
+                    strict_masks_ref,
+                    model.roles,
+                    is_core_flags_mh,
+                    mask_hops=1,
+                )
             Xi, Xa = model.spaces(orbs_conv)
             Xi_opt, Xa_opt = Xi, Xa
             rdm_info = cas_rdm1_and_natural_orbitals(Xi, Xa, ints, nelec_act)
@@ -2847,6 +2899,9 @@ class LocalizedVBDriver:
             pass
 
         # Optional post-VB MC-PDFT evaluation (opt-in; zero overhead when mc_pdft_functional is None)
+        state_dict["mask_hops"] = int(eff_mask_hops)
+        if tail_weights_info is not None:
+            state_dict["tail_weights"] = dict(tail_weights_info)
         mc_pdft_func = getattr(ctrl, "mc_pdft_functional", None)
         mc_pdft_oo = bool(getattr(ctrl, "mc_pdft_optimize_orbitals", False))
         pt2_meth = getattr(ctrl, "pt2_method", None)
@@ -2966,7 +3021,19 @@ class LocalizedVBDriver:
                         skip_trial_grid_on_guard=oo_skip_guard,
                     )
                 pdft_dict = oo_res.mc_pdft_result.to_dict()
-                pdft_dict["orbital_optimization"] = oo_res.summary_dict()
+                oo_summary = oo_res.summary_dict()
+                if eff_mask_hops == 1 and strict_masks_ref is not None and is_core_flags_mh is not None:
+                    tail_weights_info = compute_lowdin_tail_weights(
+                        ints.S,
+                        model.orbitals(oo_res.x_opt),
+                        strict_masks_ref,
+                        model.roles,
+                        is_core_flags_mh,
+                        mask_hops=1,
+                    )
+                    oo_summary["tail_weights"] = dict(tail_weights_info)
+                    state_dict["tail_weights"] = dict(tail_weights_info)
+                pdft_dict["orbital_optimization"] = oo_summary
                 state_dict["mc_pdft"] = pdft_dict
                 _mc_pdft_wf_attr = {
                     "basis": list(ints.basis),
@@ -3205,6 +3272,14 @@ class LocalizedVBDriver:
                     large_cas_fast_koopmans=pt2_fast_k,
                 )
                 state_dict["pair_domain_pt2"] = r_pt2.to_dict()
+
+        if tail_weights_info is not None and tail_weights_info.get("conjugated_pi_delocalization_warning"):
+            import warnings
+            warnings.warn(
+                str(tail_weights_info.get("warning_message")),
+                UserWarning,
+                stacklevel=2,
+            )
 
         state = CalculationState(state_dict, deck=deck)
         if _mc_pdft_wf_attr is not None:
