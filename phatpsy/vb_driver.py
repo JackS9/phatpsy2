@@ -3273,6 +3273,17 @@ class LocalizedVBDriver:
                 )
                 state_dict["pair_domain_pt2"] = r_pt2.to_dict()
 
+        if "mc_pdft" in state_dict or "pair_domain_pt2" in state_dict:
+            from phatpsy.energy_decomposition import decompose_corrected_vb_energy
+
+            eda_atom_ids = [str(a.id or a.element) for a in (list(active_atoms) + list(spectator_atoms))]
+            state_dict["energy_decomposition"] = decompose_corrected_vb_energy(
+                state_dict,
+                atom_ids=eda_atom_ids,
+                n_active_atoms=len(active_atoms),
+                system_name=deck.title,
+            )
+
         if tail_weights_info is not None and tail_weights_info.get("conjugated_pi_delocalization_warning"):
             import warnings
             warnings.warn(

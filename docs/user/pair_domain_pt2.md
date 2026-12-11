@@ -191,3 +191,13 @@ All Stage 3c values are recomputed directly from `data/diagnostics/pair_domain_p
 | Block (e) `benzene` `DZ/DZP` $|\Delta E_{\text{loc}}|$ (mHa) | `81.9 / 97.6` | `46.6 / 54.4` | `33.87 / 52.14` | `48.20 / 81.32` (`rot <= 0.067 rad`, `stop = ref_rise_guard`) |
 | Interpretability drift (Block (b) `top3_jaccard` / `mask_leakage`) | — | Spatial $R(\mathbf{r})$ | Exact pairs | `1.00` / `0.0` (zero leakage) |
 
+---
+
+## Dynamic-Correlation Energy Decomposition (EDA)
+
+When `pt2_method` (unrelaxed or OO-PT2) is enabled, `run_localized_vb(deck)` attaches `state["energy_decomposition"]` via `decompose_corrected_vb_energy` (`phatpsy.energy_decomposition`), also accessible via `tools/decompose_total_energy.py` and `POST /api/v1/decompose`:
+
+- **Exact sum-rule closure (`<= 1e-8 Ha`):** $E_{\text{total}}^{\text{PT2}} = E_{\text{VB}}^{(0)} + \Delta E_{\text{ref}} + \sum_{I \le J} \Delta\varepsilon_{IJ}^{\text{PT2}}$, with `singles_vs_doubles` (`e_singles_ha + e_doubles_ha == e_pt2_corr_ha`) and per-pair Nesbet labels (`pair_energies_ha`).
+- **Localization price & `(A)`/`(B)` attribution:** Reports signed localization price vs. unrelaxed CAS when provided and preserves `(A)`/`(B)` channel attribution with explicit `unattributed_remainder_ha` labeling.
+- **Bare VB unchanged:** When no dynamic correlation is requested, `energy_decomposition` is omitted and bare VB outputs remain bit-identical.
+

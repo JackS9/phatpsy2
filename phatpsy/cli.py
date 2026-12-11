@@ -1009,6 +1009,14 @@ def handle_vb(args):
                 f"(dE_PT2={pt2_res['e_pt2_corr_mha']:+.4f} mHa, "
                 f"singles={pt2_res['e_singles_ha']*1e3:+.4f}, doubles={pt2_res['e_doubles_ha']*1e3:+.4f} mHa)"
             )
+        eda = res.get("energy_decomposition")
+        if eda:
+            sr = eda.get("sum_rule", {})
+            print(
+                f"  Energy Decomposition ({eda.get('method')}): "
+                f"E_tot={sr.get('total_ha', 0.0):18.8f} Ha  "
+                f"(sum_rule_res={sr.get('residual_ha', 0.0):.2e} Ha, passed={sr.get('passed')})"
+            )
 
     cube_prefix = getattr(args, "mc_pdft_cube_prefix", None)
     wf = getattr(state, "_mc_pdft_wf", None)
