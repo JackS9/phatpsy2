@@ -53,6 +53,11 @@ class MaskedTrustRegionConfig:
     diag_hess_floor: float = DEFAULT_DIAG_HESS_FLOOR
     use_lbfgs: bool = False
     lbfgs_memory: int = 8
+    tr_grow_rho: float = 0.75
+    tr_grow_factor: float = 1.5
+    tr_shrink_rho: float = 0.25
+    tr_shrink_factor: float = 0.5
+    tr_grow_require_boundary: bool = True
 
     def to_dict(self) -> Dict[str, Any]:
         return {
@@ -72,6 +77,11 @@ class MaskedTrustRegionConfig:
             "diag_hess_floor": float(self.diag_hess_floor),
             "use_lbfgs": bool(self.use_lbfgs),
             "lbfgs_memory": int(self.lbfgs_memory),
+            "tr_grow_rho": float(self.tr_grow_rho),
+            "tr_grow_factor": float(self.tr_grow_factor),
+            "tr_shrink_rho": float(self.tr_shrink_rho),
+            "tr_shrink_factor": float(self.tr_shrink_factor),
+            "tr_grow_require_boundary": bool(self.tr_grow_require_boundary),
         }
 
 
@@ -101,6 +111,9 @@ class MaskedTrustRegionResult:
     max_amp: float
     min_ci_overlap_seen: float
     wall_time_s: float
+    stop_category: str = ""
+    iter0_wall_time_s: float = 0.0
+    final_rejected_iter_wall_time_s: float = 0.0
     final_state: Dict[str, Any] = field(default_factory=dict)
     history: List[Dict[str, Any]] = field(default_factory=list)
 
@@ -115,6 +128,7 @@ class MaskedTrustRegionResult:
             "delta_e_ref_ha": float(self.delta_e_ref_ha),
             "delta_e_ref_mha": float(self.delta_e_ref_ha * 1.0e3),
             "converged": bool(self.converged),
+            "stop_category": str(self.stop_category),
             "stop_reason": str(self.stop_reason),
             "n_iter": int(self.n_iter),
             "n_evals": int(self.n_evals),
@@ -129,6 +143,8 @@ class MaskedTrustRegionResult:
             "max_amp": float(self.max_amp),
             "min_ci_overlap_seen": float(self.min_ci_overlap_seen),
             "wall_time_s": float(self.wall_time_s),
+            "iter0_wall_time_s": float(self.iter0_wall_time_s),
+            "final_rejected_iter_wall_time_s": float(self.final_rejected_iter_wall_time_s),
             "history": list(self.history),
         }
 
@@ -283,7 +299,10 @@ def run_masked_trust_region(
     x_cur = np.asarray(x0, dtype=float).copy()
 
     n_evals = 0
+    t_ev0 = time.perf_counter()
     state_0 = eval_fn(x_cur, None, True)
+    iter0_wall_s = float(time.perf_counter() - t_ev0)
+    final_rejected_wall_s = 0.0
     n_evals += 1
 
     e_tot_0 = float(state_0["e_tot_ha"])
@@ -482,10 +501,12 @@ def run_masked_trust_region(
                 accepted = True
 
                 # Update trust radius via Fletcher ratio
-                if rho < 0.25:
-                    r_trust = max(cfg.trust_radius_min, 0.5 * r_trust)
-                elif rho > 0.75 and abs(step_norm - r_trust) <= 1.0e-8:
-                    r_trust = min(cfg.trust_radius_max, 1.5 * r_trust)
+                if rho < cfg.tr_shrink_rho:
+                    r_trust = max(cfg.trust_radius_min, cfg.tr_shrink_factor * r_trust)
+                elif rho > cfg.tr_grow_rho and (
+                    (not cfg.tr_grow_require_boundary) or abs(step_norm - r_trust) <= 1.0e-8
+                ):
+                    r_trust = min(cfg.trust_radius_max, cfg.tr_grow_factor * r_trust)
 
                 g_new = np.asarray(state_cur["g_xi"], dtype=float)
                 grad_l2 = float(np.linalg.norm(g_new)) if g_new.size else 0.0
@@ -552,7 +573,15 @@ def run_masked_trust_region(
 
         if not accepted:
             stop_reason = last_reject_reason
+            final_rejected_wall_s = float(time.perf_counter() - t_iter0)
             break
+
+    if converged:
+        stop_category = "converged"
+    elif stop_reason == "max_iter":
+        stop_category = "max_iter"
+    else:
+        stop_category = "safeguard_stop"
 
     max_rot, rms_rot, mask_leak = compute_orbital_rotation_drift(model, x_ref_anchor, x_cur)
     D_ao_cur = state_cur.get("D_tot_ao", None)
@@ -589,6 +618,9 @@ def run_masked_trust_region(
         max_amp=float(state_cur.get("max_amp", 0.0)),
         min_ci_overlap_seen=float(min_ci_ov),
         wall_time_s=float(time.perf_counter() - t0),
+        stop_category=stop_category,
+        iter0_wall_time_s=float(iter0_wall_s),
+        final_rejected_iter_wall_time_s=float(final_rejected_wall_s),
         final_state=state_cur,
         history=history,
     )
