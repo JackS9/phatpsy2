@@ -2485,15 +2485,16 @@ def build_frozen_slab_pdft_context(
     grid: Optional[MolecularGrid] = None,
     batch_size: int = 2048,
     r2_cutoff_exp: Optional[float] = None,
-    cache_ao_grid: bool = False,
+    cache_ao_grid: bool = True,
     ao_cache_max_mb: float = 1024.0,
 ) -> FrozenSlabPDFTContext:
     """Build Option J1 frozen-environment Option S1 context once per slab geometry.
 
     Calls ``coulomb_eval_fn(D_env)`` exactly once and caches ``(rho_env, grad_rho_env)``
     on ``grid`` (~10.6 MB on 15-atom NO/Ni(100)) so zero PySCF/full-cluster Coulomb calls
-    occur inside orbital-gradient or optimizer steps. Optionally populates ``ao_cache`` in
-    the active embedded basis inside the same quadrature pass when ``cache_ao_grid=True``.
+    occur inside orbital-gradient or optimizer steps. Populates ``ao_cache`` in the active
+    embedded basis inside the same quadrature pass by default (``cache_ao_grid=True``,
+    memory-capped by ``ao_cache_max_mb=1024.0``).
     """
     t0 = time.perf_counter()
     C_env = np.asarray(C_env_orth, dtype=np.float64)
@@ -4059,6 +4060,46 @@ def _compute_active_atom_spins(
     return [float(np.sum(pop_s[atom_of == a])) for a in range(n_at)]
 
 
+def default_oo_mc_pdft_trust_config(**overrides: Any) -> Any:
+    """Return the approved default ``MaskedTrustRegionConfig`` for OO-MC-PDFT.
+
+    Applies Jack's Dec 10, 2026 approved refinement defaults: sphere-transported
+    Riemannian L-BFGS (memory 8) with diagonal PDFT-Fock preconditioning
+    (``diag_hess_floor=0.10``), Fletcher trust region (``0.10`` / ``1e-4`` /
+    ``0.25`` rad; ``tr_grow_rho=0.75``, ``tr_grow_factor=1.5``,
+    ``tr_grow_require_boundary=True``), ``max_iter=60``,
+    ``max_ref_rise_ha=0.25``, ``max_orb_rotation_rad=0.50``, and
+    ``min_ci_overlap=0.70``. Keyword overrides replace any field selectively.
+    """
+    from phatpsy.masked_trust_region import MaskedTrustRegionConfig
+
+    params: Dict[str, Any] = {
+        "max_iter": 60,
+        "etol": 1.0e-6,
+        "gtol": 1.0e-4,
+        "ttol": 1.0e-4,
+        "trust_radius": 0.10,
+        "trust_radius_min": 1.0e-4,
+        "trust_radius_max": 0.25,
+        "denom_min": 0.0,
+        "t_max": 1.0e9,
+        "max_ref_rise_ha": 0.25,
+        "max_orb_rotation_rad": 0.50,
+        "min_ci_overlap": 0.70,
+        "use_diag_precond": True,
+        "diag_hess_floor": 0.10,
+        "use_lbfgs": True,
+        "lbfgs_memory": 8,
+        "tr_grow_rho": 0.75,
+        "tr_grow_factor": 1.5,
+        "tr_shrink_rho": 0.25,
+        "tr_shrink_factor": 0.5,
+        "tr_grow_require_boundary": True,
+    }
+    params.update(overrides)
+    return MaskedTrustRegionConfig(**params)
+
+
 def optimize_mc_pdft_orbitals(
     model: Any,
     x_opt: np.ndarray,
@@ -4085,21 +4126,25 @@ def optimize_mc_pdft_orbitals(
     gauge_tol: float = 1.0e-8,
     ci_state: Optional[List[Optional[np.ndarray]]] = None,
     diag_hess_mode: str = "pdft_fock",
-    cache_ao_grid: bool = False,
+    cache_ao_grid: bool = True,
     ao_cache_max_mb: float = 1024.0,
-    skip_trial_grid_on_guard: bool = False,
+    skip_trial_grid_on_guard: bool = True,
     trial_need_low_space: bool = True,
     low_tol: Optional[float] = None,
     record_timing_breakdown: bool = False,
 ) -> OOMCPDFTResult:
-    """Iteratively relax MaskedVB orbitals against ``E_MC-PDFT`` inside fixed domain masks (Step B).
+    """Iteratively relax MaskedVB orbitals against ``E_MC-PDFT`` inside fixed domain masks.
 
-    Uses Variant O1 exact analytic gradients (Handy-Schaefer CI Z-vector), diagonal PDFT Fock
-    preconditioning + sphere-transported Riemannian L-BFGS via shared
-    ``phatpsy.masked_trust_region.run_masked_trust_region``, and Option J1 frozen-environment
-    slab caching when ``slab_ctx`` is provided. Zero PySCF imports.
+    Uses Variant O1 exact analytic gradients (Handy-Schaefer CI Z-vector), diagonal PDFT-Fock
+    preconditioning + sphere-transported Riemannian L-BFGS (``lbfgs_memory=8``) via shared
+    ``phatpsy.masked_trust_region.run_masked_trust_region``, approved safeguard defaults
+    (``trust_radius=0.10``/``1e-4``/``0.25``, ``max_iter=60``, ``max_ref_rise_ha=0.25``,
+    ``max_orb_rotation_rad=0.50``, ``min_ci_overlap=0.70``), fixed-geometry AO/gradient
+    quadrature caching (``cache_ao_grid=True``, capped at ``ao_cache_max_mb=1024.0``),
+    guard-triggered trial grid skipping (``skip_trial_grid_on_guard=True``), and Option J1
+    frozen-environment slab caching when ``slab_ctx`` is provided. Zero PySCF imports.
     """
-    from phatpsy.masked_trust_region import MaskedTrustRegionConfig, run_masked_trust_region
+    from phatpsy.masked_trust_region import run_masked_trust_region
 
     if diag_hess_mode not in ("pdft_fock", "cas_fock"):
         raise ValueError(f"Unknown diag_hess_mode={diag_hess_mode!r}; expected 'pdft_fock' or 'cas_fock'")
@@ -4111,23 +4156,7 @@ def optimize_mc_pdft_orbitals(
     if trust_config is not None:
         tr_cfg = trust_config
     else:
-        tr_cfg = MaskedTrustRegionConfig(
-            max_iter=60,
-            etol=1.0e-6,
-            gtol=1.0e-4,
-            ttol=1.0e-4,
-            trust_radius=0.10,
-            trust_radius_max=0.25,
-            denom_min=0.0,
-            t_max=1.0e9,
-            max_ref_rise_ha=(0.50 if (is_slab or slab_ctx is not None) else 0.25),
-            max_orb_rotation_rad=0.50,
-            min_ci_overlap=0.70,
-            use_diag_precond=True,
-            diag_hess_floor=0.10,
-            use_lbfgs=True,
-            lbfgs_memory=8,
-        )
+        tr_cfg = default_oo_mc_pdft_trust_config()
 
     # Reuse single deterministic grid & AO evaluator across all iterations
     if slab_ctx is not None:

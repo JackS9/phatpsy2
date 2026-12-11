@@ -2861,6 +2861,7 @@ class LocalizedVBDriver:
                 STO6GAOEvaluator,
                 build_frozen_slab_pdft_context,
                 build_molecular_grid,
+                default_oo_mc_pdft_trust_config,
                 evaluate_mc_pdft,
                 evaluate_mc_pdft_embedded,
                 optimize_mc_pdft_orbitals,
@@ -2884,25 +2885,17 @@ class LocalizedVBDriver:
             )
 
             if mc_pdft_oo and model is not None and opt_res is not None and hasattr(opt_res, "x"):
-                from phatpsy.masked_trust_region import MaskedTrustRegionConfig
-
-                tr_cfg = MaskedTrustRegionConfig(
+                tr_cfg = default_oo_mc_pdft_trust_config(
                     max_iter=int(getattr(ctrl, "mc_pdft_opt_max_iter", 60)),
                     etol=float(getattr(ctrl, "mc_pdft_opt_etol", 1.0e-6)),
                     gtol=float(getattr(ctrl, "mc_pdft_opt_gtol", 1.0e-4)),
-                    ttol=1.0e-4,
                     trust_radius=float(getattr(ctrl, "mc_pdft_trust_radius", 0.10)),
-                    trust_radius_max=0.25,
-                    denom_min=0.0,
-                    t_max=1.0e9,
                     max_ref_rise_ha=float(getattr(ctrl, "mc_pdft_max_ref_rise_ha", 0.25)),
                     max_orb_rotation_rad=float(getattr(ctrl, "mc_pdft_max_orb_rotation_rad", 0.50)),
-                    min_ci_overlap=0.70,
-                    use_diag_precond=True,
-                    diag_hess_floor=0.10,
-                    use_lbfgs=True,
-                    lbfgs_memory=8,
+                    min_ci_overlap=float(getattr(ctrl, "mc_pdft_min_ci_overlap", 0.70)),
                 )
+                oo_cache_ao = bool(getattr(ctrl, "mc_pdft_cache_ao_grid", True))
+                oo_skip_guard = bool(getattr(ctrl, "mc_pdft_skip_trial_grid_on_guard", True))
                 if is_embedded_pdft:
                     if s_mode not in (None, "s1"):
                         raise ValueError(
@@ -2934,6 +2927,7 @@ class LocalizedVBDriver:
                         grid_prune=g_prune,
                         radii_adjust=g_rad,
                         n_prim=n_prim_pdft,
+                        cache_ao_grid=oo_cache_ao,
                     )
                     oo_res = optimize_mc_pdft_orbitals(
                         model,
@@ -2947,6 +2941,9 @@ class LocalizedVBDriver:
                         slab_ctx=slab_ctx,
                         trust_config=tr_cfg,
                         is_slab=True,
+                        diag_hess_mode="pdft_fock",
+                        cache_ao_grid=oo_cache_ao,
+                        skip_trial_grid_on_guard=oo_skip_guard,
                     )
                 else:
                     act_z = [int(_atomic_num(a)) for a in active_atoms]
@@ -2964,6 +2961,9 @@ class LocalizedVBDriver:
                         atom_xyz=act_xyz,
                         trust_config=tr_cfg,
                         is_slab=False,
+                        diag_hess_mode="pdft_fock",
+                        cache_ao_grid=oo_cache_ao,
+                        skip_trial_grid_on_guard=oo_skip_guard,
                     )
                 pdft_dict = oo_res.mc_pdft_result.to_dict()
                 pdft_dict["orbital_optimization"] = oo_res.summary_dict()

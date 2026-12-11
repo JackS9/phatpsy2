@@ -146,7 +146,18 @@ Both treatments give **identical** Column A `|ΔE_PDFT^loc|` (`0.0000 mHa` diffe
 
 ## Orbital-Optimized MC-PDFT (OO-MC-PDFT)
 
-Enabling `mc_pdft_optimize_orbitals: true` (opt-in; `false` by default) relaxes the localized VB reference orbitals against $E_{\text{MC-PDFT}}$ strictly inside their fixed `MaskedVB` orbital domain masks using exact analytic Variant O1 orbital gradients + Handy–Schaefer active CI Z-vector response (`phatpsy.mc_pdft`), preconditioned Riemannian trust-region L-BFGS (`phatpsy.masked_trust_region`), and frozen-environment Option S1 slab decomposition (Option J1). For the full list of `mc_pdft_opt_*` and safeguard fields, see the [YAML Reference](yaml/reference.md), [CLI Reference](cli/reference.md), [REST API Reference](api/reference.md), and [Python API Reference](python/reference.md).
+Enabling `mc_pdft_optimize_orbitals: true` (opt-in; `false` by default) relaxes the localized VB reference orbitals against $E_{\text{MC-PDFT}}$ strictly inside their fixed `MaskedVB` orbital domain masks using exact analytic Variant O1 orbital gradients + Handy–Schaefer active CI Z-vector response (`phatpsy.mc_pdft`), `lbfgs_pdft_fock` preconditioned Riemannian trust-region optimization (`phatpsy.masked_trust_region`), and frozen-environment Option S1 slab decomposition (Option J1). For the full generated list of configuration fields, CLI flags, and defaults, see the [YAML Reference](yaml/reference.md), [CLI Reference](cli/reference.md), [REST API Reference](api/reference.md), and [Python API Reference](python/reference.md).
+
+### Approved Relaxation Defaults
+
+When `mc_pdft_optimize_orbitals: true` (and in direct calls to `optimize_mc_pdft_orbitals` / `build_frozen_slab_pdft_context`), PHATPSY applies the validated PR #80 defaults:
+
+- **Preconditioned L-BFGS optimizer (`lbfgs_pdft_fock`):** Sphere-transported Riemannian L-BFGS (`lbfgs_memory = 8`) with diagonal PDFT-Fock preconditioning (`diag_hess_mode = "pdft_fock"`) and Fletcher trust-region bounds (`trust_radius = 0.10`, `trust_radius_min = 1e-4`, `trust_radius_max = 0.25` rad, `max_iter = 60`). Diagonal preconditioning resolves the ~`53–55 Ha/rad^2` core/polar curvature stiffness and reaches `||g||_2 < 0.05` in `13` iterations on both `EO DZ` and `TS1 DZ`.
+- **Stability & root safeguards:** Anti-collapse CAS reference energy rise ceiling `0.25 Ha` (`max_ref_rise_ha = 0.25`), active CI root-flip overlap floor `0.70` (`min_ci_overlap = 0.70`), and orbital rotation interpretability ceiling `0.50 rad` (`max_orb_rotation_rad = 0.50`).
+- **Bit-exact caching & guard acceleration:** Fixed-geometry AO/gradient quadrature caching (`cache_ao_grid = true`, capped at `1024 MB`) and skipping trial on-top grid evaluations once a CAS reference-rise or root-flip guard rejects a step (`skip_trial_grid_on_guard = true`) are enabled by default. Both options can be disabled via YAML, CLI (`--no-mc-pdft-cache-ao-grid`, `--no-mc-pdft-skip-trial-grid-on-guard`), or REST API.
+
+!!! info "Interpretability Role of the Orbital Rotation Guard (0.50 rad)"
+    The `0.50 rad` (`~28.6°`) orbital rotation guard is an intentional **chemical-interpretability boundary**, not a convergence failure. Functional-driven GGA relaxation would otherwise keep rotating localized VB orbitals past chemically meaningful atomic/bond domains toward delocalized Kohn–Sham-like orbitals. When a localized domain hits the `0.50 rad` sphere around the variational VB reference ($x_{\text{VB}}$), the optimizer halts cleanly with `stop_category: "safeguard_stop"` and `stop_reason: "interpretability_rotation_guard"` and reports exact final gradient norms, zero mask leakage (`mask_leakage = 0.0`), and orbital/population drift metrics alongside `EO → TS1` energetics.
 
 !!! note "Contract & Defaults-Off Guarantee"
     - **`mc_pdft_optimize_orbitals: false` (default):** Bit-identical (`0.0` Ha diff) to post-VB Stage 2b MC-PDFT.
@@ -171,15 +182,15 @@ oo = state["mc_pdft"]["orbital_optimization"]
 print(oo["stop_reason"], oo["delta_e_oo_mha"], oo["drift_metrics"]["mask_leakage"])
 ```
 
-### Step B Validation Summary (`THREADS=1`, `grid_level=4`, `ftPBE`)
+### Step B & Approved Defaults Validation (`THREADS=1`, `grid_level=4`, `ftPBE`)
 
-Measured in `data/diagnostics/oo_mc_pdft_step_b.json`:
+Measured in `data/diagnostics/oo_mc_pdft_step_b.json` (Step B) and `data/diagnostics/oo_mc_pdft_defaults.json` (Block (b) `DZ` under live approved defaults):
 
-| Benchmark / Metric | Unrelaxed Stage 2b | Step B OO-`ftPBE` (`VB` / `OO-CAS`) | Key Observation |
+| Benchmark / Metric | Unrelaxed Stage 2b | OO-`ftPBE` (`VB` vs Unrel. / vs `OO-CAS`) | Key Observation |
 | :--- | :---: | :---: | :--- |
-| **Block (b) `\|ΔE_loc\|` (`EO→AA` `DZ`, mHa)** | `16.93–32.32` | `2.91–17.04` (vs unrel.) / `22.55–42.99` (vs OO-CAS) | Both VB (`-13.2` to `-20.0 mHa`) and CAS (`-18.8` to `-35.3 mHa`) relax; `rot=0.500` guard hit |
-| **Block (b) `\|ΔE_loc\|` (`EO→AA` `DZP`, mHa)** | `23.56–36.94` | `2.90–13.43` (vs unrel.) / `30.25–45.72` (vs OO-CAS) | Same-level localization gap widens slightly under GGA relaxation |
-| **`EO → TS1` `DZ` barrier (Col. B / Col. A gap, kcal/mol)** | `44.57` (`-5.96`) | `46.31` (`-6.18` vs OO-CAS) | Column A barrier gap does not close below `2.0 kcal/mol` |
-| **`EO → TS1` `DZP` barrier (Col. B / Col. A gap, kcal/mol)** | `57.85` (`-7.20`) | `60.87` (`-6.58` vs OO-CAS) | `EO` relaxes more than `TS1` (`-25.48` vs `-20.66 mHa`), shifting barrier up |
-| **Block (e) `butadiene` / `benzene` `DZ` (mHa)** | `31.29` / `50.65` | `+14.81` / `+31.67` (vs unrel.) / `+33.56` / `+68.01` (vs OO-CAS) | `benzene DZ` converges cleanly (`23` iters, `rot=0.033`); zero mask leakage |
-| **Block (d) `NO_mol_tilted_S3` (`SZ` S1)** | `71.69 mHa` (`264 s` Step A grad) | `dE_OO=-34.64 mHa`, `loc_vs_2bCAS=+37.10 mHa` (`8` iters) | `rot=0.312`, `mask_leakage=0.0`, halted at `root_flip_guard` (`ci_ov < 0.70`) |
+| **Block (b) `\|ΔE_loc\|` (`EO→AA` `DZ`, mHa)** | `16.93–32.32` | `+2.91` to `+17.04` / **`+22.55` to `+42.98`** *(headline)* | `EO`/`TS1` reach `\|\|g\|\|_2 < 0.05` in `13`/`13` iters; all 5 VB runs halt cleanly at `interpretability_rotation_guard` (`0.500 rad`, `mask_leakage = 0.0`) |
+| **Block (b) `\|ΔE_loc\|` (`EO→AA` `DZP`, mHa)** *(Step B)* | `23.56–36.94` | `2.90–13.43` / `30.25–45.72` | Same-level localization gap widens slightly under GGA relaxation |
+| **`EO → TS1` `DZ` barrier (Col. B / Col. A gap, kcal/mol)** | `44.57` (`-5.96`) | `46.31` (`-4.23` vs unrel. / **`-6.18`** vs `OO-CAS`) | Both `OO-ftPBE(VB)` (`46.31`) and `OO-CAS-ftPBE` (`52.49`) shift upward; Column A barrier gap remains outside `< 2.0 kcal/mol` |
+| **`EO → TS1` `DZP` barrier (Col. B / Col. A gap, kcal/mol)** *(Step B)* | `57.85` (`-7.20`) | `60.87` (`-6.58` vs OO-CAS) | `EO` relaxes more than `TS1` (`-25.48` vs `-20.66 mHa`), shifting barrier up |
+| **Block (e) `butadiene` / `benzene` `DZ` (mHa)** *(Step B)* | `31.29` / `50.65` | `+14.81` / `+31.67` / `+33.56` / `+68.01` | `benzene DZ` converges cleanly (`23` iters, `rot=0.033`); zero mask leakage |
+| **Block (d) `NO_mol_tilted_S3` (`SZ` S1)** *(Step B / Ref.)* | `71.69 mHa` (`264 s` Step A grad) | `dE_OO=-34.08 mHa` (`-25%` wall with AO cache + guard skip) | `mask_leakage=0.0`, halted at `root_flip_guard` (`ci_ov < 0.70`) |
