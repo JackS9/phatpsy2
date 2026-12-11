@@ -256,6 +256,8 @@ class ControlConfig:
     integral_backend: str = "prolate"  # Integral evaluation backend for localized_vb/masked_vb ('prolate' or 'sto_ng')
     sto_ng_primitives: int = 6  # Stewart (1970) L2-optimal Gaussian primitives per STO shell when integral_backend='sto_ng' (3..20)
     vb_orbital_specs: Optional[List[Dict[str, Any]]] = None  # Optional explicit orbital domain specs ([{'role': 'inactive'|'active', 'atoms': ['C1', ...]}])
+    allow_large_auto_cas: bool = False  # Explicit opt-in override to bypass the auto-generated CAS determinant-count guardrail when vb_orbital_specs is omitted
+    max_auto_cas_determinants: int = 1_000_000  # Safety ceiling on Slater determinants for auto-generated CAS active spaces when vb_orbital_specs is omitted
     mask_hops: Optional[int] = None  # Orbital domain mask expansion hops (0=strict, 1=1-hop bonded neighbors, None=auto: 1 for OO-MC-PDFT, 0 elsewhere)
     optimize_orbitals: bool = True  # Variationally optimize MaskedVB/LocalizedVB orbitals inside their domains (False = exact zero-iteration CASCI over seeds)
     vb_orbital_grad_tol: Optional[float] = None  # Optional projected horizontal orbital-gradient infinity-norm threshold (Ha); defaults to convergence (or min(convergence, 1e-7) inside energy_and_gradient)
@@ -432,6 +434,16 @@ class ControlConfig:
                     cleaned["seed"] = [float(v) for v in seed_raw]
                 norm_specs.append(cleaned)
             self.vb_orbital_specs = norm_specs
+        self.allow_large_auto_cas = bool(self.allow_large_auto_cas)
+        if (
+            isinstance(self.max_auto_cas_determinants, bool)
+            or not isinstance(self.max_auto_cas_determinants, int)
+            or int(self.max_auto_cas_determinants) < 1
+        ):
+            raise ValueError(
+                f"ControlConfig.max_auto_cas_determinants must be a positive integer >= 1, got {self.max_auto_cas_determinants!r}"
+            )
+        self.max_auto_cas_determinants = int(self.max_auto_cas_determinants)
         self.optimize_orbitals = bool(self.optimize_orbitals)
         if self.vb_orbital_grad_tol is not None:
             tol_v = float(self.vb_orbital_grad_tol)
@@ -673,6 +685,10 @@ class ControlConfig:
                 del d["optimize_orbitals"]
         if self.vb_orbital_specs is None:
             d.pop("vb_orbital_specs", None)
+        if not self.allow_large_auto_cas:
+            d.pop("allow_large_auto_cas", None)
+        if self.max_auto_cas_determinants == 1_000_000:
+            d.pop("max_auto_cas_determinants", None)
         if self.vb_orbital_grad_tol is None:
             d.pop("vb_orbital_grad_tol", None)
         if self.target_spin is None:
@@ -764,7 +780,7 @@ class ControlConfig:
         valid_keys = {
             "method", "vb_wavefunction", "domain_mode", "core_embedding",
             "environment_embedding", "integral_backend", "sto_ng_primitives",
-            "vb_orbital_specs", "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
+            "vb_orbital_specs", "allow_large_auto_cas", "max_auto_cas_determinants", "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
             "mc_pdft_optimize_orbitals", "mc_pdft_opt_max_iter",

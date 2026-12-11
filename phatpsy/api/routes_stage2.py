@@ -60,6 +60,15 @@ class VBRequest(BaseModel):
     environment_embedding: Optional[str] = Field(
         default=None, description="Frozen spectator environment embedding."
     )
+    allow_large_auto_cas: Optional[bool] = Field(
+        default=None,
+        description="Explicit opt-in override to bypass the auto-generated CAS determinant-count guardrail when vb_orbital_specs is omitted.",
+    )
+    max_auto_cas_determinants: Optional[int] = Field(
+        default=None,
+        ge=1,
+        description="Safety ceiling on Slater determinants for auto-generated CAS active spaces when vb_orbital_specs is omitted (default 1000000).",
+    )
     compare_regimes: bool = Field(default=False, description="Evaluate domain regime ladder.")
     cube: bool = Field(
         default=False, description="Export total electron density Gaussian Cube (.cube) under job results."
@@ -464,6 +473,10 @@ def post_vb(
         deck.control.core_embedding = body.core_embedding
     if body.environment_embedding:
         deck.control.environment_embedding = body.environment_embedding
+    if body.allow_large_auto_cas is not None:
+        deck.control.allow_large_auto_cas = bool(body.allow_large_auto_cas)
+    if body.max_auto_cas_determinants is not None:
+        deck.control.max_auto_cas_determinants = int(body.max_auto_cas_determinants)
     if body.mc_pdft_functional:
         deck.control.mc_pdft_functional = body.mc_pdft_functional
     if body.mc_pdft_grid_level is not None:

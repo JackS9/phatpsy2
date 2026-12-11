@@ -480,8 +480,36 @@ Submit a Localized VB / MaskedVB calculation (with optional --cube export)
 | `domain` | `string | null` | no | — | Per-orbital AO domain mode. |
 | `core_embedding` | `string | null` | no | — | Core embedding treatment. |
 | `environment_embedding` | `string | null` | no | — | Frozen spectator environment embedding. |
+| `allow_large_auto_cas` | `boolean | null` | no | — | Explicit opt-in override to bypass the auto-generated CAS determinant-count guardrail when vb_orbital_specs is omitted. |
+| `max_auto_cas_determinants` | `integer | null` | no | — | Safety ceiling on Slater determinants for auto-generated CAS active spaces when vb_orbital_specs is omitted (default 1000000). |
 | `compare_regimes` | `boolean` | no | `False` | Evaluate domain regime ladder. |
 | `cube` | `boolean` | no | `False` | Export total electron density Gaussian Cube (.cube) under job results. |
+| `mc_pdft_functional` | `string | null` | no | — | Optional post-VB MC-PDFT functional: 'tpbe' or 'ftpbe'. |
+| `mc_pdft_grid_level` | `integer | null` | no | — | MC-PDFT Becke-Lebedev molecular grid level (1..5). |
+| `mc_pdft_grid_prune` | `string | null` | no | — | MC-PDFT angular pruning policy: 'nwchem_prune' or 'none'. |
+| `mc_pdft_radii_adjust` | `string | null` | no | — | MC-PDFT Becke atomic radii adjustment: 'treutler', 'becke', or 'none'. |
+| `mc_pdft_slab_mode` | `string | null` | no | — | Embedded-slab MC-PDFT treatment: 's1', 's2', or null (report both). |
+| `mask_hops` | `integer | null` | no | — | Orbital domain mask expansion hops: 0=strict, 1=1-hop bonded neighbors (default 1 for OO-MC-PDFT, 0 elsewhere; incompatible with pt2_orbital_feedback=True). |
+| `mc_pdft_optimize_orbitals` | `boolean | null` | no | — | Opt-in OO-MC-PDFT iterative masked orbital relaxation (default False). |
+| `mc_pdft_opt_max_iter` | `integer | null` | no | — | Max macro-iterations for OO-MC-PDFT orbital relaxation (default 60). |
+| `mc_pdft_trust_radius` | `number | null` | no | — | Initial Riemannian trust-region radius in rad (default 0.10). |
+| `mc_pdft_max_ref_rise_ha` | `number | null` | no | — | Anti-collapse max CAS reference energy rise guard in Ha (default 0.25). |
+| `mc_pdft_max_orb_rotation_rad` | `number | null` | no | — | Interpretability max orbital rotation guard in rad (default 0.50). |
+| `mc_pdft_min_ci_overlap` | `number | null` | no | — | Root-flip guard minimum active CI overlap for OO-MC-PDFT (default 0.70). |
+| `mc_pdft_cache_ao_grid` | `boolean | null` | no | — | Cache fixed-geometry AO values and gradients on quadrature grid during OO-MC-PDFT (default True). |
+| `mc_pdft_skip_trial_grid_on_guard` | `boolean | null` | no | — | Skip trial on-top grid evaluation when CAS ref-rise or root-flip guard triggers (default True). |
+| `pt2_method` | `string | null` | no | — | Optional post-VB pair-domain PT2: 'pair_domain_pt2' or 'nevpt2' (mutually exclusive with MC-PDFT per C1). |
+| `pt2_domain_tier` | `string | null` | no | — | PT2 PAO virtual domain tier: 'tier_0', 'tier_1', 'tier_2', or 'tier_full'. |
+| `pt2_domain_mode` | `string | null` | no | — | PT2 smooth-PES mode: 'fixed_path' or 'tapered'. |
+| `pt2_integral_mode` | `string | null` | no | — | PT2 integral mode: 'exact' or 'two_center_only'. |
+| `pt2_level_shift` | `number | null` | no | — | Explicit Dyall denominator level shift (Ha; default 0.0). |
+| `pt2_orbital_feedback` | `boolean | null` | no | — | Opt-in Stage 3c Level (iii) iterative masked orbital feedback (OO-PT2; default False). |
+| `pt2_opt_max_iter` | `integer | null` | no | — | Max macro-iterations for OO-PT2 orbital feedback (default 25). |
+| `pt2_trust_radius` | `number | null` | no | — | Initial Riemannian trust-region radius in rad (default 0.10). |
+| `pt2_denom_min` | `number | null` | no | — | Explicit Dyall denominator floor guard in Ha (default 0.05). |
+| `pt2_max_ref_rise_ha` | `number | null` | no | — | Anti-collapse max CAS reference energy rise guard in Ha (default 0.05). |
+| `pt2_max_orb_rotation_rad` | `number | null` | no | — | Interpretability max orbital rotation guard in rad (default 0.50). |
+| `pt2_large_cas_fast_koopmans` | `boolean | null` | no | — | Explicit opt-in fast Koopmans approximation for large CAS (default False). |
 
 **Responses:** `202`, `422`
 

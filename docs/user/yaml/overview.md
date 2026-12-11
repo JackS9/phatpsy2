@@ -237,6 +237,9 @@ By default (`control.method: phatpsy_scf`), decks execute the historical single-
 * **`control.core_embedding` & `control.environment_embedding`:** Configures active noble-gas core projection and how non-bonded spectator atoms embed the active region (including parameter-free joint $(S_{\mathcal{B}\mathcal{B}})^{-1}$ Huzinaga/PK projection, exact-backprojected closed-shell spectators enabling closed-form analytical `STO-KG` nuclear forces without CPHF, or fitted spectator model potentials).
 * **Active vs. Spectator Partition (`geometry[*].active` & `geometry[*].orbital_domains`):** Atoms with `active: true` (default for non-`fixed`, non-`virtual` centers) form the exact-integral bonded region; atoms with `active: false` (or `fixed: true` spectators carrying an optional `embedded_state`) remain frozen as the environment.
 
+!!! note "Auto-generated active-space guardrail & precedence"
+    Orbital assignments follow `explicit > deck > auto` precedence: passing `vb_orbital_specs=None` preserves `control.vb_orbital_specs` in the deck, and auto-generation runs only when neither is specified. Before any CI allocation, auto-generated active spaces check their determinant count against the safety ceiling and raise an error naming the inferred `CAS(n_e,n_o)`, exact determinant count, and explicit `vb_orbital_specs` configuration (for example, the `CAS(4e,4o)` partition in `examples/EO_localized_vb.yaml`) rather than allocating multi-million-determinant FCI vectors; every run also logs the resolved active space (`CAS(n_e,n_o)`, determinant count, and `source`). See the [YAML Schema Reference](reference.md) and [CLI Reference](../cli/reference.md) for the opt-in override and ceiling keys.
+
 See the [YAML Schema Reference](reference.md) for all allowed values and defaults.
 
 ---

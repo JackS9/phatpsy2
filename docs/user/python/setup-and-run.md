@@ -309,5 +309,5 @@ print(f"Virial (-V/T): {state['virial_ratio']:.4f} | Own-Atom Character: {state[
 print(f"Regime Comparison (Ha): {state['regime_comparison']}")
 ```
 
-See the [Python API Reference](reference.md) for all `localized_vb` and `MaskedVB` symbols.
+See the [Python API Reference](reference.md) for all `localized_vb` and `MaskedVB` symbols. When `vb_orbital_specs=None`, `LocalizedVBDriver.run_deck` and `run_localized_vb` preserve `deck.control.vb_orbital_specs` rather than overwriting it with auto-generation, log the resolved active space (`state["vb_active_space"]`, including `source: explicit | deck | auto`) at setup, and enforce the pre-CI auto-generation determinant guardrail described in the [YAML Overview](../yaml/overview.md).
 
