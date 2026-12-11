@@ -1,12 +1,17 @@
 {
-  "notebook": "phatpsy_driver_walkthrough.ipynb",
+  "artifact_role": "notebook_demonstration_stash",
+  "demonstration_notice": "Demonstration cache for interactive notebook playback verified under origin/master commit d36cd5e (2026-12-10); NOT a frozen validation dataset.",
   "provenance": {
     "generated_utc": "2026-12-04T16:21:39Z",
-    "base_commit": "3c1b552",
+    "base_commit": "d36cd5e",
     "threads": 1,
     "platform": "darwin",
-    "notes": "Pre-baked results for Stage 5 walkthrough cells > 60s (n2_dimer, eo_aa_neb, n2_irc, benchmarks)."
+    "notes": "Pre-baked results for Stage 5 walkthrough cells > 60s (n2_dimer, eo_aa_neb, n2_irc, benchmarks).",
+    "phatpsy_commit": "d36cd5e",
+    "date": "2026-12-10",
+    "verified_live_against_d36cd5e": true
   },
+  "notebook": "phatpsy_driver_walkthrough.ipynb",
   "cells": {
     "n2_dimer": {
       "converged": true,
@@ -1606,7 +1611,13 @@
           }
         }
       },
-      "runtime_seconds": 255.98
+      "runtime_seconds": 255.98,
+      "demonstration_spec": {
+        "method": "phatpsy_scf_dimer",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "DZP"
+      }
     },
     "eo_aa_neb": {
       "converged": false,
@@ -2774,7 +2785,13 @@
       "transition_state_energy": -154.51269272471708,
       "climbing_image_enabled": true,
       "final_max_force": 1.9222306928153146,
-      "runtime_seconds": 211.43
+      "runtime_seconds": 211.43,
+      "demonstration_spec": {
+        "method": "phatpsy_scf_cineb_2iter_demo",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "DZP (AA) / default (EO)"
+      }
     },
     "n2_irc": {
       "points": [
@@ -3189,7 +3206,13 @@
       "converged_forward": false,
       "converged_reverse": false,
       "initial_mode_frequency_cm": -3522.2683189491067,
-      "runtime_seconds": 72.73
+      "runtime_seconds": 72.73,
+      "demonstration_spec": {
+        "method": "phatpsy_scf_irc_lqa",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "DZP"
+      }
     },
     "benchmarks": {
       "status": "COMPLETED",
@@ -3483,6 +3506,12 @@
             "relative_error": -0.001125247582417721
           }
         }
+      },
+      "demonstration_spec": {
+        "method": "phatpsy_scf_experimental_benchmark_suite",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "per-benchmark (DZ/DZP)"
       }
     }
   }

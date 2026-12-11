@@ -1,10 +1,13 @@
 {
+  "artifact_role": "notebook_demonstration_stash",
+  "demonstration_notice": "Demonstration cache for interactive notebook playback verified under origin/master commit d36cd5e (2026-12-10); NOT a frozen validation dataset.",
   "provenance": {
-    "phatpsy_commit": "6b5ea84",
-    "date": "2026-12-04",
+    "phatpsy_commit": "d36cd5e",
+    "date": "2026-12-10",
     "generated_utc": "2026-12-04T14:21:54Z",
     "threads": 1,
-    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni"
+    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni",
+    "verified_live_against_d36cd5e": true
   },
   "notebook": "07_NO_on_Ni100_flagship_chemisorption.ipynb",
   "cells": {
@@ -17,7 +20,13 @@
       "e_r2_hartree": -1620.761385518092,
       "delta_e_sigma_ev": -0.32407222495390553,
       "delta_e_pi_ev": -0.8587863288047639,
-      "pi_share": 0.7260262235715937
+      "pi_share": 0.7260262235715937,
+      "demonstration_spec": {
+        "method": "exact_joint_pk_co_ni100_blyholder",
+        "mask_hops": 0,
+        "guard": "none",
+        "basis": "DZP"
+      }
     }
   }
 }

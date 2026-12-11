@@ -1,0 +1,157 @@
+{
+  "artifact_role": "notebook_demonstration_stash",
+  "demonstration_notice": "Demonstration cache for interactive notebook playback verified under origin/master commit d36cd5e (2026-12-10); NOT a frozen validation dataset.",
+  "provenance": {
+    "phatpsy_commit": "d36cd5e",
+    "date": "2026-12-10",
+    "threads": 1,
+    "verified_live_against_d36cd5e": true,
+    "wall_time_s": 195.95
+  },
+  "notebook": "notebooks/11_Dynamic_Correlation_OO_PT2_and_OO_MCPDFT.ipynb",
+  "cells": {
+    "5": {
+      "label": "EO DZ bare MaskedVB vs canonical delocalized CAS(4e,4o) (STO-6G)",
+      "demonstration_spec": {
+        "method": "bare_masked_vb",
+        "mask_hops": 0,
+        "guard": "none",
+        "basis": "DZ"
+      },
+      "method": "bare_masked_vb",
+      "mask_hops": 0,
+      "guard": "none",
+      "basis": "DZ (STO-6G, all_electron)",
+      "e_vb_ha": -152.68136150892735,
+      "e_cas_ha": -152.70627428748332,
+      "delta_e_loc_mha": 24.91277855597218,
+      "own_atom_character": {
+        "C1": [
+          1.0,
+          0.9903,
+          0.9449,
+          0.9116,
+          0.8498,
+          0.3085,
+          0.0696,
+          0.0261,
+          0.0081,
+          0.0007
+        ],
+        "C2": [
+          1.0,
+          0.9991,
+          0.9314,
+          0.8657,
+          0.6762,
+          0.514,
+          0.2208,
+          0.0541,
+          0.0179,
+          0.0004
+        ],
+        "O1": [
+          1.0,
+          1.0,
+          1.0,
+          0.9988,
+          0.879,
+          0.3444,
+          0.0509,
+          0.038,
+          0.0071,
+          0.0001
+        ],
+        "H1": [
+          0.8123
+        ],
+        "H2": [
+          0.8122
+        ],
+        "H3": [
+          0.9944
+        ],
+        "H4": [
+          0.8133
+        ]
+      }
+    },
+    "7": {
+      "label": "EO DZ OO-PT2 (pair_domain_pt2 tier_1, mask_hops=0, pt2_max_ref_rise_ha=0.05 Ha)",
+      "demonstration_spec": {
+        "method": "oo_pt2_pair_domain",
+        "mask_hops": 0,
+        "guard": "pt2_max_ref_rise_ha=0.05, max_orb_rotation_rad=0.50, min_ci_overlap=0.70, denom_min=0.05, t_max=0.25",
+        "basis": "DZ"
+      },
+      "method": "oo_pt2_pair_domain",
+      "mask_hops": 0,
+      "guard": "pt2_max_ref_rise_ha=0.05, max_orb_rotation_rad=0.50, min_ci_overlap=0.70, denom_min=0.05, t_max=0.25",
+      "basis": "DZ (STO-6G, tier_1 PAO)",
+      "e_tot_ha": -153.02573540085913,
+      "e_cas_unrel_pt2_ha": -153.0125635157594,
+      "target1_delta_e_loc_vs_unrel_cas_mha": -13.171885099723113,
+      "delta_e_feedback_mha": -21.294717059134882,
+      "delta_e_ref_mha": 49.96784735311621,
+      "stop_reason": "ref_rise_guard",
+      "n_iter": 8,
+      "grad_norm_l2": 0.42654043757108817,
+      "max_orb_rotation_rad": 0.09359662606538942,
+      "mask_leakage": 0.0
+    },
+    "9": {
+      "label": "EO DZ OO-MC-PDFT (ftPBE, grid_level=4, lbfgs_pdft_fock): strict (mask_hops=0) vs 1-hop default (mask_hops=1)",
+      "demonstration_spec": {
+        "method": "oo_mc_pdft_ftpbe",
+        "mask_hops": "0 (strict) vs 1 (default auto)",
+        "guard": "mc_pdft_max_ref_rise_ha=0.25, max_orb_rotation_rad=0.50, min_ci_overlap=0.70, tr=0.10/1e-4/0.25, max_iter=60",
+        "basis": "DZ"
+      },
+      "method": "oo_mc_pdft_ftpbe",
+      "basis": "DZ (STO-6G, all_electron, grid_level=4)",
+      "guard": "mc_pdft_max_ref_rise_ha=0.25, max_orb_rotation_rad=0.50, min_ci_overlap=0.70, tr=0.10/1e-4/0.25, max_iter=60",
+      "e_unrelaxed_cas_ha": -153.47822527096196,
+      "e_oo_cas_ha": -153.50096945504015,
+      "oo_cas_stop_reason": "safeguard_stop:interpretability_rotation_guard",
+      "oo_cas_n_iter": 26,
+      "strict": {
+        "mask_hops": 0,
+        "e_pdft_final_ha": -153.46855717818218,
+        "target1_vs_unrel_cas_mha": 9.668092779776316,
+        "target2_vs_oo_cas_mha": 32.412276857968436,
+        "delta_e_oo_mha": -16.767230671689504,
+        "stop_category": "safeguard_stop",
+        "stop_reason": "interpretability_rotation_guard",
+        "n_iter": 31,
+        "grad_final_norm_l2": 0.2530867618536301,
+        "max_orb_rotation_rad": 0.4999889091436779,
+        "mask_leakage": 0.0,
+        "has_tail_weights": false
+      },
+      "one_hop": {
+        "mask_hops": 1,
+        "e_pdft_final_ha": -153.50221457376048,
+        "target1_vs_unrel_cas_mha": -23.98930279852607,
+        "target2_vs_oo_cas_mha": -1.2451187203339487,
+        "oo_cas_price_reduction_pct": 103.84150340869324,
+        "delta_e_oo_mha": -23.995183133422415,
+        "stop_category": "safeguard_stop",
+        "stop_reason": "interpretability_rotation_guard",
+        "n_iter": 30,
+        "grad_final_norm_l2": 0.18334942431620163,
+        "max_orb_rotation_rad": 0.49998306621998434,
+        "mask_leakage": 0.0,
+        "tail_weights": {
+          "mask_hops": 1.0,
+          "mean_tail_weight_valence": 0.07841027369871731,
+          "max_tail_weight_valence": 0.3982163133684248,
+          "mean_tail_weight_active": 0.007026972255152947,
+          "max_tail_weight_active": 0.011234059715460543,
+          "locality_budget_threshold": 0.15,
+          "conjugated_pi_delocalization_warning": false,
+          "warning_message": null
+        }
+      }
+    }
+  }
+}

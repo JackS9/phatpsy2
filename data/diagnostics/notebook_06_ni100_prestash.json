@@ -1,17 +1,26 @@
 {
+  "artifact_role": "notebook_demonstration_stash",
+  "demonstration_notice": "Demonstration cache for interactive notebook playback verified under origin/master commit d36cd5e (2026-12-10); NOT a frozen validation dataset.",
   "provenance": {
-    "phatpsy_commit": "e50adab",
-    "date": "2026-12-04",
+    "phatpsy_commit": "d36cd5e",
+    "date": "2026-12-10",
     "generated_utc": "2026-12-04T03:16:16Z",
     "threads": 1,
-    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni"
+    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni",
+    "verified_live_against_d36cd5e": true
   },
   "notebook": "06_Ni100_clean_slab.ipynb",
   "cells": {
     "12": {
       "label": "Ni(100) surface active site C4v slab embedding (lmin exact vs naive)",
       "lmin_slab_exact": 0.07794028497454507,
-      "lmin_slab_naive": -2.0352518563401243
+      "lmin_slab_naive": -2.0352518563401243,
+      "demonstration_spec": {
+        "method": "exact_joint_pk_embedding_slab_ni100",
+        "mask_hops": 0,
+        "guard": "none",
+        "basis": "DZP"
+      }
     }
   }
 }

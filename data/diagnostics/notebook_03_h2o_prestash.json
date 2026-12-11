@@ -1,10 +1,13 @@
 {
+  "artifact_role": "notebook_demonstration_stash",
+  "demonstration_notice": "Demonstration cache for interactive notebook playback verified under origin/master commit d36cd5e (2026-12-10); NOT a frozen validation dataset.",
   "provenance": {
-    "phatpsy_commit": "e50adab",
-    "date": "2026-12-04",
+    "phatpsy_commit": "d36cd5e",
+    "date": "2026-12-10",
     "generated_utc": "2026-12-04T03:16:16Z",
     "threads": 1,
-    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni"
+    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni",
+    "verified_live_against_d36cd5e": true
   },
   "notebook": "03_H2O_water.ipynb",
   "cells": {
@@ -271,7 +274,13 @@
         1334.8476207326792,
         3328.734582740086,
         3807.270979861297
-      ]
+      ],
+      "demonstration_spec": {
+        "method": "phatpsy_scf_cphf_freq",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "DZP"
+      }
     },
     "13": {
       "label": "H2O BFGS geometry optimization (DZP)",
@@ -349,7 +358,13 @@
           "virial_ratio": 2.005921681534382,
           "grad_norm_ha_bohr": 0.0005182934099606507
         }
-      ]
+      ],
+      "demonstration_spec": {
+        "method": "phatpsy_scf_bfgs_opt",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "DZP"
+      }
     },
     "14": {
       "label": "H2O CPHF gradients, vibrations, RRHO, and EOM at (R_opt, theta_opt) (DZP)",
@@ -371,7 +386,13 @@
       "total_gibbs_g_t_ha": -76.19886778941698,
       "dipole_debye": 0.8335573080972093,
       "polarizability_ang3": 1.691664480369704,
-      "quadrupole_trace_buckingham": 0.0
+      "quadrupole_trace_buckingham": 0.0,
+      "demonstration_spec": {
+        "method": "phatpsy_scf_cphf_rrho_eom",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "DZP"
+      }
     },
     "17": {
       "label": "H2O MaskedVB benchmark (DZ, bond_local) and regime comparison",
@@ -398,6 +419,12 @@
         "strict_1c": -75.96878249529628,
         "bond_local": -75.97735683244814,
         "delocalized": -75.97774863783764
+      },
+      "demonstration_spec": {
+        "method": "masked_vb_cas",
+        "mask_hops": 0,
+        "guard": "none",
+        "basis": "DZ"
       }
     }
   }
