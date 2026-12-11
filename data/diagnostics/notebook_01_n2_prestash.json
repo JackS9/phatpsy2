@@ -1,10 +1,13 @@
 {
+  "artifact_role": "notebook_demonstration_stash",
+  "demonstration_notice": "Demonstration cache for interactive notebook playback verified under origin/master commit d36cd5e (2026-12-10); NOT a frozen validation dataset.",
   "provenance": {
-    "phatpsy_commit": "e50adab",
-    "date": "2026-12-04",
+    "phatpsy_commit": "d36cd5e",
+    "date": "2026-12-10",
     "generated_utc": "2026-12-04T03:16:16Z",
     "threads": 1,
-    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni"
+    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni",
+    "verified_live_against_d36cd5e": true
   },
   "notebook": "01_N2_dinitrogen.ipynb",
   "cells": {
@@ -144,7 +147,13 @@
       "stretch_frequency_cm": 3526.8427781530945,
       "reduced_mass_amu": 14.007000000000001,
       "force_constant_mdyne_a": 102.65203618572828,
-      "zpve_kcal_mol": 5.041874869719117
+      "zpve_kcal_mol": 5.041874869719117,
+      "demonstration_spec": {
+        "method": "phatpsy_scf_cphf_freq",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "DZP"
+      }
     },
     "17": {
       "label": "N2 BFGS geometry optimization (DZP)",
@@ -203,7 +212,13 @@
           "virial_ratio": 1.9795952669378247,
           "grad_norm_ha_bohr": 6.342270767601064e-05
         }
-      ]
+      ],
+      "demonstration_spec": {
+        "method": "phatpsy_scf_bfgs_opt",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "DZP"
+      }
     },
     "18": {
       "label": "N2 CPHF gradients, vibrations, EOM, and D_e at R_opt (DZP)",
@@ -216,7 +231,13 @@
       "polarizability_ang3": 0.6343480253928451,
       "e_d3_ha": -0.0006633259141275128,
       "de_ha": 0.13251231565913238,
-      "de_ev": 3.6058437711544955
+      "de_ev": 3.6058437711544955,
+      "demonstration_spec": {
+        "method": "phatpsy_scf_cphf_eom",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "DZP"
+      }
     },
     "21": {
       "label": "N2 Stage 3 E_det diagnostic and LocalizedVB (DZ, bond_local)",
@@ -245,6 +266,12 @@
           0.096904,
           0.026196
         ]
+      },
+      "demonstration_spec": {
+        "method": "localized_vb_cas_and_stage3_edet",
+        "mask_hops": 0,
+        "guard": "none",
+        "basis": "DZ (LocalizedVB), DZP (SCF E_det)"
       }
     }
   }

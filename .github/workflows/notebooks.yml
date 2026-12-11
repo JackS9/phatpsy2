@@ -2,7 +2,7 @@
 #
 # Implements docs/development/notebook-refresh-plan.md §4 Decision 1 (option b):
 # - Triggered strictly on demand (workflow_dispatch only — never on push/PR/schedule).
-# - Executes all 11 notebooks in order (01–10, walkthrough last) into a temporary
+# - Executes all 12 notebooks in order (01–11, walkthrough last) into a temporary
 #   directory (never --inplace, never modifying repo files).
 # - Fails on any cell execution error; never compares outputs (output drift is not
 #   a failure).
@@ -70,7 +70,7 @@ jobs:
           mkdir -p data
           PYTHONPATH=. .venv/bin/python3 -m phatpsy examples/n2.yaml -o data/n2_python_driver.json
 
-      - name: Execute all 11 notebooks in order (fail on error only)
+      - name: Execute all 12 notebooks in order (fail on error only)
         env:
           PYTHONPATH: "."
           OPENBLAS_NUM_THREADS: "1"
@@ -94,6 +94,7 @@ jobs:
             notebooks/08_hybrid_orbitals_visualization.ipynb
             notebooks/09_Localized_VB_and_Active_Site_Embedding.ipynb
             notebooks/10_NO_dissociation_and_N2_formation_on_Ni100.ipynb
+            notebooks/11_Dynamic_Correlation_OO_PT2_and_OO_MCPDFT.ipynb
             notebooks/phatpsy_driver_walkthrough.ipynb
           )
           for nb in "${NOTEBOOKS[@]}"; do

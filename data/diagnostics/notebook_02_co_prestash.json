@@ -1,10 +1,13 @@
 {
+  "artifact_role": "notebook_demonstration_stash",
+  "demonstration_notice": "Demonstration cache for interactive notebook playback verified under origin/master commit d36cd5e (2026-12-10); NOT a frozen validation dataset.",
   "provenance": {
-    "phatpsy_commit": "e50adab",
-    "date": "2026-12-04",
+    "phatpsy_commit": "d36cd5e",
+    "date": "2026-12-10",
     "generated_utc": "2026-12-04T03:16:16Z",
     "threads": 1,
-    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni"
+    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni",
+    "verified_live_against_d36cd5e": true
   },
   "notebook": "02_CO_carbon_monoxide.ipynb",
   "cells": {
@@ -155,7 +158,13 @@
       },
       "stretch_frequency_cm": 2340.5860775521596,
       "reduced_mass_amu": 13.19669768373531,
-      "force_constant_mdyne_a": 42.595600249467225
+      "force_constant_mdyne_a": 42.595600249467225,
+      "demonstration_spec": {
+        "method": "phatpsy_scf_cphf_freq",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "DZP"
+      }
     },
     "19": {
       "label": "CO BFGS geometry optimization (DZP)",
@@ -249,7 +258,13 @@
           "virial_ratio": 1.9976055281919274,
           "grad_norm_ha_bohr": 0.0007480213068063661
         }
-      ]
+      ],
+      "demonstration_spec": {
+        "method": "phatpsy_scf_bfgs_opt",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "DZP"
+      }
     },
     "20": {
       "label": "CO CPHF gradients, vibrations, EOM, and D_e at R_opt (DZP)",
@@ -262,7 +277,13 @@
       "polarizability_ang3": 1.1462600931655516,
       "e_d3_ha": -0.0007554451892555497,
       "de_ha": -0.183857163884269,
-      "de_ev": -5.003008255320103
+      "de_ev": -5.003008255320103,
+      "demonstration_spec": {
+        "method": "phatpsy_scf_cphf_eom",
+        "mask_hops": null,
+        "guard": "none",
+        "basis": "DZP"
+      }
     },
     "23": {
       "label": "CO LocalizedVB (DZ, bond_local)",
@@ -291,6 +312,12 @@
           0.25308,
           0.026641
         ]
+      },
+      "demonstration_spec": {
+        "method": "localized_vb_cas",
+        "mask_hops": 0,
+        "guard": "none",
+        "basis": "DZ"
       }
     }
   }
