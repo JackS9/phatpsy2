@@ -16,10 +16,121 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import logging
+import math
 from pathlib import Path
 import tempfile
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 import numpy as np
+
+logger = logging.getLogger(__name__)
+
+# Practical Slater-determinant ceiling for auto-generated CAS spaces when vb_orbital_specs is omitted:
+# CAS(11e,11o) = 108,900 dets (~4.7 s/FCI call) and CAS(12e,12o) = 853,776 dets are feasible,
+# whereas unguarded polyatomic auto-CAS (e.g. EO CAS(14e,14o) = 11,778,624 dets) hangs or OOMs.
+DEFAULT_MAX_AUTO_CAS_DETERMINANTS: int = 1_000_000
+
+
+def cas_determinant_count(n_act_orb: int, na_act: int, nb_act: int) -> int:
+    """Return exact spin-projected Slater-determinant count C(n_o, n_a) * C(n_o, n_b)."""
+    n_o = int(n_act_orb)
+    na = int(na_act)
+    nb = int(nb_act)
+    if n_o < 0 or na < 0 or nb < 0 or na > n_o or nb > n_o:
+        return 0
+    return int(math.comb(n_o, na) * math.comb(n_o, nb))
+
+
+def resolve_vb_orbital_specs(
+    deck: CalculationDeck,
+    vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
+) -> Tuple[Optional[List[Dict[str, Any]]], str]:
+    """Resolve ``vb_orbital_specs`` with strict precedence ``explicit > deck > auto``.
+
+    Passing ``vb_orbital_specs=None`` never overrides ``deck.control.vb_orbital_specs``:
+    only when both are ``None`` does LocalizedVB fall back to auto-generation.
+    """
+    if vb_orbital_specs is not None:
+        specs_list = [dict(s) if isinstance(s, dict) else s for s in vb_orbital_specs]
+        if len(specs_list) == 0:
+            raise ValueError(
+                "Explicit vb_orbital_specs must be a non-empty list; pass None to use deck specs or auto-generation."
+            )
+        return specs_list, "explicit"
+    ctrl = getattr(deck, "control", None)
+    deck_specs = getattr(ctrl, "vb_orbital_specs", None)
+    if deck_specs is not None:
+        specs_list = [dict(s) if isinstance(s, dict) else s for s in deck_specs]
+        if len(specs_list) == 0:
+            raise ValueError(
+                "deck.control.vb_orbital_specs must be a non-empty list when set; set it to None for auto-generation."
+            )
+        return specs_list, "deck"
+    return None, "auto"
+
+
+def _check_auto_cas_guardrail(
+    n_act_orb: int,
+    na_act: int,
+    nb_act: int,
+    *,
+    allow_large_auto_cas: bool = False,
+    max_auto_cas_determinants: int = DEFAULT_MAX_AUTO_CAS_DETERMINANTS,
+) -> int:
+    """Guard against multi-million-determinant CI allocation from auto-generated active spaces."""
+    if (
+        isinstance(max_auto_cas_determinants, bool)
+        or not isinstance(max_auto_cas_determinants, int)
+        or int(max_auto_cas_determinants) < 1
+    ):
+        raise ValueError(
+            f"max_auto_cas_determinants must be a positive integer >= 1, got {max_auto_cas_determinants!r}."
+        )
+    limit = int(max_auto_cas_determinants)
+    n_act_e = int(na_act) + int(nb_act)
+    n_dets = cas_determinant_count(n_act_orb, na_act, nb_act)
+    if (not bool(allow_large_auto_cas)) and n_dets > limit:
+        raise ValueError(
+            f"Auto-generated active space CAS({n_act_e}e,{int(n_act_orb)}o) "
+            f"(n_alpha={int(na_act)}, n_beta={int(nb_act)}) requires {n_dets:,} determinants, "
+            f"exceeding the auto-generation safety guardrail of {limit:,} determinants. "
+            f"Specify explicit orbital assignments in control.vb_orbital_specs (see examples/EO_localized_vb.yaml "
+            f"for a CAS(4e,4o) example), or opt in explicitly with control.allow_large_auto_cas=True "
+            f"(YAML: `allow_large_auto_cas: true`, CLI: `--allow-large-auto-cas`)."
+        )
+    return n_dets
+
+
+def _log_resolved_active_space(
+    roles: Sequence[str],
+    nelec_act: Tuple[int, int],
+    source: str,
+    *,
+    is_quiet: bool,
+) -> Dict[str, Any]:
+    """Log (and print when not quiet) the resolved active space before CI allocation."""
+    n_inact = sum(1 for r in roles if r == "inactive")
+    n_act = sum(1 for r in roles if r != "inactive")
+    na = int(nelec_act[0])
+    nb = int(nelec_act[1])
+    n_e = na + nb
+    n_dets = cas_determinant_count(n_act, na, nb)
+    msg = (
+        f"LocalizedVB active space: CAS({n_e}e,{n_act}o) "
+        f"(n_alpha={na}, n_beta={nb}, n_inactive={n_inact}, determinants={n_dets:,}, source={source})"
+    )
+    logger.info(msg)
+    if not is_quiet:
+        print(msg)
+    return {
+        "n_electrons": n_e,
+        "n_orbitals": n_act,
+        "n_alpha": na,
+        "n_beta": nb,
+        "n_inactive": n_inact,
+        "n_determinants": n_dets,
+        "source": source,
+    }
 
 from phatpsy.basis import BasisFunction, ElementData, get_element_basis
 from phatpsy.embedding import (
@@ -1214,6 +1325,8 @@ def _build_general_vb_setup(
     vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
     warm_orbitals: Optional[Sequence[np.ndarray]] = None,
     sto_ng_primitives: int = 6,
+    allow_large_auto_cas: bool = False,
+    max_auto_cas_determinants: int = DEFAULT_MAX_AUTO_CAS_DETERMINANTS,
 ) -> Tuple[List[str], List[np.ndarray], Tuple[int, int], List[np.ndarray]]:
     """Construct roles, domain masks, active electron counts, and chemically directed seeds."""
     n_atoms = len(active_atoms)
@@ -1226,7 +1339,9 @@ def _build_general_vb_setup(
     idx_by_atom = [np.where(atom_of == ia)[0] for ia in range(n_atoms)]
     n_cores = [0 if core_embedding != "all_electron" else _core_shells_count(z) for z in z_list]
 
-    if vb_orbital_specs:
+    if vb_orbital_specs is not None:
+        if len(vb_orbital_specs) == 0:
+            raise ValueError("vb_orbital_specs must be a non-empty list when provided.")
         return _build_setup_from_orbital_specs(
             active_atoms,
             ints,
@@ -1269,6 +1384,13 @@ def _build_general_vb_setup(
                         np.where((l_v == 2) & (m_v == -2))[0],
                     ]
                     roles = ["inactive"] * len(inact_orbs) + ["active"] * len(act_orbs)
+                    _check_auto_cas_guardrail(
+                        len(act_orbs),
+                        2,
+                        0,
+                        allow_large_auto_cas=allow_large_auto_cas,
+                        max_auto_cas_determinants=max_auto_cas_determinants,
+                    )
                     return roles, inact_masks + act_masks, (2, 0), inact_orbs + act_orbs
 
         _, mo, _ = _solve_atomic_mean_field(basis, z0)
@@ -1286,7 +1408,15 @@ def _build_general_vb_setup(
         roles = ["inactive"] * n_doubly + ["active"] * n_singly
         masks = [np.arange(nao) for _ in range(n_doubly + n_singly)]
         x0 = [mo[:, offset_c + k] for k in range(n_doubly + n_singly)]
-        return roles, masks, (n_singly, 0) if na >= nb else (0, n_singly), x0
+        nelec_atom = (n_singly, 0) if na >= nb else (0, n_singly)
+        _check_auto_cas_guardrail(
+            n_singly,
+            nelec_atom[0],
+            nelec_atom[1],
+            allow_large_auto_cas=allow_large_auto_cas,
+            max_auto_cas_determinants=max_auto_cas_determinants,
+        )
+        return roles, masks, nelec_atom, x0
 
     # Connectivity graph for domain & hybrid seed construction
     adj = build_connectivity_graph(active_atoms, tolerance=1.35)
@@ -1615,6 +1745,15 @@ def _build_general_vb_setup(
     na_act = (n_act_e + spin_diff) // 2
     nb_act = (n_act_e - spin_diff) // 2
 
+    # Enforce determinant-count guardrail before orbital orthogonalization or CI allocation.
+    _check_auto_cas_guardrail(
+        len(act_orbs),
+        int(na_act),
+        int(nb_act),
+        allow_large_auto_cas=allow_large_auto_cas,
+        max_auto_cas_determinants=max_auto_cas_determinants,
+    )
+
     # Ensure initial seeds are strictly inside their masks and linearly independent inside each mask
     roles = ["inactive"] * len(inact_orbs) + ["active"] * len(act_orbs)
     masks = inact_masks + act_masks
@@ -1682,6 +1821,8 @@ def _solve_general_regimes(
     warm_orbitals: Optional[Sequence[np.ndarray]] = None,
     vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
     casci_no_opt: bool = False,
+    allow_large_auto_cas: bool = False,
+    max_auto_cas_determinants: int = DEFAULT_MAX_AUTO_CAS_DETERMINANTS,
 ) -> Tuple[Dict[str, float], Optional[Tuple[MaskedVB, List[str], List[np.ndarray], Tuple[int, int], Any]]]:
     """Evaluate strict_1c -> bond_local -> delocalized regimes with sequential warm-starting."""
     regime_energies: Dict[str, float] = {}
@@ -1696,6 +1837,8 @@ def _solve_general_regimes(
             net_spin_override,
             charge,
             vb_orbital_specs=vb_orbital_specs,
+            allow_large_auto_cas=allow_large_auto_cas,
+            max_auto_cas_determinants=max_auto_cas_determinants,
         )
         m_r = MaskedVB(ints, roles_r, masks_r, nelec_r)
         if prev_orbs is not None and len(prev_orbs) == len(masks_r) and np.asarray(prev_orbs).shape[1] == ints.nao:
@@ -1798,6 +1941,9 @@ class LocalizedVBDriver:
         quiet: Optional[bool] = None,
         compare_regimes: bool = False,
         warm_orbitals: Optional[Sequence[np.ndarray]] = None,
+        vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
+        allow_large_auto_cas: Optional[bool] = None,
+        max_auto_cas_determinants: Optional[int] = None,
     ) -> CalculationState:
         """Execute a Localized VB or MaskedVB calculation on ``deck``."""
         state, _ = self._solve_deck_internal(
@@ -1806,6 +1952,9 @@ class LocalizedVBDriver:
             compare_regimes=compare_regimes,
             warm_orbitals=warm_orbitals,
             return_grad_context=False,
+            vb_orbital_specs=vb_orbital_specs,
+            allow_large_auto_cas=allow_large_auto_cas,
+            max_auto_cas_determinants=max_auto_cas_determinants,
         )
         return state
 
@@ -1817,6 +1966,9 @@ class LocalizedVBDriver:
         warm_orbitals: Optional[Sequence[np.ndarray]] = None,
         return_grad_context: bool = False,
         skip_koopmans: bool = False,
+        vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
+        allow_large_auto_cas: Optional[bool] = None,
+        max_auto_cas_determinants: Optional[int] = None,
     ) -> Tuple[CalculationState, Optional[Dict[str, Any]]]:
         """Internal solver returning ``(state, grad_context_or_None)``."""
         is_quiet = self.quiet if quiet is None else quiet
@@ -1883,7 +2035,26 @@ class LocalizedVBDriver:
         vb_wf = getattr(ctrl, "vb_wavefunction", "cas")
         integral_backend = str(getattr(ctrl, "integral_backend", "prolate") or "prolate").strip().lower()
         sto_ng_k = int(getattr(ctrl, "sto_ng_primitives", 6))
-        vb_orbital_specs = getattr(ctrl, "vb_orbital_specs", None)
+        vb_orbital_specs, active_space_source = resolve_vb_orbital_specs(deck, vb_orbital_specs)
+        eff_allow_large_auto_cas = (
+            bool(getattr(ctrl, "allow_large_auto_cas", False))
+            if allow_large_auto_cas is None
+            else bool(allow_large_auto_cas)
+        )
+        raw_max_auto_dets = (
+            getattr(ctrl, "max_auto_cas_determinants", DEFAULT_MAX_AUTO_CAS_DETERMINANTS)
+            if max_auto_cas_determinants is None
+            else max_auto_cas_determinants
+        )
+        if (
+            isinstance(raw_max_auto_dets, bool)
+            or not isinstance(raw_max_auto_dets, int)
+            or int(raw_max_auto_dets) < 1
+        ):
+            raise ValueError(
+                f"max_auto_cas_determinants must be a positive integer >= 1, got {raw_max_auto_dets!r}."
+            )
+        eff_max_auto_cas_dets = int(raw_max_auto_dets)
         optimize_orbitals = bool(getattr(ctrl, "optimize_orbitals", True))
         raw_max_cycles = int(getattr(ctrl, "max_cycles", 200))
         casci_no_opt = (not optimize_orbitals) or (raw_max_cycles == 0)
@@ -1897,6 +2068,7 @@ class LocalizedVBDriver:
         is_nico_motif = (
             len(active_atoms) == 3
             and act_syms == ["Ni", "C", "O"]
+            and not vb_orbital_specs
             and all(abs(a.xyz[0] - active_atoms[0].xyz[0]) < 1e-7 and abs(a.xyz[1] - active_atoms[0].xyz[1]) < 1e-7 for a in active_atoms)
             and (active_atoms[2].xyz[2] > active_atoms[1].xyz[2] > active_atoms[0].xyz[2])
         )
@@ -2211,6 +2383,12 @@ class LocalizedVBDriver:
             maxiter_r = maxiter
             gtol_r = gtol
             if compare_regimes:
+                active_space_info = _log_resolved_active_space(
+                    ["inactive"] * 11 + ["active"] * 2,
+                    (2, 0),
+                    active_space_source,
+                    is_quiet=is_quiet,
+                )
                 regime_energies: Dict[str, float] = {}
                 final_res_tuple = None
                 prev_orbs = None
@@ -2251,6 +2429,12 @@ class LocalizedVBDriver:
                 roles, masks, nelec_act, x0_orbs = _build_nico_blyholder_setup(
                     ints, c_val_ni_sub, domain_mode, mol_bare_for_co=mol_bare_nico
                 )
+                active_space_info = _log_resolved_active_space(
+                    roles,
+                    nelec_act,
+                    active_space_source,
+                    is_quiet=is_quiet,
+                )
                 model = MaskedVB(ints, roles, masks, nelec_act)
                 if warm is not None and len(warm) == len(masks) and warm[0].shape[0] == ints.nao:
                     x0 = model.pack([np.asarray(w, dtype=float) for w in warm])
@@ -2264,7 +2448,14 @@ class LocalizedVBDriver:
             # Build LocalizedVBModel for HL/PP/Covalent or 1c CAS on z-aligned diatomics
             # Infer orbital roles from general builder on same geometry and convert to OrbitalSpec
             roles_g, _, nelec_g, x0_g = _build_general_vb_setup(
-                active_atoms, ints, "strict_1c", core_mode, spin_override, active_charge
+                active_atoms,
+                ints,
+                "strict_1c",
+                core_mode,
+                spin_override,
+                active_charge,
+                allow_large_auto_cas=eff_allow_large_auto_cas,
+                max_auto_cas_determinants=eff_max_auto_cas_dets,
             )
             # Build OrbitalSpecs directly using atom_of & m quantum numbers
             specs: List[OrbitalSpec] = []
@@ -2321,6 +2512,12 @@ class LocalizedVBDriver:
                     == [(specs[ib_s].sym, specs[ib_s].pair) for ib_s in specs_b]
                     and not spectator_atoms
                 )
+                active_space_info = _log_resolved_active_space(
+                    ["inactive" if s.role == "inactive" else "active" for s in specs],
+                    nelec_g,
+                    active_space_source,
+                    is_quiet=is_quiet,
+                )
                 model_lvb = LocalizedVBModel(ints, specs, mirror=use_mirror, method=lvb_method)
                 if warm is not None and len(warm) == len(specs) and warm[0].shape[0] == ints.nao:
                     x0 = model_lvb.pack([np.asarray(w, dtype=float) for w in warm])
@@ -2372,6 +2569,8 @@ class LocalizedVBDriver:
                     active_charge,
                     vb_orbital_specs=vb_orbital_specs,
                     sto_ng_primitives=sto_ng_k,
+                    allow_large_auto_cas=eff_allow_large_auto_cas,
+                    max_auto_cas_determinants=eff_max_auto_cas_dets,
                 )
         else:
             effective_dom = domain_mode
@@ -2385,6 +2584,8 @@ class LocalizedVBDriver:
                 vb_orbital_specs=vb_orbital_specs,
                 warm_orbitals=warm,
                 sto_ng_primitives=sto_ng_k,
+                allow_large_auto_cas=eff_allow_large_auto_cas,
+                max_auto_cas_determinants=eff_max_auto_cas_dets,
             )
 
         run_general_sweep_in_place = (
@@ -2403,6 +2604,12 @@ class LocalizedVBDriver:
                     f"only 'cas' is supported on MaskedVB ('pp', 'covalent', and 'hl' are "
                     f"supported only on the 1c diatomic LocalizedVBModel path)."
                 )
+            active_space_info = _log_resolved_active_space(
+                roles,
+                nelec_act,
+                active_space_source,
+                is_quiet=is_quiet,
+            )
             if run_general_sweep_in_place:
                 regime_comparison, selected = _solve_general_regimes(
                     active_atoms,
@@ -2416,6 +2623,8 @@ class LocalizedVBDriver:
                     warm_orbitals=warm,
                     vb_orbital_specs=vb_orbital_specs,
                     casci_no_opt=casci_no_opt,
+                    allow_large_auto_cas=eff_allow_large_auto_cas,
+                    max_auto_cas_determinants=eff_max_auto_cas_dets,
                 )
                 model, roles, masks, nelec_act, opt_res = selected
             else:
@@ -2486,6 +2695,8 @@ class LocalizedVBDriver:
                     maxiter,
                     gtol,
                     casci_no_opt=casci_no_opt,
+                    allow_large_auto_cas=eff_allow_large_auto_cas,
+                    max_auto_cas_determinants=eff_max_auto_cas_dets,
                 )
                 if domain_mode not in regime_comparison:
                     regime_comparison[domain_mode] = total_energy
@@ -2875,6 +3086,7 @@ class LocalizedVBDriver:
             "vb_roles": list(roles),
             "vb_domain_masks": [np.asarray(m, dtype=int).tolist() for m in masks],
             "vb_nelec_act": [int(nelec_act[0]), int(nelec_act[1])],
+            "vb_active_space": dict(active_space_info),
             "active_natural_occupations": active_nat_occ,
             "own_atom_character": oac_map,
             "embedding_diagnostics": embedding_diag,
@@ -3389,6 +3601,9 @@ class LocalizedVBDriver:
         method: str = "auto",
         quiet: Optional[bool] = None,
         warm_orbitals: Optional[Sequence[np.ndarray]] = None,
+        vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
+        allow_large_auto_cas: Optional[bool] = None,
+        max_auto_cas_determinants: Optional[int] = None,
     ) -> Tuple[CalculationState, np.ndarray]:
         """Compute both converged :class:`CalculationState` and nuclear gradient ``(natom, 3)`` in Ha/Bohr.
 
@@ -3409,6 +3624,22 @@ class LocalizedVBDriver:
             a.equivalent_to = None
 
         ctrl_g = getattr(base_deck, "control", None)
+        if ctrl_g is not None:
+            resolved_g, _ = resolve_vb_orbital_specs(base_deck, vb_orbital_specs)
+            if resolved_g is not None:
+                ctrl_g.vb_orbital_specs = resolved_g
+            if allow_large_auto_cas is not None:
+                ctrl_g.allow_large_auto_cas = bool(allow_large_auto_cas)
+            if max_auto_cas_determinants is not None:
+                if (
+                    isinstance(max_auto_cas_determinants, bool)
+                    or not isinstance(max_auto_cas_determinants, int)
+                    or int(max_auto_cas_determinants) < 1
+                ):
+                    raise ValueError(
+                        f"max_auto_cas_determinants must be a positive integer >= 1, got {max_auto_cas_determinants!r}."
+                    )
+                ctrl_g.max_auto_cas_determinants = int(max_auto_cas_determinants)
         is_casci_no_opt = (
             ctrl_g is not None
             and (
@@ -3430,6 +3661,9 @@ class LocalizedVBDriver:
             quiet=is_quiet,
             warm_orbitals=warm_orbitals,
             return_grad_context=use_analytic,
+            vb_orbital_specs=vb_orbital_specs,
+            allow_large_auto_cas=allow_large_auto_cas,
+            max_auto_cas_determinants=max_auto_cas_determinants,
         )
 
         n_atoms = len(base_deck.geometry)
@@ -3458,10 +3692,24 @@ class LocalizedVBDriver:
                 dp.geometry[ia].xyz[axis] += h
                 dm.geometry[ia].xyz[axis] -= h
                 rp, _ = self._solve_deck_internal(
-                    dp, quiet=is_quiet, warm_orbitals=warm, return_grad_context=False, skip_koopmans=True
+                    dp,
+                    quiet=is_quiet,
+                    warm_orbitals=warm,
+                    return_grad_context=False,
+                    skip_koopmans=True,
+                    vb_orbital_specs=vb_orbital_specs,
+                    allow_large_auto_cas=allow_large_auto_cas,
+                    max_auto_cas_determinants=max_auto_cas_determinants,
                 )
                 rm, _ = self._solve_deck_internal(
-                    dm, quiet=is_quiet, warm_orbitals=warm, return_grad_context=False, skip_koopmans=True
+                    dm,
+                    quiet=is_quiet,
+                    warm_orbitals=warm,
+                    return_grad_context=False,
+                    skip_koopmans=True,
+                    vb_orbital_specs=vb_orbital_specs,
+                    allow_large_auto_cas=allow_large_auto_cas,
+                    max_auto_cas_determinants=max_auto_cas_determinants,
                 )
                 grad[ia, axis] = (float(rp["total_energy"]) - float(rm["total_energy"])) / (2.0 * h)
 
@@ -3474,6 +3722,9 @@ class LocalizedVBDriver:
         quiet: Optional[bool] = None,
         method: str = "auto",
         warm_orbitals: Optional[Sequence[np.ndarray]] = None,
+        vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
+        allow_large_auto_cas: Optional[bool] = None,
+        max_auto_cas_determinants: Optional[int] = None,
     ) -> np.ndarray:
         """Compute Cartesian nuclear gradient ``(natom, 3)`` in Hartree/Bohr."""
         _, grad = self.energy_and_gradient(
@@ -3482,6 +3733,9 @@ class LocalizedVBDriver:
             method=method,
             quiet=quiet,
             warm_orbitals=warm_orbitals,
+            vb_orbital_specs=vb_orbital_specs,
+            allow_large_auto_cas=allow_large_auto_cas,
+            max_auto_cas_determinants=max_auto_cas_determinants,
         )
         return grad
 
@@ -3656,6 +3910,9 @@ def run_localized_vb(
     quiet: bool = True,
     compare_regimes: bool = False,
     warm_orbitals: Optional[Sequence[np.ndarray]] = None,
+    vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
+    allow_large_auto_cas: Optional[bool] = None,
+    max_auto_cas_determinants: Optional[int] = None,
 ) -> CalculationState:
     """Convenience wrapper executing :class:`LocalizedVBDriver` on ``deck``."""
     return LocalizedVBDriver(quiet=quiet).run_deck(
@@ -3663,4 +3920,7 @@ def run_localized_vb(
         quiet=quiet,
         compare_regimes=compare_regimes,
         warm_orbitals=warm_orbitals,
+        vb_orbital_specs=vb_orbital_specs,
+        allow_large_auto_cas=allow_large_auto_cas,
+        max_auto_cas_determinants=max_auto_cas_determinants,
     )

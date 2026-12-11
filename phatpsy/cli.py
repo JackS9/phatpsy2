@@ -891,6 +891,10 @@ def handle_vb(args):
         deck.control.core_embedding = args.core_embedding
     if args.environment_embedding:
         deck.control.environment_embedding = args.environment_embedding
+    if getattr(args, "allow_large_auto_cas", False):
+        deck.control.allow_large_auto_cas = True
+    if getattr(args, "max_auto_cas_determinants", None) is not None:
+        deck.control.max_auto_cas_determinants = int(args.max_auto_cas_determinants)
     if getattr(args, "mask_hops", None) is not None:
         deck.control.mask_hops = int(args.mask_hops)
     if getattr(args, "mc_pdft_functional", None):
@@ -953,6 +957,12 @@ def handle_vb(args):
         print(f"Localized VB ({res.get('method')}, wf={res.get('vb_wavefunction')}, domain={res.get('domain_mode')}):")
         print(f"  Atoms:            {n_act} active, {n_spec} frozen spectators")
         print(f"  Core Embedding:   {res.get('core_embedding')}  |  Env: {res.get('environment_embedding')}")
+        vas = res.get("vb_active_space")
+        if vas:
+            print(
+                f"  Active Space:     CAS({vas['n_electrons']}e,{vas['n_orbitals']}o) "
+                f"({vas['n_determinants']:,} determinants, source={vas['source']})"
+            )
         print(f"  Total Energy:     {res['total_energy']:18.8f} Hartree")
         print(f"  Separated Atoms:  {res.get('separated_atoms_energy', 0.0):18.8f} Hartree")
         print(f"  Binding Energy:   {res.get('binding_energy_ev', 0.0):18.6f} eV")
@@ -1112,6 +1122,8 @@ def main(argv=None):
         parser.add_argument("--domain", choices=["strict_1c", "bond_local", "bond_local_h", "blyholder", "blyholder_r0", "blyholder_r1", "blyholder_r2", "delocalized", "custom"], default=None, help="Per-orbital AO domain restriction policy")
         parser.add_argument("--core-embedding", choices=["all_electron", "exact_backprojected", "unprojected_eri", "eri_free_2c"], default=None, help="Noble-gas core embedding treatment")
         parser.add_argument("--environment-embedding", choices=["exact_joint_pk", "model_potential", "none"], default=None, help="Frozen spectator environment embedding treatment")
+        parser.add_argument("--allow-large-auto-cas", action="store_true", help="Explicitly allow auto-generated CAS active spaces exceeding the determinant-count guardrail when vb_orbital_specs is omitted")
+        parser.add_argument("--max-auto-cas-determinants", type=int, default=None, help="Determinant-count ceiling for auto-generated CAS active spaces when vb_orbital_specs is omitted (default 1000000)")
         parser.add_argument("--mc-pdft", dest="mc_pdft_functional", choices=["tpbe", "ftpbe"], default=None, help="Enable post-VB MC-PDFT evaluation (tpbe or ftpbe)")
         parser.add_argument("--mc-pdft-grid-level", type=int, choices=[1, 2, 3, 4, 5], default=None, help="MC-PDFT Becke-Lebedev molecular grid level (1..5, default 3)")
         parser.add_argument("--mc-pdft-grid-prune", choices=["nwchem_prune", "none"], default=None, help="MC-PDFT angular grid pruning policy")

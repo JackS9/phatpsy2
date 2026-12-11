@@ -243,8 +243,15 @@ def test_acetaldehyde_carbonyl_vb_setup():
         stos, _ = _resolve_atom_stos(a, deck, elem_map)
         specs.append((6.0 if a.element == "C" else (8.0 if a.element == "O" else 1.0), tuple(a.xyz), stos))
     ints = sto_ng_ao_integrals(specs, n_prim=6)
+    # Unit test inspects raw 7-atom CAS(14e,14o) role/electron setup without allocating CI.
     roles, _masks, nelec_act, _orbs = _build_general_vb_setup(
-        atoms, ints, domain_mode="bond_local", core_embedding="all_electron", net_spin_override=0, charge=0
+        atoms,
+        ints,
+        domain_mode="bond_local",
+        core_embedding="all_electron",
+        net_spin_override=0,
+        charge=0,
+        allow_large_auto_cas=True,
     )
     assert roles.count("inactive") == 5
     assert roles.count("active") == 14
