@@ -1709,6 +1709,19 @@ class _ActiveCASCIZVectorEngine:
         self.n_b_det = len(self.beta_strs)
         self.n_dets = self.n_a_det * self.n_b_det
         self._epq_csr: Dict[int, Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
+        self.pair_indices_ge: List[Tuple[int, int]] = [
+            (p, q) for p in range(self.norb) for q in range(p + 1)
+        ]
+        ge_map = {pq: idx for idx, pq in enumerate(self.pair_indices_ge)}
+        self._pair_le_to_ge = np.asarray(
+            [ge_map[(q, p)] for p, q in self.pair_indices], dtype=np.intp
+        )
+        self._esym_half_csr: Dict[int, Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = {}
+        self._work_d: Optional[np.ndarray] = None
+        self._work_t: Optional[np.ndarray] = None
+        self._v_buf: Optional[np.ndarray] = None
+        self._s_buf: Optional[np.ndarray] = None
+        self.n_threads: int = 1
         if self.n_dets <= 1:
             return
 
@@ -1785,6 +1798,108 @@ class _ActiveCASCIZVectorEngine:
         res = (np.asfortranarray(ptr, dtype=np.int32), src_arr, dst_arr, sgn_arr)
         self._epq_csr[n_el] = res
         return res
+
+    def _ensure_sym_workspaces(self) -> Tuple[np.ndarray, np.ndarray]:
+        """Return persistent caller-owned Fortran workspaces ``(work_d, work_t)``."""
+        shape = (self.n_a_det, self.n_b_det, self.n_pairs)
+        if self._work_d is None or self._work_d.shape != shape or not self._work_d.flags.f_contiguous:
+            self._work_d = np.empty(shape, dtype=np.float64, order="F")
+        if self._work_t is None or self._work_t.shape != shape or not self._work_t.flags.f_contiguous:
+            self._work_t = np.empty(shape, dtype=np.float64, order="F")
+        return self._work_d, self._work_t
+
+    def _get_esym_half_csr(
+        self, n_el: int
+    ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Return 1-based Fortran CSR arrays ``(is_diag, ptr, src, dst, sgn)`` for ``p >= q``."""
+        if n_el in self._esym_half_csr:
+            return self._esym_half_csr[n_el]
+        if n_el == self.na:
+            strs, idx_map = self.alpha_strs, self._alpha_map
+        elif n_el == self.nb:
+            strs, idx_map = self.beta_strs, self._beta_map
+        else:
+            strs, idx_map = self._str_sector(self.norb, n_el)
+        n_pair = len(self.pair_indices_ge)
+        is_diag = np.zeros(n_pair, dtype=np.int32, order="F")
+        ptr = np.empty(n_pair + 1, dtype=np.int32, order="F")
+        ptr[0] = 1
+        src_list: List[np.ndarray] = []
+        dst_list: List[np.ndarray] = []
+        sgn_list: List[np.ndarray] = []
+        pos = 1
+        for k, (p, q) in enumerate(self.pair_indices_ge):
+            bp = 1 << p
+            bq = 1 << q
+            s_l: List[int] = []
+            d_l: List[int] = []
+            g_l: List[float] = []
+            if p == q:
+                is_diag[k] = 1
+                for i, b in enumerate(strs):
+                    if b & bp:
+                        s_l.append(i + 1)
+                        d_l.append(i + 1)
+                        g_l.append(1.0)
+            else:
+                for i, b in enumerate(strs):
+                    if (b & bq) and not (b & bp):
+                        s1 = self._parity_below(b, q)
+                        b1 = b ^ bq
+                        s2 = self._parity_below(b1, p)
+                        s_l.append(i + 1)
+                        d_l.append(idx_map[b1 | bp] + 1)
+                        g_l.append(s1 * s2)
+            if s_l:
+                src_list.append(np.asarray(s_l, dtype=np.int32))
+                dst_list.append(np.asarray(d_l, dtype=np.int32))
+                sgn_list.append(np.asarray(g_l, dtype=np.float64))
+                pos += len(s_l)
+            ptr[k + 1] = pos
+        if src_list:
+            src_arr = np.asfortranarray(np.concatenate(src_list), dtype=np.int32)
+            dst_arr = np.asfortranarray(np.concatenate(dst_list), dtype=np.int32)
+            sgn_arr = np.asfortranarray(np.concatenate(sgn_list), dtype=np.float64)
+        else:
+            src_arr = np.ones(1, dtype=np.int32, order="F")
+            dst_arr = np.ones(1, dtype=np.int32, order="F")
+            sgn_arr = np.zeros(1, dtype=np.float64, order="F")
+        res = (is_diag, ptr, src_arr, dst_arr, sgn_arr)
+        self._esym_half_csr[n_el] = res
+        return res
+
+    def _pack_h_and_eri_sym_ge(
+        self, h_eff: np.ndarray, e_sym: np.ndarray
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        """Pack symmetric ``p >= q`` ``(h_eff, e_sym)`` in Fortran order."""
+        p_ge = np.array([p for p, _ in self.pair_indices_ge], dtype=int)
+        q_ge = np.array([q for _, q in self.pair_indices_ge], dtype=int)
+        h_sym_ge = np.asfortranarray(h_eff[p_ge, q_ge], dtype=np.float64)
+        eri_sym_ge = np.asfortranarray(
+            e_sym[p_ge[:, None], q_ge[:, None], p_ge[None, :], q_ge[None, :]],
+            dtype=np.float64,
+        )
+        return h_sym_ge, eri_sym_ge
+
+    def _sigma_fortran_sym(
+        self,
+        c_vec: np.ndarray,
+        h_eff_sym_ge: np.ndarray,
+        eri_sym_ge: np.ndarray,
+        *,
+        n_threads: Optional[int] = None,
+    ) -> np.ndarray:
+        """Exact ``H |c_vec>`` via packed ``fci_apply_h_act_sym`` with persistent workspace."""
+        is_d, pa, sa, da, ga = self._get_esym_half_csr(self.na)
+        _, pb, sb, db, gb = self._get_esym_half_csr(self.nb)
+        work_d, work_t = self._ensure_sym_workspaces()
+        n_thr = max(1, int(self.n_threads if n_threads is None else n_threads))
+        vec_f = np.asfortranarray(c_vec.reshape(self.n_a_det, self.n_b_det), dtype=np.float64)
+        out_f = _FCI_KERNEL.fci_apply_h_act_sym(
+            vec_f, h_eff_sym_ge, eri_sym_ge, is_d,
+            pa, sa, da, ga, pb, sb, db, gb, work_d, work_t, n_threads=n_thr,
+        )
+        return np.asarray(out_f, dtype=np.float64, order="C").ravel()
 
     def _sigma_fortran(
         self,
@@ -1871,8 +1986,20 @@ class _ActiveCASCIZVectorEngine:
                     vals.append(sgn)
         return sparse.csr_matrix((vals, (rows, cols)), shape=(n_det, n_det), dtype=np.float64)
 
-    def _apply_esym_all(self, c_vec: np.ndarray) -> np.ndarray:
+    def _apply_esym_all(self, c_vec: np.ndarray, *, n_threads: Optional[int] = None) -> np.ndarray:
         """Return ``D`` of shape ``(n_pairs, n_dets)`` with ``D[k] = E_sym[k] @ c_vec``."""
+        if _FCI_KERNEL is not None and hasattr(_FCI_KERNEL, "fci_build_d_sym") and self.n_dets > 1:
+            is_d, pa, sa, da, ga = self._get_esym_half_csr(self.na)
+            _, pb, sb, db, gb = self._get_esym_half_csr(self.nb)
+            work_d, _ = self._ensure_sym_workspaces()
+            n_thr = max(1, int(self.n_threads if n_threads is None else n_threads))
+            vec_f = np.asfortranarray(c_vec.reshape(self.n_a_det, self.n_b_det), dtype=np.float64)
+            _FCI_KERNEL.fci_build_d_sym(
+                vec_f, is_d, pa, sa, da, ga, pb, sb, db, gb, work_d, n_threads=n_thr,
+            )
+            return np.ascontiguousarray(
+                work_d[:, :, self._pair_le_to_ge].transpose(2, 0, 1)
+            ).reshape(self.n_pairs, self.n_dets)
         C = c_vec.reshape(self.n_a_det, self.n_b_det)
         CT = np.ascontiguousarray(C.T)
         D = np.empty((self.n_pairs, self.n_dets), dtype=np.float64)
@@ -1912,6 +2039,7 @@ class _ActiveCASCIZVectorEngine:
         h_eff_sym = h_eff[p_idx, q_idx]
         eri_packed = np.ascontiguousarray(e_sym[p_idx[:, None], q_idx[:, None], p_idx[None, :], q_idx[None, :]])
         self._last_h_eff_f, self._last_eri_g_f = self._pack_h_and_eri_full(h_s, e_sym, h_eff)
+        self._last_h_eff_sym_ge, self._last_eri_sym_ge = self._pack_h_and_eri_sym_ge(h_eff, e_sym)
         return h_eff_sym, eri_packed, h_s
 
     def _slater_condon_diag(self, h_s: np.ndarray, eri: np.ndarray) -> np.ndarray:
@@ -1946,6 +2074,10 @@ class _ActiveCASCIZVectorEngine:
         return_low_space: bool = False,
         low_tol: Optional[float] = None,
         n_sigma_out: Optional[List[int]] = None,
+        n_ritz_recycle: int = 6,
+        ritz_out: Optional[Dict[str, np.ndarray]] = None,
+        use_fortran_kernel: Optional[bool] = None,
+        n_threads: Optional[int] = None,
     ) -> Any:
         """Solve ground-state ``H_act |c> = E_act |c>`` via exact eigh or Block Davidson."""
         sigma_calls = 0
@@ -1968,21 +2100,27 @@ class _ActiveCASCIZVectorEngine:
                 else:
                     e = float(self._slater_condon_diag(h_s, eri)[0])
                 c0 = np.ones(1, dtype=np.float64)
+            if ritz_out is not None:
+                ritz_out["ritz_evals"] = np.array([float(e)], dtype=np.float64)
+                ritz_out["ritz_evecs"] = c0.reshape(1, 1).copy()
+                ritz_out["ritz_res"] = np.zeros(1, dtype=np.float64)
+                ritz_out["ritz_H_evecs"] = np.array([[float(e)]], dtype=np.float64)
             if n_sigma_out is not None:
                 n_sigma_out.append(sigma_calls)
             if return_low_space:
                 return e, c0, np.zeros(0, dtype=np.float64), np.zeros((1, 0), dtype=np.float64), np.zeros(0, dtype=np.float64)
             return e, c0
 
-        use_fci_kern = False  # Symmetric CSR _sigma (0.238 s) is 1.43x faster on CAS(11,11) than unsymmetric fci_apply_h_act (0.340 s)
+        has_sym_kern = _FCI_KERNEL is not None and hasattr(_FCI_KERNEL, "fci_apply_h_act_sym")
+        use_sym_kern = has_sym_kern if use_fortran_kernel is None else bool(use_fortran_kernel and has_sym_kern)
         h_eff_sym, eri_packed, h_s = self._pack_h_and_eri(h1, eri)
-        h_eff_f, eri_g_f = self._last_h_eff_f, self._last_eri_g_f
+        h_eff_sym_ge, eri_sym_ge = self._last_h_eff_sym_ge, self._last_eri_sym_ge
 
         def _apply_h(vec: np.ndarray) -> np.ndarray:
             nonlocal sigma_calls
             sigma_calls += 1
-            if use_fci_kern:
-                return self._sigma_fortran(vec, h_eff_f, eri_g_f)
+            if use_sym_kern:
+                return self._sigma_fortran_sym(vec, h_eff_sym_ge, eri_sym_ge, n_threads=n_threads)
             return self._sigma(vec, h_eff_sym, eri_packed)
 
         if self.n_dets <= 256:
@@ -1996,6 +2134,25 @@ class _ActiveCASCIZVectorEngine:
             c_ref_1d = c0_guess[:, 0] if (c0_guess is not None and c0_guess.ndim == 2) else c0_guess
             if c_ref_1d is not None and c_ref_1d.shape == (self.n_dets,) and float(np.dot(c0, c_ref_1d)) < 0.0:
                 c0 = -c0
+                evecs[:, 0] = c0
+            if ritz_out is not None:
+                k_rec = min(max(1, int(n_ritz_recycle)), self.n_dets)
+                ritz_v = evecs[:, :k_rec].copy()
+                ritz_e = np.asarray(evals[:k_rec], dtype=np.float64)
+                ritz_hv = ritz_v * ritz_e[None, :]
+                ritz_out["ritz_evals"] = ritz_e
+                ritz_out["ritz_evecs"] = ritz_v
+                ritz_out["ritz_res"] = np.zeros(k_rec, dtype=np.float64)
+                ritz_out["ritz_H_evecs"] = ritz_hv
+                k_prec = min(max(k_rec, 12), self.n_dets)
+                if k_prec > k_rec:
+                    zp_v = evecs[:, :k_prec].copy()
+                    zp_e = np.asarray(evals[:k_prec], dtype=np.float64)
+                    ritz_out["z_prec_evecs"] = zp_v
+                    ritz_out["z_prec_H_evecs"] = zp_v * zp_e[None, :]
+                else:
+                    ritz_out["z_prec_evecs"] = ritz_v
+                    ritz_out["z_prec_H_evecs"] = ritz_hv
             if n_sigma_out is not None:
                 n_sigma_out.append(sigma_calls)
             if return_low_space:
@@ -2029,48 +2186,72 @@ class _ActiveCASCIZVectorEngine:
                 vk[int(order[k])] = 1.0
                 basis_vecs.append(vk)
 
-        # Orthonormalize initial basis safely via modified Gram-Schmidt
-        V_list: List[np.ndarray] = []
+        # Orthonormalize initial basis safely via modified Gram-Schmidt into contiguous Krylov buffer
+        n_track = min(4, self.n_dets) if return_low_space else 1
+        max_sub = max(
+            min(48 if not return_low_space else 64, self.n_dets),
+            min(len(basis_vecs), self.n_dets),
+        )
+        if self._v_buf is None or self._v_buf.shape[0] < max_sub or self._v_buf.shape[1] != self.n_dets:
+            self._v_buf = np.empty((max_sub, self.n_dets), dtype=np.float64)
+        if self._s_buf is None or self._s_buf.shape[0] < max_sub or self._s_buf.shape[1] != self.n_dets:
+            self._s_buf = np.empty((max_sub, self.n_dets), dtype=np.float64)
+        V_buf = self._v_buf[:max_sub]
+        S_buf = self._s_buf[:max_sub]
+        H_buf = np.empty((max_sub, max_sub), dtype=np.float64)
+        m_sub = 0
         for cand in basis_vecs:
-            v = cand.copy()
-            for q in V_list:
-                v -= float(np.dot(q, v)) * q
-            for q in V_list:
-                v -= float(np.dot(q, v)) * q
+            if m_sub >= max_sub:
+                break
+            v = np.asarray(cand, dtype=np.float64).copy()
+            if m_sub > 0:
+                V_cur = V_buf[:m_sub]
+                v -= (V_cur @ v) @ V_cur
+                v -= (V_cur @ v) @ V_cur
             nrm = float(np.linalg.norm(v))
             if nrm > 1.0e-10:
-                V_list.append(v / nrm)
-        S_list = [_apply_h(v) for v in V_list]
+                v /= nrm
+                V_buf[m_sub] = v
+                S_buf[m_sub] = _apply_h(v)
+                m_sub += 1
 
-        n_track = min(4, self.n_dets) if return_low_space else 1
-        max_sub = min(64, self.n_dets)
         e0 = float("inf")
-        c0 = V_list[0]
+        c0 = V_buf[0].copy()
         low_evals = np.zeros(0, dtype=np.float64)
         low_evecs = np.zeros((self.n_dets, 0), dtype=np.float64)
         low_res = np.zeros(0, dtype=np.float64)
-        low_tol_eff = float(low_tol) if low_tol is not None else min(float(tol), 1.0e-7)
+        low_tol_eff = float(low_tol) if low_tol is not None else min(max(float(tol), 1.0e-7), 1.0e-5)
         near_gap = 5.0e-2
+        m_h = 0
+        evals = np.zeros(m_sub, dtype=np.float64)
+        evecs = np.eye(m_sub, dtype=np.float64)
 
         for _ in range(max_iter):
-            Vm = np.column_stack(V_list)
-            Sm = np.column_stack(S_list)
-            H_sub = Vm.T @ Sm
-            H_sub = 0.5 * (H_sub + H_sub.T)
+            V_cur = V_buf[:m_sub]
+            S_cur = S_buf[:m_sub]
+            if m_sub > m_h:
+                blk = V_cur @ S_buf[m_h:m_sub].T
+                H_buf[:m_sub, m_h:m_sub] = blk
+                if m_h > 0:
+                    H_buf[m_h:m_sub, :m_h] = blk[:m_h, :].T
+                m_h = m_sub
+            H_sub = 0.5 * (H_buf[:m_sub, :m_sub] + H_buf[:m_sub, :m_sub].T)
             evals, evecs = np.linalg.eigh(H_sub)
             k_cur = min(n_track, len(evals))
-            alphas = evecs[:, :k_cur]
-            Ritz = Vm @ alphas
-            Res_mat = Sm @ alphas - Ritz * evals[:k_cur][None, :]
-            r_norms = np.linalg.norm(Res_mat, axis=0)
+            alphas_T = evecs[:, :k_cur].T  # (k_cur, m_sub)
+            Ritz_rows = alphas_T @ V_cur   # (k_cur, n_dets)
+            SRitz_rows = alphas_T @ S_cur  # (k_cur, n_dets)
+            Res_rows = SRitz_rows - evals[:k_cur, None] * Ritz_rows
+            r_norms = np.linalg.norm(Res_rows, axis=1)
 
             e0 = float(evals[0])
-            c0 = Ritz[:, 0]
+            c0 = Ritz_rows[0]
+            tol_eff = max(float(tol), 1.0e-13 * max(1.0, abs(e0)))
             low_evals = np.asarray(evals[:k_cur], dtype=np.float64)
-            low_evecs = np.asarray(Ritz, dtype=np.float64)
+            low_evecs = np.ascontiguousarray(Ritz_rows.T, dtype=np.float64)
             low_res = np.asarray(r_norms, dtype=np.float64)
 
-            c0_ok = float(r_norms[0]) < tol
+            c0_ok = float(r_norms[0]) < tol_eff
             if return_low_space:
                 near_ok = all(
                     float(r_norms[k]) < low_tol_eff
@@ -2084,55 +2265,97 @@ class _ActiveCASCIZVectorEngine:
 
             new_vecs: List[np.ndarray] = []
             for k in range(k_cur):
-                need_k = (float(r_norms[0]) >= tol) if k == 0 else (
+                need_k = (float(r_norms[0]) >= tol_eff) if k == 0 else (
                     return_low_space and float(evals[k] - e0) < near_gap and float(r_norms[k]) >= low_tol_eff
                 )
                 if not need_k:
                     continue
                 denom = diag_h - float(evals[k])
                 denom = np.where(np.abs(denom) < 1.0e-3, np.sign(denom + 1.0e-15) * 1.0e-3, denom)
-                t_vec = -Res_mat[:, k] / denom
-                for q in V_list:
-                    t_vec -= float(np.dot(q, t_vec)) * q
-                for q in new_vecs:
-                    t_vec -= float(np.dot(q, t_vec)) * q
-                for q in V_list:
-                    t_vec -= float(np.dot(q, t_vec)) * q
+                t_vec = -Res_rows[k] / denom
+                nrm0 = float(np.linalg.norm(t_vec))
+                t_vec -= (V_cur @ t_vec) @ V_cur
                 for q in new_vecs:
                     t_vec -= float(np.dot(q, t_vec)) * q
                 t_norm = float(np.linalg.norm(t_vec))
+                if t_norm < 0.7 * nrm0:
+                    t_vec -= (V_cur @ t_vec) @ V_cur
+                    for q in new_vecs:
+                        t_vec -= float(np.dot(q, t_vec)) * q
+                    t_norm = float(np.linalg.norm(t_vec))
                 if t_norm > 1.0e-12:
                     new_vecs.append(t_vec / t_norm)
 
             if not new_vecs:
                 break
-            if len(V_list) + len(new_vecs) > max_sub:
-                n_keep = min(8, len(evals))
-                V_keep = Vm @ evecs[:, :n_keep]
-                S_keep = Sm @ evecs[:, :n_keep]
-                V_list = [V_keep[:, j].copy() for j in range(n_keep)]
-                S_list = [S_keep[:, j].copy() for j in range(n_keep)]
-                # Re-orthogonalize new candidates cleanly against kept subspace
+            if m_sub + len(new_vecs) > max_sub:
+                n_keep = min(
+                    max(12 if not return_low_space else 16, min(k_cur + 6, len(evals))),
+                    len(evals),
+                )
+                keep_T = evecs[:, :n_keep].T
+                V_buf[:n_keep] = keep_T @ V_cur
+                S_buf[:n_keep] = keep_T @ S_cur
+                m_sub = n_keep
+                m_h = 0
+                V_keep_cur = V_buf[:m_sub]
                 reorth: List[np.ndarray] = []
                 for nv in new_vecs:
                     t_vec = nv.copy()
-                    for q in V_list:
-                        t_vec -= float(np.dot(q, t_vec)) * q
+                    nrm0 = float(np.linalg.norm(t_vec))
+                    t_vec -= (V_keep_cur @ t_vec) @ V_keep_cur
                     for q in reorth:
                         t_vec -= float(np.dot(q, t_vec)) * q
                     nrm = float(np.linalg.norm(t_vec))
+                    if nrm < 0.7 * nrm0:
+                        t_vec -= (V_keep_cur @ t_vec) @ V_keep_cur
+                        for q in reorth:
+                            t_vec -= float(np.dot(q, t_vec)) * q
+                        nrm = float(np.linalg.norm(t_vec))
                     if nrm > 1.0e-12:
                         reorth.append(t_vec / nrm)
                 new_vecs = reorth
                 if not new_vecs:
                     break
             for nv in new_vecs:
-                V_list.append(nv)
-                S_list.append(_apply_h(nv))
+                V_buf[m_sub] = nv
+                S_buf[m_sub] = _apply_h(nv)
+                m_sub += 1
 
+        c0_sign = 1.0
         c0 = c0 / max(float(np.linalg.norm(c0)), 1.0e-15)
         if c_ref_1d is not None and float(np.dot(c0, c_ref_1d)) < 0.0:
             c0 = -c0
+            c0_sign = -1.0
+        if ritz_out is not None:
+            V_cur = V_buf[:m_sub]
+            S_cur = S_buf[:m_sub]
+            k_rec = min(max(1, int(n_ritz_recycle), len(low_evals)), len(evals))
+            rec_T = evecs[:, :k_rec].T
+            ritz_v_rows = rec_T @ V_cur
+            ritz_hv_rows = rec_T @ S_cur
+            ritz_e = np.asarray(evals[:k_rec], dtype=np.float64)
+            ritz_r = np.linalg.norm(ritz_hv_rows - ritz_e[:, None] * ritz_v_rows, axis=1)
+            if c0_sign < 0.0:
+                ritz_v_rows[0] = -ritz_v_rows[0]
+                ritz_hv_rows[0] = -ritz_hv_rows[0]
+            ritz_out["ritz_evals"] = ritz_e
+            ritz_out["ritz_evecs"] = np.ascontiguousarray(ritz_v_rows.T, dtype=np.float64)
+            ritz_out["ritz_res"] = np.asarray(ritz_r, dtype=np.float64)
+            ritz_out["ritz_H_evecs"] = np.ascontiguousarray(ritz_hv_rows.T, dtype=np.float64)
+            k_prec = min(max(k_rec, 12), len(evals))
+            if k_prec > k_rec:
+                prec_T = evecs[:, :k_prec].T
+                zp_v_rows = prec_T @ V_cur
+                zp_hv_rows = prec_T @ S_cur
+                if c0_sign < 0.0:
+                    zp_v_rows[0] = -zp_v_rows[0]
+                    zp_hv_rows[0] = -zp_hv_rows[0]
+                ritz_out["z_prec_evecs"] = np.ascontiguousarray(zp_v_rows.T, dtype=np.float64)
+                ritz_out["z_prec_H_evecs"] = np.ascontiguousarray(zp_hv_rows.T, dtype=np.float64)
+            else:
+                ritz_out["z_prec_evecs"] = ritz_out["ritz_evecs"]
+                ritz_out["z_prec_H_evecs"] = ritz_out["ritz_H_evecs"]
         if n_sigma_out is not None:
             n_sigma_out.append(sigma_calls)
         if return_low_space:
@@ -2153,9 +2376,12 @@ class _ActiveCASCIZVectorEngine:
         low_evals: Optional[np.ndarray] = None,
         low_evecs: Optional[np.ndarray] = None,
         low_res: Optional[np.ndarray] = None,
+        low_H_evecs: Optional[np.ndarray] = None,
         z_init: Optional[np.ndarray] = None,
         low_res_defl_tol: float = 1.0e-6,
         n_sigma_out: Optional[List[int]] = None,
+        use_fortran_kernel: Optional[bool] = None,
+        n_threads: Optional[int] = None,
     ) -> Tuple[np.ndarray, float]:
         """Solve ``(H_cas - E_0) z = -2 P_perp H_eff_pdft c0`` using deflated PCG."""
         sigma_calls = 0
@@ -2164,11 +2390,12 @@ class _ActiveCASCIZVectorEngine:
                 n_sigma_out.append(sigma_calls)
             return np.zeros(self.n_dets, dtype=np.float64), 0.0
 
-        use_fci_kern = False  # Symmetric CSR _sigma (0.238 s) is 1.43x faster on CAS(11,11) than unsymmetric fci_apply_h_act (0.340 s)
+        has_sym_kern = _FCI_KERNEL is not None and hasattr(_FCI_KERNEL, "fci_apply_h_act_sym")
+        use_sym_kern = has_sym_kern if use_fortran_kernel is None else bool(use_fortran_kernel and has_sym_kern)
         h_eff_p, eri_p, _ = self._pack_h_and_eri(h1_eff_pdft, eri_eff_pdft)
         sigma_calls += 1
-        if use_fci_kern:
-            sigma_pdft = self._sigma_fortran(c0, self._last_h_eff_f, self._last_eri_g_f)
+        if use_sym_kern:
+            sigma_pdft = self._sigma_fortran_sym(c0, self._last_h_eff_sym_ge, self._last_eri_sym_ge, n_threads=n_threads)
         else:
             sigma_pdft = self._sigma(c0, h_eff_p, eri_p)
         g_ci = 2.0 * sigma_pdft
@@ -2180,13 +2407,13 @@ class _ActiveCASCIZVectorEngine:
             return np.zeros(self.n_dets, dtype=np.float64), 0.0
 
         h_eff_c, eri_c, h_s_c = self._pack_h_and_eri(h1_cas, eri_cas)
-        h_eff_cf, eri_cf = self._last_h_eff_f, self._last_eri_g_f
+        h_eff_c_ge, eri_c_ge = self._last_h_eff_sym_ge, self._last_eri_sym_ge
 
         def _apply_h_cas(vec: np.ndarray) -> np.ndarray:
             nonlocal sigma_calls
             sigma_calls += 1
-            if use_fci_kern:
-                return self._sigma_fortran(vec, h_eff_cf, eri_cf)
+            if use_sym_kern:
+                return self._sigma_fortran_sym(vec, h_eff_c_ge, eri_c_ge, n_threads=n_threads)
             return self._sigma(vec, h_eff_c, eri_c)
 
         if self.n_dets <= 256:
@@ -2209,95 +2436,143 @@ class _ActiveCASCIZVectorEngine:
                 n_sigma_out.append(sigma_calls)
             return z, float(np.linalg.norm(res))
 
-        # Deflate converged low-lying excited states out of PCG space
-        defl_vecs: List[np.ndarray] = [c0.copy()]
-        if low_evals is not None and low_evecs is not None and low_res is not None and low_evecs.ndim == 2:
-            for k in range(1, min(len(low_evals), low_evecs.shape[1])):
-                gap_k = float(low_evals[k]) - float(e0_cas)
-                if float(low_res[k]) < float(low_res_defl_tol) and gap_k > 1.0e-11:
-                    vk = low_evecs[:, k].copy()
-                    for q in defl_vecs:
-                        vk -= float(np.dot(q, vk)) * q
-                    nrm = float(np.linalg.norm(vk))
-                    if nrm > 1.0e-6:
-                        defl_vecs.append(vk / nrm)
+        # Exact 2-level Ritz-preconditioned PCG on the full c0-orthogonal space P0
+        _ = low_res_defl_tol, low_res, low_evals
+        q_all: List[np.ndarray] = [c0.copy()]
+        can_reuse_h = (
+            low_H_evecs is not None
+            and low_evecs is not None
+            and low_H_evecs.shape == low_evecs.shape
+        )
+        hq_all: List[np.ndarray] = [float(e0_cas) * c0] if can_reuse_h else []
+        exc_vecs: List[np.ndarray] = []
+        h_exc_vecs: List[np.ndarray] = []
+        if low_evecs is not None and low_evecs.ndim == 2:
+            for k in range(1, low_evecs.shape[1]):
+                vk = low_evecs[:, k].copy()
+                hk = low_H_evecs[:, k].copy() if can_reuse_h else None
+                max_dot = 0.0
+                for idx_q, q in enumerate(q_all):
+                    dot_q = float(np.dot(q, vk))
+                    if abs(dot_q) > max_dot:
+                        max_dot = abs(dot_q)
+                    vk -= dot_q * q
+                    if hk is not None:
+                        hk -= dot_q * hq_all[idx_q]
+                if can_reuse_h and max_dot > 1.0e-6:
+                    can_reuse_h = False
+                nrm = float(np.linalg.norm(vk))
+                if nrm > 1.0e-6:
+                    vk_n = vk / nrm
+                    q_all.append(vk_n)
+                    exc_vecs.append(vk_n)
+                    if hk is not None and can_reuse_h:
+                        hk_n = hk / nrm
+                        hq_all.append(hk_n)
+                        h_exc_vecs.append(hk_n)
 
-        V_defl = np.column_stack(defl_vecs)  # (N_det, 1 + m_defl)
-        if len(defl_vecs) > 1:
-            V_exc = V_defl[:, 1:]
-            H_exc = np.column_stack([_apply_h_cas(V_exc[:, j]) for j in range(V_exc.shape[1])])
-            A_exc = V_exc.T @ H_exc - float(e0_cas) * np.eye(V_exc.shape[1])
-            A_exc = 0.5 * (A_exc + A_exc.T)
-            c_exc = np.linalg.solve(A_exc, V_exc.T @ rhs)
-            z_low = V_exc @ c_exc
-            Hz_low = H_exc @ c_exc
+        if exc_vecs:
+            V_exc = np.column_stack(exc_vecs)
+            if can_reuse_h and len(h_exc_vecs) == len(exc_vecs):
+                H_exc = np.column_stack(h_exc_vecs)
+            else:
+                H_exc = np.column_stack([_apply_h_cas(V_exc[:, j]) for j in range(V_exc.shape[1])])
+            A_exc = 0.5 * (V_exc.T @ H_exc + H_exc.T @ V_exc) - float(e0_cas) * np.eye(V_exc.shape[1])
+            ew, ev = np.linalg.eigh(A_exc)
+            keep = ew > 1.0e-11
+            if np.any(keep):
+                V_exc = np.ascontiguousarray(V_exc @ ev[:, keep], dtype=np.float64)
+                H_exc = np.ascontiguousarray(H_exc @ ev[:, keep], dtype=np.float64)
+                inv_ew = 1.0 / ew[keep]
+            else:
+                V_exc = np.zeros((self.n_dets, 0), dtype=np.float64)
+                H_exc = np.zeros((self.n_dets, 0), dtype=np.float64)
+                inv_ew = np.zeros(0, dtype=np.float64)
         else:
             V_exc = np.zeros((self.n_dets, 0), dtype=np.float64)
-            A_exc = np.zeros((0, 0), dtype=np.float64)
-            z_low = np.zeros(self.n_dets, dtype=np.float64)
-            Hz_low = np.zeros(self.n_dets, dtype=np.float64)
+            H_exc = np.zeros((self.n_dets, 0), dtype=np.float64)
+            inv_ew = np.zeros(0, dtype=np.float64)
+
         diag_h = self._slater_condon_diag(h_s_c, eri_cas)
         inv_prec = 1.0 / np.maximum(diag_h - float(e0_cas), 1.0e-3)
 
-        def _proj_defl(v: np.ndarray) -> np.ndarray:
-            return v - V_defl @ (V_defl.T @ v)
+        def _proj0(v: np.ndarray) -> np.ndarray:
+            return v - float(np.dot(c0, v)) * c0
 
-        def _matvec_high(v: np.ndarray) -> np.ndarray:
-            v_p = _proj_defl(v)
-            av = _apply_h_cas(v_p) - float(e0_cas) * v_p
-            return _proj_defl(av)
+        def _matvec(v: np.ndarray) -> np.ndarray:
+            v0 = _proj0(v)
+            return _proj0(_apply_h_cas(v0) - float(e0_cas) * v0)
 
         def _precond(r_vec: np.ndarray) -> np.ndarray:
-            return _proj_defl(r_vec * inv_prec)
+            if V_exc.shape[1] > 0:
+                c_r = V_exc.T @ r_vec
+                r_hi = r_vec - V_exc @ c_r
+                y_hi = r_hi * inv_prec
+                y_hi = y_hi - V_exc @ (V_exc.T @ y_hi)
+                return _proj0(V_exc @ (inv_ew * c_r) + y_hi)
+            return _proj0(r_vec * inv_prec)
 
-        rhs_high = _proj_defl(rhs - Hz_low)
-        z_high = np.zeros(self.n_dets, dtype=np.float64)
-        r = rhs_high.copy()
-        res_high_norm = float(np.linalg.norm(r))
+        if V_exc.shape[1] > 0:
+            c_init = inv_ew * (V_exc.T @ rhs)
+            z = _proj0(V_exc @ c_init)
+            r = _proj0(rhs - _proj0(H_exc @ c_init - float(e0_cas) * z))
+        else:
+            z = np.zeros(self.n_dets, dtype=np.float64)
+            r = rhs.copy()
+
+        res_norm = float(np.linalg.norm(r))
         if z_init is not None and z_init.shape == (self.n_dets,):
-            z_cand = _proj_defl(np.asarray(z_init, dtype=np.float64))
-            if float(np.linalg.norm(z_cand)) > 1.0e-14:
-                r_cand = _proj_defl(rhs_high - _matvec_high(z_cand))
-                cand_norm = float(np.linalg.norm(r_cand))
-                if cand_norm < 0.8 * res_high_norm:
-                    z_high = z_cand
-                    r = r_cand
-                    res_high_norm = cand_norm
-        target = max(tol * 0.5, 1.0e-13) if tol >= 1.0e-5 else max(tol * 0.1, 1.0e-13)
-        if res_high_norm > target:
+            z_hi = _proj0(np.asarray(z_init, dtype=np.float64))
+            if V_exc.shape[1] > 0:
+                z_hi = _proj0(z_hi - V_exc @ (V_exc.T @ z_hi))
+            z_hi_norm = float(np.linalg.norm(z_hi))
+            if z_hi_norm > 1.0e-14:
+                Az_hi = _matvec(z_hi)
+                denom_z = float(np.dot(z_hi, Az_hi))
+                if denom_z > 1.0e-16 * z_hi_norm * z_hi_norm:
+                    zr_dot = float(np.dot(z_hi, r))
+                    if abs(zr_dot) > 1.0e-15 * z_hi_norm * max(res_norm, 1.0e-15):
+                        alpha_opt = zr_dot / denom_z
+                        z = _proj0(z + alpha_opt * z_hi)
+                        r = _proj0(r - alpha_opt * Az_hi)
+                        res_norm = float(np.linalg.norm(r))
+
+        target = max(tol * 0.5, 1.0e-12 * max(1.0, rhs_norm)) if tol >= 1.0e-5 else max(tol * 0.1, 1.0e-12 * max(1.0, rhs_norm))
+        stall_count = 0
+        best_r = res_norm
+        if res_norm > target:
             p_pre = _precond(r)
             d = p_pre.copy()
             rz = float(np.dot(r, p_pre))
             for _ in range(max_iter):
-                if res_high_norm <= target:
+                if res_norm <= target:
                     break
-                Ad = _matvec_high(d)
+                Ad = _matvec(d)
                 dAd = float(np.dot(d, Ad))
                 d_n2 = float(np.dot(d, d))
                 if dAd <= 1.0e-16 * max(d_n2, 1.0e-30):
                     break
                 alpha = rz / dAd
-                z_high = z_high + alpha * d
-                r = _proj_defl(r - alpha * Ad)
-                res_high_norm = float(np.linalg.norm(r))
-                if res_high_norm <= target:
+                z = z + alpha * d
+                r = _proj0(r - alpha * Ad)
+                res_norm = float(np.linalg.norm(r))
+                if res_norm <= target:
                     break
+                if res_norm <= tol and res_norm >= best_r * 0.999:
+                    stall_count += 1
+                    if stall_count >= 3:
+                        break
+                else:
+                    best_r = min(best_r, res_norm)
+                    stall_count = 0
                 p_pre = _precond(r)
                 rz_new = float(np.dot(r, p_pre))
                 beta = rz_new / max(rz, 1.0e-30)
-                d = _proj_defl(p_pre + beta * d)
+                d = _proj0(p_pre + beta * d)
                 rz = rz_new
 
-        z_high = _proj_defl(z_high)
-        if V_exc.shape[1] > 0:
-            Hz_high = _apply_h_cas(z_high)
-            c_exc = np.linalg.solve(A_exc, V_exc.T @ (rhs - Hz_high))
-            z_low = V_exc @ c_exc
-
-        z = z_low + z_high
-        z -= float(np.dot(c0, z)) * c0
-        true_res = _apply_h_cas(z) - float(e0_cas) * z - rhs
-        true_res -= float(np.dot(c0, true_res)) * c0
+        z = _proj0(z)
+        true_res = _proj0(_apply_h_cas(z) - float(e0_cas) * z - rhs)
         if n_sigma_out is not None:
             n_sigma_out.append(sigma_calls)
         return z, float(np.linalg.norm(true_res))
@@ -2637,6 +2912,7 @@ class MCPDFTOrbitalGradientResult:
     D_tot_ao: Optional[np.ndarray] = None
     Ci: Optional[np.ndarray] = None
     Ca: Optional[np.ndarray] = None
+    ritz_evecs: Optional[np.ndarray] = None
 
 
 def _pullback_lowdin(X: np.ndarray, S: np.ndarray, G_C: np.ndarray) -> np.ndarray:
@@ -2777,12 +3053,21 @@ def _assemble_ontop_ao_terms(
     V_inact = np.zeros((nao, nao), dtype=np.float64)
     V_act = np.zeros((nao, nao), dtype=np.float64)
     G_Ca_ot2 = np.zeros((nao, n_a), dtype=np.float64)
+    n_i = int(Ci_act.shape[1])
+    C_ia = np.ascontiguousarray(np.hstack([Ci_act, Ca_act])) if (n_i > 0 and n_a > 0) else None
     if n_a > 0:
-        G_int_eff = np.zeros((n_a * n_a, n_a * n_a), dtype=np.float64)
-        G_mat = np.ascontiguousarray(dm2_sym.reshape(n_a * n_a, n_a * n_a))
+        p_idx, q_idx = np.triu_indices(n_a)
+        w_pair = np.where(p_idx == q_idx, 1.0, 2.0)
+        n_pair = len(p_idx)
+        G_pk = np.ascontiguousarray(dm2_sym[p_idx[:, None], q_idx[:, None], p_idx[None, :], q_idx[None, :]])
+        G_eff_pk = np.zeros((n_pair, n_pair), dtype=np.float64)
     else:
-        G_int_eff = np.zeros((0, 0), dtype=np.float64)
-        G_mat = np.zeros((0, 0), dtype=np.float64)
+        p_idx = np.zeros(0, dtype=np.intp)
+        q_idx = np.zeros(0, dtype=np.intp)
+        w_pair = np.zeros(0, dtype=np.float64)
+        n_pair = 0
+        G_pk = np.zeros((0, 0), dtype=np.float64)
+        G_eff_pk = np.zeros((0, 0), dtype=np.float64)
 
     e_ot_x = 0.0
     e_ot_c = 0.0
@@ -2816,16 +3101,29 @@ def _assemble_ontop_ao_terms(
                 ao_v = ao_v_raw
                 ao_g = ao_g_raw
 
-        if Ci_act.shape[1] > 0:
-            phi_i = ao_v @ Ci_act
+        if C_ia is not None:
+            phi_ia = ao_v @ C_ia
+            gphi_ia = (ao_g.reshape(3 * n_b, nao) @ C_ia).reshape(3, n_b, n_i + n_a)
+            phi_i, phi_a = phi_ia[:, :n_i], phi_ia[:, n_i:]
+            gphi_i, gphi_a = gphi_ia[:, :, :n_i], gphi_ia[:, :, n_i:]
             rho_i_act = 2.0 * np.sum(phi_i * phi_i, axis=1)
-            grho_i_act = np.empty((3, n_b), dtype=np.float64)
-            for d in range(3):
-                gphi_i = ao_g[d] @ Ci_act
-                grho_i_act[d] = 4.0 * np.sum(phi_i * gphi_i, axis=1)
+            grho_i_act = 4.0 * np.sum(phi_i[None, :, :] * gphi_i, axis=2)
+        elif n_i > 0:
+            phi_i = ao_v @ Ci_act
+            gphi_i = (ao_g.reshape(3 * n_b, nao) @ Ci_act).reshape(3, n_b, n_i)
+            rho_i_act = 2.0 * np.sum(phi_i * phi_i, axis=1)
+            grho_i_act = 4.0 * np.sum(phi_i[None, :, :] * gphi_i, axis=2)
+            phi_a = np.zeros((n_b, 0), dtype=np.float64)
+            gphi_a = np.zeros((3, n_b, 0), dtype=np.float64)
         else:
             rho_i_act = np.zeros(n_b, dtype=np.float64)
             grho_i_act = np.zeros((3, n_b), dtype=np.float64)
+            if n_a > 0:
+                phi_a = ao_v @ Ca_act
+                gphi_a = (ao_g.reshape(3 * n_b, nao) @ Ca_act).reshape(3, n_b, n_a)
+            else:
+                phi_a = np.zeros((n_b, 0), dtype=np.float64)
+                gphi_a = np.zeros((3, n_b, 0), dtype=np.float64)
 
         if rho_env is not None and grad_rho_env is not None:
             rho_i = rho_env[s0:s1] + rho_i_act
@@ -2835,25 +3133,24 @@ def _assemble_ontop_ao_terms(
             grho_i = grho_i_act
 
         if n_a > 0:
-            phi_a = ao_v @ Ca_act
-            gphi_a = (ao_g.reshape(3 * n_b, nao) @ Ca_act).reshape(3, n_b, n_a)
             D1_phi = phi_a @ dm1_act
             rho_a = np.sum(phi_a * D1_phi, axis=1)
-            grho_a = 2.0 * np.einsum("dgp,gp->dg", gphi_a, D1_phi, optimize=True)
-            P = (phi_a[:, :, None] * phi_a[:, None, :]).reshape(n_b, n_a * n_a)
-            Q = P @ G_mat
-            pi_act = 0.5 * np.sum(P * Q, axis=1)
-            Q3 = Q.reshape(n_b, n_a, n_a)
-            Q_phi = np.einsum("gpq,gq->gp", Q3, phi_a, optimize=True)
-            gpi_act = 2.0 * np.einsum("dgp,gp->dg", gphi_a, Q_phi, optimize=True)
+            grho_a = 2.0 * np.sum(gphi_a * D1_phi[None, :, :], axis=2)
+            P_pk = phi_a[:, p_idx] * phi_a[:, q_idx]
+            P_pk_w = P_pk * w_pair[None, :]
+            Q_pk = P_pk_w @ G_pk
+            pi_act = 0.5 * np.sum(P_pk_w * Q_pk, axis=1)
+            Q3 = np.empty((n_b, n_a, n_a), dtype=np.float64)
+            Q3[:, p_idx, q_idx] = Q_pk
+            Q3[:, q_idx, p_idx] = Q_pk
+            Q_phi = (Q3 @ phi_a[:, :, None])[:, :, 0]
+            gpi_act = 2.0 * np.sum(gphi_a * Q_phi[None, :, :], axis=2)
         else:
-            phi_a = np.zeros((n_b, 0), dtype=np.float64)
-            gphi_a = np.zeros((3, n_b, 0), dtype=np.float64)
             rho_a = np.zeros(n_b, dtype=np.float64)
             grho_a = np.zeros((3, n_b), dtype=np.float64)
             pi_act = np.zeros(n_b, dtype=np.float64)
             gpi_act = np.zeros((3, n_b), dtype=np.float64)
-            P = np.zeros((n_b, 0), dtype=np.float64)
+            P_pk = np.zeros((n_b, 0), dtype=np.float64)
             Q3 = np.zeros((n_b, 0, 0), dtype=np.float64)
             Q_phi = np.zeros((n_b, 0), dtype=np.float64)
 
@@ -2922,29 +3219,38 @@ def _assemble_ontop_ao_terms(
         # 3. Active 2-RDM orbital gradient & effective CI 2-electron operator
         if n_a > 0:
             theta = 2.0 * Q_phi  # (B, n_a)
-            # AO derivative wrt nabla psi_t
-            G_Ca_ot2 += np.einsum("dbm,db,bp->mp", ao_g, v_gp, theta, optimize=True)
-            # AO derivative wrt psi_t
-            v_gp_gphi = np.einsum("db,dbp->bp", v_gp, gphi_a, optimize=True)  # (B, n_a)
-            P_grad = (v_gp_gphi[:, :, None] * phi_a[:, None, :]).reshape(n_b, n_a * n_a)
-            Q_grad3 = (P_grad @ G_mat).reshape(n_b, n_a, n_a)
+            for d in range(3):
+                G_Ca_ot2 += ao_g[d].T @ (theta * v_gp[d, :, None])
+            v_gp_gphi = (
+                v_gp[0, :, None] * gphi_a[0]
+                + v_gp[1, :, None] * gphi_a[1]
+                + v_gp[2, :, None] * gphi_a[2]
+            )
+            G_mat_b_pk = v_gp_gphi[:, p_idx] * phi_a[:, q_idx] + phi_a[:, p_idx] * v_gp_gphi[:, q_idx]
+            Q_grad_pk = (0.5 * w_pair[None, :] * G_mat_b_pk) @ G_pk
+            Q_grad3 = np.empty((n_b, n_a, n_a), dtype=np.float64)
+            Q_grad3[:, p_idx, q_idx] = Q_grad_pk
+            Q_grad3[:, q_idx, p_idx] = Q_grad_pk
             c_phi_a = (
                 v_p[:, None] * theta
-                + 2.0 * np.einsum("gtp,gp->gt", Q3, v_gp_gphi, optimize=True)
-                + 4.0 * np.einsum("gts,gs->gt", Q_grad3, phi_a, optimize=True)
+                + 2.0 * (Q3 @ v_gp_gphi[:, :, None])[:, :, 0]
+                + 4.0 * (Q_grad3 @ phi_a[:, :, None])[:, :, 0]
             )
             G_Ca_ot2 += ao_v.T @ c_phi_a
 
-            # Effective 2-electron integrals in active MO basis for Z-vector g_CI
-            G_mat_b = (v_gp_gphi[:, :, None] * phi_a[:, None, :] + phi_a[:, :, None] * v_gp_gphi[:, None, :]).reshape(
-                n_b, n_a * n_a
-            )
-            Pv = P * v_p[:, None]
-            G_int_eff += Pv.T @ P + G_mat_b.T @ P + P.T @ G_mat_b
+            M_pk = (0.5 * (v_p[:, None] * P_pk) + G_mat_b_pk).T @ P_pk
+            G_eff_pk += M_pk + M_pk.T
 
     V_inact = 0.5 * (V_inact + V_inact.T)
     V_act = 0.5 * (V_act + V_act.T)
-    g_eff_4d = G_int_eff.reshape(n_a, n_a, n_a, n_a) if n_a > 0 else np.zeros((0, 0, 0, 0), dtype=np.float64)
+    if n_a > 0:
+        g_eff_4d = np.empty((n_a, n_a, n_a, n_a), dtype=np.float64)
+        g_eff_4d[p_idx[:, None], q_idx[:, None], p_idx[None, :], q_idx[None, :]] = G_eff_pk
+        g_eff_4d[q_idx[:, None], p_idx[:, None], p_idx[None, :], q_idx[None, :]] = G_eff_pk
+        g_eff_4d[p_idx[:, None], q_idx[:, None], q_idx[None, :], p_idx[None, :]] = G_eff_pk
+        g_eff_4d[q_idx[:, None], p_idx[:, None], q_idx[None, :], p_idx[None, :]] = G_eff_pk
+    else:
+        g_eff_4d = np.zeros((0, 0, 0, 0), dtype=np.float64)
     if timing_out is not None:
         t_tot = float(time.perf_counter() - t_fn0)
         timing_out["grad_ao_eval_s"] = timing_out.get("grad_ao_eval_s", 0.0) + t_ao_eval_s
@@ -3141,9 +3447,12 @@ def _prepare_cas_and_grid_state(
     need_low_space: Optional[bool] = None,
     low_tol: Optional[float] = None,
     timing_out: Optional[Dict[str, float]] = None,
+    n_ritz_recycle: int = 6,
+    use_fortran_kernel: Optional[bool] = None,
+    fci_n_threads: int = 1,
 ) -> Dict[str, Any]:
     """Shared CASCI eigenstate + classical Fock + grid preparation for energy/gradient paths."""
-    want_low = bool(need_t3) if need_low_space is None else bool(need_low_space)
+    want_low = bool(need_low_space)
     if prepared_state is not None:
         n_st = prepared_state["n"]
         nact_st = prepared_state["nact"]
@@ -3159,62 +3468,114 @@ def _prepare_cas_and_grid_state(
             if timing_out is not None:
                 timing_out["cas_eri_s"] = timing_out.get("cas_eri_s", 0.0) + float(time.perf_counter() - t_eri0)
         if want_low and prepared_state["cas_engine"].n_dets > 256 and prepared_state["low_evecs"].shape[1] < 2:
-            t_ci0 = time.perf_counter()
-            sigma_box: List[int] = []
-            c_old = prepared_state["civec"]
-            prev_guess = ci_state[0] if (ci_state is not None and len(ci_state) == 1) else None
-            if prev_guess is not None and prev_guess.ndim == 2 and prev_guess.shape[0] == prepared_state["cas_engine"].n_dets:
-                comb_guess: Optional[np.ndarray] = np.column_stack([c_old, prev_guess])
-            else:
-                comb_guess = c_old
-            e_act_cas, civec, low_evals, low_evecs, low_res = prepared_state["cas_engine"].solve_ground_state(
-                prepared_state["h1_cas"],
-                prepared_state["eri_cas"],
-                c0_guess=comb_guess,
-                tol=ci_tol,
-                low_tol=low_tol,
-                return_low_space=True,
-                n_sigma_out=sigma_box,
-            )
-            if timing_out is not None:
-                timing_out["cas_ci_s"] = timing_out.get("cas_ci_s", 0.0) + float(time.perf_counter() - t_ci0)
-                if sigma_box:
-                    timing_out["n_sigma_ci"] = timing_out.get("n_sigma_ci", 0) + int(sigma_box[0])
-            prepared_state["e_act_cas"] = e_act_cas
-            prepared_state["e_cas_tot"] = float(prepared_state["e_core_cas"] + e_act_cas)
-            prepared_state["civec"] = civec
-            prepared_state["low_evals"] = low_evals
-            prepared_state["low_evecs"] = low_evecs
-            prepared_state["low_res"] = low_res
-            if ci_state is not None and len(ci_state) == 1 and low_evecs.ndim == 2 and low_evecs.shape[1] > 1:
-                ci_state[0] = low_evecs
-            if float(np.linalg.norm(civec - c_old)) > 1.0e-12:
-                t_rdm0 = time.perf_counter()
-                dm1_act, dm2_act = prepared_state["cas_engine"].make_rdm12(civec)
-                dm1_act = 0.5 * (dm1_act + dm1_act.T)
-                dm2_sym = 0.25 * (
-                    dm2_act
-                    + dm2_act.transpose(1, 0, 2, 3)
-                    + dm2_act.transpose(0, 1, 3, 2)
-                    + dm2_act.transpose(1, 0, 3, 2)
+            r_evals = prepared_state.get("ritz_evals")
+            r_evecs = prepared_state.get("ritz_evecs")
+            r_res = prepared_state.get("ritz_res")
+            r_hevecs = prepared_state.get("ritz_H_evecs")
+            low_tol_eff = float(low_tol) if low_tol is not None else min(max(float(ci_tol), 1.0e-7), 1.0e-5)
+            already_ok = False
+            if (
+                r_evals is not None
+                and r_evecs is not None
+                and r_res is not None
+                and r_res.size >= 2
+            ):
+                k_chk = min(4, int(r_res.size))
+                e0_chk = float(prepared_state["e_act_cas"])
+                tol_chk = max(float(ci_tol), 1.0e-13 * max(1.0, abs(e0_chk)))
+                near_ok = all(
+                    float(r_res[k]) < low_tol_eff
+                    for k in range(1, k_chk)
+                    if float(r_evals[k] - e0_chk) < 5.0e-2
                 )
-                dm2_sym = 0.5 * (dm2_sym + dm2_sym.transpose(2, 3, 0, 1))
+                if float(r_res[0]) < tol_chk and near_ok:
+                    prepared_state["low_evals"] = r_evals[:k_chk]
+                    prepared_state["low_evecs"] = r_evecs[:, :k_chk]
+                    prepared_state["low_res"] = r_res[:k_chk]
+                    prepared_state["low_H_evecs"] = r_hevecs[:, :k_chk] if r_hevecs is not None else None
+                    already_ok = True
+            if not already_ok:
+                t_ci0 = time.perf_counter()
+                sigma_box: List[int] = []
+                c_old = prepared_state["civec"]
+                ritz_box: Dict[str, np.ndarray] = {}
+                seed_cols: List[np.ndarray] = [c_old]
+                if r_evecs is not None and r_evecs.ndim == 2 and r_evecs.shape[0] == prepared_state["cas_engine"].n_dets:
+                    for col in range(1, r_evecs.shape[1]):
+                        seed_cols.append(r_evecs[:, col])
+                prev_guess = ci_state[0] if (ci_state is not None and len(ci_state) == 1) else None
+                if prev_guess is not None and prev_guess.ndim == 2 and prev_guess.shape[0] == prepared_state["cas_engine"].n_dets:
+                    for col in range(prev_guess.shape[1]):
+                        seed_cols.append(prev_guess[:, col])
+                comb_guess = np.column_stack(seed_cols) if len(seed_cols) > 1 else c_old
+                e_act_cas, civec, low_evals, low_evecs, low_res = prepared_state["cas_engine"].solve_ground_state(
+                    prepared_state["h1_cas"],
+                    prepared_state["eri_cas"],
+                    c0_guess=comb_guess,
+                    tol=ci_tol,
+                    low_tol=low_tol,
+                    return_low_space=True,
+                    n_sigma_out=sigma_box,
+                    n_ritz_recycle=n_ritz_recycle,
+                    ritz_out=ritz_box,
+                    use_fortran_kernel=use_fortran_kernel,
+                    n_threads=fci_n_threads,
+                )
                 if timing_out is not None:
-                    timing_out["rdm12_s"] = timing_out.get("rdm12_s", 0.0) + float(time.perf_counter() - t_rdm0)
-                Dc_st = prepared_state["Ci"] @ prepared_state["Ci"].T if prepared_state["Ci"].shape[1] > 0 else np.zeros((n_st, n_st), dtype=np.float64)
-                D_act_tot = 2.0 * Dc_st + (Ca_st @ dm1_act @ Ca_st.T if nact_st > 0 else 0.0)
-                t_j0 = time.perf_counter()
-                J_act_mat = (Jm_st @ D_act_tot.ravel()).reshape(n_st, n_st)
-                if timing_out is not None:
-                    timing_out["j_build_s"] = timing_out.get("j_build_s", 0.0) + float(time.perf_counter() - t_j0)
-                h_cl_st = prepared_state["h_cl"]
-                prepared_state["dm1_act"] = dm1_act
-                prepared_state["dm2_act"] = dm2_act
-                prepared_state["dm2_sym"] = dm2_sym
-                prepared_state["D_act_tot"] = D_act_tot
-                prepared_state["e_1e"] = float(np.sum(h_cl_st * D_act_tot))
-                prepared_state["e_coul"] = 0.5 * float(np.sum(D_act_tot * J_act_mat))
-                prepared_state["F_cl"] = 0.5 * ((h_cl_st + J_act_mat) + (h_cl_st + J_act_mat).T)
+                    timing_out["cas_ci_s"] = timing_out.get("cas_ci_s", 0.0) + float(time.perf_counter() - t_ci0)
+                    if sigma_box:
+                        timing_out["n_sigma_ci"] = timing_out.get("n_sigma_ci", 0) + int(sigma_box[0])
+                prepared_state["e_act_cas"] = e_act_cas
+                prepared_state["e_cas_tot"] = float(prepared_state["e_core_cas"] + e_act_cas)
+                prepared_state["civec"] = civec
+                prepared_state["low_evals"] = low_evals
+                prepared_state["low_evecs"] = low_evecs
+                prepared_state["low_res"] = low_res
+                k_low = int(low_evecs.shape[1])
+                prepared_state["low_H_evecs"] = (
+                    ritz_box["ritz_H_evecs"][:, :k_low]
+                    if "ritz_H_evecs" in ritz_box and ritz_box["ritz_H_evecs"].shape[1] >= k_low
+                    else None
+                )
+                prepared_state["ritz_evals"] = ritz_box.get("ritz_evals", low_evals)
+                prepared_state["ritz_evecs"] = ritz_box.get("ritz_evecs", low_evecs)
+                prepared_state["ritz_res"] = ritz_box.get("ritz_res", low_res)
+                prepared_state["ritz_H_evecs"] = ritz_box.get("ritz_H_evecs")
+                prepared_state["z_prec_evecs"] = ritz_box.get("z_prec_evecs", prepared_state["ritz_evecs"])
+                prepared_state["z_prec_H_evecs"] = ritz_box.get("z_prec_H_evecs", prepared_state["ritz_H_evecs"])
+                if ci_state is not None and len(ci_state) == 1:
+                    rv = prepared_state["ritz_evecs"]
+                    if rv is not None and rv.ndim == 2 and rv.shape[1] > 1:
+                        ci_state[0] = rv
+                if float(np.linalg.norm(civec - c_old)) > 1.0e-12:
+                    prepared_state.pop("ot_assembled", None)
+                    prepared_state.pop("ot_key", None)
+                    t_rdm0 = time.perf_counter()
+                    dm1_act, dm2_act = prepared_state["cas_engine"].make_rdm12(civec)
+                    dm1_act = 0.5 * (dm1_act + dm1_act.T)
+                    dm2_sym = 0.25 * (
+                        dm2_act
+                        + dm2_act.transpose(1, 0, 2, 3)
+                        + dm2_act.transpose(0, 1, 3, 2)
+                        + dm2_act.transpose(1, 0, 3, 2)
+                    )
+                    dm2_sym = 0.5 * (dm2_sym + dm2_sym.transpose(2, 3, 0, 1))
+                    if timing_out is not None:
+                        timing_out["rdm12_s"] = timing_out.get("rdm12_s", 0.0) + float(time.perf_counter() - t_rdm0)
+                    Dc_st = prepared_state["Ci"] @ prepared_state["Ci"].T if prepared_state["Ci"].shape[1] > 0 else np.zeros((n_st, n_st), dtype=np.float64)
+                    D_act_tot = 2.0 * Dc_st + (Ca_st @ dm1_act @ Ca_st.T if nact_st > 0 else 0.0)
+                    t_j0 = time.perf_counter()
+                    J_act_mat = (Jm_st @ D_act_tot.ravel()).reshape(n_st, n_st)
+                    if timing_out is not None:
+                        timing_out["j_build_s"] = timing_out.get("j_build_s", 0.0) + float(time.perf_counter() - t_j0)
+                    h_cl_st = prepared_state["h_cl"]
+                    prepared_state["dm1_act"] = dm1_act
+                    prepared_state["dm2_act"] = dm2_act
+                    prepared_state["dm2_sym"] = dm2_sym
+                    prepared_state["D_act_tot"] = D_act_tot
+                    prepared_state["e_1e"] = float(np.sum(h_cl_st * D_act_tot))
+                    prepared_state["e_coul"] = 0.5 * float(np.sum(D_act_tot * J_act_mat))
+                    prepared_state["F_cl"] = 0.5 * ((h_cl_st + J_act_mat) + (h_cl_st + J_act_mat).T)
         return prepared_state
 
     ints = model.ints
@@ -3275,23 +3636,38 @@ def _prepare_cas_and_grid_state(
     c0_guess = ci_state[0] if (ci_state is not None and len(ci_state) == 1) else None
     t_ci0 = time.perf_counter()
     sigma_box_ci: List[int] = []
+    ritz_box_ci: Dict[str, np.ndarray] = {}
     if want_low:
         e_act_cas, civec, low_evals, low_evecs, low_res = cas_engine.solve_ground_state(
-            h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, low_tol=low_tol, return_low_space=True, n_sigma_out=sigma_box_ci
+            h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, low_tol=low_tol, return_low_space=True,
+            n_sigma_out=sigma_box_ci, n_ritz_recycle=n_ritz_recycle, ritz_out=ritz_box_ci,
+            use_fortran_kernel=use_fortran_kernel, n_threads=fci_n_threads,
+        )
+        k_low = int(low_evecs.shape[1])
+        low_H_evecs = (
+            ritz_box_ci["ritz_H_evecs"][:, :k_low]
+            if "ritz_H_evecs" in ritz_box_ci and ritz_box_ci["ritz_H_evecs"].shape[1] >= k_low
+            else None
         )
     else:
         e_act_cas, civec = cas_engine.solve_ground_state(
-            h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, low_tol=low_tol, return_low_space=False, n_sigma_out=sigma_box_ci
+            h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, low_tol=low_tol, return_low_space=False,
+            n_sigma_out=sigma_box_ci, n_ritz_recycle=n_ritz_recycle, ritz_out=ritz_box_ci,
+            use_fortran_kernel=use_fortran_kernel, n_threads=fci_n_threads,
         )
         low_evals = np.zeros(0, dtype=np.float64)
         low_evecs = np.zeros((cas_engine.n_dets, 0), dtype=np.float64)
         low_res = np.zeros(0, dtype=np.float64)
+        low_H_evecs = None
     if timing_out is not None:
         timing_out["cas_ci_s"] = timing_out.get("cas_ci_s", 0.0) + float(time.perf_counter() - t_ci0)
         if sigma_box_ci:
             timing_out["n_sigma_ci"] = timing_out.get("n_sigma_ci", 0) + int(sigma_box_ci[0])
+    ritz_evecs_out = ritz_box_ci.get("ritz_evecs")
     if ci_state is not None and len(ci_state) == 1:
-        if want_low and low_evecs.ndim == 2 and low_evecs.shape[1] > 1:
+        if ritz_evecs_out is not None and ritz_evecs_out.ndim == 2 and ritz_evecs_out.shape[1] > 1:
+            ci_state[0] = ritz_evecs_out
+        elif want_low and low_evecs.ndim == 2 and low_evecs.shape[1] > 1:
             ci_state[0] = low_evecs
         elif c0_guess is None or c0_guess.ndim == 1:
             ci_state[0] = civec
@@ -3356,6 +3732,13 @@ def _prepare_cas_and_grid_state(
         "h1_cas": h1_cas, "eri_cas": eri_cas, "t3": t3,
         "e_act_cas": e_act_cas, "e_cas_tot": e_cas_tot, "civec": civec,
         "low_evals": low_evals, "low_evecs": low_evecs, "low_res": low_res,
+        "low_H_evecs": low_H_evecs,
+        "ritz_evals": ritz_box_ci.get("ritz_evals"),
+        "ritz_evecs": ritz_evecs_out,
+        "ritz_res": ritz_box_ci.get("ritz_res"),
+        "ritz_H_evecs": ritz_box_ci.get("ritz_H_evecs"),
+        "z_prec_evecs": ritz_box_ci.get("z_prec_evecs", ritz_evecs_out),
+        "z_prec_H_evecs": ritz_box_ci.get("z_prec_H_evecs", ritz_box_ci.get("ritz_H_evecs")),
         "dm1_act": dm1_act, "dm2_act": dm2_act, "dm2_sym": dm2_sym, "D_act_tot": D_act_tot,
         "e_vnn_cl": e_vnn_cl, "e_1e": e_1e, "e_coul": e_coul, "F_cl": F_cl,
         "ao_eval": ao_eval, "mol_grid": mol_grid, "L_bp": L_bp,
@@ -3385,6 +3768,9 @@ def evaluate_mc_pdft_at_x(
     include_vnn: bool = True,
     r2_cutoff_exp: Optional[float] = None,
     ao_cache: Optional[CachedAOGrid] = None,
+    n_ritz_recycle: int = 6,
+    use_fortran_kernel: Optional[bool] = None,
+    fci_n_threads: int = 1,
 ) -> float:
     """Evaluate total Variant O1 MC-PDFT energy at packed vector ``x`` (zero PySCF).
 
@@ -3431,6 +3817,9 @@ def evaluate_mc_pdft_at_x(
         gauge_tol=gauge_tol,
         ci_state=ci_state,
         need_t3=False,
+        n_ritz_recycle=n_ritz_recycle,
+        use_fortran_kernel=use_fortran_kernel,
+        fci_n_threads=fci_n_threads,
     )
     e_ot = _eval_ontop_energy_only(
         st["ao_eval"],
@@ -3483,6 +3872,9 @@ def compute_mc_pdft_orbital_gradient(
     low_tol: Optional[float] = None,
     low_res_defl_tol: Optional[float] = None,
     timing_out: Optional[Dict[str, float]] = None,
+    n_ritz_recycle: int = 6,
+    use_fortran_kernel: Optional[bool] = None,
+    fci_n_threads: int = 1,
 ) -> MCPDFTOrbitalGradientResult:
     """Compute exact analytic Variant O1 MC-PDFT energy and masked horizontal orbital gradient.
 
@@ -3519,6 +3911,9 @@ def compute_mc_pdft_orbital_gradient(
     t0 = time.perf_counter()
     if diag_hess_mode not in ("pdft_fock", "cas_fock"):
         raise ValueError(f"Unknown diag_hess_mode={diag_hess_mode!r}; expected 'pdft_fock' or 'cas_fock'")
+    n_thr = int(fci_n_threads)
+    if n_thr < 1:
+        raise ValueError(f"fci_n_threads must be >= 1, got {fci_n_threads}")
     st = _prepare_cas_and_grid_state(
         model,
         x,
@@ -3538,6 +3933,9 @@ def compute_mc_pdft_orbital_gradient(
         prepared_state=prepared_state,
         low_tol=low_tol,
         timing_out=timing_out,
+        n_ritz_recycle=n_ritz_recycle,
+        use_fortran_kernel=use_fortran_kernel,
+        fci_n_threads=fci_n_threads,
     )
     ints = model.ints
     n = st["n"]
@@ -3568,25 +3966,29 @@ def compute_mc_pdft_orbital_gradient(
 
     # 3. Single quadrature pass for E_ot and exact on-top orbital + CI derivatives
     eff_ao_cache = ao_cache if ao_cache is not None else (slab_ctx.ao_cache if slab_ctx is not None else None)
-    ot = _assemble_ontop_ao_terms(
-        st["ao_eval"],
-        st["mol_grid"],
-        Ci,
-        Ca,
-        dm1_act,
-        dm2_sym,
-        functional=functional,
-        rho_floor=rho_floor,
-        zeta_floor=zeta_floor,
-        batch_size=batch_size,
-        L_backproj=st["L_bp"],
-        rho_env=st["rho_env"],
-        grad_rho_env=st["grad_rho_env"],
-        r2_cutoff_exp=r2_cutoff_exp,
-        return_atom_ot=return_atom_ot,
-        ao_cache=eff_ao_cache,
-        timing_out=timing_out,
-    )
+    ot_key = (functional.lower(), float(rho_floor), float(zeta_floor), bool(return_atom_ot))
+    if st.get("ot_assembled") is not None and st.get("ot_key") == ot_key:
+        ot = st["ot_assembled"]
+    else:
+        ot = _assemble_ontop_ao_terms(
+            st["ao_eval"],
+            st["mol_grid"],
+            Ci,
+            Ca,
+            dm1_act,
+            dm2_sym,
+            functional=functional,
+            rho_floor=rho_floor,
+            zeta_floor=zeta_floor,
+            batch_size=batch_size,
+            L_backproj=st["L_bp"],
+            rho_env=st["rho_env"],
+            grad_rho_env=st["grad_rho_env"],
+            r2_cutoff_exp=r2_cutoff_exp,
+            return_atom_ot=return_atom_ot,
+            ao_cache=eff_ao_cache,
+            timing_out=timing_out,
+        )
     e_pdft_tot = e_vnn_cl + e_1e + e_coul + ot["e_ot_ha"]
 
     # Explicit MC-PDFT MO derivatives at fixed CI vector c0
@@ -3607,6 +4009,19 @@ def compute_mc_pdft_orbital_gradient(
             if low_res_defl_tol is not None
             else (max(1.0e-6, 2.0 * float(low_tol)) if low_tol is not None else 1.0e-6)
         )
+        use_low = st["low_evecs"] is not None and st["low_evecs"].ndim == 2 and st["low_evecs"].shape[1] > 1
+        z_evals = st["low_evals"] if use_low else st.get("ritz_evals")
+        z_evecs = (
+            st["low_evecs"]
+            if use_low
+            else (st.get("z_prec_evecs") if st.get("z_prec_evecs") is not None else st.get("ritz_evecs"))
+        )
+        z_res_in = st["low_res"] if use_low else st.get("ritz_res")
+        z_hevecs = (
+            st.get("low_H_evecs")
+            if use_low
+            else (st.get("z_prec_H_evecs") if st.get("z_prec_H_evecs") is not None else st.get("ritz_H_evecs"))
+        )
         z_vec, z_res = cas_engine.solve_z_vector(
             h1_cas,
             eri_cas,
@@ -3615,12 +4030,15 @@ def compute_mc_pdft_orbital_gradient(
             h1_eff_pdft,
             ot["g_eff_4d"],
             tol=z_tol,
-            low_evals=st["low_evals"],
-            low_evecs=st["low_evecs"],
-            low_res=st["low_res"],
+            low_evals=z_evals,
+            low_evecs=z_evecs,
+            low_res=z_res_in,
+            low_H_evecs=z_hevecs,
             z_init=z_init,
             low_res_defl_tol=eff_defl_tol,
             n_sigma_out=sigma_box_z,
+            use_fortran_kernel=use_fortran_kernel,
+            n_threads=fci_n_threads,
         )
         if timing_out is not None:
             timing_out["z_vector_s"] = timing_out.get("z_vector_s", 0.0) + float(time.perf_counter() - t_z0)
@@ -3750,6 +4168,7 @@ def compute_mc_pdft_orbital_gradient(
         D_tot_ao=st["D_act_tot"],
         Ci=Ci,
         Ca=Ca,
+        ritz_evecs=st.get("ritz_evecs"),
     )
 
 
@@ -4136,6 +4555,10 @@ def optimize_mc_pdft_orbitals(
     trial_need_low_space: bool = True,
     low_tol: Optional[float] = None,
     record_timing_breakdown: bool = False,
+    fci_n_threads: int = 1,
+    adaptive_ci_tol: bool = True,
+    n_ritz_recycle: int = 6,
+    use_fortran_kernel: Optional[bool] = None,
 ) -> OOMCPDFTResult:
     """Iteratively relax MaskedVB orbitals against ``E_MC-PDFT`` inside fixed domain masks.
 
@@ -4152,6 +4575,9 @@ def optimize_mc_pdft_orbitals(
 
     if diag_hess_mode not in ("pdft_fock", "cas_fock"):
         raise ValueError(f"Unknown diag_hess_mode={diag_hess_mode!r}; expected 'pdft_fock' or 'cas_fock'")
+    n_thr = int(fci_n_threads)
+    if n_thr < 1:
+        raise ValueError(f"fci_n_threads must be >= 1, got {fci_n_threads}")
 
     t0 = time.perf_counter()
     HA_TO_MHA = 1000.0
@@ -4207,9 +4633,32 @@ def optimize_mc_pdft_orbitals(
     state_0_holder: Dict[str, Any] = {}
     ref_0_holder: Dict[str, float] = {}
 
+    def _resolve_tols(prev_state: Optional[Dict[str, Any]]) -> Tuple[float, float, Optional[float]]:
+        if not adaptive_ci_tol:
+            return float(ci_tol), float(z_tol), low_tol
+        if prev_state is None:
+            eff_ci = min(1.0e-4, max(float(ci_tol), 1.0e-6))
+            eff_z = min(1.0e-4, max(float(z_tol), 1.0e-5))
+            return eff_ci, eff_z, low_tol
+        g_vec = prev_state.get("g_xi")
+        if g_vec is not None and len(g_vec) > 0:
+            g_norm = float(np.linalg.norm(g_vec))
+            g_inf = float(np.max(np.abs(g_vec)))
+        else:
+            g_norm = 1.0
+            g_inf = 1.0
+        if g_inf <= 5.0 * tr_cfg.gtol:
+            return 1.0e-12, 1.0e-12, low_tol
+        eff_ci = min(1.0e-4, max(1.0e-8, 1.0e-3 * g_norm))
+        eff_z = min(1.0e-4, max(1.0e-8, 1.0e-3 * g_norm))
+        return eff_ci, eff_z, low_tol
+
     def _eval_fn(x: np.ndarray, prev_state: Optional[Dict[str, Any]], need_grad: bool) -> Dict[str, Any]:
+        eff_ci_tol, eff_z_tol, eff_low_tol = _resolve_tols(prev_state)
         if prev_state is not None:
-            warm = prev_state.get("low_evecs")
+            warm = prev_state.get("ritz_evecs")
+            if warm is None:
+                warm = prev_state.get("low_evecs")
             if warm is None:
                 warm = prev_state.get("ci_vec")
             ci_box: Optional[List[Optional[np.ndarray]]] = [warm] if warm is not None else None
@@ -4229,13 +4678,16 @@ def optimize_mc_pdft_orbitals(
                 atom_z=atom_z,
                 atom_xyz=atom_xyz,
                 slab_ctx=slab_ctx,
-                ci_tol=ci_tol,
+                ci_tol=eff_ci_tol,
                 gauge_tol=gauge_tol,
                 ci_state=ci_box,
                 need_t3=False,
-                need_low_space=trial_need_low_space,
-                low_tol=low_tol,
+                need_low_space=bool(trial_need_low_space and low_tol is not None),
+                low_tol=eff_low_tol,
                 timing_out=t_dict,
+                n_ritz_recycle=n_ritz_recycle,
+                use_fortran_kernel=use_fortran_kernel,
+                fci_n_threads=n_thr,
             )
             if skip_trial_grid_on_guard:
                 e_ref_try = float(st["e_cas_tot"])
@@ -4258,12 +4710,13 @@ def optimize_mc_pdft_orbitals(
                         "e_ref_ha": e_ref_try,
                         "ci_vec": civec_try,
                         "low_evecs": None,
+                        "ritz_evecs": None,
                         "min_denom_ha": 0.0,
                         "max_amp": 0.0,
                         "amp_diff": float("inf"),
                     }
 
-            ot_trial = _eval_ontop_energy_only(
+            ot_trial = _assemble_ontop_ao_terms(
                 st["ao_eval"],
                 st["mol_grid"],
                 st["Ci"],
@@ -4272,15 +4725,18 @@ def optimize_mc_pdft_orbitals(
                 st["dm2_sym"],
                 functional=func,
                 rho_floor=rho_floor,
+                zeta_floor=zeta_floor,
                 batch_size=batch_size,
                 L_backproj=st["L_bp"],
                 rho_env=st["rho_env"],
                 grad_rho_env=st["grad_rho_env"],
-                return_stats=True,
                 r2_cutoff_exp=r2_cutoff_exp,
+                return_atom_ot=True,
                 ao_cache=ao_cache,
                 timing_out=t_dict,
             )
+            st["ot_assembled"] = ot_trial
+            st["ot_key"] = (func, float(rho_floor), float(zeta_floor), True)
             last_trial["x"] = np.asarray(x, dtype=np.float64).copy()
             last_trial["st"] = st
             low_ev = st["low_evecs"] if (st["low_evecs"].ndim == 2 and st["low_evecs"].shape[1] > 1) else None
@@ -4289,6 +4745,7 @@ def optimize_mc_pdft_orbitals(
                 "e_ref_ha": float(st["e_cas_tot"]),
                 "ci_vec": st["civec"],
                 "low_evecs": low_ev,
+                "ritz_evecs": st.get("ritz_evecs"),
                 "min_denom_ha": 0.0,
                 "max_amp": 0.0,
                 "amp_diff": float("inf"),
@@ -4314,8 +4771,8 @@ def optimize_mc_pdft_orbitals(
             atom_xyz=atom_xyz,
             slab_ctx=slab_ctx,
             batch_size=batch_size,
-            z_tol=z_tol,
-            ci_tol=ci_tol,
+            z_tol=eff_z_tol,
+            ci_tol=eff_ci_tol,
             gauge_tol=gauge_tol,
             ci_state=ci_box,
             z_init=z_warm,
@@ -4325,8 +4782,11 @@ def optimize_mc_pdft_orbitals(
             compute_diag_hess=True,
             diag_hess_mode=diag_hess_mode,
             ao_cache=ao_cache,
-            low_tol=low_tol,
+            low_tol=eff_low_tol,
             timing_out=t_dict,
+            n_ritz_recycle=n_ritz_recycle,
+            use_fortran_kernel=use_fortran_kernel,
+            fci_n_threads=n_thr,
         )
         out = {
             "e_tot_ha": float(gres.energy_ha),
@@ -4336,11 +4796,14 @@ def optimize_mc_pdft_orbitals(
             "diag_hess": gres.diag_hess,
             "ci_vec": gres.civec,
             "low_evecs": gres.low_evecs,
+            "ritz_evecs": gres.ritz_evecs,
             "z_vec": gres.z_vec,
             "D_tot_ao": gres.D_tot_ao,
             "min_denom_ha": 0.0,
             "max_amp": 0.0,
             "amp_diff": float("inf"),
+            "ci_tol_used": float(eff_ci_tol),
+            "z_tol_used": float(eff_z_tol),
             "grad_res": gres,
         }
         if prev_state is None:
@@ -4356,6 +4819,48 @@ def optimize_mc_pdft_orbitals(
     state_0 = state_0_holder["state_0"]
     res_0: MCPDFTOrbitalGradientResult = state_0["grad_res"]
     res_fin: MCPDFTOrbitalGradientResult = tr_res.final_state["grad_res"]
+    final_grad_l2 = float(tr_res.grad_norm_l2)
+    final_grad_inf = float(tr_res.grad_norm_inf)
+    if adaptive_ci_tol and (
+        tr_res.final_state.get("ci_tol_used", 0.0) > 1.0e-12
+        or tr_res.final_state.get("z_tol_used", 0.0) > 1.0e-12
+    ):
+        warm_fin = res_fin.ritz_evecs if res_fin.ritz_evecs is not None else (
+            res_fin.low_evecs if res_fin.low_evecs is not None else res_fin.civec
+        )
+        res_fin = compute_mc_pdft_orbital_gradient(
+            model,
+            tr_res.x_opt,
+            functional=func,
+            grid_level=grid_level,
+            grid_prune=grid_prune,
+            radii_adjust=radii_adjust,
+            rho_floor=rho_floor,
+            zeta_floor=zeta_floor,
+            n_prim=n_prim,
+            evaluator=ao_eval,
+            grid=mol_grid,
+            atom_z=atom_z,
+            atom_xyz=atom_xyz,
+            slab_ctx=slab_ctx,
+            batch_size=batch_size,
+            z_tol=1.0e-12,
+            ci_tol=1.0e-12,
+            gauge_tol=gauge_tol,
+            ci_state=[warm_fin],
+            z_init=res_fin.z_vec,
+            r2_cutoff_exp=r2_cutoff_exp,
+            return_atom_ot=True,
+            compute_diag_hess=False,
+            ao_cache=ao_cache,
+            low_tol=low_tol,
+            timing_out=t_dict,
+            n_ritz_recycle=n_ritz_recycle,
+            use_fortran_kernel=use_fortran_kernel,
+            fci_n_threads=n_thr,
+        )
+        final_grad_l2 = float(res_fin.grad_pdft_norm_l2)
+        final_grad_inf = float(res_fin.grad_pdft_norm_inf)
 
     # Drift & interpretability metrics
     anchor_x = np.asarray(x0_arr if x_anchor is None else x_anchor, dtype=np.float64)
@@ -4430,6 +4935,9 @@ def optimize_mc_pdft_orbitals(
     safeguards["ao_cache_memory_mb"] = float(ao_cache.memory_mb) if ao_cache is not None else 0.0
     safeguards["skip_trial_grid_on_guard"] = bool(skip_trial_grid_on_guard)
     safeguards["trial_need_low_space"] = bool(trial_need_low_space)
+    safeguards["fci_n_threads"] = int(n_thr)
+    safeguards["adaptive_ci_tol"] = bool(adaptive_ci_tol)
+    safeguards["n_ritz_recycle"] = int(n_ritz_recycle)
 
     timing_breakdown_out: Dict[str, Any] = {}
     if record_timing_breakdown:
@@ -4485,8 +4993,8 @@ def optimize_mc_pdft_orbitals(
         delta_e_vb_relax_ha=delta_vb_ha,
         delta_e_vb_relax_mha=float(delta_vb_ha * HA_TO_MHA),
         grad_0_norm_l2=float(tr_res.grad_0_norm_l2),
-        grad_final_norm_l2=float(tr_res.grad_norm_l2),
-        grad_final_norm_inf=float(tr_res.grad_norm_inf),
+        grad_final_norm_l2=final_grad_l2,
+        grad_final_norm_inf=final_grad_inf,
         z_vector_residual_final=float(res_fin.z_vector_residual),
         drift_metrics=drift_metrics,
         safeguards=safeguards,

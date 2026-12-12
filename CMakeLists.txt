@@ -3,9 +3,10 @@ project(PHATPSY VERSION 2.0.0 LANGUAGES Fortran C)
 
 enable_testing()
 
-# Locate BLAS and LAPACK (supports Intel MKL or OpenBLAS)
+# Locate BLAS, LAPACK, and optional Fortran OpenMP (opt-in parallel FCI kernel)
 find_package(BLAS REQUIRED)
 find_package(LAPACK REQUIRED)
+find_package(OpenMP COMPONENTS Fortran)
 
 # 1. Active low-level utility FORTRAN files in src/ and obsolete routines in legacy/
 file(GLOB RETAINED_UTILITY_F_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/src/*.f")
@@ -48,6 +49,11 @@ if(CMAKE_Fortran_COMPILER_ID MATCHES "GNU")
     set_source_files_properties(${RETAINED_UTILITY_F_SOURCES} PROPERTIES
         COMPILE_FLAGS "-std=legacy -fno-automatic -O2 -fPIC -fbacktrace"
     )
+    if(OpenMP_Fortran_FOUND)
+        set_source_files_properties("${CMAKE_CURRENT_SOURCE_DIR}/src/fci_kernel.f90" PROPERTIES
+            COMPILE_FLAGS "-std=gnu -ffree-line-length-none -Wall -Wno-compare-reals -Wno-unused-variable -fcheck=bounds -O2 -fPIC -fbacktrace ${OpenMP_Fortran_FLAGS}"
+        )
+    endif()
 endif()
 
 # ----------------------------------------------------------------------
@@ -67,6 +73,12 @@ add_library(phatpsy_core_lib SHARED
     ${RETAINED_UTILITY_F_SOURCES}
 )
 target_link_libraries(phatpsy_core_lib PUBLIC ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+set_target_properties(phatpsy_core_lib PROPERTIES
+    Fortran_MODULE_DIRECTORY "${CMAKE_BINARY_DIR}/mod_core"
+)
+if(OpenMP_Fortran_FOUND)
+    target_link_libraries(phatpsy_core_lib PUBLIC OpenMP::OpenMP_Fortran)
+endif()
 
 add_executable(phatpsy
     ${MODERN_F90_MODULES}
@@ -74,8 +86,12 @@ add_executable(phatpsy
     "${CMAKE_CURRENT_SOURCE_DIR}/src/cli.f90"
 )
 target_link_libraries(phatpsy PRIVATE ${LAPACK_LIBRARIES} ${BLAS_LIBRARIES})
+if(OpenMP_Fortran_FOUND)
+    target_link_libraries(phatpsy PRIVATE OpenMP::OpenMP_Fortran)
+endif()
 set_target_properties(phatpsy PROPERTIES
     RUNTIME_OUTPUT_DIRECTORY "${CMAKE_BINARY_DIR}/bin"
+    Fortran_MODULE_DIRECTORY "${CMAKE_BINARY_DIR}/mod_cli"
 )
 
 # ----------------------------------------------------------------------
@@ -93,14 +109,24 @@ if(Python3_FOUND)
         OUTPUT_STRIP_TRAILING_WHITESPACE
     )
     file(COPY "${CMAKE_CURRENT_SOURCE_DIR}/.f2py_f2cmap" DESTINATION "${CMAKE_BINARY_DIR}")
+    set(F2PY_F90_FLAGS "-std=gnu -ffree-line-length-none -O2 -fPIC")
+    set(F2PY_OMP_LIBS "")
+    if(OpenMP_Fortran_FOUND)
+        set(F2PY_F90_FLAGS "${F2PY_F90_FLAGS} ${OpenMP_Fortran_FLAGS}")
+        if(CMAKE_Fortran_COMPILER_ID MATCHES "GNU")
+            list(APPEND F2PY_OMP_LIBS "-lgomp")
+        elseif(OpenMP_Fortran_LIBRARIES)
+            list(APPEND F2PY_OMP_LIBS ${OpenMP_Fortran_LIBRARIES})
+        endif()
+    endif()
     add_custom_target(python_extension ALL
         COMMAND ${Python3_EXECUTABLE} -m numpy.f2py
                 -c "${CMAKE_CURRENT_SOURCE_DIR}/src/_phatpsy_core.pyf"
                 ${MODERN_F90_MODULES}
                 ${RETAINED_UTILITY_F_SOURCES}
-                "--f90flags=-std=gnu -ffree-line-length-none -O2 -fPIC"
+                "--f90flags=${F2PY_F90_FLAGS}"
                 "--f77flags=-std=legacy -fno-automatic -O2 -fPIC"
-                -llapack -lblas
+                -llapack -lblas ${F2PY_OMP_LIBS}
         WORKING_DIRECTORY ${CMAKE_BINARY_DIR}
         DEPENDS phatpsy_core_lib
         COMMENT "Building Python f2py extension _phatpsy_core..."

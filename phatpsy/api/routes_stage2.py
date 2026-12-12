@@ -116,6 +116,9 @@ class VBRequest(BaseModel):
     mc_pdft_skip_trial_grid_on_guard: Optional[bool] = Field(
         default=None, description="Skip trial on-top grid evaluation when CAS ref-rise or root-flip guard triggers (default True)."
     )
+    fci_n_threads: Optional[int] = Field(
+        default=None, ge=1, description="Opt-in OpenMP thread count for the symmetric Fortran FCI kernel (default 1, deterministic serial)."
+    )
     pt2_method: Optional[str] = Field(
         default=None, description="Optional post-VB pair-domain PT2: 'pair_domain_pt2' or 'nevpt2' (mutually exclusive with MC-PDFT per C1)."
     )
@@ -505,6 +508,8 @@ def post_vb(
         deck.control.mc_pdft_cache_ao_grid = bool(body.mc_pdft_cache_ao_grid)
     if body.mc_pdft_skip_trial_grid_on_guard is not None:
         deck.control.mc_pdft_skip_trial_grid_on_guard = bool(body.mc_pdft_skip_trial_grid_on_guard)
+    if body.fci_n_threads is not None:
+        deck.control.fci_n_threads = int(body.fci_n_threads)
     if body.pt2_method:
         deck.control.pt2_method = body.pt2_method
     if body.pt2_domain_tier:

@@ -498,6 +498,7 @@ Submit a Localized VB / MaskedVB calculation (with optional --cube export)
 | `mc_pdft_min_ci_overlap` | `number | null` | no | — | Root-flip guard minimum active CI overlap for OO-MC-PDFT (default 0.70). |
 | `mc_pdft_cache_ao_grid` | `boolean | null` | no | — | Cache fixed-geometry AO values and gradients on quadrature grid during OO-MC-PDFT (default True). |
 | `mc_pdft_skip_trial_grid_on_guard` | `boolean | null` | no | — | Skip trial on-top grid evaluation when CAS ref-rise or root-flip guard triggers (default True). |
+| `fci_n_threads` | `integer | null` | no | — | Opt-in OpenMP thread count for the symmetric Fortran FCI kernel (default 1, deterministic serial). |
 | `pt2_method` | `string | null` | no | — | Optional post-VB pair-domain PT2: 'pair_domain_pt2' or 'nevpt2' (mutually exclusive with MC-PDFT per C1). |
 | `pt2_domain_tier` | `string | null` | no | — | PT2 PAO virtual domain tier: 'tier_0', 'tier_1', 'tier_2', or 'tier_full'. |
 | `pt2_domain_mode` | `string | null` | no | — | PT2 smooth-PES mode: 'fixed_path' or 'tapered'. |
