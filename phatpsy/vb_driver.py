@@ -3163,6 +3163,7 @@ class LocalizedVBDriver:
                 )
                 oo_cache_ao = bool(getattr(ctrl, "mc_pdft_cache_ao_grid", True))
                 oo_skip_guard = bool(getattr(ctrl, "mc_pdft_skip_trial_grid_on_guard", True))
+                fci_n_thr = int(getattr(ctrl, "fci_n_threads", 1))
                 if is_embedded_pdft:
                     if s_mode not in (None, "s1"):
                         raise ValueError(
@@ -3211,6 +3212,7 @@ class LocalizedVBDriver:
                         diag_hess_mode="pdft_fock",
                         cache_ao_grid=oo_cache_ao,
                         skip_trial_grid_on_guard=oo_skip_guard,
+                        fci_n_threads=fci_n_thr,
                     )
                 else:
                     act_z = [int(_atomic_num(a)) for a in active_atoms]
@@ -3231,6 +3233,7 @@ class LocalizedVBDriver:
                         diag_hess_mode="pdft_fock",
                         cache_ao_grid=oo_cache_ao,
                         skip_trial_grid_on_guard=oo_skip_guard,
+                        fci_n_threads=fci_n_thr,
                     )
                 pdft_dict = oo_res.mc_pdft_result.to_dict()
                 oo_summary = oo_res.summary_dict()

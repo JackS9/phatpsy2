@@ -641,6 +641,48 @@ python module _phatpsy_core
                 real(kind=real64) intent(in), dimension(nlink_b), depend(nlink_b) :: sgn_b
                 real(kind=real64) intent(out), dimension(n_a, n_b), depend(n_a, n_b) :: out_vec
             end subroutine fci_apply_one_body
+            subroutine fci_openmp_info(omp_enabled, max_threads)
+                integer(kind=int32) intent(out) :: omp_enabled, max_threads
+            end subroutine fci_openmp_info
+            subroutine fci_build_d_sym(n_a, n_b, n_pair, vec, is_diag, ptr_a, src_a, dst_a, sgn_a, nlink_a, ptr_b, src_b, dst_b, sgn_b, nlink_b, n_threads, work_d)
+                integer(kind=int32) optional, depend(vec) :: n_a = shape(vec, 0)
+                integer(kind=int32) optional, depend(vec) :: n_b = shape(vec, 1)
+                integer(kind=int32) optional, depend(is_diag) :: n_pair = shape(is_diag, 0)
+                real(kind=real64) intent(in), dimension(n_a, n_b) :: vec
+                integer(kind=int32) intent(in), dimension(n_pair) :: is_diag
+                integer(kind=int32) intent(in), dimension(n_pair + 1), depend(n_pair) :: ptr_a, ptr_b
+                integer(kind=int32) optional, depend(src_a) :: nlink_a = shape(src_a, 0)
+                integer(kind=int32) intent(in), dimension(nlink_a) :: src_a
+                integer(kind=int32) intent(in), dimension(nlink_a), depend(nlink_a) :: dst_a
+                real(kind=real64) intent(in), dimension(nlink_a), depend(nlink_a) :: sgn_a
+                integer(kind=int32) optional, depend(src_b) :: nlink_b = shape(src_b, 0)
+                integer(kind=int32) intent(in), dimension(nlink_b) :: src_b
+                integer(kind=int32) intent(in), dimension(nlink_b), depend(nlink_b) :: dst_b
+                real(kind=real64) intent(in), dimension(nlink_b), depend(nlink_b) :: sgn_b
+                integer(kind=int32) optional, intent(in) :: n_threads = 1
+                real(kind=real64) intent(inout), dimension(n_a, n_b, n_pair), depend(n_a, n_b, n_pair) :: work_d
+            end subroutine fci_build_d_sym
+            subroutine fci_apply_h_act_sym(n_a, n_b, n_pair, vec, h_eff_sym, eri_sym, is_diag, ptr_a, src_a, dst_a, sgn_a, nlink_a, ptr_b, src_b, dst_b, sgn_b, nlink_b, n_threads, work_d, work_t, out_vec)
+                integer(kind=int32) optional, depend(vec) :: n_a = shape(vec, 0)
+                integer(kind=int32) optional, depend(vec) :: n_b = shape(vec, 1)
+                integer(kind=int32) optional, depend(h_eff_sym) :: n_pair = shape(h_eff_sym, 0)
+                real(kind=real64) intent(in), dimension(n_a, n_b) :: vec
+                real(kind=real64) intent(in), dimension(n_pair) :: h_eff_sym
+                real(kind=real64) intent(in), dimension(n_pair, n_pair), depend(n_pair) :: eri_sym
+                integer(kind=int32) intent(in), dimension(n_pair), depend(n_pair) :: is_diag
+                integer(kind=int32) intent(in), dimension(n_pair + 1), depend(n_pair) :: ptr_a, ptr_b
+                integer(kind=int32) optional, depend(src_a) :: nlink_a = shape(src_a, 0)
+                integer(kind=int32) intent(in), dimension(nlink_a) :: src_a
+                integer(kind=int32) intent(in), dimension(nlink_a), depend(nlink_a) :: dst_a
+                real(kind=real64) intent(in), dimension(nlink_a), depend(nlink_a) :: sgn_a
+                integer(kind=int32) optional, depend(src_b) :: nlink_b = shape(src_b, 0)
+                integer(kind=int32) intent(in), dimension(nlink_b) :: src_b
+                integer(kind=int32) intent(in), dimension(nlink_b), depend(nlink_b) :: dst_b
+                real(kind=real64) intent(in), dimension(nlink_b), depend(nlink_b) :: sgn_b
+                integer(kind=int32) optional, intent(in) :: n_threads = 1
+                real(kind=real64) intent(inout), dimension(n_a, n_b, n_pair), depend(n_a, n_b, n_pair) :: work_d, work_t
+                real(kind=real64) intent(out), dimension(n_a, n_b), depend(n_a, n_b) :: out_vec
+            end subroutine fci_apply_h_act_sym
         end module fci_kernel
     end interface
 end python module _phatpsy_core
