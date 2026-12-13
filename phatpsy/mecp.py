@@ -1,0 +1,339 @@
+"""Harvey (1998) projected-gradient Minimum Energy Crossing Point (MECP) optimizer.
+
+Locates the lowest-energy point on the crossing seam ``E_1(R) = E_2(R)`` between
+two electronic sheets (e.g. diabatic or forward/reverse-seeded localized VB /
+OO-MC-PDFT sheets) without forcing a single-sheet NEB band across a seam.
+
+Reference:
+    J. N. Harvey, M. Aschi, H. Schwarz, and W. Koch,
+    *Theor. Chem. Acc.* **99**, 95–99 (1998).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+import numpy as np
+
+
+@dataclass
+class HarveyMECPConfig:
+    """Configuration for Harvey projected-gradient MECP optimization."""
+
+    max_iterations: int = 25
+    energy_diff_tol_ha: float = 1.0e-4
+    tangent_grad_tol_ha_bohr: float = 1.0e-3
+    max_step_bohr: float = 0.08
+    initial_hessian_diag: float = 0.25
+    seam_step_damping: float = 1.0
+    min_diff_grad_norm: float = 1.0e-8
+
+
+@dataclass
+class MECPResult:
+    """Result of a Harvey projected-gradient MECP search."""
+
+    converged: bool
+    stop_reason: str
+    n_iterations: int
+    x_mecp: np.ndarray
+    e1_ha: float
+    e2_ha: float
+    energy_diff_ha: float
+    g1: np.ndarray
+    g2: np.ndarray
+    g_tangent: np.ndarray
+    tangent_grad_inf: float
+    tangent_grad_l2: float
+    seam_normal: np.ndarray
+    history: List[Dict[str, Any]] = field(default_factory=list)
+
+    def to_summary_dict(self) -> Dict[str, Any]:
+        return {
+            "converged": bool(self.converged),
+            "stop_reason": str(self.stop_reason),
+            "n_iterations": int(self.n_iterations),
+            "x_mecp": [float(v) for v in self.x_mecp],
+            "e1_ha": float(self.e1_ha),
+            "e2_ha": float(self.e2_ha),
+            "energy_diff_ha": float(self.energy_diff_ha),
+            "abs_energy_diff_ha": float(abs(self.energy_diff_ha)),
+            "tangent_grad_inf": float(self.tangent_grad_inf),
+            "tangent_grad_l2": float(self.tangent_grad_l2),
+            "g1": [float(v) for v in self.g1],
+            "g2": [float(v) for v in self.g2],
+            "g_tangent": [float(v) for v in self.g_tangent],
+            "seam_normal": [float(v) for v in self.seam_normal],
+            "history": list(self.history),
+        }
+
+
+def harvey_projected_gradient(
+    e1: float,
+    g1: np.ndarray,
+    e2: float,
+    g2: np.ndarray,
+    *,
+    min_diff_grad_norm: float = 1.0e-8,
+) -> Dict[str, Any]:
+    """Compute Harvey (1998) seam-normal, seam-tangent, and difference-closing vectors.
+
+    Returns a dict with:
+      - ``delta_e``: ``e1 - e2`` (Ha)
+      - ``x1``: difference gradient ``g1 - g2`` (Ha/Bohr)
+      - ``x1_norm``: ``||g1 - g2||_2``
+      - ``x1_hat``: unit seam-normal vector ``x1 / ||x1||``
+      - ``g_tangent``: seam-tangent gradient ``(I - x1_hat x1_hat^T) g1``
+      - ``f_seam``: Harvey difference-closing gradient ``2 * (e1 - e2) * x1_hat``
+      - ``g_eff``: composite Harvey gradient ``f_seam + g_tangent``
+      - ``newton_seam_step``: exact linearized seam-closing step ``-(e1 - e2) / ||x1|| * x1_hat``
+    """
+    g1_a = np.asarray(g1, dtype=float).ravel()
+    g2_a = np.asarray(g2, dtype=float).ravel()
+    delta_e = float(e1 - e2)
+    x1 = g1_a - g2_a
+    x1_norm = float(np.linalg.norm(x1))
+    if x1_norm < min_diff_grad_norm:
+        x1_hat = np.zeros_like(x1)
+        g_tangent = 0.5 * (g1_a + g2_a)
+        f_seam = np.zeros_like(x1)
+        newton_seam_step = np.zeros_like(x1)
+    else:
+        x1_hat = x1 / x1_norm
+        # Exact projection: (I - x1_hat x1_hat^T) g1 == (I - x1_hat x1_hat^T) g2
+        g_tangent = g1_a - float(np.dot(g1_a, x1_hat)) * x1_hat
+        f_seam = 2.0 * delta_e * x1_hat
+        newton_seam_step = -(delta_e / x1_norm) * x1_hat
+
+    return {
+        "delta_e": delta_e,
+        "x1": x1,
+        "x1_norm": x1_norm,
+        "x1_hat": x1_hat,
+        "g_tangent": g_tangent,
+        "f_seam": f_seam,
+        "g_eff": f_seam + g_tangent,
+        "newton_seam_step": newton_seam_step,
+    }
+
+
+def find_mecp(
+    x0: np.ndarray,
+    eval_two_sheets: Callable[[np.ndarray, int], Tuple[float, np.ndarray, float, np.ndarray]],
+    config: Optional[HarveyMECPConfig] = None,
+    *,
+    callback: Optional[Callable[[Dict[str, Any]], None]] = None,
+) -> MECPResult:
+    """Locate the Minimum Energy Crossing Point (MECP) via Harvey projected-gradient BFGS.
+
+    Parameters
+    ----------
+    x0 : np.ndarray
+        Initial free-coordinate vector (Bohr), shape ``(n_dof,)``.
+    eval_two_sheets : callable
+        ``eval_two_sheets(x, iteration) -> (e1, g1, e2, g2)`` in atomic units.
+    config : HarveyMECPConfig, optional
+        Convergence thresholds and step parameters.
+    callback : callable, optional
+        Optional per-iteration hook receiving the history entry dict.
+    """
+    cfg = config or HarveyMECPConfig()
+    x = np.asarray(x0, dtype=float).ravel().copy()
+    n = x.size
+
+    # Inverse Hessian approximation for the tangent subspace (initialized to I / h0)
+    H_inv = np.eye(n, dtype=float) / max(float(cfg.initial_hessian_diag), 1.0e-6)
+    prev_x: Optional[np.ndarray] = None
+    prev_g_tan: Optional[np.ndarray] = None
+    prev_abs_de: Optional[float] = None
+    prev_dx: Optional[np.ndarray] = None
+    backtracks = 0
+    history: List[Dict[str, Any]] = []
+
+    converged = False
+    stop_reason = "max_iterations"
+    e1 = e2 = 0.0
+    g1 = np.zeros(n, dtype=float)
+    g2 = np.zeros(n, dtype=float)
+    proj: Dict[str, Any] = {}
+
+    for it in range(1, cfg.max_iterations + 1):
+        e1, g1, e2, g2 = eval_two_sheets(x, it)
+        g1 = np.asarray(g1, dtype=float).ravel()
+        g2 = np.asarray(g2, dtype=float).ravel()
+        proj = harvey_projected_gradient(e1, g1, e2, g2, min_diff_grad_norm=cfg.min_diff_grad_norm)
+
+        g_tan = proj["g_tangent"]
+        x1_hat = proj["x1_hat"]
+        abs_de = abs(float(proj["delta_e"]))
+        tan_inf = float(np.max(np.abs(g_tan))) if n > 0 else 0.0
+        tan_l2 = float(np.linalg.norm(g_tan))
+
+        # Seam-blowup backtrack guard: if a step jumped far off a near-seam point, halve the step
+        if (
+            prev_x is not None
+            and prev_dx is not None
+            and prev_abs_de is not None
+            and abs_de > max(4.0 * prev_abs_de, 1.0e-2)
+            and backtracks < 2
+            and it < cfg.max_iterations
+        ):
+            backtracks += 1
+            prev_dx = 0.5 * prev_dx
+            history.append(
+                {
+                    "iter": it,
+                    "x": [float(v) for v in x],
+                    "e1_ha": float(e1),
+                    "e2_ha": float(e2),
+                    "delta_e_ha": float(proj["delta_e"]),
+                    "abs_delta_e_ha": float(abs_de),
+                    "diff_grad_norm": float(proj["x1_norm"]),
+                    "tangent_grad_inf": float(tan_inf),
+                    "tangent_grad_l2": float(tan_l2),
+                    "backtracked": True,
+                }
+            )
+            if callback is not None:
+                callback(history[-1])
+            H_inv = np.eye(n, dtype=float) / max(float(cfg.initial_hessian_diag), 1.0e-6)
+            x = prev_x + prev_dx
+            continue
+
+        backtracks = 0
+        rec = {
+            "iter": it,
+            "x": [float(v) for v in x],
+            "e1_ha": float(e1),
+            "e2_ha": float(e2),
+            "delta_e_ha": float(proj["delta_e"]),
+            "abs_delta_e_ha": float(abs_de),
+            "diff_grad_norm": float(proj["x1_norm"]),
+            "tangent_grad_inf": float(tan_inf),
+            "tangent_grad_l2": float(tan_l2),
+            "backtracked": False,
+        }
+        history.append(rec)
+        if callback is not None:
+            callback(rec)
+
+        if abs_de <= cfg.energy_diff_tol_ha and tan_inf <= cfg.tangent_grad_tol_ha_bohr:
+            converged = True
+            stop_reason = "converged"
+            break
+
+        if it == cfg.max_iterations:
+            break
+
+        # Damped BFGS update on the seam-tangent gradient
+        if prev_x is not None and prev_g_tan is not None:
+            s = x - prev_x
+            y = g_tan - prev_g_tan
+            sy = float(np.dot(s, y))
+            if sy > 1.0e-12:
+                rho_inv = 1.0 / sy
+                I_mat = np.eye(n, dtype=float)
+                V = I_mat - rho_inv * np.outer(s, y)
+                H_inv = V @ H_inv @ V.T + rho_inv * np.outer(s, s)
+            else:
+                # Reset if tangent curvature is non-positive
+                H_inv = np.eye(n, dtype=float) / max(float(cfg.initial_hessian_diag), 1.0e-6)
+
+        # Split step: exact linearized Newton seam-closing + BFGS seam-tangent step
+        dx_seam = float(cfg.seam_step_damping) * proj["newton_seam_step"]
+        raw_tan = -(H_inv @ g_tan)
+        if float(np.dot(raw_tan, g_tan)) >= 0.0:
+            raw_tan = -g_tan / max(float(cfg.initial_hessian_diag), 1.0e-6)
+        # Keep tangent step strictly orthogonal to seam normal x1_hat
+        if proj["x1_norm"] >= cfg.min_diff_grad_norm:
+            dx_tan = raw_tan - float(np.dot(raw_tan, x1_hat)) * x1_hat
+        else:
+            dx_tan = raw_tan
+
+        # Trust-radius clamping preserving seam-closing priority when off-seam
+        seam_norm = float(np.linalg.norm(dx_seam))
+        if seam_norm > cfg.max_step_bohr:
+            dx = dx_seam * (cfg.max_step_bohr / seam_norm)
+        else:
+            dx = dx_seam + dx_tan
+            dx_norm = float(np.linalg.norm(dx))
+            if dx_norm > cfg.max_step_bohr:
+                # Scale tangent component so ||dx_seam + alpha * dx_tan|| == max_step_bohr
+                rem = float(np.sqrt(max(cfg.max_step_bohr ** 2 - seam_norm ** 2, 0.0)))
+                tan_norm = float(np.linalg.norm(dx_tan))
+                dx = dx_seam + (dx_tan * (rem / tan_norm) if tan_norm > 1.0e-14 else 0.0)
+
+        rec["step_norm_bohr"] = float(np.linalg.norm(dx))
+        prev_x = x.copy()
+        prev_g_tan = g_tan.copy()
+        prev_abs_de = abs_de
+        prev_dx = dx.copy()
+        x = x + dx
+
+    return MECPResult(
+        converged=converged,
+        stop_reason=stop_reason,
+        n_iterations=len(history),
+        x_mecp=x,
+        e1_ha=float(e1),
+        e2_ha=float(e2),
+        energy_diff_ha=float(proj.get("delta_e", e1 - e2)),
+        g1=g1,
+        g2=g2,
+        g_tangent=proj.get("g_tangent", np.zeros(n, dtype=float)),
+        tangent_grad_inf=float(np.max(np.abs(proj.get("g_tangent", np.zeros(n))))) if n > 0 else 0.0,
+        tangent_grad_l2=float(np.linalg.norm(proj.get("g_tangent", np.zeros(n)))),
+        seam_normal=proj.get("x1_hat", np.zeros(n, dtype=float)),
+        history=history,
+    )
+
+
+def trace_steepest_descent_path(
+    x_start: np.ndarray,
+    eval_sheet: Callable[[np.ndarray, int], Tuple[float, np.ndarray]],
+    *,
+    n_steps: int = 8,
+    step_size_bohr: float = 0.06,
+    grad_tol_ha_bohr: float = 1.0e-3,
+    target_x: Optional[np.ndarray] = None,
+) -> Dict[str, Any]:
+    """Trace a damped steepest-descent path from the MECP on a single sheet (IRC substitute)."""
+    x = np.asarray(x_start, dtype=float).ravel().copy()
+    path: List[Dict[str, Any]] = []
+    cur_step = float(step_size_bohr)
+    prev_e: Optional[float] = None
+
+    for step_idx in range(n_steps + 1):
+        e_val, g_val = eval_sheet(x, step_idx)
+        g_arr = np.asarray(g_val, dtype=float).ravel()
+        g_norm = float(np.linalg.norm(g_arr))
+        g_inf = float(np.max(np.abs(g_arr))) if g_arr.size else 0.0
+        dist_target = float(np.linalg.norm(x - target_x)) if target_x is not None else None
+        path.append(
+            {
+                "step": step_idx,
+                "x": [float(v) for v in x],
+                "energy_ha": float(e_val),
+                "grad_norm_l2": g_norm,
+                "grad_norm_inf": g_inf,
+                "dist_to_target_bohr": dist_target,
+            }
+        )
+        if g_inf <= grad_tol_ha_bohr or g_norm < 1.0e-12 or step_idx == n_steps:
+            break
+        if prev_e is not None and e_val > prev_e + 1.0e-6:
+            cur_step *= 0.5
+        prev_e = float(e_val)
+        dx = -g_arr * min(cur_step / g_norm, 1.0)
+        x = x + dx
+
+    monotonic_drop = bool(len(path) >= 2 and path[-1]["energy_ha"] < path[0]["energy_ha"])
+    return {
+        "n_points": len(path),
+        "e_start_ha": float(path[0]["energy_ha"]),
+        "e_end_ha": float(path[-1]["energy_ha"]),
+        "delta_e_ha": float(path[-1]["energy_ha"] - path[0]["energy_ha"]),
+        "energy_lowered": monotonic_drop,
+        "points": path,
+    }
