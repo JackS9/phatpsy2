@@ -23,10 +23,11 @@ scales with (#target densities x #target points), independent of the number of s
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 import math
 import os
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 from numpy.polynomial import legendre as npleg
@@ -48,6 +49,8 @@ class MolecularAOIntegrals:
     eri: Optional[np.ndarray]
     _Jmat: Optional[np.ndarray] = field(default=None, repr=False)
     _Kmat: Optional[np.ndarray] = field(default=None, repr=False)
+    eri_store: Optional[Any] = field(default=None, repr=False)
+    eri_storage_mode: str = "memory"
 
     @property
     def h(self):
@@ -65,6 +68,9 @@ class MolecularAOIntegrals:
                 e += self.charges[i] * self.charges[j] / np.linalg.norm(self.coords[i] - self.coords[j])
         return float(e)
 
+    def has_eri(self) -> bool:
+        return self.eri is not None or self.eri_store is not None
+
     def jk_matrices(self):
         if self.eri is None:
             raise ValueError("jk_matrices requires materialized 4-index ERI tensor (build_eri=True).")
@@ -73,6 +79,57 @@ class MolecularAOIntegrals:
             self._Jmat = self.eri.reshape(n * n, n * n)
             self._Kmat = np.ascontiguousarray(self.eri.transpose(0, 3, 2, 1)).reshape(n * n, n * n)
         return self._Jmat, self._Kmat
+
+    def coulomb_from_density(self, D: np.ndarray) -> np.ndarray:
+        if self.eri is not None:
+            Jm, _ = self.jk_matrices()
+            n = self.nao
+            J = (Jm @ np.asarray(D, dtype=float).ravel()).reshape(n, n)
+            return 0.5 * (J + J.T)
+        if self.eri_store is not None:
+            return self.eri_store.coulomb_from_density(D)
+        raise ValueError("coulomb_from_density requires materialized ERI or MemmapERIStore.")
+
+    def jk_from_density(self, D: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        if self.eri is not None:
+            Jm, Km = self.jk_matrices()
+            n = self.nao
+            d_flat = np.asarray(D, dtype=float).ravel()
+            return (Jm @ d_flat).reshape(n, n), (Km @ d_flat).reshape(n, n)
+        if self.eri_store is not None:
+            return self.eri_store.jk_from_density(D)
+        raise ValueError("jk_from_density requires materialized ERI or MemmapERIStore.")
+
+    def active_eri_and_t3(
+        self,
+        Ca: np.ndarray,
+        *,
+        need_t3: bool = True,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        if self.eri is not None:
+            Ca_arr = np.asarray(Ca, dtype=float)
+            n = self.nao
+            nact = int(Ca_arr.shape[1])
+            if nact == 0:
+                return (
+                    np.zeros((n, 0, 0, 0), dtype=float),
+                    np.zeros((0, 0, 0, 0), dtype=float),
+                )
+            Jm, _ = self.jk_matrices()
+            Ca2 = (Ca_arr[:, None, :, None] * Ca_arr[None, :, None, :]).reshape(n * n, nact * nact)
+            V4 = (Jm @ Ca2).reshape(n, n, nact * nact)
+            t3 = np.einsum("mnk,nq->mqk", V4, Ca_arr, optimize=True).reshape(n, nact, nact, nact)
+            eri_cas = np.tensordot(Ca_arr.T, t3, axes=(1, 0))
+            if not need_t3:
+                return np.zeros((n, 0, 0, 0), dtype=float), eri_cas
+            return t3, eri_cas
+        if self.eri_store is not None:
+            return self.eri_store.active_eri_and_t3(Ca, need_t3=need_t3)
+        raise ValueError("active_eri_and_t3 requires materialized ERI or MemmapERIStore.")
+
+    def close(self) -> None:
+        if self.eri_store is not None:
+            self.eri_store.close()
 
 
 def _eval(f: STO, X, Y, Z):
@@ -839,6 +896,7 @@ class PySCFSTOContext:
     perm_scale: Optional[np.ndarray] = None
     fixed_atom_indices: Optional[Tuple[int, ...]] = None
     _eri_s8: Optional[np.ndarray] = field(default=None, repr=False)
+    _last_jk_cache: Optional[Tuple[np.ndarray, np.ndarray, np.ndarray]] = field(default=None, repr=False)
 
 
 # Single-entry module cache for fixed-substrate 8-fold symmetric ERI tensor: (key, eri_s8_fixed)
@@ -1075,118 +1133,269 @@ def build_pyscf_eri_s8_parallel(
     return eri_s8
 
 
+def _symmetrize_s4_inplace(arr: np.ndarray, tile: int = 1024) -> None:
+    """Symmetrize an ``(n_pair, n_pair)`` matrix in-place without allocating a full copy."""
+    n_p = int(arr.shape[0])
+    t = max(1, int(tile))
+    for i0 in range(0, n_p, t):
+        i1 = min(i0 + t, n_p)
+        dblk = np.asarray(arr[i0:i1, i0:i1], dtype=float)
+        arr[i0:i1, i0:i1] = 0.5 * (dblk + dblk.T)
+        for j0 in range(i1, n_p, t):
+            j1 = min(j0 + t, n_p)
+            a_blk = np.asarray(arr[i0:i1, j0:j1], dtype=float)
+            b_blk = np.asarray(arr[j0:j1, i0:i1], dtype=float)
+            sym = 0.5 * (a_blk + b_blk.T)
+            arr[i0:i1, j0:j1] = sym
+            arr[j0:j1, i0:i1] = sym.T
+    if isinstance(arr, np.memmap):
+        arr.flush()
+
+
 def _pyscf_jk_and_ao2mo_direct_parallel(
     mol: Any,
     D_py: np.ndarray,
     mo_L_py: Optional[np.ndarray] = None,
     max_workers: Optional[int] = None,
+    *,
+    eri_s4_out: Optional[np.ndarray] = None,
+    compute_jk: bool = True,
 ) -> Tuple[np.ndarray, np.ndarray, Optional[np.ndarray]]:
-    """Single-pass memory-bounded parallel ``(J, K)`` and optional ``ao2mo`` ``s4`` contraction.
+    """Single-pass memory-bounded parallel ``(J, K)`` and optional 4-quarter ``ao2mo`` ``s4`` contraction.
 
-    Used when ``nao_py > 220`` (e.g., ``DZP`` on embedded ``Ni13 + NO``) so no giant ``s8``
-    tensor is allocated, while evaluating GIL-releasing shell-pair blocks in parallel and
-    reducing results in deterministic canonical order.
+    Used when ``nao_py > 220`` (e.g., ``DZ`` on embedded ``Ni13 + NO``) or when populating
+    an out-of-core ``memmap`` ``s4`` buffer via ``eri_s4_out`` so no giant ``s8`` or dense
+    4-index tensor is allocated, while evaluating GIL-releasing shell-pair blocks in
+    parallel with Schwarz prescreening and reducing results in deterministic canonical order.
     """
+    from pyscf.scf import _vhf
+
     nao = int(mol.nao_nr())
     nbas = int(mol.nbas)
     ao_loc = mol.ao_loc_nr()
-    D_sym = 0.5 * (np.asarray(D_py, dtype=float) + np.asarray(D_py, dtype=float).T)
     tril_r, tril_c = np.tril_indices(nao)
-    D_tril_w = D_sym[tril_r, tril_c] * np.where(tril_r == tril_c, 1.0, 2.0)
+
+    if compute_jk:
+        D_sym = 0.5 * (np.asarray(D_py, dtype=float) + np.asarray(D_py, dtype=float).T)
+        D_tril_w = D_sym[tril_r, tril_c] * np.where(tril_r == tril_c, 1.0, 2.0)
+    else:
+        D_sym = np.zeros((0, 0), dtype=float)
+        D_tril_w = np.zeros(0, dtype=float)
 
     has_mo = mo_L_py is not None
     if has_mo:
-        L_py = np.asarray(mo_L_py, dtype=float)
+        L_py = np.ascontiguousarray(mo_L_py, dtype=float)
         n_A = int(L_py.shape[1])
         tril_a_r, tril_a_c = np.tril_indices(n_A)
         n_A_pair = int(tril_a_r.size)
-        eri_s4_L = np.zeros((n_A_pair, n_A_pair), dtype=float)
+        if eri_s4_out is not None:
+            if eri_s4_out.shape != (n_A_pair, n_A_pair):
+                raise ValueError(
+                    f"eri_s4_out shape {eri_s4_out.shape} != expected {(n_A_pair, n_A_pair)}"
+                )
+            eri_s4_L = eri_s4_out
+            eri_s4_L.fill(0.0)
+        else:
+            eri_s4_L = np.zeros((n_A_pair, n_A_pair), dtype=float)
+        rows_by_b = [
+            np.array([a * (a + 1) // 2 + b for a in range(b, n_A)], dtype=np.int64)
+            for b in range(n_A)
+        ]
     else:
         L_py = None
+        n_A = 0
         tril_a_r = np.zeros(0, dtype=int)
         tril_a_c = np.zeros(0, dtype=int)
+        n_A_pair = 0
         eri_s4_L = None
+        rows_by_b = []
 
-    # Build small AO-bounded shell blocks (<= 9 AOs per block) so worker scratch stays ~50-100 MB
+    # Build AO-bounded shell blocks (<= 6 AOs for nao > 300, else <= 9) to bound worker scratch
+    max_ao_blk = 6 if nao > 300 else 9
     blocks: List[Tuple[int, int]] = []
     sh = 0
     while sh < nbas:
         sh_end = sh + 1
-        while sh_end < nbas and (int(ao_loc[sh_end + 1]) - int(ao_loc[sh])) <= 9:
+        while sh_end < nbas and (int(ao_loc[sh_end + 1]) - int(ao_loc[sh])) <= max_ao_blk:
             sh_end += 1
         blocks.append((sh, sh_end))
         sh = sh_end
 
     nblk = len(blocks)
-    tasks = [(bp, bq) for bp in range(nblk) for bq in range(bp + 1)]
-    workers = int(max_workers or min(os.cpu_count() or 4, 8))
+    default_cap = 12 if nao > 300 else 8
+    workers = int(max_workers or min(os.cpu_count() or 4, default_cap))
 
-    def _run_pair(task: Tuple[int, int]):
-        bp, bq = task
+    if nbas > 0 and nblk > 0:
+        vhfopt = _vhf.VHFOpt(
+            mol,
+            "int2e",
+            "CVHFnrs8_prescreen",
+            "CVHFsetnr_direct_scf",
+            "CVHFsetnr_direct_scf_dm",
+        )
+        q_cond = np.asarray(vhfopt.q_cond, dtype=float)
+        q_max = float(np.max(q_cond)) if q_cond.size > 0 else 0.0
+        q_blk = np.array(
+            [
+                [
+                    float(
+                        np.max(
+                            q_cond[
+                                blocks[i][0] : blocks[i][1],
+                                blocks[j][0] : blocks[j][1],
+                            ]
+                        )
+                    )
+                    for j in range(nblk)
+                ]
+                for i in range(nblk)
+            ],
+            dtype=float,
+        )
+    else:
+        q_max = 0.0
+        q_blk = np.zeros((nblk, nblk), dtype=float)
+
+    def _run_pair(bp: int, bq: int):
         sp0, sp1 = blocks[bp]
         sq0, sq1 = blocks[bq]
         p0, p1 = int(ao_loc[sp0]), int(ao_loc[sp1])
         q0, q1 = int(ao_loc[sq0]), int(ao_loc[sq1])
         np_c, nq_c = p1 - p0, q1 - q0
-        raw_s2kl = mol.intor("int2e", aosym="s2kl", shls_slice=(sp0, sp1, sq0, sq1, 0, nbas, 0, nbas))
+        raw_s2kl = mol.intor(
+            "int2e",
+            aosym="s2kl",
+            shls_slice=(sp0, sp1, sq0, sq1, 0, nbas, 0, nbas),
+        )
         n_pq = np_c * nq_c
-        raw_2d = raw_s2kl.reshape(n_pq, -1)
-        j_blk = (raw_2d @ D_tril_w).reshape(np_c, nq_c)
+        j_blk = None
+        if compute_jk:
+            raw_2d = raw_s2kl.reshape(n_pq, -1)
+            j_blk = (raw_2d @ D_tril_w).reshape(np_c, nq_c)
 
         buf4 = np.empty((np_c, nq_c, nao, nao), dtype=float)
-        raw_3d = raw_s2kl.reshape(np_c, nq_c, -1)
-        buf4[:, :, tril_r, tril_c] = raw_3d
-        buf4[:, :, tril_c, tril_r] = raw_3d
+        raw_3d = raw_s2kl.reshape(n_pq, -1)
+        buf4_3d = buf4.reshape(n_pq, nao, nao)
+        buf4_3d[:, tril_r, tril_c] = raw_3d
+        buf4_3d[:, tril_c, tril_r] = raw_3d
 
-        vk_p = np.einsum("pqrs,qs->pr", buf4, D_sym[q0:q1, :])
-        vk_q = np.einsum("pqrs,ps->qr", buf4, D_sym[p0:p1, :]) if bp > bq else None
+        vk_p = None
+        vk_q = None
+        if compute_jk:
+            vk_p = np.tensordot(buf4, D_sym[q0:q1, :], axes=([1, 3], [0, 1]))
+            vk_q = np.tensordot(buf4, D_sym[p0:p1, :], axes=([0, 3], [0, 1])) if bp > bq else None
 
-        m_flat = None
+        m_pqk = None
         if L_py is not None:
-            m_3d = np.einsum("pqrs,rc->pqcs", buf4, L_py)
-            m_cd = np.einsum("pqcs,sd->pqcd", m_3d, L_py)
-            m_flat = m_cd[:, :, tril_a_r, tril_a_c].reshape(n_pq, n_A_pair)
+            # Quarter 1 + 2 via BLAS dgemm over last two AO axes: sum_{r,s} buf4[pq,r,s] L_py[r,c] L_py[s,d]
+            tmp = (buf4.reshape(n_pq * nao, nao) @ L_py).reshape(n_pq, nao, n_A)
+            m_cd = np.matmul(L_py.T[None, :, :], tmp)
+            m_pqk = np.ascontiguousarray(m_cd[:, tril_a_r, tril_a_c]).reshape(np_c, nq_c, n_A_pair)
 
-        return bp, bq, p0, p1, q0, q1, j_blk, vk_p, vk_q, m_flat
+        return bp, bq, p0, p1, q0, q1, j_blk, vk_p, vk_q, m_pqk
 
     vj = np.zeros((nao, nao), dtype=float)
     vk = np.zeros((nao, nao), dtype=float)
 
-    def _accumulate(res):
-        bp, bq, p0, p1, q0, q1, j_blk, vk_p, vk_q, m_flat = res
-        vj[p0:p1, q0:q1] = j_blk
-        if bp > bq:
-            vj[q0:q1, p0:p1] = j_blk.T
-        else:
-            vj[p0:p1, p0:p1] = 0.5 * (j_blk + j_blk.T)
-        vk[p0:p1, :] += vk_p
-        if vk_q is not None:
-            vk[q0:q1, :] += vk_q
-        if L_py is not None and m_flat is not None and eri_s4_L is not None:
-            Lp = L_py[p0:p1, :]
-            Lq = L_py[q0:q1, :]
-            W = (Lp[:, None, tril_a_r] * Lq[None, :, tril_a_c]).reshape(
-                (p1 - p0) * (q1 - q0), n_A_pair
-            ).T
+    def _accumulate_jk(bp: int, bq: int, p0: int, p1: int, q0: int, q1: int, j_blk, vk_p, vk_q):
+        if compute_jk and j_blk is not None:
+            vj[p0:p1, q0:q1] = j_blk
             if bp > bq:
-                W = W + (Lq[None, :, tril_a_r] * Lp[:, None, tril_a_c]).reshape(
-                    (p1 - p0) * (q1 - q0), n_A_pair
-                ).T
-            eri_s4_L[:] += W @ m_flat
+                vj[q0:q1, p0:p1] = j_blk.T
+            else:
+                vj[p0:p1, p0:p1] = 0.5 * (j_blk + j_blk.T)
+            vk[p0:p1, :] += vk_p
+            if vk_q is not None:
+                vk[q0:q1, :] += vk_q
 
-    if workers <= 1 or len(tasks) < 4:
-        for t in tasks:
-            _accumulate(_run_pair(t))
-    else:
-        with ThreadPoolExecutor(max_workers=workers) as ex:
-            for res in ex.map(_run_pair, tasks):
-                _accumulate(res)
+    max_in_flight = max(2, workers * 2)
+    ex = ThreadPoolExecutor(max_workers=workers) if workers > 1 else None
+    try:
+        for bp in range(nblk):
+            if q_max > 0.0:
+                bqs = [bq for bq in range(bp + 1) if q_blk[bp, bq] * q_max >= 1.0e-14]
+            else:
+                bqs = list(range(bp + 1))
+            if not bqs:
+                continue
 
-    vj = 0.5 * (vj + vj.T)
-    vk = 0.5 * (vk + vk.T)
+            sp0, sp1 = blocks[bp]
+            p0, p1 = int(ao_loc[sp0]), int(ao_loc[sp1])
+            np_c = p1 - p0
+            if L_py is not None:
+                Q3_off = np.zeros((np_c, n_A, n_A_pair), dtype=float)
+                Q3_diag = np.zeros((np_c, n_A, n_A_pair), dtype=float)
+            else:
+                Q3_off = None
+                Q3_diag = None
+
+            def _accum_bq(res):
+                bp_i, bq_i, rp0, rp1, rq0, rq1, j_blk, vk_p, vk_q, m_pqk = res
+                _accumulate_jk(bp_i, bq_i, rp0, rp1, rq0, rq1, j_blk, vk_p, vk_q)
+                if L_py is not None and m_pqk is not None:
+                    Lq_T = L_py[rq0:rq1, :].T
+                    target = Q3_off if bq_i < bp_i else Q3_diag
+                    for ip in range(np_c):
+                        target[ip] += Lq_T @ m_pqk[ip]
+
+            if ex is None or len(bqs) < 2:
+                for bq in bqs:
+                    _accum_bq(_run_pair(bp, bq))
+            else:
+                in_flight = deque()
+                bq_iter = iter(bqs)
+                for _ in range(min(max_in_flight, len(bqs))):
+                    in_flight.append(ex.submit(_run_pair, bp, next(bq_iter)))
+                while in_flight:
+                    fut = in_flight.popleft()
+                    try:
+                        next_bq = next(bq_iter)
+                    except StopIteration:
+                        next_bq = None
+                    if next_bq is not None:
+                        in_flight.append(ex.submit(_run_pair, bp, next_bq))
+                    _accum_bq(fut.result())
+
+            if L_py is not None and eri_s4_L is not None:
+                # Quarter 4 accumulated once per bp into s4 (memmap-friendly)
+                Lp = L_py[p0:p1, :]
+                Q3_sum = Q3_off + Q3_diag
+                for b in range(n_A):
+                    eri_s4_L[rows_by_b[b], :] += Lp[:, b:].T @ Q3_sum[:, b, :]
+                for a in range(n_A):
+                    r0 = a * (a + 1) // 2
+                    eri_s4_L[r0 : r0 + a + 1, :] += Lp[:, : a + 1].T @ Q3_off[:, a, :]
+                del Q3_off, Q3_diag, Q3_sum
+    finally:
+        if ex is not None:
+            ex.shutdown(wait=True)
+
+    if compute_jk:
+        vj = 0.5 * (vj + vj.T)
+        vk = 0.5 * (vk + vk.T)
     if eri_s4_L is not None:
-        eri_s4_L = 0.5 * (eri_s4_L + eri_s4_L.T)
+        if eri_s4_out is not None:
+            _symmetrize_s4_inplace(eri_s4_L)
+        else:
+            eri_s4_L = 0.5 * (eri_s4_L + eri_s4_L.T)
     return vj, vk, eri_s4_L
+
+
+def build_pyscf_eri_s4_memmap(
+    mol: Any,
+    ao_map: np.ndarray,
+    store: Any,
+    max_workers: Optional[int] = None,
+) -> None:
+    """Populate a :class:`MemmapERIStore` by streaming ``int2e`` shell-pair blocks."""
+    _pyscf_jk_and_ao2mo_direct_parallel(
+        mol,
+        np.zeros((0, 0), dtype=float),
+        mo_L_py=ao_map,
+        max_workers=max_workers,
+        eri_s4_out=store.s4,
+        compute_jk=False,
+    )
 
 
 def pyscf_jk_from_ctx(
@@ -1197,8 +1406,18 @@ def pyscf_jk_from_ctx(
     """Compute ``(J(dm), K(dm))`` in PHATPSY AO order reusing cached ``s8`` when ``nao_py <= 220``."""
     from pyscf import scf
 
+    dm_arr = np.asarray(dm_ao, dtype=float)
+    cache = getattr(pyscf_ctx, "_last_jk_cache", None)
+    if cache is not None:
+        dm_cached, J_cached, K_cached = cache
+        if dm_cached.shape == dm_arr.shape:
+            if float(np.max(np.abs(dm_arr - dm_cached))) <= 1.0e-12:
+                return J_cached.copy(), K_cached.copy()
+            if float(np.max(np.abs(0.5 * dm_arr - dm_cached))) <= 1.0e-12:
+                return 2.0 * J_cached, 2.0 * K_cached
+
     ao_map = pyscf_ctx.ao_map
-    dm_py = ao_map @ np.asarray(dm_ao, dtype=float) @ ao_map.T
+    dm_py = ao_map @ dm_arr @ ao_map.T
     nao_py = int(ao_map.shape[0])
     if nao_py <= 220:
         eri_s8 = getattr(pyscf_ctx, "_eri_s8", None)
@@ -1216,7 +1435,10 @@ def pyscf_jk_from_ctx(
         )
     J_ao = ao_map.T @ np.asarray(vj, dtype=float) @ ao_map
     K_ao = ao_map.T @ np.asarray(vk, dtype=float) @ ao_map
-    return 0.5 * (J_ao + J_ao.T), 0.5 * (K_ao + K_ao.T)
+    J_sym = 0.5 * (J_ao + J_ao.T)
+    K_sym = 0.5 * (K_ao + K_ao.T)
+    pyscf_ctx._last_jk_cache = (dm_arr.copy(), J_sym.copy(), K_sym.copy())
+    return J_sym, K_sym
 
 
 def sto_ng_ao_integrals(
@@ -1224,6 +1446,9 @@ def sto_ng_ao_integrals(
     n_prim: int = 6,
     return_pyscf_context: bool = False,
     build_eri: bool = True,
+    eri_storage: str = "memory",
+    eri_memory_limit_mb: float = 2048.0,
+    scratch_dir: Optional[Union[str, Any]] = None,
 ) -> Union[MolecularAOIntegrals, Tuple[MolecularAOIntegrals, PySCFSTOContext]]:
     """Analytic multi-center AO integrals via Stewart (1970) ``STO-KG`` expansions in PySCF.
 
@@ -1356,8 +1581,16 @@ def sto_ng_ao_integrals(
         perm_scale = ao_map[perm_idx, np.arange(nao)]
 
     eri: Optional[np.ndarray] = None
+    eri_store: Optional[Any] = None
+    eff_eri_mode = "memory"
     if build_eri:
-        if nao > 90:
+        from phatpsy.eri_storage import MemmapERIStore, resolve_eri_storage
+
+        eff_eri_mode = resolve_eri_storage(nao, eri_storage, eri_memory_limit_mb)
+        if eff_eri_mode == "memmap":
+            eri_store = MemmapERIStore(nao, scratch_dir=scratch_dir)
+            build_pyscf_eri_s4_memmap(mol, ao_map, eri_store)
+        elif nao > 90:
             eri_s4 = ao2mo.kernel(mol, ao_map, aosym="s4")
             eri = np.asarray(ao2mo.restore(1, eri_s4, nao), dtype=float)
             del eri_s4
@@ -1376,7 +1609,18 @@ def sto_ng_ao_integrals(
             eri = np.einsum("ai,bj,ck,dl,abcd->ijkl", ao_map, ao_map, ao_map, ao_map, eri_py, optimize=True)
             del eri_py
 
-    ints = MolecularAOIntegrals(basis, atom_of, charges, coords, S, T, V, eri)
+    ints = MolecularAOIntegrals(
+        basis,
+        atom_of,
+        charges,
+        coords,
+        S,
+        T,
+        V,
+        eri,
+        eri_store=eri_store,
+        eri_storage_mode=eff_eri_mode,
+    )
     if return_pyscf_context:
         ctx = PySCFSTOContext(
             mol=mol,

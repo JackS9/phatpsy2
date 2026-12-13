@@ -763,3 +763,354 @@ def extract_calculation_state(
         pass
 
     return CalculationState(state_dict, deck=deck)
+
+
+# ---------------------------------------------------------------------------
+# Track B Stage B-1 (B4): Embedded / Slab & MaskedVB Checkpoint Persistence
+# ---------------------------------------------------------------------------
+
+@dataclass
+class EmbeddedVBCheckpoint:
+    """Persistent checkpoint for embedded active integrals, environment state, and VB/PDFT solution."""
+
+    nao: int
+    S_eff: np.ndarray
+    h_eff: np.ndarray
+    vnn: float
+    atom_of: np.ndarray
+    basis: List[Any]
+    S_bare: Optional[np.ndarray] = None
+    h_bare: Optional[np.ndarray] = None
+    L_backproj: Optional[np.ndarray] = None
+    C_env_orth: Optional[np.ndarray] = None
+    J_env_full: Optional[np.ndarray] = None
+    K_env_full: Optional[np.ndarray] = None
+    roles: Optional[List[str]] = None
+    masks: Optional[List[np.ndarray]] = None
+    nelec_act: Optional[Tuple[int, int]] = None
+    x_opt: Optional[np.ndarray] = None
+    Ci: Optional[np.ndarray] = None
+    Ca: Optional[np.ndarray] = None
+    c0: Optional[np.ndarray] = None
+    energy_vb: Optional[float] = None
+    energy_pdft: Optional[float] = None
+    metadata: Dict[str, Any] = field(default_factory=dict)
+    eri_format: str = "none"
+    eri_dense: Optional[np.ndarray] = field(default=None, repr=False)
+    eri_s4_inmem: Optional[np.ndarray] = field(default=None, repr=False)
+    eri_s4_path: Optional[Path] = None
+    checkpoint_path: Optional[Path] = None
+
+    def to_embedded_integrals(
+        self,
+        *,
+        eri_storage: str = "auto",
+        eri_memory_limit_mb: float = 2048.0,
+        scratch_dir: Optional[Union[str, Path]] = None,
+        copy_memmap_to_scratch: bool = False,
+    ):
+        """Reconstruct :class:`EmbeddedAOIntegrals` from this checkpoint."""
+        from phatpsy.embedding import EmbeddedAOIntegrals
+        from phatpsy.eri_storage import MemmapERIStore, resolve_eri_storage
+
+        eff_mode = resolve_eri_storage(self.nao, eri_storage, eri_memory_limit_mb)
+        eri_out: Optional[np.ndarray] = None
+        eri_store = None
+
+        if eff_mode == "memmap":
+            if self.eri_s4_path is not None and self.eri_s4_path.is_file():
+                if copy_memmap_to_scratch or scratch_dir is not None:
+                    src_store = MemmapERIStore(
+                        self.nao,
+                        existing_path=self.eri_s4_path,
+                        mode="r",
+                        delete_on_close=False,
+                    )
+                    try:
+                        eri_store = MemmapERIStore(self.nao, scratch_dir=scratch_dir)
+                        eri_store.load_from_s4(src_store.s4)
+                    finally:
+                        src_store.close()
+                else:
+                    eri_store = MemmapERIStore(
+                        self.nao,
+                        existing_path=self.eri_s4_path,
+                        mode="r",
+                        delete_on_close=False,
+                    )
+            elif self.eri_s4_inmem is not None:
+                eri_store = MemmapERIStore(self.nao, scratch_dir=scratch_dir)
+                eri_store.load_from_s4(self.eri_s4_inmem)
+            elif self.eri_dense is not None:
+                eri_store = MemmapERIStore(self.nao, scratch_dir=scratch_dir)
+                eri_store.load_from_dense(self.eri_dense)
+            else:
+                raise ValueError("Checkpoint contains no ERI payload.")
+        else:
+            if self.eri_dense is not None:
+                eri_out = self.eri_dense.copy()
+            elif self.eri_s4_inmem is not None:
+                eri_out = _unpack_s4_to_dense(self.nao, self.eri_s4_inmem)
+            elif self.eri_s4_path is not None and self.eri_s4_path.is_file():
+                src_store = MemmapERIStore(
+                    self.nao,
+                    existing_path=self.eri_s4_path,
+                    mode="r",
+                    delete_on_close=False,
+                )
+                try:
+                    eri_out = src_store.to_dense()
+                finally:
+                    src_store.close()
+            else:
+                raise ValueError("Checkpoint contains no ERI payload.")
+
+        return EmbeddedAOIntegrals(
+            basis=list(self.basis),
+            atom_of=np.asarray(self.atom_of, dtype=int).copy(),
+            S=np.asarray(self.S_eff, dtype=np.float64).copy(),
+            h=np.asarray(self.h_eff, dtype=np.float64).copy(),
+            eri=eri_out,
+            vnn=float(self.vnn),
+            S_bare=(np.asarray(self.S_bare, dtype=np.float64).copy() if self.S_bare is not None else None),
+            h_bare=(np.asarray(self.h_bare, dtype=np.float64).copy() if self.h_bare is not None else None),
+            L_backproj=(np.asarray(self.L_backproj, dtype=np.float64).copy() if self.L_backproj is not None else None),
+            eri_store=eri_store,
+            eri_storage_mode=eff_mode,
+        )
+
+    def to_masked_vb(self, ints: Optional[Any] = None, **integrals_kwargs):
+        """Reconstruct a :class:`MaskedVB` model using stored ``roles``, ``masks``, and ``nelec_act``."""
+        from phatpsy.localized_vb import MaskedVB
+
+        if self.roles is None or self.masks is None or self.nelec_act is None:
+            raise ValueError("Checkpoint does not contain roles, masks, and nelec_act metadata.")
+        emb_ints = ints if ints is not None else self.to_embedded_integrals(**integrals_kwargs)
+        return MaskedVB(
+            emb_ints,
+            list(self.roles),
+            [np.asarray(m, dtype=int).copy() for m in self.masks],
+            tuple(int(v) for v in self.nelec_act),
+        )
+
+
+def _pack_dense_to_s4(nao: int, eri_dense: np.ndarray) -> np.ndarray:
+    ti, tj = np.tril_indices(int(nao))
+    return np.ascontiguousarray(eri_dense[ti, tj, :, :][:, :, ti, tj], dtype=np.float64)
+
+
+def _unpack_s4_to_dense(nao: int, eri_s4: np.ndarray) -> np.ndarray:
+    n = int(nao)
+    ti, tj = np.tril_indices(n)
+    n_p = int(ti.size)
+    half = np.empty((n_p, n, n), dtype=np.float64)
+    half[:, ti, tj] = eri_s4
+    half[:, tj, ti] = eri_s4
+    out = np.empty((n, n, n, n), dtype=np.float64)
+    out[ti, tj, :, :] = half
+    out[tj, ti, :, :] = half
+    return out
+
+
+def save_embedded_vb_checkpoint(
+    path: Union[str, Path],
+    *,
+    ints: Any,
+    roles: Optional[List[str]] = None,
+    masks: Optional[List[np.ndarray]] = None,
+    nelec_act: Optional[Tuple[int, int]] = None,
+    x_opt: Optional[np.ndarray] = None,
+    Ci: Optional[np.ndarray] = None,
+    Ca: Optional[np.ndarray] = None,
+    c0: Optional[np.ndarray] = None,
+    energy_vb: Optional[float] = None,
+    energy_pdft: Optional[float] = None,
+    C_env_orth: Optional[np.ndarray] = None,
+    J_env_full: Optional[np.ndarray] = None,
+    K_env_full: Optional[np.ndarray] = None,
+    metadata: Optional[Dict[str, Any]] = None,
+    prefer_memmap_companion: Optional[bool] = None,
+) -> Path:
+    """Save embedded AO integrals, environment state, and converged VB/PDFT parameters.
+
+    Writes ``<stem>.npz`` for metadata/matrices and, when out-of-core ``memmap`` is
+    used (or ``prefer_memmap_companion=True``), streams the packed ``s4`` ERI tensor
+    to a companion ``<stem>.eri_s4.dat`` file in bounded RAM so large systems (e.g.
+    ``DZ`` slab ``nao_act = 140``) checkpoint without materializing dense 4-index arrays.
+    """
+    npz_path = Path(path)
+    if npz_path.suffix != ".npz":
+        npz_path = npz_path.with_suffix(".npz")
+    npz_path.parent.mkdir(parents=True, exist_ok=True)
+    companion_path = npz_path.with_suffix(".eri_s4.dat")
+
+    nao = int(ints.nao)
+    basis_centers = np.asarray([f.center for f in ints.basis], dtype=np.float64)
+    basis_nlm = np.asarray([[int(f.n), int(f.l), int(f.m)] for f in ints.basis], dtype=np.int64)
+    basis_zetas = np.asarray([float(f.zeta) for f in ints.basis], dtype=np.float64)
+
+    use_companion = (
+        bool(prefer_memmap_companion)
+        if prefer_memmap_companion is not None
+        else (getattr(ints, "eri_store", None) is not None)
+    )
+
+    payload: Dict[str, Any] = {
+        "schema_version": np.asarray([1], dtype=np.int64),
+        "nao": np.asarray([nao], dtype=np.int64),
+        "vnn": np.asarray([float(ints.vnn)], dtype=np.float64),
+        "S_eff": np.asarray(ints.S, dtype=np.float64),
+        "h_eff": np.asarray(ints.h, dtype=np.float64),
+        "atom_of": np.asarray(ints.atom_of, dtype=np.int64),
+        "basis_centers": basis_centers,
+        "basis_nlm": basis_nlm,
+        "basis_zetas": basis_zetas,
+        "eri_storage_mode": np.asarray([str(getattr(ints, "eri_storage_mode", "memory"))]),
+        "metadata_json": np.asarray([json.dumps(metadata or {}, sort_keys=True)]),
+    }
+
+    if getattr(ints, "S_bare", None) is not None:
+        payload["S_bare"] = np.asarray(ints.S_bare, dtype=np.float64)
+    if getattr(ints, "h_bare", None) is not None:
+        payload["h_bare"] = np.asarray(ints.h_bare, dtype=np.float64)
+    if getattr(ints, "L_backproj", None) is not None:
+        payload["L_backproj"] = np.asarray(ints.L_backproj, dtype=np.float64)
+    if C_env_orth is not None:
+        payload["C_env_orth"] = np.asarray(C_env_orth, dtype=np.float64)
+    if J_env_full is not None:
+        payload["J_env_full"] = np.asarray(J_env_full, dtype=np.float64)
+    if K_env_full is not None:
+        payload["K_env_full"] = np.asarray(K_env_full, dtype=np.float64)
+
+    if roles is not None:
+        payload["roles"] = np.asarray([str(r) for r in roles])
+    if masks is not None:
+        m_list = [np.asarray(m, dtype=np.int64) for m in masks]
+        offsets = np.zeros(len(m_list) + 1, dtype=np.int64)
+        for idx_m, mm in enumerate(m_list):
+            offsets[idx_m + 1] = offsets[idx_m] + int(mm.size)
+        payload["masks_flat"] = np.concatenate(m_list) if m_list else np.zeros(0, dtype=np.int64)
+        payload["mask_offsets"] = offsets
+    if nelec_act is not None:
+        payload["nelec_act"] = np.asarray([int(nelec_act[0]), int(nelec_act[1])], dtype=np.int64)
+    if x_opt is not None:
+        payload["x_opt"] = np.asarray(x_opt, dtype=np.float64)
+    if Ci is not None:
+        payload["Ci"] = np.asarray(Ci, dtype=np.float64)
+    if Ca is not None:
+        payload["Ca"] = np.asarray(Ca, dtype=np.float64)
+    if c0 is not None:
+        payload["c0"] = np.asarray(c0, dtype=np.float64)
+    if energy_vb is not None:
+        payload["energy_vb"] = np.asarray([float(energy_vb)], dtype=np.float64)
+    if energy_pdft is not None:
+        payload["energy_pdft"] = np.asarray([float(energy_pdft)], dtype=np.float64)
+
+    if use_companion:
+        if getattr(ints, "eri_store", None) is not None:
+            ints.eri_store.copy_s4_to_file(companion_path)
+        elif getattr(ints, "eri", None) is not None:
+            from phatpsy.eri_storage import MemmapERIStore
+
+            tmp_store = MemmapERIStore(
+                nao,
+                scratch_dir=companion_path.parent,
+                filename=companion_path.name,
+                delete_on_close=False,
+            )
+            try:
+                tmp_store.load_from_dense(ints.eri)
+            finally:
+                tmp_store.close()
+        else:
+            raise ValueError("ints must contain eri or eri_store to checkpoint.")
+        payload["eri_format"] = np.asarray(["s4_dat"])
+        payload["eri_s4_filename"] = np.asarray([companion_path.name])
+    elif getattr(ints, "eri", None) is not None:
+        payload["eri_format"] = np.asarray(["s4_npz"])
+        payload["eri_s4"] = _pack_dense_to_s4(nao, np.asarray(ints.eri, dtype=np.float64))
+    else:
+        raise ValueError("ints must contain eri or eri_store to checkpoint.")
+
+    np.savez(npz_path, **payload)
+    return npz_path
+
+
+def load_embedded_vb_checkpoint(path: Union[str, Path]) -> EmbeddedVBCheckpoint:
+    """Load an :class:`EmbeddedVBCheckpoint` saved by :func:`save_embedded_vb_checkpoint`."""
+    from phatpsy.two_center_integrals import STO
+
+    npz_path = Path(path)
+    if npz_path.suffix != ".npz" and not npz_path.is_file():
+        cand = npz_path.with_suffix(".npz")
+        if cand.is_file():
+            npz_path = cand
+
+    with np.load(npz_path, allow_pickle=False) as d:
+        nao = int(d["nao"][0])
+        centers = d["basis_centers"]
+        nlm = d["basis_nlm"]
+        zetas = d["basis_zetas"]
+        basis = [
+            STO(
+                (float(centers[i, 0]), float(centers[i, 1]), float(centers[i, 2])),
+                int(nlm[i, 0]),
+                int(nlm[i, 1]),
+                int(nlm[i, 2]),
+                float(zetas[i]),
+            )
+            for i in range(nao)
+        ]
+
+        eri_format = str(d["eri_format"][0]) if "eri_format" in d else "none"
+        eri_s4_inmem: Optional[np.ndarray] = None
+        eri_s4_path: Optional[Path] = None
+        if eri_format == "s4_dat":
+            fname = str(d["eri_s4_filename"][0])
+            eri_s4_path = npz_path.parent / fname
+        elif eri_format == "s4_npz":
+            eri_s4_inmem = np.asarray(d["eri_s4"], dtype=np.float64)
+
+        roles = [str(r) for r in d["roles"].tolist()] if "roles" in d else None
+        masks: Optional[List[np.ndarray]] = None
+        if "masks_flat" in d and "mask_offsets" in d:
+            mf = d["masks_flat"]
+            offs = d["mask_offsets"]
+            masks = [np.asarray(mf[int(offs[k]) : int(offs[k + 1])], dtype=int) for k in range(len(offs) - 1)]
+
+        nelec_act = (
+            (int(d["nelec_act"][0]), int(d["nelec_act"][1]))
+            if "nelec_act" in d
+            else None
+        )
+        metadata = json.loads(str(d["metadata_json"][0])) if "metadata_json" in d else {}
+
+        return EmbeddedVBCheckpoint(
+            nao=nao,
+            S_eff=np.asarray(d["S_eff"], dtype=np.float64),
+            h_eff=np.asarray(d["h_eff"], dtype=np.float64),
+            vnn=float(d["vnn"][0]),
+            atom_of=np.asarray(d["atom_of"], dtype=int),
+            basis=basis,
+            S_bare=(np.asarray(d["S_bare"], dtype=np.float64) if "S_bare" in d else None),
+            h_bare=(np.asarray(d["h_bare"], dtype=np.float64) if "h_bare" in d else None),
+            L_backproj=(np.asarray(d["L_backproj"], dtype=np.float64) if "L_backproj" in d else None),
+            C_env_orth=(np.asarray(d["C_env_orth"], dtype=np.float64) if "C_env_orth" in d else None),
+            J_env_full=(np.asarray(d["J_env_full"], dtype=np.float64) if "J_env_full" in d else None),
+            K_env_full=(np.asarray(d["K_env_full"], dtype=np.float64) if "K_env_full" in d else None),
+            roles=roles,
+            masks=masks,
+            nelec_act=nelec_act,
+            x_opt=(np.asarray(d["x_opt"], dtype=np.float64) if "x_opt" in d else None),
+            Ci=(np.asarray(d["Ci"], dtype=np.float64) if "Ci" in d else None),
+            Ca=(np.asarray(d["Ca"], dtype=np.float64) if "Ca" in d else None),
+            c0=(np.asarray(d["c0"], dtype=np.float64) if "c0" in d else None),
+            energy_vb=(float(d["energy_vb"][0]) if "energy_vb" in d else None),
+            energy_pdft=(float(d["energy_pdft"][0]) if "energy_pdft" in d else None),
+            metadata=metadata,
+            eri_format=eri_format,
+            eri_s4_inmem=eri_s4_inmem,
+            eri_s4_path=eri_s4_path,
+            checkpoint_path=npz_path,
+        )
+

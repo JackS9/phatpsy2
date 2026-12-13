@@ -56,14 +56,14 @@ PHATPSY 2.0 employs a two-tier hybrid architecture:
 ### Legacy Bottleneck:
 The original FORTRAN 66 program partitioned matrix storage across static common blocks (`COMMON /CONTRL/`, `COMMON /WORK/`) and streamed two-center overlap and model potential integrals to direct-access tape/disk scratch files on Units 1, 2, 3, and 4.
 
-### Modern In-Memory Model:
+### Modern In-Memory Model & Opt-In Out-of-Core ERI Backing:
 1. **Encapsulated Dynamic State (`state.f90`):**
    - All global state is encapsulated in the `MolecularWorkspace` derived type (`mol_ws`).
    - Dimension parameters (`natom`, `nelem`, `norbt`, `mstot`) are evaluated at runtime from the calculation deck.
    - Arrays are allocated dynamically via `compute_derived_dimensions_and_allocate()`.
-2. **In-Memory Integral Cache (`integrals.f90`):**
-   - Two-electron and model potential integrals are stored directly in dynamically sized allocatable arrays in RAM.
-   - Scratch disk I/O on Units 1 and 2 is completely eliminated.
+2. **In-Memory Integral Cache (`integrals.f90`, `eri_storage.py`):**
+   - Fortran integrals and standard molecular/minimal-basis VB active blocks store two-electron and model potential integrals directly in RAM (`eri_storage: "memory"` or `"auto"` within `eri_memory_limit_mb`, default `2048.0 MiB`), creating **zero scratch files** on disk.
+   - For large active/embedded regions that exceed `eri_memory_limit_mb` (such as DZ `NO/Ni(100)` with `nao_act = 140`) or when explicitly requested (`eri_storage: "memmap"`), Stage B-1 (`phatpsy/eri_storage.py`) streams packed symmetric `s4` ERIs (and optionally fixed-geometry AO/grid caches) to `np.memmap` scratch files under `scratch_dir` (or a managed temporary directory with deterministic cleanup), plus streaming companion `.eri_s4.dat` checkpointing in `phatpsy/state.py`.
 
 ---
 

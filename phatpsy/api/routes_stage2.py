@@ -119,6 +119,15 @@ class VBRequest(BaseModel):
     fci_n_threads: Optional[int] = Field(
         default=None, ge=1, description="Opt-in OpenMP thread count for the symmetric Fortran FCI kernel (default 1, deterministic serial)."
     )
+    eri_storage: Optional[str] = Field(
+        default=None, description="Two-electron ERI storage policy: 'memory', 'memmap', or 'auto' (default 'auto')."
+    )
+    eri_memory_limit_mb: Optional[float] = Field(
+        default=None, gt=0.0, description="Memory budget ceiling in MiB before eri_storage='auto' switches to memmap (default 2048.0)."
+    )
+    scratch_dir: Optional[str] = Field(
+        default=None, description="Optional scratch directory for out-of-core ERI/grid memmap files."
+    )
     pt2_method: Optional[str] = Field(
         default=None, description="Optional post-VB pair-domain PT2: 'pair_domain_pt2' or 'nevpt2' (mutually exclusive with MC-PDFT per C1)."
     )
@@ -510,6 +519,31 @@ def post_vb(
         deck.control.mc_pdft_skip_trial_grid_on_guard = bool(body.mc_pdft_skip_trial_grid_on_guard)
     if body.fci_n_threads is not None:
         deck.control.fci_n_threads = int(body.fci_n_threads)
+    if body.eri_storage is not None:
+        try:
+            from phatpsy.eri_storage import validate_eri_storage
+            deck.control.eri_storage = validate_eri_storage(body.eri_storage)
+        except ValueError as exc:
+            raise APIError(
+                status_code=400,
+                code="INVALID_ERI_STORAGE",
+                message=str(exc),
+                field="eri_storage",
+            )
+    if body.eri_memory_limit_mb is not None:
+        try:
+            from phatpsy.eri_storage import validate_eri_memory_limit_mb
+            deck.control.eri_memory_limit_mb = validate_eri_memory_limit_mb(body.eri_memory_limit_mb)
+        except ValueError as exc:
+            raise APIError(
+                status_code=400,
+                code="INVALID_ERI_MEMORY_LIMIT",
+                message=str(exc),
+                field="eri_memory_limit_mb",
+            )
+    if body.scratch_dir is not None:
+        sd = str(body.scratch_dir).strip()
+        deck.control.scratch_dir = sd if sd else None
     if body.pt2_method:
         deck.control.pt2_method = body.pt2_method
     if body.pt2_domain_tier:

@@ -27,9 +27,15 @@ Implements Stage 2b of the dynamic-correlation build plan
 from __future__ import annotations
 
 import math
+import os
+import shutil
+import tempfile
 import time
+import uuid
+import weakref
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, List, Optional, Protocol, Sequence, Tuple
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional, Protocol, Sequence, Tuple, Union
 
 import numpy as np
 from scipy import sparse
@@ -717,12 +723,93 @@ class STO6GAOEvaluator:
         return ao_val, ao_grad
 
 
+def _coulomb_from_ints(ints: Any, D: np.ndarray) -> np.ndarray:
+    """Compute exact Coulomb ``J[D]`` using dense ``Jm`` or streaming ``MemmapERIStore``."""
+    if getattr(ints, "eri", None) is not None:
+        Jm, _ = ints.jk_matrices()
+        n = int(ints.nao)
+        J = (Jm @ np.asarray(D, dtype=np.float64).ravel()).reshape(n, n)
+        return 0.5 * (J + J.T)
+    if hasattr(ints, "coulomb_from_density"):
+        return np.asarray(ints.coulomb_from_density(D), dtype=np.float64)
+    Jm, _ = ints.jk_matrices()
+    n = int(ints.nao)
+    J = (Jm @ np.asarray(D, dtype=np.float64).ravel()).reshape(n, n)
+    return 0.5 * (J + J.T)
+
+
+def _jk_from_ints(ints: Any, D: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """Compute exact ``(J[D], K[D])`` using dense matrices or streaming ``MemmapERIStore``."""
+    if getattr(ints, "eri", None) is not None:
+        Jm, Km = ints.jk_matrices()
+        n = int(ints.nao)
+        d_flat = np.asarray(D, dtype=np.float64).ravel()
+        return (Jm @ d_flat).reshape(n, n), (Km @ d_flat).reshape(n, n)
+    if hasattr(ints, "jk_from_density"):
+        return ints.jk_from_density(D)
+    Jm, Km = ints.jk_matrices()
+    n = int(ints.nao)
+    d_flat = np.asarray(D, dtype=np.float64).ravel()
+    return (Jm @ d_flat).reshape(n, n), (Km @ d_flat).reshape(n, n)
+
+
+def _active_eri_and_t3_from_ints(
+    ints: Any,
+    Ca: np.ndarray,
+    *,
+    need_t3: bool = True,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Compute half/full-transformed ``(t3, eri_cas)`` via dense ``Jm`` or ``MemmapERIStore``."""
+    n = int(ints.nao)
+    nact = int(Ca.shape[1])
+    if nact == 0:
+        return (
+            np.zeros((n, 0, 0, 0), dtype=np.float64),
+            np.zeros((0, 0, 0, 0), dtype=np.float64),
+        )
+    if getattr(ints, "eri", None) is not None:
+        Jm, _ = ints.jk_matrices()
+        Ca2 = (Ca[:, None, :, None] * Ca[None, :, None, :]).reshape(n * n, nact * nact)
+        V4 = (Jm @ Ca2).reshape(n, n, nact * nact)
+        t3 = np.einsum("mnk,nq->mqk", V4, Ca, optimize=True).reshape(n, nact, nact, nact)
+        eri_cas = np.tensordot(Ca.T, t3, axes=(1, 0))
+        if not need_t3:
+            t3 = np.zeros((n, 0, 0, 0), dtype=np.float64)
+        return t3, eri_cas
+    if hasattr(ints, "active_eri_and_t3"):
+        return ints.active_eri_and_t3(Ca, need_t3=need_t3)
+    Jm, _ = ints.jk_matrices()
+    Ca2 = (Ca[:, None, :, None] * Ca[None, :, None, :]).reshape(n * n, nact * nact)
+    V4 = (Jm @ Ca2).reshape(n, n, nact * nact)
+    t3 = np.einsum("mnk,nq->mqk", V4, Ca, optimize=True).reshape(n, nact, nact, nact)
+    eri_cas = np.tensordot(Ca.T, t3, axes=(1, 0))
+    if not need_t3:
+        t3 = np.zeros((n, 0, 0, 0), dtype=np.float64)
+    return t3, eri_cas
+
+
+def _cleanup_aogrid_files(files: Tuple[str, ...], managed_dir: Optional[str]) -> None:
+    """Clean up memmap files created for CachedAOGrid."""
+    for fpath in files:
+        try:
+            if fpath and os.path.exists(fpath):
+                os.unlink(fpath)
+        except OSError:
+            pass
+    if managed_dir:
+        try:
+            if os.path.isdir(managed_dir):
+                shutil.rmtree(managed_dir, ignore_errors=True)
+        except OSError:
+            pass
+
+
 @dataclass
 class CachedAOGrid:
-    """In-memory cached AO values and Cartesian gradients on a fixed quadrature grid.
+    """Cached AO values and Cartesian gradients on a fixed quadrature grid.
 
-    Opt-in acceleration for fixed-geometry iterative OO-MC-PDFT so ``eval_ao_and_grad``
-    (and optional ``L_backproj``) runs once per optimization instead of twice per iteration.
+    Supports both zero-scratch in-memory arrays and opt-in ``np.memmap`` backing for
+    large active bases (e.g. ``DZ`` slab with ``nao_act = 140``).
     """
 
     ao_v: np.ndarray  # (N_g, n_ao_eff)
@@ -733,6 +820,63 @@ class CachedAOGrid:
     build_wall_time_s: float
     r2_cutoff_exp: Optional[float]
     projected: bool
+    storage_mode: str = "memory"
+    _scratch_files: Tuple[str, ...] = ()
+    _managed_dir: Optional[str] = None
+
+    def close(self) -> None:
+        """Close memmap handles and remove any managed scratch files."""
+        files = tuple(self._scratch_files)
+        mdir = self._managed_dir
+        self._scratch_files = ()
+        self._managed_dir = None
+        for attr in ("ao_v", "ao_g"):
+            arr = getattr(self, attr, None)
+            if isinstance(arr, np.memmap):
+                try:
+                    arr.flush()
+                except Exception:
+                    pass
+                mmap_obj = getattr(arr, "_mmap", None)
+                setattr(self, attr, np.zeros((0,), dtype=np.float64))
+                del arr
+                if mmap_obj is not None:
+                    try:
+                        mmap_obj.close()
+                    except Exception:
+                        pass
+        _cleanup_aogrid_files(files, mdir)
+
+
+def _alloc_ao_grid_buffers(
+    n_g: int,
+    n_ao_eff: int,
+    *,
+    allow_memmap: bool = False,
+    scratch_dir: Optional[Union[str, Path]] = None,
+) -> Tuple[np.ndarray, np.ndarray, str, Tuple[str, ...], Optional[str]]:
+    """Allocate ``(ao_v, ao_g)`` in memory or on disk via ``np.memmap``."""
+    if not allow_memmap:
+        return (
+            np.empty((n_g, n_ao_eff), dtype=np.float64),
+            np.empty((3, n_g, n_ao_eff), dtype=np.float64),
+            "memory",
+            (),
+            None,
+        )
+    managed_dir: Optional[str] = None
+    if scratch_dir is not None:
+        base_dir = Path(scratch_dir)
+        base_dir.mkdir(parents=True, exist_ok=True)
+    else:
+        managed_dir = tempfile.mkdtemp(prefix="phatpsy_aogrid_")
+        base_dir = Path(managed_dir)
+    tag = uuid.uuid4().hex[:8]
+    v_path = str(base_dir / f"ao_v_{n_g}_{n_ao_eff}_{tag}.dat")
+    g_path = str(base_dir / f"ao_g_{n_g}_{n_ao_eff}_{tag}.dat")
+    ao_v = np.memmap(v_path, dtype=np.float64, mode="w+", shape=(n_g, n_ao_eff))
+    ao_g = np.memmap(g_path, dtype=np.float64, mode="w+", shape=(3, n_g, n_ao_eff))
+    return ao_v, ao_g, "memmap", (v_path, g_path), managed_dir
 
 
 def build_cached_ao_grid(
@@ -743,22 +887,28 @@ def build_cached_ao_grid(
     r2_cutoff_exp: Optional[float] = 50.0,
     batch_size: int = 2048,
     max_memory_mb: float = 1024.0,
+    allow_memmap: bool = False,
+    scratch_dir: Optional[Union[str, Path]] = None,
 ) -> Optional[CachedAOGrid]:
-    """Precompute ``(ao_v, ao_g)`` on ``mol_grid`` in memory if within ``max_memory_mb``.
+    """Precompute ``(ao_v, ao_g)`` on ``mol_grid`` in memory (or memmap if enabled).
 
     Returns ``None`` cleanly without error if the required array footprint exceeds
-    ``max_memory_mb``.
+    ``max_memory_mb`` and ``allow_memmap=False``.
     """
     t0 = time.perf_counter()
     n_g = int(mol_grid.n_points)
     L_bp = np.asarray(L_backproj, dtype=np.float64) if L_backproj is not None else None
     n_ao_eff = int(L_bp.shape[1]) if L_bp is not None else int(ao_eval.nao)
     est_mb = (4.0 * float(n_g) * float(n_ao_eff) * 8.0) / (1024.0 * 1024.0)
+    use_memmap = False
     if est_mb > float(max_memory_mb):
-        return None
+        if not allow_memmap:
+            return None
+        use_memmap = True
 
-    ao_v = np.empty((n_g, n_ao_eff), dtype=np.float64)
-    ao_g = np.empty((3, n_g, n_ao_eff), dtype=np.float64)
+    ao_v, ao_g, s_mode, s_files, m_dir = _alloc_ao_grid_buffers(
+        n_g, n_ao_eff, allow_memmap=use_memmap, scratch_dir=scratch_dir
+    )
     use_r2_cut = r2_cutoff_exp is not None and isinstance(ao_eval, STO6GAOEvaluator)
 
     for s0 in range(0, n_g, batch_size):
@@ -776,8 +926,12 @@ def build_cached_ao_grid(
             ao_v[s0:s1] = v_raw
             ao_g[:, s0:s1, :] = g_raw
 
+    if use_memmap:
+        ao_v.flush()
+        ao_g.flush()
+
     mem_mb = float((ao_v.nbytes + ao_g.nbytes) / (1024.0 * 1024.0))
-    return CachedAOGrid(
+    obj = CachedAOGrid(
         ao_v=ao_v,
         ao_g=ao_g,
         n_points=n_g,
@@ -786,7 +940,13 @@ def build_cached_ao_grid(
         build_wall_time_s=float(time.perf_counter() - t0),
         r2_cutoff_exp=float(r2_cutoff_exp) if use_r2_cut else None,
         projected=(L_bp is not None),
+        storage_mode=s_mode,
+        _scratch_files=s_files,
+        _managed_dir=m_dir,
     )
+    if s_files or m_dir:
+        weakref.finalize(obj, _cleanup_aogrid_files, s_files, m_dir)
+    return obj
 
 
 # ---------------------------------------------------------------------------
@@ -999,8 +1159,7 @@ def evaluate_mc_pdft(
     # Analytic one-electron + classical Coulomb + nuclear repulsion
     e_vnn = float(ints.vnn)
     e_1e = float(np.sum(ints.h * D_tot))
-    Jm, _ = ints.jk_matrices()
-    J_mat = (Jm @ D_tot.ravel()).reshape(n, n)
+    J_mat = _coulomb_from_ints(ints, D_tot)
     e_coul = 0.5 * float(np.sum(D_tot * J_mat))
 
     ao_eval = evaluator if evaluator is not None else STO6GAOEvaluator(ints.basis, n_prim=n_prim)
@@ -1163,8 +1322,7 @@ def evaluate_mc_pdft_embedded(
             raise ValueError("Option S2 requires k_env_act_ao (L^T K(D_env) L) to remove env-act HF exchange")
         e_vnn = float(embedded_ints.vnn)  # includes E_env_HF
         e_1e = float(np.sum(embedded_ints.h * D_act_emb)) + 0.5 * float(np.sum(D_act_emb * k_env_act_ao))
-        Jm_emb, _ = embedded_ints.jk_matrices()
-        J_act_emb = (Jm_emb @ D_act_emb.ravel()).reshape(n_act_ao, n_act_ao)
+        J_act_emb = _coulomb_from_ints(embedded_ints, D_act_emb)
         e_coul = 0.5 * float(np.sum(D_act_emb * J_act_emb))
         e_ot = ot_tot["e_ot_ha"] - ot_env["e_ot_ha"]
         e_ot_x = ot_tot["e_ot_x_ha"] - ot_env["e_ot_x_ha"]
@@ -2742,6 +2900,11 @@ class FrozenSlabPDFTContext:
     ao_cache: Optional[CachedAOGrid] = None
     setup_breakdown: Dict[str, float] = field(default_factory=dict)
 
+    def close(self) -> None:
+        """Release any memmap-backed ``ao_cache`` resources owned by this slab context."""
+        if self.ao_cache is not None and hasattr(self.ao_cache, "close"):
+            self.ao_cache.close()
+
 
 def build_frozen_slab_pdft_context(
     ab_ints: Any,
@@ -2762,6 +2925,8 @@ def build_frozen_slab_pdft_context(
     r2_cutoff_exp: Optional[float] = None,
     cache_ao_grid: bool = True,
     ao_cache_max_mb: float = 1024.0,
+    allow_ao_cache_memmap: bool = False,
+    scratch_dir: Optional[Union[str, Path]] = None,
 ) -> FrozenSlabPDFTContext:
     """Build Option J1 frozen-environment Option S1 context once per slab geometry.
 
@@ -2812,11 +2977,18 @@ def build_frozen_slab_pdft_context(
     ao_cache: Optional[CachedAOGrid] = None
     ao_v_buf: Optional[np.ndarray] = None
     ao_g_buf: Optional[np.ndarray] = None
+    ao_s_mode = "memory"
+    ao_s_files: Tuple[str, ...] = ()
+    ao_m_dir: Optional[str] = None
     if cache_ao_grid:
         est_mb = (4.0 * float(n_g) * float(n_ao_act) * 8.0) / (1024.0 * 1024.0)
-        if est_mb <= float(ao_cache_max_mb):
-            ao_v_buf = np.empty((n_g, n_ao_act), dtype=np.float64)
-            ao_g_buf = np.empty((3, n_g, n_ao_act), dtype=np.float64)
+        if est_mb <= float(ao_cache_max_mb) or allow_ao_cache_memmap:
+            ao_v_buf, ao_g_buf, ao_s_mode, ao_s_files, ao_m_dir = _alloc_ao_grid_buffers(
+                n_g,
+                n_ao_act,
+                allow_memmap=(est_mb > float(ao_cache_max_mb)),
+                scratch_dir=scratch_dir,
+            )
 
     if C_env.shape[1] > 0 or ao_v_buf is not None:
         for s0 in range(0, n_g, batch_size):
@@ -2840,6 +3012,9 @@ def build_frozen_slab_pdft_context(
 
     rho_and_cache_s = float(time.perf_counter() - t_rho0)
     if ao_v_buf is not None and ao_g_buf is not None:
+        if ao_s_mode == "memmap":
+            ao_v_buf.flush()
+            ao_g_buf.flush()
         ao_cache = CachedAOGrid(
             ao_v=ao_v_buf,
             ao_g=ao_g_buf,
@@ -2849,7 +3024,12 @@ def build_frozen_slab_pdft_context(
             build_wall_time_s=rho_and_cache_s,
             r2_cutoff_exp=float(r2_cutoff_exp) if use_r2_cut else None,
             projected=True,
+            storage_mode=ao_s_mode,
+            _scratch_files=ao_s_files,
+            _managed_dir=ao_m_dir,
         )
+        if ao_s_files or ao_m_dir:
+            weakref.finalize(ao_cache, _cleanup_aogrid_files, ao_s_files, ao_m_dir)
 
     return FrozenSlabPDFTContext(
         ab_ints=ab_ints,
@@ -3458,13 +3638,17 @@ def _prepare_cas_and_grid_state(
         nact_st = prepared_state["nact"]
         Ca_st = prepared_state["Ca"]
         Jm_st = prepared_state["Jm"]
+        ints_st = prepared_state.get("ints")
         if need_t3 and nact_st > 0 and prepared_state["t3"].size == 0:
             t_eri0 = time.perf_counter()
-            Ca2 = (Ca_st[:, None, :, None] * Ca_st[None, :, None, :]).reshape(n_st * n_st, nact_st * nact_st)
-            V4 = (Jm_st @ Ca2).reshape(n_st, n_st, nact_st * nact_st)
-            prepared_state["t3"] = np.einsum("mnk,nq->mqk", V4, Ca_st, optimize=True).reshape(
-                n_st, nact_st, nact_st, nact_st
-            )
+            if Jm_st is not None:
+                Ca2 = (Ca_st[:, None, :, None] * Ca_st[None, :, None, :]).reshape(n_st * n_st, nact_st * nact_st)
+                V4 = (Jm_st @ Ca2).reshape(n_st, n_st, nact_st * nact_st)
+                prepared_state["t3"] = np.einsum("mnk,nq->mqk", V4, Ca_st, optimize=True).reshape(
+                    n_st, nact_st, nact_st, nact_st
+                )
+            else:
+                prepared_state["t3"], _ = _active_eri_and_t3_from_ints(ints_st, Ca_st, need_t3=True)
             if timing_out is not None:
                 timing_out["cas_eri_s"] = timing_out.get("cas_eri_s", 0.0) + float(time.perf_counter() - t_eri0)
         if want_low and prepared_state["cas_engine"].n_dets > 256 and prepared_state["low_evecs"].shape[1] < 2:
@@ -3565,7 +3749,10 @@ def _prepare_cas_and_grid_state(
                     Dc_st = prepared_state["Ci"] @ prepared_state["Ci"].T if prepared_state["Ci"].shape[1] > 0 else np.zeros((n_st, n_st), dtype=np.float64)
                     D_act_tot = 2.0 * Dc_st + (Ca_st @ dm1_act @ Ca_st.T if nact_st > 0 else 0.0)
                     t_j0 = time.perf_counter()
-                    J_act_mat = (Jm_st @ D_act_tot.ravel()).reshape(n_st, n_st)
+                    if Jm_st is not None:
+                        J_act_mat = (Jm_st @ D_act_tot.ravel()).reshape(n_st, n_st)
+                    else:
+                        J_act_mat = _coulomb_from_ints(ints_st, D_act_tot)
                     if timing_out is not None:
                         timing_out["j_build_s"] = timing_out.get("j_build_s", 0.0) + float(time.perf_counter() - t_j0)
                     h_cl_st = prepared_state["h_cl"]
@@ -3581,7 +3768,11 @@ def _prepare_cas_and_grid_state(
     ints = model.ints
     n = int(ints.nao)
     S = 0.5 * (np.asarray(ints.S, dtype=np.float64) + np.asarray(ints.S, dtype=np.float64).T)
-    Jm, Km = ints.jk_matrices()
+    use_dense_jk = getattr(ints, "eri", None) is not None
+    if use_dense_jk:
+        Jm, Km = ints.jk_matrices()
+    else:
+        Jm, Km = None, None
 
     ts = model.horizontal_tangent_space(x, gauge_tol=gauge_tol)
     x_norm = model.unpack_u(ts.u_parts)
@@ -3609,8 +3800,11 @@ def _prepare_cas_and_grid_state(
     nelec_act = tuple(model.nelec_act)
 
     t_j0 = time.perf_counter()
-    Jc = (Jm @ Dc.ravel()).reshape(n, n)
-    Kc = (Km @ Dc.ravel()).reshape(n, n)
+    if use_dense_jk:
+        Jc = (Jm @ Dc.ravel()).reshape(n, n)
+        Kc = (Km @ Dc.ravel()).reshape(n, n)
+    else:
+        Jc, Kc = _jk_from_ints(ints, Dc)
     if timing_out is not None:
         timing_out["j_build_s"] = timing_out.get("j_build_s", 0.0) + float(time.perf_counter() - t_j0)
     Fc_cas = 0.5 * ((ints.h + 2.0 * Jc - Kc) + (ints.h + 2.0 * Jc - Kc).T)
@@ -3620,12 +3814,15 @@ def _prepare_cas_and_grid_state(
     t_eri0 = time.perf_counter()
     if nact > 0:
         h1_cas = Ca.T @ Fc_cas @ Ca
-        Ca2 = (Ca[:, None, :, None] * Ca[None, :, None, :]).reshape(n * n, nact * nact)
-        V4 = (Jm @ Ca2).reshape(n, n, nact * nact)
-        t3 = np.einsum("mnk,nq->mqk", V4, Ca, optimize=True).reshape(n, nact, nact, nact)
-        eri_cas = np.tensordot(Ca.T, t3, axes=(1, 0))
-        if not need_t3:
-            t3 = np.zeros((n, 0, 0, 0), dtype=np.float64)
+        if use_dense_jk:
+            Ca2 = (Ca[:, None, :, None] * Ca[None, :, None, :]).reshape(n * n, nact * nact)
+            V4 = (Jm @ Ca2).reshape(n, n, nact * nact)
+            t3 = np.einsum("mnk,nq->mqk", V4, Ca, optimize=True).reshape(n, nact, nact, nact)
+            eri_cas = np.tensordot(Ca.T, t3, axes=(1, 0))
+            if not need_t3:
+                t3 = np.zeros((n, 0, 0, 0), dtype=np.float64)
+        else:
+            t3, eri_cas = _active_eri_and_t3_from_ints(ints, Ca, need_t3=need_t3)
     else:
         h1_cas = np.zeros((0, 0), dtype=np.float64)
         t3 = np.zeros((n, 0, 0, 0), dtype=np.float64)
@@ -3687,7 +3884,10 @@ def _prepare_cas_and_grid_state(
 
     D_act_tot = 2.0 * Dc + (Ca @ dm1_act @ Ca.T if nact > 0 else 0.0)
     t_j1 = time.perf_counter()
-    J_act_mat = (Jm @ D_act_tot.ravel()).reshape(n, n)
+    if use_dense_jk:
+        J_act_mat = (Jm @ D_act_tot.ravel()).reshape(n, n)
+    else:
+        J_act_mat = _coulomb_from_ints(ints, D_act_tot)
     if timing_out is not None:
         timing_out["j_build_s"] = timing_out.get("j_build_s", 0.0) + float(time.perf_counter() - t_j1)
 
@@ -3726,7 +3926,7 @@ def _prepare_cas_and_grid_state(
     F_cl = 0.5 * ((h_cl + J_act_mat) + (h_cl + J_act_mat).T)
 
     return {
-        "n": n, "S": S, "Jm": Jm, "Km": Km, "ts": ts,
+        "n": n, "S": S, "Jm": Jm, "Km": Km, "ints": ints, "ts": ts,
         "Xi": Xi, "Xa": Xa, "Ci": Ci, "Ca": Ca, "nact": nact,
         "cas_engine": cas_engine, "Fc_cas": Fc_cas, "e_core_cas": e_core_cas, "h_cl": h_cl,
         "h1_cas": h1_cas, "eri_cas": eri_cas, "t3": t3,
@@ -3942,6 +4142,7 @@ def compute_mc_pdft_orbital_gradient(
     S = st["S"]
     Jm = st["Jm"]
     Km = st["Km"]
+    ints_st = st.get("ints")
     ts = st["ts"]
     Xi = st["Xi"]
     Xa = st["Xa"]
@@ -4048,8 +4249,11 @@ def compute_mc_pdft_orbital_gradient(
         z_norm = float(np.linalg.norm(z_vec))
         dm1_z, dm2_z = cas_engine.make_transition_rdm12_sym(civec, z_vec)
         Pa_z = Ca @ dm1_z @ Ca.T
-        Ja_z = (Jm @ Pa_z.ravel()).reshape(n, n)
-        Ka_z = (Km @ Pa_z.ravel()).reshape(n, n)
+        if Jm is not None and Km is not None:
+            Ja_z = (Jm @ Pa_z.ravel()).reshape(n, n)
+            Ka_z = (Km @ Pa_z.ravel()).reshape(n, n)
+        else:
+            Ja_z, Ka_z = _jk_from_ints(ints_st, Pa_z)
         Q_z = np.einsum("mqrt,pqrt->mp", t3, dm2_z, optimize=True)
         G_Ca_z = 2.0 * (Fc_cas @ Ca @ dm1_z) + 2.0 * Q_z
         G_Ci_z = 2.0 * ((2.0 * Ja_z - Ka_z) @ Ci) if Ci.shape[1] > 0 else np.zeros((n, 0), dtype=np.float64)
@@ -4103,8 +4307,11 @@ def compute_mc_pdft_orbital_gradient(
         if diag_hess_mode == "cas_fock":
             # PT2-style generalized CAS Fock diagonal Hessian estimate: 2 * occ_w * max(diag(F_t) - e_p, 0.05)
             Pa_cas = Ca @ dm1_act @ Ca.T if nact > 0 else np.zeros((n, n), dtype=np.float64)
-            Ja_cas = (Jm @ Pa_cas.ravel()).reshape(n, n)
-            Ka_cas = (Km @ Pa_cas.ravel()).reshape(n, n)
+            if Jm is not None and Km is not None:
+                Ja_cas = (Jm @ Pa_cas.ravel()).reshape(n, n)
+                Ka_cas = (Km @ Pa_cas.ravel()).reshape(n, n)
+            else:
+                Ja_cas, Ka_cas = _jk_from_ints(ints_st, Pa_cas)
             F_cas_ao = 0.5 * ((Fc_cas + Ja_cas - 0.5 * Ka_cas) + (Fc_cas + Ja_cas - 0.5 * Ka_cas).T)
             for p, (m_p, Bp, Q_T) in enumerate(zip(model.masks, B_list, ts.Q_T_list)):
                 d_p = Q_T.shape[1]
@@ -4559,6 +4766,8 @@ def optimize_mc_pdft_orbitals(
     adaptive_ci_tol: bool = True,
     n_ritz_recycle: int = 6,
     use_fortran_kernel: Optional[bool] = None,
+    allow_ao_cache_memmap: Optional[bool] = None,
+    scratch_dir: Optional[Union[str, Path]] = None,
 ) -> OOMCPDFTResult:
     """Iteratively relax MaskedVB orbitals against ``E_MC-PDFT`` inside fixed domain masks.
 
@@ -4610,11 +4819,17 @@ def optimize_mc_pdft_orbitals(
             )
 
     ao_cache: Optional[CachedAOGrid] = None
+    ao_cache_owned = False
     ao_cache_build_s = 0.0
     if cache_ao_grid:
         if slab_ctx is not None and slab_ctx.ao_cache is not None:
             ao_cache = slab_ctx.ao_cache
         else:
+            use_mm_cache = (
+                bool(allow_ao_cache_memmap)
+                if allow_ao_cache_memmap is not None
+                else (getattr(model.ints, "eri_storage_mode", "memory") == "memmap")
+            )
             ao_cache = build_cached_ao_grid(
                 ao_eval,
                 mol_grid,
@@ -4622,9 +4837,12 @@ def optimize_mc_pdft_orbitals(
                 r2_cutoff_exp=r2_cutoff_exp,
                 batch_size=batch_size,
                 max_memory_mb=ao_cache_max_mb,
+                allow_memmap=use_mm_cache,
+                scratch_dir=scratch_dir,
             )
             if ao_cache is not None:
                 ao_cache_build_s = float(ao_cache.build_wall_time_s)
+                ao_cache_owned = True
 
     timing_acc: Dict[str, Any] = {}
     t_dict: Optional[Dict[str, float]] = timing_acc if record_timing_breakdown else None
@@ -4812,55 +5030,59 @@ def optimize_mc_pdft_orbitals(
         return out
 
     x0_arr = np.asarray(x_opt, dtype=np.float64)
-    tr_res: MaskedTrustRegionResult = run_masked_trust_region(
-        model, x0_arr, _eval_fn, config=tr_cfg, x_anchor=x_anchor
-    )
+    try:
+        tr_res: MaskedTrustRegionResult = run_masked_trust_region(
+            model, x0_arr, _eval_fn, config=tr_cfg, x_anchor=x_anchor
+        )
 
-    state_0 = state_0_holder["state_0"]
-    res_0: MCPDFTOrbitalGradientResult = state_0["grad_res"]
-    res_fin: MCPDFTOrbitalGradientResult = tr_res.final_state["grad_res"]
-    final_grad_l2 = float(tr_res.grad_norm_l2)
-    final_grad_inf = float(tr_res.grad_norm_inf)
-    if adaptive_ci_tol and (
-        tr_res.final_state.get("ci_tol_used", 0.0) > 1.0e-12
-        or tr_res.final_state.get("z_tol_used", 0.0) > 1.0e-12
-    ):
-        warm_fin = res_fin.ritz_evecs if res_fin.ritz_evecs is not None else (
-            res_fin.low_evecs if res_fin.low_evecs is not None else res_fin.civec
-        )
-        res_fin = compute_mc_pdft_orbital_gradient(
-            model,
-            tr_res.x_opt,
-            functional=func,
-            grid_level=grid_level,
-            grid_prune=grid_prune,
-            radii_adjust=radii_adjust,
-            rho_floor=rho_floor,
-            zeta_floor=zeta_floor,
-            n_prim=n_prim,
-            evaluator=ao_eval,
-            grid=mol_grid,
-            atom_z=atom_z,
-            atom_xyz=atom_xyz,
-            slab_ctx=slab_ctx,
-            batch_size=batch_size,
-            z_tol=1.0e-12,
-            ci_tol=1.0e-12,
-            gauge_tol=gauge_tol,
-            ci_state=[warm_fin],
-            z_init=res_fin.z_vec,
-            r2_cutoff_exp=r2_cutoff_exp,
-            return_atom_ot=True,
-            compute_diag_hess=False,
-            ao_cache=ao_cache,
-            low_tol=low_tol,
-            timing_out=t_dict,
-            n_ritz_recycle=n_ritz_recycle,
-            use_fortran_kernel=use_fortran_kernel,
-            fci_n_threads=n_thr,
-        )
-        final_grad_l2 = float(res_fin.grad_pdft_norm_l2)
-        final_grad_inf = float(res_fin.grad_pdft_norm_inf)
+        state_0 = state_0_holder["state_0"]
+        res_0: MCPDFTOrbitalGradientResult = state_0["grad_res"]
+        res_fin: MCPDFTOrbitalGradientResult = tr_res.final_state["grad_res"]
+        final_grad_l2 = float(tr_res.grad_norm_l2)
+        final_grad_inf = float(tr_res.grad_norm_inf)
+        if adaptive_ci_tol and (
+            tr_res.final_state.get("ci_tol_used", 0.0) > 1.0e-12
+            or tr_res.final_state.get("z_tol_used", 0.0) > 1.0e-12
+        ):
+            warm_fin = res_fin.ritz_evecs if res_fin.ritz_evecs is not None else (
+                res_fin.low_evecs if res_fin.low_evecs is not None else res_fin.civec
+            )
+            res_fin = compute_mc_pdft_orbital_gradient(
+                model,
+                tr_res.x_opt,
+                functional=func,
+                grid_level=grid_level,
+                grid_prune=grid_prune,
+                radii_adjust=radii_adjust,
+                rho_floor=rho_floor,
+                zeta_floor=zeta_floor,
+                n_prim=n_prim,
+                evaluator=ao_eval,
+                grid=mol_grid,
+                atom_z=atom_z,
+                atom_xyz=atom_xyz,
+                slab_ctx=slab_ctx,
+                batch_size=batch_size,
+                z_tol=1.0e-12,
+                ci_tol=1.0e-12,
+                gauge_tol=gauge_tol,
+                ci_state=[warm_fin],
+                z_init=res_fin.z_vec,
+                r2_cutoff_exp=r2_cutoff_exp,
+                return_atom_ot=True,
+                compute_diag_hess=False,
+                ao_cache=ao_cache,
+                low_tol=low_tol,
+                timing_out=t_dict,
+                n_ritz_recycle=n_ritz_recycle,
+                use_fortran_kernel=use_fortran_kernel,
+                fci_n_threads=n_thr,
+            )
+            final_grad_l2 = float(res_fin.grad_pdft_norm_l2)
+            final_grad_inf = float(res_fin.grad_pdft_norm_inf)
+    finally:
+        if ao_cache_owned and ao_cache is not None and ao_cache.storage_mode == "memmap":
+            ao_cache.close()
 
     # Drift & interpretability metrics
     anchor_x = np.asarray(x0_arr if x_anchor is None else x_anchor, dtype=np.float64)

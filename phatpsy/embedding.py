@@ -37,7 +37,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 from numpy.polynomial import legendre as npleg
@@ -293,7 +293,7 @@ class EmbeddedAOIntegrals:
     atom_of: np.ndarray
     S: np.ndarray                # pseudometric tilde_S = L^T S L = S_AA - S_AB D_B S_BA
     h: np.ndarray                # effective 1e operator tilde_h on A
-    eri: np.ndarray              # effective 2e ERIs on A
+    eri: Optional[np.ndarray]    # effective 2e ERIs on A (None when out-of-core memmap)
     vnn: float                   # E_core(B) + V_nn(A-A) + V_nn(A-B) + V_nn(B-B)
     S_bare: np.ndarray = field(repr=False, default=None)
     h_bare: np.ndarray = field(repr=False, default=None)
@@ -301,17 +301,78 @@ class EmbeddedAOIntegrals:
     _Jmat: Optional[np.ndarray] = field(default=None, repr=False)
     _Kmat: Optional[np.ndarray] = field(default=None, repr=False)
     _eri_s8: Optional[np.ndarray] = field(default=None, repr=False)
+    eri_store: Optional[object] = field(default=None, repr=False)
+    eri_storage_mode: str = "memory"
 
     @property
     def nao(self) -> int:
         return len(self.basis)
 
+    def has_eri(self) -> bool:
+        return self.eri is not None or self.eri_store is not None
+
     def jk_matrices(self):
+        if self.eri is None:
+            raise ValueError(
+                "jk_matrices requires in-memory dense ERI tensor; use coulomb_from_density / "
+                "jk_from_density / active_eri_and_t3 for memmap storage."
+            )
         if self._Jmat is None:
             n = self.nao
             self._Jmat = self.eri.reshape(n * n, n * n)
             self._Kmat = np.ascontiguousarray(self.eri.transpose(0, 3, 2, 1)).reshape(n * n, n * n)
         return self._Jmat, self._Kmat
+
+    def coulomb_from_density(self, D: np.ndarray) -> np.ndarray:
+        if self.eri is not None:
+            Jm, _ = self.jk_matrices()
+            n = self.nao
+            J = (Jm @ np.asarray(D, dtype=float).ravel()).reshape(n, n)
+            return 0.5 * (J + J.T)
+        if self.eri_store is not None:
+            return self.eri_store.coulomb_from_density(D)
+        raise ValueError("coulomb_from_density requires materialized ERI or MemmapERIStore.")
+
+    def jk_from_density(self, D: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        if self.eri is not None:
+            Jm, Km = self.jk_matrices()
+            n = self.nao
+            d_flat = np.asarray(D, dtype=float).ravel()
+            return (Jm @ d_flat).reshape(n, n), (Km @ d_flat).reshape(n, n)
+        if self.eri_store is not None:
+            return self.eri_store.jk_from_density(D)
+        raise ValueError("jk_from_density requires materialized ERI or MemmapERIStore.")
+
+    def active_eri_and_t3(
+        self,
+        Ca: np.ndarray,
+        *,
+        need_t3: bool = True,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        if self.eri is not None:
+            Ca_arr = np.asarray(Ca, dtype=float)
+            n = self.nao
+            nact = int(Ca_arr.shape[1])
+            if nact == 0:
+                return (
+                    np.zeros((n, 0, 0, 0), dtype=float),
+                    np.zeros((0, 0, 0, 0), dtype=float),
+                )
+            Jm, _ = self.jk_matrices()
+            Ca2 = (Ca_arr[:, None, :, None] * Ca_arr[None, :, None, :]).reshape(n * n, nact * nact)
+            V4 = (Jm @ Ca2).reshape(n, n, nact * nact)
+            t3 = np.einsum("mnk,nq->mqk", V4, Ca_arr, optimize=True).reshape(n, nact, nact, nact)
+            eri_cas = np.tensordot(Ca_arr.T, t3, axes=(1, 0))
+            if not need_t3:
+                return np.zeros((n, 0, 0, 0), dtype=float), eri_cas
+            return t3, eri_cas
+        if self.eri_store is not None:
+            return self.eri_store.active_eri_and_t3(Ca, need_t3=need_t3)
+        raise ValueError("active_eri_and_t3 requires materialized ERI or MemmapERIStore.")
+
+    def close(self) -> None:
+        if self.eri_store is not None:
+            self.eri_store.close()
 
 
 def _renormalize_active_eri(S_bare: np.ndarray, S_eff: np.ndarray, eri_bare: np.ndarray) -> np.ndarray:
@@ -343,6 +404,10 @@ def embed_from_full_integrals(
     active_ao_idx: Optional[Sequence[int]] = None,
     mode: str = "exact_backprojected",
     pyscf_ctx: Optional[object] = None,
+    *,
+    eri_storage: str = "auto",
+    eri_memory_limit_mb: float = 2048.0,
+    scratch_dir: Optional[Union[str, object]] = None,
 ) -> EmbeddedAOIntegrals:
     """Construct :class:`EmbeddedAOIntegrals` on ``active_ao_idx`` from a full-system
     integral object ``full_ints`` and frozen doubly occupied environment orbitals ``C_env``
@@ -387,24 +452,43 @@ def embed_from_full_integrals(
 
     S_AA = S[np.ix_(idx_A, idx_A)]
     h_AA = h[np.ix_(idx_A, idx_A)]
+    eri_eff: Optional[np.ndarray] = None
     eri_eff_s8: Optional[np.ndarray] = None
+    eri_store: Optional[object] = None
 
-    if getattr(full_ints, "eri", None) is not None:
-        Jm, Km = full_ints.jk_matrices()
-        J_DB = (Jm @ D_B.ravel()).reshape(D_B.shape)
-        K_DB = (Km @ D_B.ravel()).reshape(D_B.shape)
+    from phatpsy.eri_storage import MemmapERIStore, resolve_eri_storage
+
+    eff_eri_mode = resolve_eri_storage(n_A, eri_storage, eri_memory_limit_mb)
+
+    if getattr(full_ints, "eri", None) is not None or getattr(full_ints, "eri_store", None) is not None:
+        if getattr(full_ints, "eri", None) is not None:
+            Jm, Km = full_ints.jk_matrices()
+            J_DB = (Jm @ D_B.ravel()).reshape(D_B.shape)
+            K_DB = (Km @ D_B.ravel()).reshape(D_B.shape)
+        else:
+            J_DB, K_DB = full_ints.jk_from_density(D_B)
         F_B = h + 2.0 * J_DB - K_DB
         e_core_B = float(np.sum(D_B * (h + F_B)))
 
         if mode == "exact_backprojected":
             S_eff = L.T @ S @ L
             h_eff = L.T @ F_B @ L
-            t = np.einsum("mnls,mp->pnls", full_ints.eri, L, optimize=True)
+            dense_full_eri = (
+                full_ints.eri
+                if getattr(full_ints, "eri", None) is not None
+                else full_ints.eri_store.to_dense()
+            )
+            t = np.einsum("mnls,mp->pnls", dense_full_eri, L, optimize=True)
             t = np.einsum("pnls,nq->pqls", t, L, optimize=True)
             t = np.einsum("pqls,lr->pqrs", t, L, optimize=True)
             eri_eff = np.einsum("pqrs,st->pqrt", t, L, optimize=True)
         else:
-            eri_AAAA = full_ints.eri[np.ix_(idx_A, idx_A, idx_A, idx_A)]
+            dense_full_eri = (
+                full_ints.eri
+                if getattr(full_ints, "eri", None) is not None
+                else full_ints.eri_store.to_dense()
+            )
+            eri_AAAA = dense_full_eri[np.ix_(idx_A, idx_A, idx_A, idx_A)]
     elif pyscf_ctx is not None:
         from pyscf import ao2mo, scf
         from phatpsy.multicenter_integrals import (
@@ -433,18 +517,46 @@ def embed_from_full_integrals(
                     vk = np.zeros((nao_py, nao_py), dtype=float)
                 eri_s4_L = np.asarray(ao2mo.incore.full(eri_s8_full, L_py, compact=True), dtype=float)
             else:
-                vj, vk, eri_s4_L = _pyscf_jk_and_ao2mo_direct_parallel(
-                    pyscf_ctx.mol, D_B_py, mo_L_py=L_py
-                )
-            J_DB = ao_map.T @ np.asarray(vj, dtype=float) @ ao_map if C_env.shape[1] > 0 else np.zeros((n_full, n_full))
-            K_DB = ao_map.T @ np.asarray(vk, dtype=float) @ ao_map if C_env.shape[1] > 0 else np.zeros((n_full, n_full))
+                if eff_eri_mode == "memmap":
+                    eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
+                    vj, vk, _ = _pyscf_jk_and_ao2mo_direct_parallel(
+                        pyscf_ctx.mol,
+                        D_B_py,
+                        mo_L_py=L_py,
+                        eri_s4_out=eri_store.s4,
+                    )
+                    eri_s4_L = None
+                else:
+                    vj, vk, eri_s4_L = _pyscf_jk_and_ao2mo_direct_parallel(
+                        pyscf_ctx.mol, D_B_py, mo_L_py=L_py
+                    )
+            J_DB = (
+                0.5 * ((ao_map.T @ np.asarray(vj, dtype=float) @ ao_map) + (ao_map.T @ np.asarray(vj, dtype=float) @ ao_map).T)
+                if C_env.shape[1] > 0
+                else np.zeros((n_full, n_full))
+            )
+            K_DB = (
+                0.5 * ((ao_map.T @ np.asarray(vk, dtype=float) @ ao_map) + (ao_map.T @ np.asarray(vk, dtype=float) @ ao_map).T)
+                if C_env.shape[1] > 0
+                else np.zeros((n_full, n_full))
+            )
+            if C_env.shape[1] > 0:
+                pyscf_ctx._last_jk_cache = (D_B.copy(), J_DB.copy(), K_DB.copy())
             F_B = h + 2.0 * J_DB - K_DB
             e_core_B = float(np.sum(D_B * (h + F_B)))
             S_eff = L.T @ S @ L
             h_eff = L.T @ F_B @ L
-            eri_eff = np.asarray(ao2mo.restore(1, eri_s4_L, n_A), dtype=float)
-            eri_eff_s8 = np.asarray(ao2mo.restore(8, eri_s4_L, n_A), dtype=float)
-            del eri_s4_L
+            if eff_eri_mode == "memmap":
+                if eri_store is None:
+                    eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
+                    eri_store.load_from_s4(eri_s4_L)
+                    del eri_s4_L
+                eri_eff = None
+                eri_eff_s8 = None
+            else:
+                eri_eff = np.asarray(ao2mo.restore(1, eri_s4_L, n_A), dtype=float)
+                eri_eff_s8 = np.asarray(ao2mo.restore(8, eri_s4_L, n_A), dtype=float)
+                del eri_s4_L
         else:
             if C_env.shape[1] > 0:
                 vj, vk = scf.hf.get_jk(pyscf_ctx.mol, D_B_py)
@@ -480,6 +592,12 @@ def embed_from_full_integrals(
     else:
         raise ValueError(f"Unknown embedding mode: {mode}")
 
+    if eff_eri_mode == "memmap" and eri_store is None and eri_eff is not None:
+        eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
+        eri_store.load_from_dense(eri_eff)
+        eri_eff = None
+        eri_eff_s8 = None
+
     S_eff = 0.5 * (S_eff + S_eff.T)
     ws, vs = np.linalg.eigh(S_eff)
     S_eff = (vs * np.maximum(ws, 0.0)) @ vs.T
@@ -498,6 +616,8 @@ def embed_from_full_integrals(
         h_bare=h_AA,
         L_backproj=L,
         _eri_s8=eri_eff_s8,
+        eri_store=eri_store,
+        eri_storage_mode=eff_eri_mode,
     )
 
 
