@@ -44,11 +44,13 @@ class AOIntegrals:
     T: np.ndarray
     V_A: np.ndarray              # -Z_A / r_A
     V_B: np.ndarray              # -Z_B / r_B
-    eri: np.ndarray              # (pq|rs), chemists' notation
+    eri: Optional[np.ndarray]    # (pq|rs), chemists' notation (None when out-of-core memmap)
     z: Tuple[float, float]
     R: float
     _Jmat: Optional[np.ndarray] = field(default=None, repr=False)
     _Kmat: Optional[np.ndarray] = field(default=None, repr=False)
+    eri_store: Optional[Any] = field(default=None, repr=False)
+    eri_storage_mode: str = "memory"
 
     @property
     def h(self) -> np.ndarray:
@@ -62,14 +64,109 @@ class AOIntegrals:
     def nao(self) -> int:
         return len(self.basis)
 
+    def has_eri(self) -> bool:
+        return self.eri is not None or self.eri_store is not None
+
     def jk_matrices(self):
         """Reshaped ERIs so that J(g) = Jmat @ g.ravel(), K(g) = Kmat @ g.ravel()."""
+        if self.eri is None:
+            raise ValueError("jk_matrices requires in-memory dense ERI tensor.")
         if self._Jmat is None:
             n = self.nao
             self._Jmat = self.eri.reshape(n * n, n * n)
             # K(g)_{m s} = sum_{n l} (m n | l s) g_{l n}
             self._Kmat = np.ascontiguousarray(self.eri.transpose(0, 3, 2, 1)).reshape(n * n, n * n)
         return self._Jmat, self._Kmat
+
+    def coulomb_from_density(self, D: np.ndarray) -> np.ndarray:
+        if self.eri is not None:
+            Jm, _ = self.jk_matrices()
+            n = self.nao
+            J = (Jm @ np.asarray(D, dtype=float).ravel()).reshape(n, n)
+            return 0.5 * (J + J.T)
+        if self.eri_store is not None:
+            return self.eri_store.coulomb_from_density(D)
+        raise ValueError("coulomb_from_density requires materialized ERI or MemmapERIStore.")
+
+    def jk_from_density(self, D: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        if self.eri is not None:
+            Jm, Km = self.jk_matrices()
+            n = self.nao
+            d_flat = np.asarray(D, dtype=float).ravel()
+            return (Jm @ d_flat).reshape(n, n), (Km @ d_flat).reshape(n, n)
+        if self.eri_store is not None:
+            return self.eri_store.jk_from_density(D)
+        raise ValueError("jk_from_density requires materialized ERI or MemmapERIStore.")
+
+    def active_eri_and_t3(
+        self,
+        Ca: np.ndarray,
+        *,
+        need_t3: bool = True,
+    ) -> Tuple[np.ndarray, np.ndarray]:
+        if self.eri is not None:
+            Ca_arr = np.asarray(Ca, dtype=float)
+            n = self.nao
+            nact = int(Ca_arr.shape[1])
+            if nact == 0:
+                return (
+                    np.zeros((n, 0, 0, 0), dtype=float),
+                    np.zeros((0, 0, 0, 0), dtype=float),
+                )
+            Jm, _ = self.jk_matrices()
+            Ca2 = (Ca_arr[:, None, :, None] * Ca_arr[None, :, None, :]).reshape(n * n, nact * nact)
+            V4 = (Jm @ Ca2).reshape(n, n, nact * nact)
+            t3 = np.einsum("mnk,nq->mqk", V4, Ca_arr, optimize=True).reshape(n, nact, nact, nact)
+            eri_cas = np.tensordot(Ca_arr.T, t3, axes=(1, 0))
+            if not need_t3:
+                return np.zeros((n, 0, 0, 0), dtype=float), eri_cas
+            return t3, eri_cas
+        if self.eri_store is not None:
+            return self.eri_store.active_eri_and_t3(Ca, need_t3=need_t3)
+        raise ValueError("active_eri_and_t3 requires materialized ERI or MemmapERIStore.")
+
+
+def _ints_jk_from_density(ints: Any, D: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    if getattr(ints, "eri", None) is not None:
+        Jm, Km = ints.jk_matrices()
+        d_flat = np.asarray(D, dtype=float).ravel()
+        return (Jm @ d_flat).reshape(D.shape), (Km @ d_flat).reshape(D.shape)
+    if hasattr(ints, "jk_from_density"):
+        return ints.jk_from_density(D)
+    Jm, Km = ints.jk_matrices()
+    d_flat = np.asarray(D, dtype=float).ravel()
+    return (Jm @ d_flat).reshape(D.shape), (Km @ d_flat).reshape(D.shape)
+
+
+def _ints_active_eri_and_t3(
+    ints: Any,
+    Ca: np.ndarray,
+    *,
+    need_t3: bool = True,
+) -> Tuple[np.ndarray, np.ndarray]:
+    n = int(ints.nao)
+    nact = int(Ca.shape[1])
+    if nact == 0:
+        return np.zeros((n, 0, 0, 0), dtype=float), np.zeros((0, 0, 0, 0), dtype=float)
+    if getattr(ints, "eri", None) is not None:
+        Jm, _ = ints.jk_matrices()
+        Ca2 = (Ca[:, None, :, None] * Ca[None, :, None, :]).reshape(n * n, nact * nact)
+        V4 = (Jm @ Ca2).reshape(n, n, nact * nact)
+        t3 = np.einsum("mnk,nq->mqk", V4, Ca, optimize=True).reshape(n, nact, nact, nact)
+        eri4 = np.tensordot(Ca.T, t3, axes=(1, 0))
+        if not need_t3:
+            return np.zeros((n, 0, 0, 0), dtype=float), eri4
+        return t3, eri4
+    if hasattr(ints, "active_eri_and_t3"):
+        return ints.active_eri_and_t3(Ca, need_t3=need_t3)
+    Jm, _ = ints.jk_matrices()
+    Ca2 = (Ca[:, None, :, None] * Ca[None, :, None, :]).reshape(n * n, nact * nact)
+    V4 = (Jm @ Ca2).reshape(n, n, nact * nact)
+    t3 = np.einsum("mnk,nq->mqk", V4, Ca, optimize=True).reshape(n, nact, nact, nact)
+    eri4 = np.tensordot(Ca.T, t3, axes=(1, 0))
+    if not need_t3:
+        return np.zeros((n, 0, 0, 0), dtype=float), eri4
+    return t3, eri4
 
 
 def atom_basis(center, element: str, basis_name: str) -> List[STO]:
@@ -144,19 +241,29 @@ def determinant_pair(CaI, CbI, CaJ, CbJ, ints: AOIntegrals) -> Tuple[float, floa
     if len(zeros) > 2:
         return 0.0, 0.0
     red = sa * sb * float(np.prod(s_a) * np.prod(s_b))
-    Jm, Km = ints.jk_matrices()
+    if getattr(ints, "eri", None) is not None:
+        Jm, Km = ints.jk_matrices()
 
-    def J(g):
-        return (Jm @ g.ravel()).reshape(g.shape)
+        def J(g):
+            return (Jm @ g.ravel()).reshape(g.shape)
 
-    def K(g):
-        return (Km @ g.ravel()).reshape(g.shape)
+        def K(g):
+            return (Km @ g.ravel()).reshape(g.shape)
+    else:
+        def J(g):
+            return _ints_jk_from_density(ints, g)[0]
+
+        def K(g):
+            return _ints_jk_from_density(ints, g)[1]
 
     W = (Wa, Wb)
     if not zeros:
         gt = Wa + Wb
-        e = float(np.sum(ints.h * gt)) + 0.5 * float(np.sum(J(gt) * gt))
-        e -= 0.5 * (float(np.sum(K(Wa) * Wa)) + float(np.sum(K(Wb) * Wb)))
+        j_gt, _ = _ints_jk_from_density(ints, gt)
+        e = float(np.sum(ints.h * gt)) + 0.5 * float(np.sum(j_gt * gt))
+        _, k_wa = _ints_jk_from_density(ints, Wa)
+        _, k_wb = _ints_jk_from_density(ints, Wb)
+        e -= 0.5 * (float(np.sum(k_wa * Wa)) + float(np.sum(k_wb * Wb)))
         return red, red * (e + ints.vnn)
     if len(zeros) == 1:
         Z, sz = zeros[0]
@@ -301,11 +408,9 @@ def cas_energy(inactive: np.ndarray, active: Sequence[np.ndarray], ints: AOInteg
 
     S, h = ints.S, ints.h
     Ci = _sym_orth_cols(inactive, S) if inactive.shape[1] else inactive
-    Jm, Km = ints.jk_matrices()
     if Ci.shape[1]:
         Dc = Ci @ Ci.T
-        Jc = (Jm @ Dc.ravel()).reshape(Dc.shape)
-        Kc = (Km @ Dc.ravel()).reshape(Dc.shape)
+        Jc, Kc = _ints_jk_from_density(ints, Dc)
         fock_core = h + 2 * Jc - Kc
         e_core = float(np.sum(Dc * (h + fock_core)))
     else:
@@ -322,11 +427,15 @@ def cas_energy(inactive: np.ndarray, active: Sequence[np.ndarray], ints: AOInteg
         nelec_act = (nact // 2, nact - nact // 2)
     h1 = Ca.T @ fock_core @ Ca
     if nelec_act == (nact, 0):
-        eri4 = np.einsum("mnls,mp,nq,lr,st->pqrt", ints.eri, Ca, Ca, Ca, Ca, optimize=True)
+        _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
         I_a = np.eye(nact)
         dm2 = np.einsum("pq,rs->pqrs", I_a, I_a) - np.einsum("ps,qr->pqrs", I_a, I_a)
         return float(e_core + ints.vnn + np.trace(h1) + 0.5 * np.sum(eri4 * dm2))
-    eri = ao2mo.incore.full(ao2mo.restore(8, ints.eri, ints.nao), Ca)
+    if getattr(ints, "eri", None) is not None:
+        eri = ao2mo.incore.full(ao2mo.restore(8, ints.eri, ints.nao), Ca)
+    else:
+        _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
+        eri = ao2mo.restore(8, eri4, nact)
     e, _ = _fci_ground_state(h1, eri, nact, nelec_act, float(e_core + ints.vnn))
     return float(e)
 
@@ -370,14 +479,12 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
 
     S, h = ints.S, ints.h
     n = ints.nao
-    Jm, Km = ints.jk_matrices()
-    J = lambda g: (Jm @ g.ravel()).reshape(g.shape)
-    K = lambda g: (Km @ g.ravel()).reshape(g.shape)
 
     Ci = _sym_orth_cols(Xi, S) if Xi.shape[1] else np.zeros((n, 0))
     if Ci.shape[1]:
         Dc = Ci @ Ci.T
-        Fc = h + 2 * J(Dc) - K(Dc)
+        Jc, Kc = _ints_jk_from_density(ints, Dc)
+        Fc = h + 2 * Jc - Kc
         e_core = float(np.sum(Dc * (h + Fc)))
     else:
         Dc = np.zeros((n, n))
@@ -395,7 +502,7 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
         dm1_act_b = np.zeros((0, 0))
         e = float(e_core + ints.vnn)
     elif nelec_act == (nact, 0):
-        eri4 = np.einsum("mnls,mp,nq,lr,st->pqrt", ints.eri, Ca, Ca, Ca, Ca, optimize=True)
+        _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
         h1 = Ca.T @ Fc @ Ca
         dm1_act_a = np.eye(nact)
         dm1_act_b = np.zeros((nact, nact))
@@ -403,7 +510,11 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
         e = float(e_core + ints.vnn + np.trace(h1) + 0.5 * np.sum(eri4 * dm2))
     else:
         h1 = Ca.T @ Fc @ Ca
-        eri_act = ao2mo.incore.full(ao2mo.restore(8, ints.eri, n), Ca)
+        if getattr(ints, "eri", None) is not None:
+            eri_act = ao2mo.incore.full(ao2mo.restore(8, ints.eri, n), Ca)
+        else:
+            _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
+            eri_act = ao2mo.restore(8, eri4, nact)
         e, civec = _fci_ground_state(h1, eri_act, nact, nelec_act, float(e_core + ints.vnn))
         dm1_act_a, dm1_act_b = fci.direct_spin1.make_rdm1s(civec, nact, nelec_act)
 
@@ -472,9 +583,17 @@ def cas_energy_and_gradient(
 
     S, h = ints.S, ints.h
     n = ints.nao
-    Jm, Km = ints.jk_matrices()
-    J = lambda g: (Jm @ g.ravel()).reshape(g.shape)
-    K = lambda g: (Km @ g.ravel()).reshape(g.shape)
+    use_dense_jk = getattr(ints, "eri", None) is not None
+    if use_dense_jk:
+        Jm, Km = ints.jk_matrices()
+        J = lambda g: (Jm @ g.ravel()).reshape(g.shape)
+        K = lambda g: (Km @ g.ravel()).reshape(g.shape)
+    else:
+        def _jk_fn(g: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+            return _ints_jk_from_density(ints, g)
+
+        J = lambda g: _jk_fn(g)[0]
+        K = lambda g: _jk_fn(g)[1]
     I = np.eye(n)
 
     if Xi.shape[1]:
@@ -489,7 +608,8 @@ def cas_energy_and_gradient(
         Dc = np.zeros((n, n))
 
     if Xa.shape[1] == 0:
-        Fc = h + 2 * J(Dc) - K(Dc)
+        Jc, Kc = _ints_jk_from_density(ints, Dc) if not use_dense_jk else (J(Dc), K(Dc))
+        Fc = h + 2 * Jc - Kc
         e_core = float(np.sum(Dc * (h + Fc)))
         G_Xi = 2 * (I - S @ Dc) @ (2 * Fc) @ Xi @ Ni if Xi.shape[1] else np.zeros_like(Xi)
         return float(e_core + ints.vnn), G_Xi, np.zeros((n, 0))
@@ -508,7 +628,8 @@ def cas_energy_and_gradient(
     # Exact 1-determinant closed-shell fast path (zero 4-index einsum or FCI calls)
     if nelec_act == (nact, nact):
         D_tot_half = Dc + Ca @ Ca.T
-        F_tot = h + 2.0 * J(D_tot_half) - K(D_tot_half)
+        J_t, K_t = _ints_jk_from_density(ints, D_tot_half) if not use_dense_jk else (J(D_tot_half), K(D_tot_half))
+        F_tot = h + 2.0 * J_t - K_t
         e = float(np.sum(D_tot_half * (h + F_tot)) + ints.vnn)
         G_Ca = 4.0 * (F_tot @ Ca)
         G_Y = (I - S @ Ca @ Ca.T) @ G_Ca @ T
@@ -517,13 +638,14 @@ def cas_energy_and_gradient(
         G_Xi = 2.0 * (I - S @ Dc) @ A @ Xi @ Ni if Xi.shape[1] else np.zeros_like(Xi)
         return float(e), G_Xi, G_Xa
 
-    Fc = h + 2 * J(Dc) - K(Dc)
+    Jc, Kc = _ints_jk_from_density(ints, Dc) if not use_dense_jk else (J(Dc), K(Dc))
+    Fc = h + 2 * Jc - Kc
     e_core = float(np.sum(Dc * (h + Fc)))
 
     # Exact 1-determinant high-spin fast path (zero 4-index ERI contraction or FCI calls)
     if nelec_act == (nact, 0):
         Pa = Ca @ Ca.T
-        Ja, Ka = J(Pa), K(Pa)
+        Ja, Ka = _ints_jk_from_density(ints, Pa) if not use_dense_jk else (J(Pa), K(Pa))
         F_act = Fc + Ja - Ka
         e = float(e_core + ints.vnn + np.sum(Pa * (Fc + 0.5 * (Ja - Ka))))
         G_Ca = 2.0 * (F_act @ Ca)
@@ -534,11 +656,8 @@ def cas_energy_and_gradient(
         return float(e), G_Xi, G_Xa
 
     h1 = Ca.T @ Fc @ Ca
-    # Contiguous Jm @ Ca2 DGEMM contraction: builds t3 (m,q,r,t) and 4-index ERI simultaneously
-    Ca2 = (Ca[:, None, :, None] * Ca[None, :, None, :]).reshape(n * n, nact * nact)
-    V4 = (Jm @ Ca2).reshape(n, n, nact * nact)
-    t3 = np.einsum("mnk,nq->mqk", V4, Ca, optimize=True).reshape(n, nact, nact, nact)
-    eri4 = np.tensordot(Ca.T, t3, axes=(1, 0))
+    # Contiguous DGEMM / streaming s4 contraction: builds t3 (m,q,r,t) and 4-index ERI simultaneously
+    t3, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=True)
     eri_act = ao2mo.restore(8, eri4, nact)
     ci0_prev = ci_state[0] if (ci_state is not None and len(ci_state) == 1) else None
     e, civec = _fci_ground_state(h1, eri_act, nact, nelec_act, float(e_core + ints.vnn), ci0_guess=ci0_prev)
@@ -554,7 +673,8 @@ def cas_energy_and_gradient(
     G_Xa = (I - S @ Dc) @ G_Y
     # dE/dD_c: explicit core terms + active energy through F_c + dependence of Y on D_c
     Pa = Ca @ dm1 @ Ca.T
-    A = 2 * Fc + 2 * J(Pa) - K(Pa)
+    Ja_p, Ka_p = _ints_jk_from_density(ints, Pa) if not use_dense_jk else (J(Pa), K(Pa))
+    A = 2 * Fc + 2 * Ja_p - Ka_p
     A -= 0.5 * (S @ Xa @ G_Y.T + G_Y @ Xa.T @ S)
     G_Xi = 2 * (I - S @ Dc) @ A @ Xi @ Ni if Xi.shape[1] else np.zeros_like(Xi)
     return float(e), G_Xi, G_Xa
@@ -585,6 +705,12 @@ def cas_nuclear_gradient_intermediates(
         Jm, Km = ints.jk_matrices()
         J = lambda g: (Jm @ g.ravel()).reshape(g.shape)
         K = lambda g: (Km @ g.ravel()).reshape(g.shape)
+    elif getattr(ints, "eri_store", None) is not None:
+        def _jk_pair(g: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+            return ints.jk_from_density(g)
+
+        J = lambda g: _jk_pair(g)[0]
+        K = lambda g: _jk_pair(g)[1]
     elif pyscf_ctx is not None:
         from phatpsy.multicenter_integrals import pyscf_jk_from_ctx
 
@@ -594,7 +720,7 @@ def cas_nuclear_gradient_intermediates(
         J = lambda g: _jk_pair(g)[0]
         K = lambda g: _jk_pair(g)[1]
     else:
-        raise ValueError("cas_nuclear_gradient_intermediates requires ints.eri or pyscf_ctx.")
+        raise ValueError("cas_nuclear_gradient_intermediates requires ints.eri, ints.eri_store, or pyscf_ctx.")
 
     if Xi.shape[1]:
         Sc = 0.5 * (Xi.T @ S @ Xi + (Xi.T @ S @ Xi).T)
@@ -645,6 +771,17 @@ def cas_nuclear_gradient_intermediates(
                 e, civec = _fci_ground_state(h1, eri_act, nact, nelec_act, float(e_core + ints.vnn))
                 dm1, dm2 = fci.direct_spin1.make_rdm12(civec, nact, nelec_act)
             eri3_ca = np.einsum("mnls,nq,lr,st->mqrt", ints.eri, Ca, Ca, Ca, optimize=True)
+        elif getattr(ints, "eri_store", None) is not None:
+            t3_loc, eri4 = ints.active_eri_and_t3(Ca, need_t3=True)
+            if nelec_act == (nact, 0):
+                dm1 = np.eye(nact)
+                dm2 = np.einsum("pq,rs->pqrs", dm1, dm1) - np.einsum("ps,qr->pqrs", dm1, dm1)
+                e = float(e_core + ints.vnn + np.trace(h1) + 0.5 * np.sum(eri4 * dm2))
+            else:
+                eri_act = ao2mo.restore(8, eri4, nact)
+                e, civec = _fci_ground_state(h1, eri_act, nact, nelec_act, float(e_core + ints.vnn))
+                dm1, dm2 = fci.direct_spin1.make_rdm12(civec, nact, nelec_act)
+            eri3_ca = t3_loc
         else:
             Ca_py = pyscf_ctx.ao_map @ Ca
             eri_s8_ctx = getattr(pyscf_ctx, "_eri_s8", None)
@@ -2111,7 +2248,14 @@ def pyscf_mean_field(ints: AOIntegrals, nelec: Tuple[int, int], kind: str = "RHF
         red.nao = int(X.shape[1])
         red.S = np.eye(red.nao, dtype=float)
         red.h = X.T @ hh @ X
-        red.eri = np.einsum("mnls,mp,nq,lr,st->pqrt", ints.eri, X, X, X, X, optimize=True)
+        if getattr(ints, "eri", None) is not None:
+            red.eri = np.einsum("mnls,mp,nq,lr,st->pqrt", ints.eri, X, X, X, X, optimize=True)
+        elif getattr(ints, "eri_store", None) is not None:
+            red.eri = None
+            eri_s4_red = ao2mo.incore.full(ints.eri_store.to_s8(), X, compact=True)
+            red._eri_s8 = ao2mo.restore(8, eri_s4_red, red.nao)
+        else:
+            raise ValueError("pyscf_mean_field requires ints.eri or ints.eri_store.")
         red.vnn = ints.vnn if h is None else 0.0
         mf_r = pyscf_mean_field(red, nelec, kind=kind, h=None, dm0=None)
         mo_r = np.asarray(mf_r.mo_coeff, dtype=float)
@@ -2127,8 +2271,26 @@ def pyscf_mean_field(ints: AOIntegrals, nelec: Tuple[int, int], kind: str = "RHF
                     idx = int(np.argmax(np.abs(mo_full[sp, :, j])))
                     if mo_full[sp, idx, j] < 0.0:
                         mo_full[sp, :, j] *= -1.0
-        mf_r.mo_coeff = mo_full
-        return mf_r
+
+        mol_full = gto.M(verbose=0)
+        mol_full.nelectron = int(sum(nelec))
+        mol_full.spin = int(nelec[0] - nelec[1])
+        mol_full.incore_anyway = True
+        mol_full.nao_nr = lambda *a, **k: ints.nao
+        mol_full.energy_nuc = lambda *a, **k: ints.vnn if h is None else 0.0
+        mf_full = {"RHF": scf.RHF, "UHF": scf.UHF, "ROHF": scf.ROHF}[kind](mol_full)
+        mf_full.get_hcore = lambda *a: hh
+        mf_full.get_ovlp = lambda *a: ints.S
+        if getattr(ints, "eri", None) is not None:
+            mf_full._eri = ao2mo.restore(8, ints.eri, ints.nao)
+        else:
+            mf_full._eri = ints.eri_store.to_s8()
+        mf_full.mo_coeff = mo_full
+        mf_full.mo_occ = mf_r.mo_occ
+        mf_full.mo_energy = mf_r.mo_energy
+        mf_full.e_tot = mf_r.e_tot
+        mf_full.converged = mf_r.converged
+        return mf_full
 
     mol = gto.M(verbose=0)
     mol.nelectron = int(sum(nelec))
@@ -2139,7 +2301,14 @@ def pyscf_mean_field(ints: AOIntegrals, nelec: Tuple[int, int], kind: str = "RHF
     mf = {"RHF": scf.RHF, "UHF": scf.UHF, "ROHF": scf.ROHF}[kind](mol)
     mf.get_hcore = lambda *a: hh
     mf.get_ovlp = lambda *a: ints.S
-    mf._eri = ao2mo.restore(8, ints.eri, ints.nao)
+    if getattr(ints, "eri", None) is not None:
+        mf._eri = ao2mo.restore(8, ints.eri, ints.nao)
+    elif getattr(ints, "_eri_s8", None) is not None:
+        mf._eri = ints._eri_s8
+    elif getattr(ints, "eri_store", None) is not None:
+        mf._eri = ints.eri_store.to_s8()
+    else:
+        raise ValueError("pyscf_mean_field requires ints.eri, ints._eri_s8, or ints.eri_store.")
     mf.conv_tol = 1e-10
     mf.max_cycle = 300
     with warnings.catch_warnings():

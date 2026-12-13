@@ -925,6 +925,12 @@ def handle_vb(args):
         deck.control.mc_pdft_skip_trial_grid_on_guard = False
     if getattr(args, "fci_n_threads", None) is not None:
         deck.control.fci_n_threads = int(args.fci_n_threads)
+    if getattr(args, "eri_storage", None) is not None:
+        deck.control.eri_storage = str(args.eri_storage)
+    if getattr(args, "eri_memory_limit_mb", None) is not None:
+        deck.control.eri_memory_limit_mb = float(args.eri_memory_limit_mb)
+    if getattr(args, "scratch_dir", None) is not None:
+        deck.control.scratch_dir = str(args.scratch_dir)
     if getattr(args, "pt2_method", None):
         deck.control.pt2_method = args.pt2_method
     if getattr(args, "pt2_domain_tier", None):
@@ -1142,6 +1148,9 @@ def main(argv=None):
         parser.add_argument("--no-mc-pdft-cache-ao-grid", dest="no_mc_pdft_cache_ao_grid", action="store_true", help="Disable fixed-geometry AO/gradient quadrature caching during OO-MC-PDFT (cached by default)")
         parser.add_argument("--no-mc-pdft-skip-trial-grid-on-guard", dest="no_mc_pdft_skip_trial_grid_on_guard", action="store_true", help="Evaluate trial on-top grid even when CAS ref-rise or root-flip guard triggers (skipped by default)")
         parser.add_argument("--fci-n-threads", dest="fci_n_threads", type=int, default=None, help="Opt-in OpenMP thread count for the symmetric Fortran FCI kernel (default 1, deterministic serial)")
+        parser.add_argument("--eri-storage", dest="eri_storage", choices=["memory", "memmap", "auto"], default=None, help="Two-electron ERI storage policy ('auto', 'memory', or 'memmap'; default 'auto')")
+        parser.add_argument("--eri-memory-limit-mb", dest="eri_memory_limit_mb", type=float, default=None, help="Memory budget ceiling in MiB before eri_storage='auto' switches to out-of-core memmap (default 2048.0)")
+        parser.add_argument("--scratch-dir", dest="scratch_dir", default=None, help="Optional scratch directory for out-of-core ERI/grid memmap files (cleaned up on completion)")
         parser.add_argument("--pt2", dest="pt2_method", choices=["pair_domain_pt2", "nevpt2"], default=None, help="Enable post-VB pair-domain PT2 (mutually exclusive with --mc-pdft per C1)")
         parser.add_argument("--pt2-domain-tier", choices=["tier_0", "tier_1", "tier_2", "tier_full"], default=None, help="PT2 chemical PAO virtual domain tier (default tier_1)")
         parser.add_argument("--pt2-domain-mode", choices=["fixed_path", "tapered"], default=None, help="PT2 smooth-PES mode (fixed_path or tapered)")

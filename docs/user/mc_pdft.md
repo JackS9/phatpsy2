@@ -103,6 +103,10 @@ For embedded active-site calculations (`core_embedding: exact_integral`, such as
 
 When `mc_pdft_slab_mode` is omitted on an embedded slab deck, PHATPSY evaluates **both** `s1` and `s2` and returns both under `state["mc_pdft"]` so neither treatment is silently preferred.
 
+### Out-of-Core ERI Storage for Large Active Regions
+
+For large embedded or active regions where the dense four-index ERI tensor and its $J$/$K$ views exceed the memory budget (for example `DZ` `NO/Ni(100)` slabs), `ControlConfig.eri_storage` (`auto`, `memory`, or `memmap`), `ControlConfig.eri_memory_limit_mb`, and `ControlConfig.scratch_dir` control disk-backed `s4` `memmap` streaming via `phatpsy.eri_storage` with deterministic scratch cleanup. When integrals fit inside `eri_memory_limit_mb` (or when `eri_storage: memory`), execution stays 100% in memory with zero scratch files. See the [YAML Reference](yaml/reference.md), [CLI Reference](cli/reference.md), and [REST API Reference](api/reference.md) for exact field defaults and flags.
+
 ---
 
 ## Spatial Interpretability

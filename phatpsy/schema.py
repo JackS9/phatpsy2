@@ -279,6 +279,9 @@ class ControlConfig:
     mc_pdft_cache_ao_grid: bool = True  # Cache fixed-geometry AO values/gradients on quadrature grid during OO-MC-PDFT (capped at 1024 MB)
     mc_pdft_skip_trial_grid_on_guard: bool = True  # Skip trial on-top grid evaluation when CAS ref-rise or root-flip guard triggers
     fci_n_threads: int = 1  # Opt-in OpenMP thread count for symmetric Fortran FCI kernel (1 = deterministic serial)
+    eri_storage: str = "auto"  # Two-electron ERI storage policy: 'memory', 'memmap', or 'auto' (memory-budget-triggered memmap)
+    eri_memory_limit_mb: float = 2048.0  # Auto memmap threshold in MiB when eri_storage='auto' (default 2048.0 MiB)
+    scratch_dir: Optional[str] = None  # Optional directory for out-of-core memmap scratch files (auto temp dir with cleanup when None)
     pt2_method: Optional[str] = None  # Optional post-VB pair-domain PT2 ('pair_domain_pt2' or 'nevpt2'; None = off)
     pt2_domain_tier: str = "tier_1"  # Chemical PAO virtual domain tier ('tier_0', 'tier_1', 'tier_2', 'tier_full')
     pt2_domain_mode: str = "fixed_path"  # Smooth-PES mode ('fixed_path' or 'tapered')
@@ -526,6 +529,13 @@ class ControlConfig:
                 f"ControlConfig.fci_n_threads must be a positive integer >= 1, got {self.fci_n_threads!r}"
             )
         self.fci_n_threads = int(self.fci_n_threads)
+        from phatpsy.eri_storage import validate_eri_memory_limit_mb, validate_eri_storage
+
+        self.eri_storage = validate_eri_storage(self.eri_storage)
+        self.eri_memory_limit_mb = validate_eri_memory_limit_mb(self.eri_memory_limit_mb)
+        if self.scratch_dir is not None:
+            sd = str(self.scratch_dir).strip()
+            self.scratch_dir = sd if sd else None
         if self.pt2_method is not None:
             pm = str(self.pt2_method).strip().lower()
             if pm in ("", "none", "off"):
@@ -738,6 +748,12 @@ class ControlConfig:
             d.pop("mc_pdft_optimize_orbitals", None)
         if int(self.fci_n_threads) == 1:
             d.pop("fci_n_threads", None)
+        if self.eri_storage == "auto":
+            d.pop("eri_storage", None)
+        if float(self.eri_memory_limit_mb) == 2048.0:
+            d.pop("eri_memory_limit_mb", None)
+        if self.scratch_dir is None:
+            d.pop("scratch_dir", None)
         if self.pt2_method is None:
             for k in (
                 "pt2_method",
@@ -807,6 +823,7 @@ class ControlConfig:
             "mc_pdft_max_orb_rotation_rad", "mc_pdft_min_ci_overlap",
             "mc_pdft_cache_ao_grid", "mc_pdft_skip_trial_grid_on_guard",
             "fci_n_threads",
+            "eri_storage", "eri_memory_limit_mb", "scratch_dir",
             "pt2_method", "pt2_domain_tier", "pt2_domain_mode", "pt2_integral_mode",
             "pt2_tau_pair", "pt2_tau_weak", "pt2_tau_orth", "pt2_level_shift",
             "pt2_orbital_feedback", "pt2_grad_mode", "pt2_opt_max_iter",

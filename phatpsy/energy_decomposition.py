@@ -87,7 +87,10 @@ def solve_embedded_uhf_densities(
     lmin = float(np.min(ws[keep]))
     X = vs[:, keep] * (ws[keep] ** -0.5)[None, :]
     n = S.shape[0]
-    Jm, Km = ints.jk_matrices()
+    use_dense = getattr(ints, "eri", None) is not None
+    Jm = Km = None
+    if use_dense:
+        Jm, Km = ints.jk_matrices()
 
     _, c0 = np.linalg.eigh(X.T @ h @ X)
     Ca = X @ c0[:, :n_alpha]
@@ -96,9 +99,16 @@ def solve_embedded_uhf_densities(
     Db = Cb @ Cb.T
     for _ in range(max_iter):
         Dt = Da + Db
-        J = (Jm @ Dt.ravel()).reshape(n, n)
-        Fa = h + J - (Km @ Da.ravel()).reshape(n, n)
-        Fb = h + J - (Km @ Db.ravel()).reshape(n, n)
+        if use_dense:
+            J = (Jm @ Dt.ravel()).reshape(n, n)
+            Ka = (Km @ Da.ravel()).reshape(n, n)
+            Kb = (Km @ Db.ravel()).reshape(n, n)
+        else:
+            J = ints.coulomb_from_density(Dt)
+            _, Ka = ints.jk_from_density(Da)
+            _, Kb = ints.jk_from_density(Db)
+        Fa = h + J - Ka
+        Fb = h + J - Kb
         Fa = 0.5 * (Fa + Fa.T)
         Fb = 0.5 * (Fb + Fb.T)
         _, va = np.linalg.eigh(X.T @ Fa @ X)
@@ -112,9 +122,16 @@ def solve_embedded_uhf_densities(
         Db = 0.6 * Db + 0.4 * Db_n
 
     Dt = Da + Db
-    J = (Jm @ Dt.ravel()).reshape(n, n)
-    Fa = h + J - (Km @ Da.ravel()).reshape(n, n)
-    Fb = h + J - (Km @ Db.ravel()).reshape(n, n)
+    if use_dense:
+        J = (Jm @ Dt.ravel()).reshape(n, n)
+        Ka = (Km @ Da.ravel()).reshape(n, n)
+        Kb = (Km @ Db.ravel()).reshape(n, n)
+    else:
+        J = ints.coulomb_from_density(Dt)
+        _, Ka = ints.jk_from_density(Da)
+        _, Kb = ints.jk_from_density(Db)
+    Fa = h + J - Ka
+    Fb = h + J - Kb
     e_tot = float(0.5 * (np.sum(Da * (h + Fa)) + np.sum(Db * (h + Fb))) + ints.vnn)
     return Da, Db, e_tot, lmin
 
@@ -467,11 +484,16 @@ def decompose_total_energy(
     lmin = float(np.min(ws[keep])) if np.any(keep) else float(np.min(ws))
 
     n = ints.nao
-    Jm, Km = ints.jk_matrices()
     Dt = Da + Db
-    J = (Jm @ Dt.ravel()).reshape(n, n)
-    Ka = (Km @ Da.ravel()).reshape(n, n)
-    Kb = (Km @ Db.ravel()).reshape(n, n)
+    if getattr(ints, "eri", None) is not None:
+        Jm, Km = ints.jk_matrices()
+        J = (Jm @ Dt.ravel()).reshape(n, n)
+        Ka = (Km @ Da.ravel()).reshape(n, n)
+        Kb = (Km @ Db.ravel()).reshape(n, n)
+    else:
+        _, Ka = ints.jk_from_density(Da)
+        _, Kb = ints.jk_from_density(Db)
+        J = ints.coulomb_from_density(Dt)
 
     E_1e = float(np.sum(Dt * h))
     E_J = float(0.5 * np.sum(Dt * J))

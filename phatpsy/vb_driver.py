@@ -2035,6 +2035,9 @@ class LocalizedVBDriver:
         vb_wf = getattr(ctrl, "vb_wavefunction", "cas")
         integral_backend = str(getattr(ctrl, "integral_backend", "prolate") or "prolate").strip().lower()
         sto_ng_k = int(getattr(ctrl, "sto_ng_primitives", 6))
+        eri_storage_req = str(getattr(ctrl, "eri_storage", "auto") or "auto").strip().lower()
+        eri_limit_mb = float(getattr(ctrl, "eri_memory_limit_mb", 2048.0))
+        scratch_dir_cfg = getattr(ctrl, "scratch_dir", None)
         vb_orbital_specs, active_space_source = resolve_vb_orbital_specs(deck, vb_orbital_specs)
         eff_allow_large_auto_cas = (
             bool(getattr(ctrl, "allow_large_auto_cas", False))
@@ -2084,6 +2087,7 @@ class LocalizedVBDriver:
             embedding_diag["sto_ng_primitives"] = sto_ng_k
 
         pyscf_ctx: Optional[PySCFSTOContext] = None
+        full_ints: Optional[Any] = None
         ab_ints: Optional[Any] = None
         pyscf_ctx_ab: Optional[PySCFSTOContext] = None
         C_env_all: Optional[np.ndarray] = None
@@ -2183,15 +2187,25 @@ class LocalizedVBDriver:
                     bare_S = ab_ints.S[:n_act_ao, :n_act_ao]
                     bare_T = ab_ints.T[:n_act_ao, :n_act_ao]
                 else:
+                    from phatpsy.eri_storage import resolve_eri_storage as _resolve_eri_storage
+
                     specs_mc = all_specs[: len(active_atoms)]
+                    need_memmap_full = (
+                        core_mode != "exact_backprojected"
+                        and _resolve_eri_storage(n_act_ao, eri_storage_req, eri_limit_mb) == "memmap"
+                    )
                     need_full_eri = bool(
-                        n_act_ao <= 30 or (core_mode != "exact_backprojected" and n_act_ao <= 90)
+                        n_act_ao <= 30
+                        or (core_mode != "exact_backprojected" and (n_act_ao <= 90 or need_memmap_full))
                     )
                     full_ints, pyscf_ctx = sto_ng_ao_integrals(
                         specs_mc,
                         n_prim=sto_ng_k,
                         return_pyscf_context=True,
                         build_eri=need_full_eri,
+                        eri_storage=eri_storage_req,
+                        eri_memory_limit_mb=eri_limit_mb,
+                        scratch_dir=scratch_dir_cfg,
                     )
                     pyscf_ctx.fixed_atom_indices = tuple(
                         ia for ia, a_ord in enumerate(active_atoms) if bool(a_ord.fixed)
@@ -2305,13 +2319,22 @@ class LocalizedVBDriver:
                     active_ao_idx=active_idx,
                     mode="exact_backprojected",
                     pyscf_ctx=pyscf_ctx_ab,
+                    eri_storage=eri_storage_req,
+                    eri_memory_limit_mb=eri_limit_mb,
+                    scratch_dir=scratch_dir_cfg,
                 )
             else:
                 # Active-only core embedding
                 if C_core_active.shape[1] > 0:
                     c_mode = "exact_backprojected" if core_mode == "exact_backprojected" else "unprojected_eri"
                     ints = embed_from_full_integrals(
-                        full_ints, C_core_active, mode=c_mode, pyscf_ctx=pyscf_ctx
+                        full_ints,
+                        C_core_active,
+                        mode=c_mode,
+                        pyscf_ctx=pyscf_ctx,
+                        eri_storage=eri_storage_req,
+                        eri_memory_limit_mb=eri_limit_mb,
+                        scratch_dir=scratch_dir_cfg,
                     )
                 else:
                     ints = full_ints
@@ -2339,6 +2362,9 @@ class LocalizedVBDriver:
                     embedding_diag["spectator_model_potential_norm"] = float(np.linalg.norm(ints.h - prev_h))
 
         embedding_diag["lmin_S_eff"] = float(np.min(np.linalg.eigvalsh(ints.S)))
+        embedding_diag["eri_storage"] = str(getattr(ints, "eri_storage_mode", "memory"))
+        if getattr(ints, "eri_store", None) is not None:
+            embedding_diag["eri_disk_mb"] = float(ints.eri_store.disk_mb)
 
         # ------------------------------------------------------------------
         # 2. Wavefunction Build & Optimization
@@ -3096,6 +3122,17 @@ class LocalizedVBDriver:
                 for ia in range(len(active_atoms))
             },
         }
+        if getattr(ints, "eri_store", None) is not None or eri_storage_req == "memmap":
+            state_dict["eri_storage"] = {
+                "requested": eri_storage_req,
+                "resolved": str(getattr(ints, "eri_storage_mode", "memory")),
+                "eri_memory_limit_mb": float(eri_limit_mb),
+                "disk_mb": (
+                    float(ints.eri_store.disk_mb)
+                    if getattr(ints, "eri_store", None) is not None
+                    else 0.0
+                ),
+            }
         if integral_backend == "sto_ng":
             state_dict["sto_ng_primitives"] = sto_ng_k
         if blyholder_decomp is not None:
@@ -3178,11 +3215,14 @@ class LocalizedVBDriver:
                     if getattr(ab_ints, "eri", None) is not None:
                         Jm_ab, _ = ab_ints.jk_matrices()
                         coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(ab_ints.nao, ab_ints.nao)
+                    elif getattr(ab_ints, "eri_store", None) is not None:
+                        coul_fn = ab_ints.coulomb_from_density
                     elif pyscf_ctx_ab is not None:
                         coul_fn = lambda D_mat: pyscf_jk_from_ctx(pyscf_ctx_ab, D_mat)[0]
                     else:
                         raise RuntimeError("Embedded MC-PDFT requires ab_ints ERI or pyscf_ctx_ab Coulomb/exchange")
 
+                    use_mm_ao = getattr(ints, "eri_storage_mode", "memory") == "memmap"
                     slab_ctx = build_frozen_slab_pdft_context(
                         ab_ints,
                         ints,
@@ -3196,27 +3236,35 @@ class LocalizedVBDriver:
                         radii_adjust=g_rad,
                         n_prim=n_prim_pdft,
                         cache_ao_grid=oo_cache_ao,
+                        allow_ao_cache_memmap=use_mm_ao,
+                        scratch_dir=scratch_dir_cfg,
                     )
-                    oo_res = optimize_mc_pdft_orbitals(
-                        model,
-                        np.asarray(opt_res.x, dtype=float),
-                        functional=mc_pdft_func,
-                        grid_level=g_lvl,
-                        grid_prune=g_prune,
-                        radii_adjust=g_rad,
-                        rho_floor=g_floor,
-                        n_prim=n_prim_pdft,
-                        slab_ctx=slab_ctx,
-                        trust_config=tr_cfg,
-                        is_slab=True,
-                        diag_hess_mode="pdft_fock",
-                        cache_ao_grid=oo_cache_ao,
-                        skip_trial_grid_on_guard=oo_skip_guard,
-                        fci_n_threads=fci_n_thr,
-                    )
+                    try:
+                        oo_res = optimize_mc_pdft_orbitals(
+                            model,
+                            np.asarray(opt_res.x, dtype=float),
+                            functional=mc_pdft_func,
+                            grid_level=g_lvl,
+                            grid_prune=g_prune,
+                            radii_adjust=g_rad,
+                            rho_floor=g_floor,
+                            n_prim=n_prim_pdft,
+                            slab_ctx=slab_ctx,
+                            trust_config=tr_cfg,
+                            is_slab=True,
+                            diag_hess_mode="pdft_fock",
+                            cache_ao_grid=oo_cache_ao,
+                            skip_trial_grid_on_guard=oo_skip_guard,
+                            fci_n_threads=fci_n_thr,
+                            allow_ao_cache_memmap=use_mm_ao,
+                            scratch_dir=scratch_dir_cfg,
+                        )
+                    finally:
+                        slab_ctx.close()
                 else:
                     act_z = [int(_atomic_num(a)) for a in active_atoms]
                     act_xyz = [[float(c) for c in a.xyz] for a in active_atoms]
+                    use_mm_ao = getattr(ints, "eri_storage_mode", "memory") == "memmap"
                     oo_res = optimize_mc_pdft_orbitals(
                         model,
                         np.asarray(opt_res.x, dtype=float),
@@ -3234,6 +3282,8 @@ class LocalizedVBDriver:
                         cache_ao_grid=oo_cache_ao,
                         skip_trial_grid_on_guard=oo_skip_guard,
                         fci_n_threads=fci_n_thr,
+                        allow_ao_cache_memmap=use_mm_ao,
+                        scratch_dir=scratch_dir_cfg,
                     )
                 pdft_dict = oo_res.mc_pdft_result.to_dict()
                 oo_summary = oo_res.summary_dict()
@@ -3273,6 +3323,9 @@ class LocalizedVBDriver:
                     Jm_ab, Km_ab = ab_ints.jk_matrices()
                     coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(ab_ints.nao, ab_ints.nao)
                     K_env_full = (Km_ab @ D_env_orth.ravel()).reshape(ab_ints.nao, ab_ints.nao)
+                elif getattr(ab_ints, "eri_store", None) is not None:
+                    coul_fn = ab_ints.coulomb_from_density
+                    _, K_env_full = ab_ints.jk_from_density(D_env_orth)
                 elif pyscf_ctx_ab is not None:
                     coul_fn = lambda D_mat: pyscf_jk_from_ctx(pyscf_ctx_ab, D_mat)[0]
                     _, K_env_full = pyscf_jk_from_ctx(pyscf_ctx_ab, D_env_orth)
@@ -3595,6 +3648,13 @@ class LocalizedVBDriver:
                     "atom_deck_indices": atom_deck_indices,
                     "free_local_indices": free_local_indices,
                 }
+        if grad_ctx is None:
+            if hasattr(ints, "close"):
+                ints.close()
+            if full_ints is not None and full_ints is not ints and hasattr(full_ints, "close"):
+                full_ints.close()
+            if ab_ints is not None and ab_ints is not ints and hasattr(ab_ints, "close"):
+                ab_ints.close()
         return state, grad_ctx
 
     def energy_and_gradient(
