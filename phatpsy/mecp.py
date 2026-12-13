@@ -28,6 +28,8 @@ class HarveyMECPConfig:
     initial_hessian_diag: float = 0.25
     seam_step_damping: float = 1.0
     min_diff_grad_norm: float = 1.0e-8
+    seam_priority_tol_ha: float = 0.0
+    secant_seam_damping: bool = False
 
 
 @dataclass
@@ -147,7 +149,10 @@ def find_mecp(
     prev_x: Optional[np.ndarray] = None
     prev_g_tan: Optional[np.ndarray] = None
     prev_abs_de: Optional[float] = None
+    prev_delta_e: Optional[float] = None
+    prev_x1_hat: Optional[np.ndarray] = None
     prev_dx: Optional[np.ndarray] = None
+    eff_seam_slope: Optional[float] = None
     backtracks = 0
     history: List[Dict[str, Any]] = []
 
@@ -240,8 +245,46 @@ def find_mecp(
                 # Reset if tangent curvature is non-positive
                 H_inv = np.eye(n, dtype=float) / max(float(cfg.initial_hessian_diag), 1.0e-6)
 
-        # Split step: exact linearized Newton seam-closing + BFGS seam-tangent step
-        dx_seam = float(cfg.seam_step_damping) * proj["newton_seam_step"]
+        # Adaptive secant seam-slope update when relaxed seam is stiffer than frozen-orbital ||g1 - g2||
+        cur_delta_e = float(proj["delta_e"])
+        if (
+            cfg.secant_seam_damping
+            and prev_x is not None
+            and prev_delta_e is not None
+            and prev_x1_hat is not None
+            and proj["x1_norm"] >= cfg.min_diff_grad_norm
+        ):
+            s_vec = x - prev_x
+            seam_disp = float(np.dot(s_vec, prev_x1_hat))
+            if abs(seam_disp) >= 1.0e-4:
+                # Positive directional derivative of delta_e along x1_hat
+                d_de = cur_delta_e - prev_delta_e
+                sec_slope = d_de / seam_disp
+                if sec_slope > proj["x1_norm"]:
+                    if eff_seam_slope is None:
+                        eff_seam_slope = float(sec_slope)
+                    else:
+                        eff_seam_slope = 0.5 * eff_seam_slope + 0.5 * float(sec_slope)
+                elif prev_delta_e * cur_delta_e < 0.0:
+                    # Sign flip across seam: guard against oscillation by halving effective step
+                    base_slope = eff_seam_slope if eff_seam_slope is not None else proj["x1_norm"]
+                    eff_seam_slope = max(base_slope, abs(d_de) / abs(seam_disp))
+
+        # Split step: exact linearized (or secant-adapted) seam-closing + BFGS seam-tangent step
+        if (
+            cfg.secant_seam_damping
+            and eff_seam_slope is not None
+            and eff_seam_slope > proj["x1_norm"]
+            and proj["x1_norm"] >= cfg.min_diff_grad_norm
+        ):
+            dx_seam = -(cur_delta_e / eff_seam_slope) * x1_hat
+            # Respect explicit seam_step_damping cap
+            damped_newton = float(cfg.seam_step_damping) * proj["newton_seam_step"]
+            if float(np.linalg.norm(dx_seam)) > float(np.linalg.norm(damped_newton)):
+                dx_seam = damped_newton
+        else:
+            dx_seam = float(cfg.seam_step_damping) * proj["newton_seam_step"]
+
         raw_tan = -(H_inv @ g_tan)
         if float(np.dot(raw_tan, g_tan)) >= 0.0:
             raw_tan = -g_tan / max(float(cfg.initial_hessian_diag), 1.0e-6)
@@ -250,6 +293,10 @@ def find_mecp(
             dx_tan = raw_tan - float(np.dot(raw_tan, x1_hat)) * x1_hat
         else:
             dx_tan = raw_tan
+
+        # Optionally damp tangent motion while off-seam so the optimizer locks onto the seam first
+        if cfg.seam_priority_tol_ha > 0.0 and abs_de > cfg.seam_priority_tol_ha:
+            dx_tan = 0.25 * dx_tan
 
         # Trust-radius clamping preserving seam-closing priority when off-seam
         seam_norm = float(np.linalg.norm(dx_seam))
@@ -265,9 +312,13 @@ def find_mecp(
                 dx = dx_seam + (dx_tan * (rem / tan_norm) if tan_norm > 1.0e-14 else 0.0)
 
         rec["step_norm_bohr"] = float(np.linalg.norm(dx))
+        if eff_seam_slope is not None:
+            rec["eff_seam_slope"] = float(eff_seam_slope)
         prev_x = x.copy()
         prev_g_tan = g_tan.copy()
         prev_abs_de = abs_de
+        prev_delta_e = cur_delta_e
+        prev_x1_hat = x1_hat.copy()
         prev_dx = dx.copy()
         x = x + dx
 

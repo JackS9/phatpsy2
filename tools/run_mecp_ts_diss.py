@@ -31,6 +31,7 @@ Usage:
 
 from __future__ import annotations
 
+import argparse
 import json
 import logging
 import os
@@ -279,7 +280,43 @@ def _save(payload: Dict[str, Any]) -> None:
     DEFAULT_OUTPUT.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 
 
+def _parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description="D4 Harvey projected-gradient MECP search for NO/Ni(100) TS_diss.")
+    parser.add_argument(
+        "--continue-from",
+        type=Path,
+        default=None,
+        help="Path to an existing mecp_ts_diss.json to warm-continue from (appends history, preserves prior leg).",
+    )
+    parser.add_argument(
+        "--max-iterations",
+        type=int,
+        default=None,
+        help="Maximum MECP iterations for this run (default: 14 in continuation mode, 8 in fresh mode).",
+    )
+    parser.add_argument(
+        "--orb-checkpoint",
+        type=Path,
+        default=Path("/tmp/mecp_ts_diss_orbs_checkpoint.npz"),
+        help="Optional local scratch checkpoint file for warm-start orbital arrays.",
+    )
+    return parser.parse_args()
+
+
+def _save_orb_checkpoint(path: Path, x_vec: np.ndarray, fwd_orbs: List[np.ndarray], rev_orbs: List[np.ndarray]) -> None:
+    try:
+        np.savez(
+            path,
+            x=np.asarray(x_vec, dtype=float),
+            fwd_orbs=np.asarray([np.asarray(o, dtype=float) for o in fwd_orbs], dtype=object),
+            rev_orbs=np.asarray([np.asarray(o, dtype=float) for o in rev_orbs], dtype=object),
+        )
+    except Exception:
+        pass
+
+
 def main() -> None:
+    args = _parse_args()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     t_all = time.perf_counter()
 
@@ -292,37 +329,105 @@ def main() -> None:
     eda_ref = json.loads(LOCKED_EDA.read_text(encoding="utf-8"))
     e_tilted_s3_ha = float(eda_ref["slab_no_tilted_s3_oo_mc_pdft_1hop"]["decomposition"]["sum_rule"]["total_ha"])
 
-    x0, x0_source = _initial_crossing_guess_from_p1a()
-    print(f"=== D4 MECP Search: NO/Ni(100) TS_diss (1-hop OO-MC-PDFT ftPBE, fci_n_threads={FCI_N_THREADS}) ===", flush=True)
-    print(f"  Initial guess: R(N-O)={_r_no_from_vec(x0):.4f} Bohr ({x0_source})", flush=True)
-
-    payload: Dict[str, Any] = {
-        "schema_version": "1.0",
-        "stage": "D4 MECP TS_diss",
-        "plan_ref": "docs/development/d4-flagship-scaling-plan.md#1.4",
-        "method": "1-hop OO-MC-PDFT (ftPBE)",
-        "basis": BASIS,
-        "active_space": "CAS(11e, 11o)",
-        "net_spin": NET_SPIN,
-        "mask_hops": 1,
-        "grid_level": GRID_LEVEL,
-        "fci_n_threads": FCI_N_THREADS,
-        "blas_threads": 1,
-        "initial_guess_source": x0_source,
-        "initial_guess_r_no_bohr": _r_no_from_vec(x0),
-        "mecp_history": [],
-    }
+    is_cont = args.continue_from is not None
+    prior_history: List[Dict[str, Any]] = []
+    prior_wall_s = 0.0
+    if is_cont:
+        prev_data = json.loads(args.continue_from.read_text(encoding="utf-8"))
+        prior_history = list(prev_data.get("mecp_history", []))
+        prior_wall_s = float(prev_data.get("total_wall_time_s", 0.0))
+        x0 = np.asarray(prev_data["mecp"]["x_mecp"], dtype=float)
+        x0_source = str(prev_data.get("initial_guess_source", ""))
+        cont_max_iter = int(args.max_iterations) if args.max_iterations is not None else 14
+        iter_offset = len(prior_history)
+        payload: Dict[str, Any] = dict(prev_data)
+        payload["mecp_history"] = list(prior_history)
+        payload["continuation_settings"] = {
+            "continued_from_iter": iter_offset,
+            "start_x_bohr": [float(v) for v in x0],
+            "start_r_no_bohr": _r_no_from_vec(x0),
+            "max_continuation_iterations": cont_max_iter,
+            "vb_maxiter_initial_adapt": 120,
+            "vb_maxiter_per_step": 0,
+            "oo_maxiter_per_step": 25,
+            "oo_gtol": 1.0e-4,
+            "oo_etol": 1.0e-6,
+            "seam_step_damping": 0.25,
+            "secant_seam_damping": True,
+            "seam_priority_tol_ha": 5.0e-4,
+            "max_step_bohr": 0.025,
+            "initial_hessian_diag": 0.50,
+            "acceptance_energy_diff_tol_ha": 1.0e-4,
+            "acceptance_tangent_grad_tol_ha_bohr": 1.0e-3,
+            "diagnosis_and_rationale": (
+                "PR #93 initial 8-iteration leg oscillated across the seam (dE in [-9.2, +16.4] mHa) "
+                "for two diagnosed reasons: (1) vb_maxiter=120 before OO-MC-PDFT reset warm orbitals "
+                "100-140 mHa back uphill toward the bare-VB minimum on every MECP step, causing "
+                "sheet_forward to trip root_flip_guard (iter 7) and sheet_reverse to hit max_iter (12) "
+                "with +-14 mHa stop-point jitter; (2) frozen-orbital ||g1-g2|| (~0.164 Ha/Bohr) "
+                "underestimated the relaxed seam slope (~0.96 Ha/Bohr) by ~6x, overshooting the seam "
+                "on every step. Continuation adapts the distant endpoint seeds once at the starting "
+                "geometry (vb_maxiter=120 on iter 9 only, since PR #93 orbital arrays were not "
+                "persisted to disk), then keeps direct OO-MC-PDFT warm-start orbitals (vb_maxiter=0 "
+                "on iter >= 10), raises oo_maxiter to 25, and applies damped/secant seam-closing "
+                "with seam priority (max_step_bohr=0.025) while holding acceptance bars strictly unchanged."
+            ),
+        }
+        print(
+            f"=== D4 MECP Continuation: NO/Ni(100) TS_diss (from iter {iter_offset}, "
+            f"R(N-O)={_r_no_from_vec(x0):.4f} Bohr, max_cont_iters={cont_max_iter}, fci_n_threads={FCI_N_THREADS}) ===",
+            flush=True,
+        )
+    else:
+        x0, x0_source = _initial_crossing_guess_from_p1a()
+        cont_max_iter = int(args.max_iterations) if args.max_iterations is not None else 8
+        iter_offset = 0
+        print(f"=== D4 MECP Search: NO/Ni(100) TS_diss (1-hop OO-MC-PDFT ftPBE, fci_n_threads={FCI_N_THREADS}) ===", flush=True)
+        print(f"  Initial guess: R(N-O)={_r_no_from_vec(x0):.4f} Bohr ({x0_source})", flush=True)
+        payload = {
+            "schema_version": "1.0",
+            "stage": "D4 MECP TS_diss",
+            "plan_ref": "docs/development/d4-flagship-scaling-plan.md#1.4",
+            "method": "1-hop OO-MC-PDFT (ftPBE)",
+            "basis": BASIS,
+            "active_space": "CAS(11e, 11o)",
+            "net_spin": NET_SPIN,
+            "mask_hops": 1,
+            "grid_level": GRID_LEVEL,
+            "fci_n_threads": FCI_N_THREADS,
+            "blas_threads": 1,
+            "initial_guess_source": x0_source,
+            "initial_guess_r_no_bohr": _r_no_from_vec(x0),
+            "mecp_history": [],
+        }
     _save(payload)
 
     # Step 1: Endpoint seeds + NO_eta2_precursor 1-hop OO-MC-PDFT reference energy
     print("\n--- Step 1/4: Endpoint seeds & NO_eta2_precursor 1-hop OO-MC-PDFT reference ---", flush=True)
-    fwd_seed = optimize_endpoint_seed("NO_eta2_precursor", eta2_xyz)
-    ctx_eta2 = build_slab_context_for_adsorbate("NO_eta2_precursor_1hop", eta2_xyz, build_pdft_ctx=True)
-    e_eta2_ha, oo_eta2, fwd_orbs_cur, _ = _eval_sheet_at_ctx(ctx_eta2, fwd_seed, vb_maxiter=200, oo_maxiter=15)
-    print(f"  [ref] NO_eta2_precursor 1-hop OO-MC-PDFT: E={e_eta2_ha:.8f} Ha (stop={oo_eta2.stop_reason})", flush=True)
+    seed_cache_path = Path("/tmp/mecp_endpoint_seeds_cache.npz")
+    if is_cont and seed_cache_path.exists():
+        z = np.load(seed_cache_path, allow_pickle=True)
+        e_eta2_ha = float(z["e_eta2_ha"])
+        fwd_orbs_cur = [np.asarray(o, dtype=float) for o in z["fwd_orbs"]]
+        rev_orbs_cur = [np.asarray(o, dtype=float) for o in z["rev_orbs"]]
+        print(f"  [ref] Loaded cached endpoint seeds (E_eta2={e_eta2_ha:.8f} Ha) from {seed_cache_path}", flush=True)
+    else:
+        fwd_seed = optimize_endpoint_seed("NO_eta2_precursor", eta2_xyz)
+        ctx_eta2 = build_slab_context_for_adsorbate("NO_eta2_precursor_1hop", eta2_xyz, build_pdft_ctx=True)
+        e_eta2_ha, oo_eta2, fwd_orbs_cur, _ = _eval_sheet_at_ctx(ctx_eta2, fwd_seed, vb_maxiter=200, oo_maxiter=15)
+        print(f"  [ref] NO_eta2_precursor 1-hop OO-MC-PDFT: E={e_eta2_ha:.8f} Ha (stop={oo_eta2.stop_reason})", flush=True)
 
-    rev_seed = optimize_endpoint_seed("N_hollow_O_bridge", prod_xyz)
-    rev_orbs_cur = list(rev_seed)
+        rev_seed = optimize_endpoint_seed("N_hollow_O_bridge", prod_xyz)
+        rev_orbs_cur = list(rev_seed)
+        try:
+            np.savez(
+                seed_cache_path,
+                e_eta2_ha=np.array(e_eta2_ha, dtype=float),
+                fwd_orbs=np.asarray([np.asarray(o, dtype=float) for o in fwd_orbs_cur], dtype=object),
+                rev_orbs=np.asarray([np.asarray(o, dtype=float) for o in rev_orbs_cur], dtype=object),
+            )
+        except Exception:
+            pass
 
     # Track live state across Harvey MECP iterations
     state_cache: Dict[str, Any] = {
@@ -333,14 +438,23 @@ def main() -> None:
         "last_oo2": None,
         "last_e_vb1": None,
         "last_e_vb2": None,
+        "last_iter_wall_s": 0.0,
     }
+
+    oo_maxiter_step = 25 if is_cont else 12
 
     def eval_two_sheets(x_vec: np.ndarray, it: int) -> Tuple[float, np.ndarray, float, np.ndarray]:
         t_it = time.perf_counter()
+        global_it = iter_offset + it
         xyz = _vec_to_xyz(x_vec)
-        ctx = build_slab_context_for_adsorbate(f"mecp_iter_{it}", xyz, build_pdft_ctx=True)
-        e1, oo1, orbs1, e_vb1 = _eval_sheet_at_ctx(ctx, state_cache["fwd_orbs"], vb_maxiter=120, oo_maxiter=12)
-        e2, oo2, orbs2, e_vb2 = _eval_sheet_at_ctx(ctx, state_cache["rev_orbs"], vb_maxiter=120, oo_maxiter=12)
+        ctx = build_slab_context_for_adsorbate(f"mecp_iter_{global_it}", xyz, build_pdft_ctx=True)
+        vb_maxiter_cur = 120 if (not is_cont or it == 1) else 0
+        e1, oo1, orbs1, e_vb1 = _eval_sheet_at_ctx(
+            ctx, state_cache["fwd_orbs"], vb_maxiter=vb_maxiter_cur, oo_maxiter=oo_maxiter_step
+        )
+        e2, oo2, orbs2, e_vb2 = _eval_sheet_at_ctx(
+            ctx, state_cache["rev_orbs"], vb_maxiter=vb_maxiter_cur, oo_maxiter=oo_maxiter_step
+        )
         state_cache["fwd_orbs"] = orbs1
         state_cache["rev_orbs"] = orbs2
         state_cache["last_ctx"] = ctx
@@ -348,35 +462,65 @@ def main() -> None:
         state_cache["last_oo2"] = oo2
         state_cache["last_e_vb1"] = e_vb1
         state_cache["last_e_vb2"] = e_vb2
+        _save_orb_checkpoint(args.orb_checkpoint, x_vec, orbs1, orbs2)
 
-        g1, g2 = _compute_6d_gradients(x_vec, e1, orbs1, e2, orbs2, central=True, tag=f"it{it}")
+        g1, g2 = _compute_6d_gradients(x_vec, e1, orbs1, e2, orbs2, central=True, tag=f"it{global_it}")
+        wall_it = float(time.perf_counter() - t_it)
+        state_cache["last_iter_wall_s"] = wall_it
         print(
-            f"  [MECP iter {it:2d}] R={_r_no_from_vec(x_vec):.4f} Bohr, "
-            f"E1={e1:.6f}, E2={e2:.6f}, |dE|={abs(e1 - e2):.2e} Ha ({(e1 - e2)*HA_TO_EV:+.4f} eV), "
-            f"wall={time.perf_counter() - t_it:.1f}s",
+            f"  [MECP iter {global_it:2d}] R={_r_no_from_vec(x_vec):.4f} Bohr, "
+            f"E1={e1:.6f} ({oo1.stop_reason}/{oo1.n_iter}, g={oo1.grad_final_norm_inf:.2e}), "
+            f"E2={e2:.6f} ({oo2.stop_reason}/{oo2.n_iter}, g={oo2.grad_final_norm_inf:.2e}), "
+            f"|dE|={abs(e1 - e2):.2e} Ha ({(e1 - e2)*HA_TO_EV:+.4f} eV), wall={wall_it:.1f}s",
             flush=True,
         )
         return e1, g1, e2, g2
 
     def on_iter(rec: Dict[str, Any]) -> None:
+        oo1 = state_cache["last_oo1"]
+        oo2 = state_cache["last_oo2"]
+        rec["iter"] = int(rec["iter"]) + iter_offset
+        rec["leg"] = "continuation" if is_cont else "initial"
         rec["r_no_bohr"] = _r_no_from_vec(np.asarray(rec["x"]))
+        rec["wall_time_s"] = float(state_cache["last_iter_wall_s"])
+        if oo1 is not None and oo2 is not None:
+            rec["oo1_converged"] = bool(oo1.converged)
+            rec["oo1_stop_reason"] = str(oo1.stop_reason)
+            rec["oo1_n_iter"] = int(oo1.n_iter)
+            rec["oo1_grad_inf"] = float(oo1.grad_final_norm_inf)
+            rec["oo2_converged"] = bool(oo2.converged)
+            rec["oo2_stop_reason"] = str(oo2.stop_reason)
+            rec["oo2_n_iter"] = int(oo2.n_iter)
+            rec["oo2_grad_inf"] = float(oo2.grad_final_norm_inf)
         payload["mecp_history"].append(rec)
         _save(payload)
         print(
-            f"    -> tan_inf={rec['tangent_grad_inf']:.3e} Ha/Bohr, "
+            f"    -> iter {rec['iter']}: tan_inf={rec['tangent_grad_inf']:.3e} Ha/Bohr, "
             f"tan_l2={rec['tangent_grad_l2']:.3e}, diff_g={rec['diff_grad_norm']:.3e}",
             flush=True,
         )
 
     # Step 2: Harvey projected-gradient MECP search
     print("\n--- Step 2/4: Harvey projected-gradient MECP optimization ---", flush=True)
-    mecp_cfg = HarveyMECPConfig(
-        max_iterations=8,
-        energy_diff_tol_ha=1.0e-4,
-        tangent_grad_tol_ha_bohr=1.0e-3,
-        max_step_bohr=0.04,
-        initial_hessian_diag=0.50,
-    )
+    if is_cont:
+        mecp_cfg = HarveyMECPConfig(
+            max_iterations=cont_max_iter,
+            energy_diff_tol_ha=1.0e-4,
+            tangent_grad_tol_ha_bohr=1.0e-3,
+            max_step_bohr=0.025,
+            initial_hessian_diag=0.50,
+            seam_step_damping=0.25,
+            seam_priority_tol_ha=5.0e-4,
+            secant_seam_damping=True,
+        )
+    else:
+        mecp_cfg = HarveyMECPConfig(
+            max_iterations=cont_max_iter,
+            energy_diff_tol_ha=1.0e-4,
+            tangent_grad_tol_ha_bohr=1.0e-3,
+            max_step_bohr=0.04,
+            initial_hessian_diag=0.50,
+        )
     mecp_res = find_mecp(x0, eval_two_sheets, mecp_cfg, callback=on_iter)
     x_mecp = mecp_res.x_mecp
     xyz_mecp = _vec_to_xyz(x_mecp)
@@ -414,7 +558,9 @@ def main() -> None:
     payload["mecp"] = {
         "converged": bool(mecp_res.converged),
         "stop_reason": str(mecp_res.stop_reason),
-        "n_iterations": int(mecp_res.n_iterations),
+        "n_iterations": len(payload["mecp_history"]),
+        "pr93_initial_iterations": len(prior_history),
+        "continuation_iterations": int(mecp_res.n_iterations),
         "adsorbate_xyz_bohr": xyz_mecp,
         "x_mecp": [float(v) for v in x_mecp],
         "r_no_bohr": _r_no_from_vec(x_mecp),
@@ -430,6 +576,29 @@ def main() -> None:
         "central_fd_g2": [float(v) for v in g2_c],
         "seam_normal": [float(v) for v in proj_c["x1_hat"]],
     }
+    if not mecp_res.converged and is_cont:
+        cont_recs = [r for r in payload["mecp_history"] if r.get("leg") == "continuation"]
+        oo1_stops: Dict[str, int] = {}
+        oo2_stops: Dict[str, int] = {}
+        for r in cont_recs:
+            s1 = str(r.get("oo1_stop_reason", "unknown"))
+            s2 = str(r.get("oo2_stop_reason", "unknown"))
+            oo1_stops[s1] = oo1_stops.get(s1, 0) + 1
+            oo2_stops[s2] = oo2_stops.get(s2, 0) + 1
+        payload["obstruction_report"] = {
+            "continuation_iterations_run": len(cont_recs),
+            "min_abs_delta_e_ha": float(min(r["abs_delta_e_ha"] for r in cont_recs)) if cont_recs else None,
+            "min_tangent_grad_inf": float(min(r["tangent_grad_inf"] for r in cont_recs)) if cont_recs else None,
+            "final_abs_delta_e_ha": float(abs(e1_fin - e2_fin)),
+            "final_tangent_grad_inf": float(mecp_res.tangent_grad_inf),
+            "oo1_stop_reason_counts": oo1_stops,
+            "oo2_stop_reason_counts": oo2_stops,
+            "oo1_grad_inf_median": float(np.median([r["oo1_grad_inf"] for r in cont_recs if "oo1_grad_inf" in r])) if cont_recs else None,
+            "oo2_grad_inf_median": float(np.median([r["oo2_grad_inf"] for r in cont_recs if "oo2_grad_inf" in r])) if cont_recs else None,
+        }
+    elif "obstruction_report" in payload:
+        del payload["obstruction_report"]
+
     payload["sheet_forward"] = rep_fwd
     payload["sheet_reverse"] = rep_rev
     payload["barriers"] = barriers
@@ -447,7 +616,6 @@ def main() -> None:
         orbs_cur = list(orbs_init)
         e0_sheet = e1_fin if sheet_name == "sheet_forward" else e2_fin
         g_dir = g_init / max(float(np.linalg.norm(g_init)), 1.0e-12)
-        # Ensure initial step points toward decreasing energy along -g_init (and blend toward target if needed)
         pts.append(
             {
                 "step": 0,
@@ -457,12 +625,14 @@ def main() -> None:
                 "dist_to_target_bohr": float(np.linalg.norm(x_cur - x_target)),
             }
         )
-        # Step along negative gradient direction from MECP, then relax toward minimum (4 steps x 0.08 Bohr)
+        # Step along negative gradient direction from MECP (4 steps x 0.08 Bohr, direct OO warm-start)
         step_vec = -g_dir
         for s_idx in range(1, 5):
             x_cur = x_cur + 0.08 * step_vec
             ctx_s = build_slab_context_for_adsorbate(f"sd_{sheet_name}_{s_idx}", _vec_to_xyz(x_cur), build_pdft_ctx=True)
-            e_s, oo_s, orbs_cur, _ = _eval_sheet_at_ctx(ctx_s, orbs_cur, vb_maxiter=80, oo_maxiter=8)
+            e_s, oo_s, orbs_cur, _ = _eval_sheet_at_ctx(
+                ctx_s, orbs_cur, vb_maxiter=0 if is_cont else 80, oo_maxiter=15 if is_cont else 8
+            )
             pts.append(
                 {
                     "step": s_idx,
@@ -492,9 +662,14 @@ def main() -> None:
         _save(payload)
 
     payload["ts_tilt_status"] = "Deferred to separate follow-on PR per wall-time budget (prompt authorization)"
-    payload["total_wall_time_s"] = float(time.perf_counter() - t_all)
+    cont_wall_s = float(time.perf_counter() - t_all)
+    if is_cont:
+        payload["continuation_wall_time_s"] = cont_wall_s
+        payload["total_wall_time_s"] = float(prior_wall_s + cont_wall_s)
+    else:
+        payload["total_wall_time_s"] = cont_wall_s
     _save(payload)
-    print(f"\n=== D4 MECP Complete in {payload['total_wall_time_s']:.1f}s -> {DEFAULT_OUTPUT} ===", flush=True)
+    print(f"\n=== D4 MECP Complete in {cont_wall_s:.1f}s -> {DEFAULT_OUTPUT} ===", flush=True)
 
 
 if __name__ == "__main__":
