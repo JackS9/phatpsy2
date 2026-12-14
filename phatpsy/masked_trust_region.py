@@ -53,6 +53,7 @@ class MaskedTrustRegionConfig:
     diag_hess_floor: float = DEFAULT_DIAG_HESS_FLOOR
     use_lbfgs: bool = False
     lbfgs_memory: int = 8
+    use_full_bfgs: bool = False
     tr_grow_rho: float = 0.75
     tr_grow_factor: float = 1.5
     tr_shrink_rho: float = 0.25
@@ -77,6 +78,7 @@ class MaskedTrustRegionConfig:
             "diag_hess_floor": float(self.diag_hess_floor),
             "use_lbfgs": bool(self.use_lbfgs),
             "lbfgs_memory": int(self.lbfgs_memory),
+            "use_full_bfgs": bool(self.use_full_bfgs),
             "tr_grow_rho": float(self.tr_grow_rho),
             "tr_grow_factor": float(self.tr_grow_factor),
             "tr_shrink_rho": float(self.tr_shrink_rho),
@@ -274,6 +276,45 @@ def _transport_amb_along_step(
     return out
 
 
+def _solve_exact_tr_subproblem(
+    g: np.ndarray,
+    B: np.ndarray,
+    r_trust: float,
+) -> Tuple[np.ndarray, float]:
+    """Solve ``min_{||p|| <= r} g^T p + 0.5 p^T B p`` via symmetric eigendecomposition."""
+    B_sym = 0.5 * (B + B.T)
+    w, Q = np.linalg.eigh(B_sym)
+    gq = Q.T @ g
+    w_min = float(w[0])
+    if w_min > 1.0e-8:
+        p_newt = -Q @ (gq / w)
+        if float(np.linalg.norm(p_newt)) <= r_trust:
+            pred = -float(np.dot(g, p_newt) + 0.5 * np.dot(p_newt, B_sym @ p_newt))
+            return p_newt, max(pred, 1.0e-14)
+    # Secular root: find lam > max(0, -w_min) such that ||Q @ (gq / (w + lam))|| == r_trust
+    g_norm = float(np.linalg.norm(gq))
+    if g_norm < 1.0e-15 or r_trust <= 0.0:
+        return np.zeros_like(g), 1.0e-14
+    lo = max(0.0, -w_min) + 1.0e-10
+    hi = max(lo * 2.0, g_norm / r_trust - w_min + 1.0)
+    for _ in range(50):
+        mid = 0.5 * (lo + hi)
+        nrm = float(np.linalg.norm(gq / (w + mid)))
+        if nrm > r_trust:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo <= 1.0e-12 * max(1.0, hi):
+            break
+    lam = 0.5 * (lo + hi)
+    p = -Q @ (gq / (w + lam))
+    p_nrm = float(np.linalg.norm(p))
+    if p_nrm > r_trust and p_nrm > 1.0e-15:
+        p = p * (r_trust / p_nrm)
+    pred = -float(np.dot(g, p) + 0.5 * np.dot(p, B_sym @ p))
+    return p, max(pred, 1.0e-14)
+
+
 def run_masked_trust_region(
     model: Any,
     x0: np.ndarray,
@@ -321,6 +362,7 @@ def run_masked_trust_region(
     min_ci_ov = 1.0
     history: List[Dict[str, Any]] = []
     lbfgs_hist: List[Tuple[np.ndarray, np.ndarray]] = []
+    B_bfgs: Optional[np.ndarray] = None
 
     if grad_inf <= cfg.gtol:
         converged = True
@@ -363,7 +405,11 @@ def run_masked_trust_region(
 
         step_type = base_step_type
         p_dir = p_diag
-        if cfg.use_lbfgs and lbfgs_hist:
+        if cfg.use_full_bfgs and g_xi.size <= 1000:
+            if B_bfgs is None or B_bfgs.shape != (g_xi.size, g_xi.size):
+                B_bfgs = np.diag(dh_eff)
+            step_type = "full_bfgs"
+        elif cfg.use_lbfgs and lbfgs_hist:
             proj_pairs: List[Tuple[np.ndarray, np.ndarray, float]] = []
             for s_amb, y_amb in lbfgs_hist:
                 s_k = _amb_to_xi(ts, s_amb)
@@ -416,20 +462,24 @@ def run_masked_trust_region(
         r_trust_iter_start = r_trust
         while True:
             while r_trust >= cfg.trust_radius_min:
-                scale = min(1.0, r_trust / p_norm)
-                step_xi = scale * p_dir
-                step_norm = float(np.linalg.norm(step_xi))
-                # Predicted linear/quadratic decrease q_k(step)
-                if step_type == "lbfgs":
-                    pred_red = max(
-                        -(scale - 0.5 * scale * scale) * float(np.dot(g_xi, p_dir)),
-                        1.0e-14,
-                    )
-                elif has_diag:
-                    pred_red = -float(np.dot(g_xi, step_xi) + 0.5 * np.dot(step_xi * dh_eff, step_xi))
+                if step_type == "full_bfgs" and B_bfgs is not None:
+                    step_xi, pred_red = _solve_exact_tr_subproblem(g_xi, B_bfgs, r_trust)
+                    step_norm = float(np.linalg.norm(step_xi))
                 else:
-                    pred_red = -float(np.dot(g_xi, step_xi))
-                pred_red = max(pred_red, 1.0e-14)
+                    scale = min(1.0, r_trust / p_norm)
+                    step_xi = scale * p_dir
+                    step_norm = float(np.linalg.norm(step_xi))
+                    # Predicted linear/quadratic decrease q_k(step)
+                    if step_type == "lbfgs":
+                        pred_red = max(
+                            -(scale - 0.5 * scale * scale) * float(np.dot(g_xi, p_dir)),
+                            1.0e-14,
+                        )
+                    elif has_diag:
+                        pred_red = -float(np.dot(g_xi, step_xi) + 0.5 * np.dot(step_xi * dh_eff, step_xi))
+                    else:
+                        pred_red = -float(np.dot(g_xi, step_xi))
+                    pred_red = max(pred_red, 1.0e-14)
 
                 x_try = retract_masked_step(model, x_cur, ts, step_xi)
 
@@ -488,9 +538,10 @@ def run_masked_trust_region(
                     continue
 
                 # Accept step and compute gradient at new point
-                g_old_amb = _xi_to_amb(ts, g_xi) if cfg.use_lbfgs else None
-                step_amb = _xi_to_amb(ts, step_xi) if cfg.use_lbfgs else None
-                u_old_parts = [u.copy() for u in ts.u_parts] if cfg.use_lbfgs else None
+                need_transport = bool(cfg.use_lbfgs or cfg.use_full_bfgs)
+                g_old_amb = _xi_to_amb(ts, g_xi) if need_transport else None
+                step_amb = _xi_to_amb(ts, step_xi) if need_transport else None
+                u_old_parts = [u.copy() for u in ts.u_parts] if need_transport else None
 
                 x_cur = x_try
                 state_cur = eval_fn(x_cur, state_cur, True)
@@ -513,7 +564,49 @@ def run_masked_trust_region(
                 grad_inf = float(np.max(np.abs(g_new))) if g_new.size else 0.0
                 amp_diff = float(state_cur.get("amp_diff", 0.0))
 
-                if cfg.use_lbfgs and g_old_amb is not None and step_amb is not None and u_old_parts is not None:
+                if cfg.use_full_bfgs and B_bfgs is not None and g_old_amb is not None and step_amb is not None and u_old_parts is not None:
+                    ts_new = state_cur["tangent"]
+                    s_trans_amb = _transport_amb_along_step(u_old_parts, step_amb, step_amb)
+                    g_old_trans_amb = _transport_amb_along_step(u_old_parts, step_amb, g_old_amb)
+                    g_new_amb = _xi_to_amb(ts_new, g_new)
+                    y_new_amb = g_new_amb - g_old_trans_amb
+                    s_k = _amb_to_xi(ts_new, s_trans_amb)
+                    y_k = _amb_to_xi(ts_new, y_new_amb)
+                    if B_bfgs.shape == (s_k.size, s_k.size):
+                        # Gauge-transport B_bfgs from old tangent basis Q_T_old to new Q_T_new
+                        n_xi = s_k.size
+                        U_tr = np.zeros((n_xi, n_xi), dtype=float)
+                        ok_tr = True
+                        for p_i, (q_old, q_new) in enumerate(zip(ts.Q_T_list, ts_new.Q_T_list)):
+                            d_o = q_old.shape[1]
+                            d_n = q_new.shape[1]
+                            if d_o != d_n:
+                                ok_tr = False
+                                break
+                            if d_o > 0:
+                                o0, o1 = int(ts.xi_off[p_i]), int(ts.xi_off[p_i + 1])
+                                n0, n1 = int(ts_new.xi_off[p_i]), int(ts_new.xi_off[p_i + 1])
+                                # Polar orthogonalization of Q_new^T Q_old gives exact isometric transport
+                                M_p = q_new.T @ q_old
+                                u_s, _, vt_s = np.linalg.svd(M_p, full_matrices=False)
+                                U_tr[n0:n1, o0:o1] = u_s @ vt_s
+                        if ok_tr:
+                            B_bfgs = U_tr @ B_bfgs @ U_tr.T
+                            B_bfgs = 0.5 * (B_bfgs + B_bfgs.T)
+                        else:
+                            B_bfgs = np.diag(dh_eff)
+                        Bs = B_bfgs @ s_k
+                        sBs = float(np.dot(s_k, Bs))
+                        sy = float(np.dot(s_k, y_k))
+                        if sBs > 1.0e-14:
+                            # Powell damping preserves SPD curvature on non-convex / stiff regions
+                            theta = 1.0 if sy >= 0.2 * sBs else (0.8 * sBs) / max(sBs - sy, 1.0e-14)
+                            y_bar = theta * y_k + (1.0 - theta) * Bs
+                            sy_bar = float(np.dot(s_k, y_bar))
+                            if sy_bar > 1.0e-14:
+                                B_bfgs = B_bfgs - np.outer(Bs, Bs) / sBs + np.outer(y_bar, y_bar) / sy_bar
+                                B_bfgs = 0.5 * (B_bfgs + B_bfgs.T)
+                elif cfg.use_lbfgs and g_old_amb is not None and step_amb is not None and u_old_parts is not None:
                     ts_new = state_cur["tangent"]
                     # Transport prior L-BFGS pairs and update secant pair
                     new_hist: List[Tuple[np.ndarray, np.ndarray]] = []
@@ -559,9 +652,10 @@ def run_masked_trust_region(
                     stop_reason = "converged"
                 break
 
-            if not accepted and step_type == "lbfgs":
-                # Reset L-BFGS curvature memory and retry this iteration along safe diagonal/steepest direction
+            if not accepted and step_type in ("lbfgs", "full_bfgs"):
+                # Reset quasi-Newton curvature memory and retry this iteration along safe diagonal/steepest direction
                 lbfgs_hist.clear()
+                B_bfgs = None
                 p_dir = p_diag
                 p_norm = float(np.linalg.norm(p_dir))
                 step_type = base_step_type

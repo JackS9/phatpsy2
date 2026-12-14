@@ -2236,8 +2236,10 @@ class _ActiveCASCIZVectorEngine:
         ritz_out: Optional[Dict[str, np.ndarray]] = None,
         use_fortran_kernel: Optional[bool] = None,
         n_threads: Optional[int] = None,
+        track_state_ref: Optional[np.ndarray] = None,
+        n_track_roots: int = 6,
     ) -> Any:
-        """Solve ground-state ``H_act |c> = E_act |c>`` via exact eigh or Block Davidson."""
+        """Solve ground-state (or maximum-overlap tracked root) ``H_act |c> = E_act |c>`` via exact eigh or Block Davidson."""
         sigma_calls = 0
 
         if self.n_dets == 1:
@@ -2281,6 +2283,14 @@ class _ActiveCASCIZVectorEngine:
                 return self._sigma_fortran_sym(vec, h_eff_sym_ge, eri_sym_ge, n_threads=n_threads)
             return self._sigma(vec, h_eff_sym, eri_packed)
 
+        track_ref: Optional[np.ndarray] = None
+        if track_state_ref is not None:
+            tr_a = np.asarray(track_state_ref, dtype=np.float64).ravel()
+            if tr_a.shape == (self.n_dets,):
+                tr_nrm = float(np.linalg.norm(tr_a))
+                if tr_nrm > 1.0e-14:
+                    track_ref = tr_a / tr_nrm
+
         if self.n_dets <= 256:
             H = np.empty((self.n_dets, self.n_dets), dtype=np.float64)
             eye = np.eye(self.n_dets, dtype=np.float64)
@@ -2288,24 +2298,36 @@ class _ActiveCASCIZVectorEngine:
                 H[:, idx_col] = _apply_h(eye[idx_col])
             H = 0.5 * (H + H.T)
             evals, evecs = np.linalg.eigh(H)
-            c0 = evecs[:, 0].copy()
-            c_ref_1d = c0_guess[:, 0] if (c0_guess is not None and c0_guess.ndim == 2) else c0_guess
+            k_sel = 0
+            if track_ref is not None:
+                k_lim = min(max(int(n_track_roots), 1), self.n_dets)
+                ovs_eigh = np.abs(evecs[:, :k_lim].T @ track_ref)
+                k_sel = int(np.argmax(ovs_eigh))
+            c0 = evecs[:, k_sel].copy()
+            c_ref_1d = track_ref if track_ref is not None else (
+                c0_guess[:, 0] if (c0_guess is not None and c0_guess.ndim == 2) else c0_guess
+            )
             if c_ref_1d is not None and c_ref_1d.shape == (self.n_dets,) and float(np.dot(c0, c_ref_1d)) < 0.0:
                 c0 = -c0
-                evecs[:, 0] = c0
+                evecs[:, k_sel] = c0
             if ritz_out is not None:
-                k_rec = min(max(1, int(n_ritz_recycle)), self.n_dets)
-                ritz_v = evecs[:, :k_rec].copy()
-                ritz_e = np.asarray(evals[:k_rec], dtype=np.float64)
+                k_rec = min(max(1, int(n_ritz_recycle), k_sel + 1), self.n_dets)
+                order_rec = [k_sel] + [j for j in range(k_rec) if j != k_sel]
+                ritz_v = evecs[:, order_rec].copy()
+                ritz_e = np.asarray(evals[order_rec], dtype=np.float64)
                 ritz_hv = ritz_v * ritz_e[None, :]
                 ritz_out["ritz_evals"] = ritz_e
                 ritz_out["ritz_evecs"] = ritz_v
-                ritz_out["ritz_res"] = np.zeros(k_rec, dtype=np.float64)
+                ritz_out["ritz_res"] = np.zeros(len(order_rec), dtype=np.float64)
                 ritz_out["ritz_H_evecs"] = ritz_hv
+                ritz_out["tracked_root_index"] = np.array([k_sel], dtype=np.int64)
+                if track_ref is not None:
+                    ritz_out["tracked_root_overlap"] = np.array([abs(float(np.dot(c0, track_ref)))], dtype=np.float64)
                 k_prec = min(max(k_rec, 12), self.n_dets)
-                if k_prec > k_rec:
-                    zp_v = evecs[:, :k_prec].copy()
-                    zp_e = np.asarray(evals[:k_prec], dtype=np.float64)
+                if k_prec > len(order_rec):
+                    order_prec = [k_sel] + [j for j in range(k_prec) if j != k_sel]
+                    zp_v = evecs[:, order_prec].copy()
+                    zp_e = np.asarray(evals[order_prec], dtype=np.float64)
                     ritz_out["z_prec_evecs"] = zp_v
                     ritz_out["z_prec_H_evecs"] = zp_v * zp_e[None, :]
                 else:
@@ -2314,8 +2336,8 @@ class _ActiveCASCIZVectorEngine:
             if n_sigma_out is not None:
                 n_sigma_out.append(sigma_calls)
             if return_low_space:
-                return float(evals[0]), c0, np.zeros(0, dtype=np.float64), np.zeros((self.n_dets, 0), dtype=np.float64), np.zeros(0, dtype=np.float64)
-            return float(evals[0]), c0
+                return float(evals[k_sel]), c0, np.zeros(0, dtype=np.float64), np.zeros((self.n_dets, 0), dtype=np.float64), np.zeros(0, dtype=np.float64)
+            return float(evals[k_sel]), c0
 
         diag_h = self._slater_condon_diag(h_s, eri)
         order = np.argsort(diag_h)
@@ -2337,6 +2359,9 @@ class _ActiveCASCIZVectorEngine:
                 vk = np.zeros(self.n_dets, dtype=np.float64)
                 vk[int(order[k])] = 1.0
                 basis_vecs.append(vk)
+        if track_ref is not None:
+            basis_vecs.insert(0, track_ref.copy())
+            c_ref_1d = track_ref
         if not basis_vecs:
             n_seed = min(12, self.n_dets)
             for k in range(n_seed):
@@ -2345,11 +2370,15 @@ class _ActiveCASCIZVectorEngine:
                 basis_vecs.append(vk)
 
         # Orthonormalize initial basis safely via modified Gram-Schmidt into contiguous Krylov buffer
-        n_track = min(4, self.n_dets) if return_low_space else 1
-        max_sub = max(
-            min(48 if not return_low_space else 64, self.n_dets),
-            min(len(basis_vecs), self.n_dets),
-        )
+        if track_ref is not None:
+            n_track = min(max(int(n_track_roots), 6), self.n_dets)
+            max_sub = max(min(64, self.n_dets), min(len(basis_vecs) + 8, self.n_dets))
+        else:
+            n_track = min(4, self.n_dets) if return_low_space else 1
+            max_sub = max(
+                min(48 if not return_low_space else 64, self.n_dets),
+                min(len(basis_vecs), self.n_dets),
+            )
         if self._v_buf is None or self._v_buf.shape[0] < max_sub or self._v_buf.shape[1] != self.n_dets:
             self._v_buf = np.empty((max_sub, self.n_dets), dtype=np.float64)
         if self._s_buf is None or self._s_buf.shape[0] < max_sub or self._s_buf.shape[1] != self.n_dets:
@@ -2384,6 +2413,7 @@ class _ActiveCASCIZVectorEngine:
         evals = np.zeros(m_sub, dtype=np.float64)
         evecs = np.eye(m_sub, dtype=np.float64)
 
+        k_sel = 0
         for _ in range(max_iter):
             V_cur = V_buf[:m_sub]
             S_cur = S_buf[:m_sub]
@@ -2395,63 +2425,131 @@ class _ActiveCASCIZVectorEngine:
                 m_h = m_sub
             H_sub = 0.5 * (H_buf[:m_sub, :m_sub] + H_buf[:m_sub, :m_sub].T)
             evals, evecs = np.linalg.eigh(H_sub)
-            k_cur = min(n_track, len(evals))
-            alphas_T = evecs[:, :k_cur].T  # (k_cur, m_sub)
-            Ritz_rows = alphas_T @ V_cur   # (k_cur, n_dets)
-            SRitz_rows = alphas_T @ S_cur  # (k_cur, n_dets)
-            Res_rows = SRitz_rows - evals[:k_cur, None] * Ritz_rows
-            r_norms = np.linalg.norm(Res_rows, axis=1)
 
-            e0 = float(evals[0])
-            c0 = Ritz_rows[0]
-            tol_eff = max(float(tol), 1.0e-13 * max(1.0, abs(e0)))
-            low_evals = np.asarray(evals[:k_cur], dtype=np.float64)
-            low_evecs = np.ascontiguousarray(Ritz_rows.T, dtype=np.float64)
-            low_res = np.asarray(r_norms, dtype=np.float64)
+            if track_ref is not None:
+                # Full-subspace Root-Homing Davidson: search ALL m_sub Ritz vectors for maximum overlap
+                v_dot_ref = V_cur @ track_ref
+                ovs_all = np.abs(evecs.T @ v_dot_ref)
+                k_sel = int(np.argmax(ovs_all))
+                e0 = float(evals[k_sel])
+                # Order closest neighbors around e0 for optional low-space / preconditioning
+                near_order = np.argsort(np.abs(evals - e0))
+                track_idx = [k_sel] + [int(j) for j in near_order if int(j) != k_sel][: max(0, min(4, len(evals)) - 1)]
+                alphas_T = evecs[:, track_idx].T
+                Ritz_rows = alphas_T @ V_cur
+                SRitz_rows = alphas_T @ S_cur
+                Res_rows = SRitz_rows - evals[track_idx, None] * Ritz_rows
+                r_norms = np.linalg.norm(Res_rows, axis=1)
+                c0 = Ritz_rows[0]
+                tol_eff = max(float(tol), 1.0e-13 * max(1.0, abs(e0)))
+                low_evals = np.asarray(evals[track_idx], dtype=np.float64)
+                low_evecs = np.ascontiguousarray(Ritz_rows.T, dtype=np.float64)
+                low_res = np.asarray(r_norms, dtype=np.float64)
 
-            c0_ok = float(r_norms[0]) < tol_eff
-            if return_low_space:
-                near_ok = all(
-                    float(r_norms[k]) < low_tol_eff
-                    for k in range(1, k_cur)
-                    if float(evals[k] - e0) < near_gap
-                )
-                if c0_ok and near_ok:
+                c0_ok = float(r_norms[0]) < tol_eff
+                if return_low_space:
+                    near_ok = all(
+                        float(r_norms[pos]) < low_tol_eff
+                        for pos in range(1, len(track_idx))
+                        if abs(float(evals[track_idx[pos]] - e0)) < near_gap
+                    )
+                    if c0_ok and near_ok:
+                        break
+                elif c0_ok:
                     break
-            elif c0_ok:
-                break
 
-            new_vecs: List[np.ndarray] = []
-            for k in range(k_cur):
-                need_k = (float(r_norms[0]) >= tol_eff) if k == 0 else (
-                    return_low_space and float(evals[k] - e0) < near_gap and float(r_norms[k]) >= low_tol_eff
-                )
-                if not need_k:
-                    continue
-                denom = diag_h - float(evals[k])
-                denom = np.where(np.abs(denom) < 1.0e-3, np.sign(denom + 1.0e-15) * 1.0e-3, denom)
-                t_vec = -Res_rows[k] / denom
-                nrm0 = float(np.linalg.norm(t_vec))
-                t_vec -= (V_cur @ t_vec) @ V_cur
-                for q in new_vecs:
-                    t_vec -= float(np.dot(q, t_vec)) * q
-                t_norm = float(np.linalg.norm(t_vec))
-                if t_norm < 0.7 * nrm0:
+                new_vecs: List[np.ndarray] = []
+                for pos, k in enumerate(track_idx):
+                    if pos == 0:
+                        need_k = float(r_norms[0]) >= tol_eff
+                    else:
+                        need_k = (
+                            return_low_space
+                            and abs(float(evals[k] - e0)) < near_gap
+                            and float(r_norms[pos]) >= low_tol_eff
+                        )
+                    if not need_k:
+                        continue
+                    denom = diag_h - float(evals[k])
+                    denom = np.where(np.abs(denom) < 1.0e-3, np.sign(denom + 1.0e-15) * 1.0e-3, denom)
+                    t_vec = -Res_rows[pos] / denom
+                    nrm0 = float(np.linalg.norm(t_vec))
                     t_vec -= (V_cur @ t_vec) @ V_cur
                     for q in new_vecs:
                         t_vec -= float(np.dot(q, t_vec)) * q
                     t_norm = float(np.linalg.norm(t_vec))
-                if t_norm > 1.0e-12:
-                    new_vecs.append(t_vec / t_norm)
+                    if t_norm < 0.7 * nrm0:
+                        t_vec -= (V_cur @ t_vec) @ V_cur
+                        for q in new_vecs:
+                            t_vec -= float(np.dot(q, t_vec)) * q
+                        t_norm = float(np.linalg.norm(t_vec))
+                    if t_norm > 1.0e-12:
+                        new_vecs.append(t_vec / t_norm)
+            else:
+                k_sel = 0
+                k_cur = min(n_track, len(evals))
+                alphas_T = evecs[:, :k_cur].T  # (k_cur, m_sub)
+                Ritz_rows = alphas_T @ V_cur   # (k_cur, n_dets)
+                SRitz_rows = alphas_T @ S_cur  # (k_cur, n_dets)
+                Res_rows = SRitz_rows - evals[:k_cur, None] * Ritz_rows
+                r_norms = np.linalg.norm(Res_rows, axis=1)
+
+                e0 = float(evals[0])
+                c0 = Ritz_rows[0]
+                tol_eff = max(float(tol), 1.0e-13 * max(1.0, abs(e0)))
+                low_evals = np.asarray(evals[:k_cur], dtype=np.float64)
+                low_evecs = np.ascontiguousarray(Ritz_rows.T, dtype=np.float64)
+                low_res = np.asarray(r_norms, dtype=np.float64)
+
+                c0_ok = float(r_norms[0]) < tol_eff
+                if return_low_space:
+                    near_ok = all(
+                        float(r_norms[k]) < low_tol_eff
+                        for k in range(1, k_cur)
+                        if float(evals[k] - e0) < near_gap
+                    )
+                    if c0_ok and near_ok:
+                        break
+                elif c0_ok:
+                    break
+
+                new_vecs = []
+                for k in range(k_cur):
+                    need_k = (float(r_norms[0]) >= tol_eff) if k == 0 else (
+                        return_low_space and float(evals[k] - e0) < near_gap and float(r_norms[k]) >= low_tol_eff
+                    )
+                    if not need_k:
+                        continue
+                    denom = diag_h - float(evals[k])
+                    denom = np.where(np.abs(denom) < 1.0e-3, np.sign(denom + 1.0e-15) * 1.0e-3, denom)
+                    t_vec = -Res_rows[k] / denom
+                    nrm0 = float(np.linalg.norm(t_vec))
+                    t_vec -= (V_cur @ t_vec) @ V_cur
+                    for q in new_vecs:
+                        t_vec -= float(np.dot(q, t_vec)) * q
+                    t_norm = float(np.linalg.norm(t_vec))
+                    if t_norm < 0.7 * nrm0:
+                        t_vec -= (V_cur @ t_vec) @ V_cur
+                        for q in new_vecs:
+                            t_vec -= float(np.dot(q, t_vec)) * q
+                        t_norm = float(np.linalg.norm(t_vec))
+                    if t_norm > 1.0e-12:
+                        new_vecs.append(t_vec / t_norm)
 
             if not new_vecs:
                 break
             if m_sub + len(new_vecs) > max_sub:
-                n_keep = min(
-                    max(12 if not return_low_space else 16, min(k_cur + 6, len(evals))),
-                    len(evals),
-                )
-                keep_T = evecs[:, :n_keep].T
+                if track_ref is not None:
+                    n_keep = min(max(16, min(len(evals), 20)), len(evals))
+                    near_keep = np.argsort(np.abs(evals - e0))
+                    keep_idx = [k_sel] + [int(j) for j in near_keep if int(j) != k_sel][: n_keep - 1]
+                    keep_T = evecs[:, keep_idx].T
+                else:
+                    n_keep = min(
+                        max(12 if not return_low_space else 16, min(k_cur + 6, len(evals))),
+                        len(evals),
+                    )
+                    keep_T = evecs[:, :n_keep].T
                 V_buf[:n_keep] = keep_T @ V_cur
                 S_buf[:n_keep] = keep_T @ S_cur
                 m_sub = n_keep
@@ -2488,11 +2586,26 @@ class _ActiveCASCIZVectorEngine:
         if ritz_out is not None:
             V_cur = V_buf[:m_sub]
             S_cur = S_buf[:m_sub]
+            if evecs.shape[0] != m_sub:
+                H_fin = V_cur @ S_cur.T
+                H_fin = 0.5 * (H_fin + H_fin.T)
+                evals, evecs = np.linalg.eigh(H_fin)
+                if track_ref is not None:
+                    v_dot_ref = V_cur @ track_ref
+                    k_sel = int(np.argmax(np.abs(evecs.T @ v_dot_ref)))
+                else:
+                    k_sel = 0
+                e0 = float(evals[k_sel])
             k_rec = min(max(1, int(n_ritz_recycle), len(low_evals)), len(evals))
-            rec_T = evecs[:, :k_rec].T
+            if track_ref is not None:
+                near_rec = np.argsort(np.abs(evals - e0))
+                order_rec = [k_sel] + [int(j) for j in near_rec if int(j) != k_sel][: k_rec - 1]
+            else:
+                order_rec = list(range(k_rec))
+            rec_T = evecs[:, order_rec].T
             ritz_v_rows = rec_T @ V_cur
             ritz_hv_rows = rec_T @ S_cur
-            ritz_e = np.asarray(evals[:k_rec], dtype=np.float64)
+            ritz_e = np.asarray(evals[order_rec], dtype=np.float64)
             ritz_r = np.linalg.norm(ritz_hv_rows - ritz_e[:, None] * ritz_v_rows, axis=1)
             if c0_sign < 0.0:
                 ritz_v_rows[0] = -ritz_v_rows[0]
@@ -2501,9 +2614,17 @@ class _ActiveCASCIZVectorEngine:
             ritz_out["ritz_evecs"] = np.ascontiguousarray(ritz_v_rows.T, dtype=np.float64)
             ritz_out["ritz_res"] = np.asarray(ritz_r, dtype=np.float64)
             ritz_out["ritz_H_evecs"] = np.ascontiguousarray(ritz_hv_rows.T, dtype=np.float64)
+            ritz_out["tracked_root_index"] = np.array([k_sel], dtype=np.int64)
+            if track_ref is not None:
+                ritz_out["tracked_root_overlap"] = np.array([abs(float(np.dot(c0, track_ref)))], dtype=np.float64)
             k_prec = min(max(k_rec, 12), len(evals))
-            if k_prec > k_rec:
-                prec_T = evecs[:, :k_prec].T
+            if k_prec > len(order_rec):
+                if track_ref is not None:
+                    near_prec = np.argsort(np.abs(evals - e0))
+                    order_prec = [k_sel] + [int(j) for j in near_prec if int(j) != k_sel][: k_prec - 1]
+                else:
+                    order_prec = list(range(k_prec))
+                prec_T = evecs[:, order_prec].T
                 zp_v_rows = prec_T @ V_cur
                 zp_hv_rows = prec_T @ S_cur
                 if c0_sign < 0.0:
@@ -2540,6 +2661,8 @@ class _ActiveCASCIZVectorEngine:
         n_sigma_out: Optional[List[int]] = None,
         use_fortran_kernel: Optional[bool] = None,
         n_threads: Optional[int] = None,
+        allow_indefinite: bool = False,
+        z_reg_ha: float = 0.0,
     ) -> Tuple[np.ndarray, float]:
         """Solve ``(H_cas - E_0) z = -2 P_perp H_eff_pdft c0`` using deflated PCG."""
         sigma_calls = 0
@@ -2629,19 +2752,31 @@ class _ActiveCASCIZVectorEngine:
                         hq_all.append(hk_n)
                         h_exc_vecs.append(hk_n)
 
+        V_neg = np.zeros((self.n_dets, 0), dtype=np.float64)
+        H_neg = np.zeros((self.n_dets, 0), dtype=np.float64)
+        inv_ew_neg = np.zeros(0, dtype=np.float64)
         if exc_vecs:
-            V_exc = np.column_stack(exc_vecs)
+            V_exc_all = np.column_stack(exc_vecs)
             if can_reuse_h and len(h_exc_vecs) == len(exc_vecs):
-                H_exc = np.column_stack(h_exc_vecs)
+                H_exc_all = np.column_stack(h_exc_vecs)
             else:
-                H_exc = np.column_stack([_apply_h_cas(V_exc[:, j]) for j in range(V_exc.shape[1])])
-            A_exc = 0.5 * (V_exc.T @ H_exc + H_exc.T @ V_exc) - float(e0_cas) * np.eye(V_exc.shape[1])
+                H_exc_all = np.column_stack([_apply_h_cas(V_exc_all[:, j]) for j in range(V_exc_all.shape[1])])
+            A_exc = 0.5 * (V_exc_all.T @ H_exc_all + H_exc_all.T @ V_exc_all) - float(e0_cas) * np.eye(V_exc_all.shape[1])
             ew, ev = np.linalg.eigh(A_exc)
+            reg2 = float(z_reg_ha) * float(z_reg_ha)
+            if allow_indefinite:
+                neg_mask = ew < -1.0e-11
+                if np.any(neg_mask):
+                    V_neg = np.ascontiguousarray(V_exc_all @ ev[:, neg_mask], dtype=np.float64)
+                    H_neg = np.ascontiguousarray(H_exc_all @ ev[:, neg_mask], dtype=np.float64)
+                    ew_n = ew[neg_mask]
+                    inv_ew_neg = ew_n / (ew_n * ew_n + reg2) if reg2 > 0.0 else (1.0 / ew_n)
             keep = ew > 1.0e-11
             if np.any(keep):
-                V_exc = np.ascontiguousarray(V_exc @ ev[:, keep], dtype=np.float64)
-                H_exc = np.ascontiguousarray(H_exc @ ev[:, keep], dtype=np.float64)
-                inv_ew = 1.0 / ew[keep]
+                V_exc = np.ascontiguousarray(V_exc_all @ ev[:, keep], dtype=np.float64)
+                H_exc = np.ascontiguousarray(H_exc_all @ ev[:, keep], dtype=np.float64)
+                ew_p = ew[keep]
+                inv_ew = ew_p / (ew_p * ew_p + reg2) if reg2 > 0.0 else (1.0 / ew_p)
             else:
                 V_exc = np.zeros((self.n_dets, 0), dtype=np.float64)
                 H_exc = np.zeros((self.n_dets, 0), dtype=np.float64)
@@ -2657,6 +2792,8 @@ class _ActiveCASCIZVectorEngine:
         def _proj0(v: np.ndarray) -> np.ndarray:
             return v - float(np.dot(c0, v)) * c0
 
+        has_neg = V_neg.shape[1] > 0
+
         def _matvec(v: np.ndarray) -> np.ndarray:
             v0 = _proj0(v)
             return _proj0(_apply_h_cas(v0) - float(e0_cas) * v0)
@@ -2670,7 +2807,40 @@ class _ActiveCASCIZVectorEngine:
                 return _proj0(V_exc @ (inv_ew * c_r) + y_hi)
             return _proj0(r_vec * inv_prec)
 
-        if V_exc.shape[1] > 0:
+        # SPD preconditioner over ALL Ritz modes (V_neg + V_exc) for full-space Lanczos-MINRES
+        if has_neg:
+            V_all_spd = np.column_stack([V_neg, V_exc]) if V_exc.shape[1] > 0 else V_neg
+            inv_abs_neg = 1.0 / np.sqrt(ew_n * ew_n + max(reg2, 1.0e-10))
+            inv_abs_pos = (
+                1.0 / np.sqrt(ew_p * ew_p + max(reg2, 1.0e-10))
+                if V_exc.shape[1] > 0
+                else np.zeros(0, dtype=np.float64)
+            )
+            inv_spd_all = np.concatenate([inv_abs_neg, inv_abs_pos]) if V_exc.shape[1] > 0 else inv_abs_neg
+        else:
+            V_all_spd = V_exc
+            inv_spd_all = inv_ew
+
+        def _precond_spd(r_vec: np.ndarray) -> np.ndarray:
+            if V_all_spd.shape[1] > 0:
+                c_r = V_all_spd.T @ r_vec
+                r_hi = r_vec - V_all_spd @ c_r
+                y_hi = r_hi * inv_prec
+                y_hi = y_hi - V_all_spd @ (V_all_spd.T @ y_hi)
+                return _proj0(V_all_spd @ (inv_spd_all * c_r) + y_hi)
+            return _proj0(r_vec * inv_prec)
+
+        if has_neg:
+            c_neg = inv_ew_neg * (V_neg.T @ rhs)
+            z = _proj0(V_neg @ c_neg)
+            if V_exc.shape[1] > 0:
+                c_pos = inv_ew * (V_exc.T @ rhs)
+                z = _proj0(z + V_exc @ c_pos)
+                Hz = H_neg @ c_neg + H_exc @ c_pos
+            else:
+                Hz = H_neg @ c_neg
+            r = _proj0(rhs - _proj0(Hz - float(e0_cas) * z))
+        elif V_exc.shape[1] > 0:
             c_init = inv_ew * (V_exc.T @ rhs)
             z = _proj0(V_exc @ c_init)
             r = _proj0(rhs - _proj0(H_exc @ c_init - float(e0_cas) * z))
@@ -2679,7 +2849,7 @@ class _ActiveCASCIZVectorEngine:
             r = rhs.copy()
 
         res_norm = float(np.linalg.norm(r))
-        if z_init is not None and z_init.shape == (self.n_dets,):
+        if (not has_neg) and z_init is not None and z_init.shape == (self.n_dets,):
             z_hi = _proj0(np.asarray(z_init, dtype=np.float64))
             if V_exc.shape[1] > 0:
                 z_hi = _proj0(z_hi - V_exc @ (V_exc.T @ z_hi))
@@ -2698,7 +2868,8 @@ class _ActiveCASCIZVectorEngine:
         target = max(tol * 0.5, 1.0e-12 * max(1.0, rhs_norm)) if tol >= 1.0e-5 else max(tol * 0.1, 1.0e-12 * max(1.0, rhs_norm))
         stall_count = 0
         best_r = res_norm
-        if res_norm > target:
+        hit_indef = bool(has_neg)
+        if (not has_neg) and res_norm > target:
             p_pre = _precond(r)
             d = p_pre.copy()
             rz = float(np.dot(r, p_pre))
@@ -2709,6 +2880,7 @@ class _ActiveCASCIZVectorEngine:
                 dAd = float(np.dot(d, Ad))
                 d_n2 = float(np.dot(d, d))
                 if dAd <= 1.0e-16 * max(d_n2, 1.0e-30):
+                    hit_indef = True
                     break
                 alpha = rz / dAd
                 z = z + alpha * d
@@ -2728,6 +2900,52 @@ class _ActiveCASCIZVectorEngine:
                 beta = rz_new / max(rz, 1.0e-30)
                 d = _proj0(p_pre + beta * d)
                 rz = rz_new
+
+        if allow_indefinite and hit_indef and res_norm > target:
+            # Full-space preconditioned Lanczos-MINRES for symmetric indefinite (H_cas - e0_cas)
+            max_minres = min(200, int(max_iter))
+            u0 = r.copy()
+            q0 = _precond_spd(u0)
+            b1 = math.sqrt(max(float(np.dot(u0, q0)), 0.0))
+            if b1 > 1.0e-15:
+                U_cols: List[np.ndarray] = [u0 / b1]
+                Q_cols: List[np.ndarray] = [q0 / b1]
+                T_mat = np.zeros((max_minres + 1, max_minres), dtype=np.float64)
+                n_m = 0
+                for j_m in range(max_minres):
+                    w = _matvec(Q_cols[j_m])
+                    if j_m > 0:
+                        b_prev = T_mat[j_m, j_m - 1]
+                        T_mat[j_m - 1, j_m] = b_prev
+                        w = w - b_prev * U_cols[j_m - 1]
+                    a_j = float(np.dot(Q_cols[j_m], w))
+                    T_mat[j_m, j_m] = a_j
+                    w = _proj0(w - a_j * U_cols[j_m])
+                    # Full M-reorthogonalization against previous Lanczos vectors for numerical stability
+                    for i_o in range(j_m + 1):
+                        ov_o = float(np.dot(Q_cols[i_o], w))
+                        if abs(ov_o) > 1.0e-15:
+                            w = w - ov_o * U_cols[i_o]
+                    q_next = _precond_spd(w)
+                    b_next = math.sqrt(max(float(np.dot(w, q_next)), 0.0))
+                    T_mat[j_m + 1, j_m] = b_next
+                    n_m = j_m + 1
+                    e1_rhs = np.zeros(n_m + 1, dtype=np.float64)
+                    e1_rhs[0] = b1
+                    y_sol, _, _, _ = np.linalg.lstsq(T_mat[: n_m + 1, :n_m], e1_rhs, rcond=None)
+                    est_res = float(np.linalg.norm(T_mat[: n_m + 1, :n_m] @ y_sol - e1_rhs))
+                    if est_res <= target or b_next <= 1.0e-14:
+                        break
+                    U_cols.append(w / b_next)
+                    Q_cols.append(q_next / b_next)
+                if n_m > 0:
+                    e1_rhs = np.zeros(n_m + 1, dtype=np.float64)
+                    e1_rhs[0] = b1
+                    y_sol, _, _, _ = np.linalg.lstsq(T_mat[: n_m + 1, :n_m], e1_rhs, rcond=None)
+                    dz = np.zeros(self.n_dets, dtype=np.float64)
+                    for j_m in range(n_m):
+                        dz += float(y_sol[j_m]) * Q_cols[j_m]
+                    z = _proj0(z + dz)
 
         z = _proj0(z)
         true_res = _proj0(_apply_h_cas(z) - float(e0_cas) * z - rhs)
@@ -3630,6 +3848,8 @@ def _prepare_cas_and_grid_state(
     n_ritz_recycle: int = 6,
     use_fortran_kernel: Optional[bool] = None,
     fci_n_threads: int = 1,
+    track_state_ref: Optional[np.ndarray] = None,
+    n_track_roots: int = 6,
 ) -> Dict[str, Any]:
     """Shared CASCI eigenstate + classical Fock + grid preparation for energy/gradient paths."""
     want_low = bool(need_low_space)
@@ -3704,6 +3924,8 @@ def _prepare_cas_and_grid_state(
                     ritz_out=ritz_box,
                     use_fortran_kernel=use_fortran_kernel,
                     n_threads=fci_n_threads,
+                    track_state_ref=track_state_ref,
+                    n_track_roots=n_track_roots,
                 )
                 if timing_out is not None:
                     timing_out["cas_ci_s"] = timing_out.get("cas_ci_s", 0.0) + float(time.perf_counter() - t_ci0)
@@ -3839,6 +4061,7 @@ def _prepare_cas_and_grid_state(
             h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, low_tol=low_tol, return_low_space=True,
             n_sigma_out=sigma_box_ci, n_ritz_recycle=n_ritz_recycle, ritz_out=ritz_box_ci,
             use_fortran_kernel=use_fortran_kernel, n_threads=fci_n_threads,
+            track_state_ref=track_state_ref, n_track_roots=n_track_roots,
         )
         k_low = int(low_evecs.shape[1])
         low_H_evecs = (
@@ -3851,6 +4074,7 @@ def _prepare_cas_and_grid_state(
             h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, low_tol=low_tol, return_low_space=False,
             n_sigma_out=sigma_box_ci, n_ritz_recycle=n_ritz_recycle, ritz_out=ritz_box_ci,
             use_fortran_kernel=use_fortran_kernel, n_threads=fci_n_threads,
+            track_state_ref=track_state_ref, n_track_roots=n_track_roots,
         )
         low_evals = np.zeros(0, dtype=np.float64)
         low_evecs = np.zeros((cas_engine.n_dets, 0), dtype=np.float64)
@@ -3939,6 +4163,7 @@ def _prepare_cas_and_grid_state(
         "ritz_H_evecs": ritz_box_ci.get("ritz_H_evecs"),
         "z_prec_evecs": ritz_box_ci.get("z_prec_evecs", ritz_evecs_out),
         "z_prec_H_evecs": ritz_box_ci.get("z_prec_H_evecs", ritz_box_ci.get("ritz_H_evecs")),
+        "tracked_root_index": int(ritz_box_ci["tracked_root_index"][0]) if "tracked_root_index" in ritz_box_ci else 0,
         "dm1_act": dm1_act, "dm2_act": dm2_act, "dm2_sym": dm2_sym, "D_act_tot": D_act_tot,
         "e_vnn_cl": e_vnn_cl, "e_1e": e_1e, "e_coul": e_coul, "F_cl": F_cl,
         "ao_eval": ao_eval, "mol_grid": mol_grid, "L_bp": L_bp,
@@ -3971,6 +4196,8 @@ def evaluate_mc_pdft_at_x(
     n_ritz_recycle: int = 6,
     use_fortran_kernel: Optional[bool] = None,
     fci_n_threads: int = 1,
+    track_state_ref: Optional[np.ndarray] = None,
+    n_track_roots: int = 6,
 ) -> float:
     """Evaluate total Variant O1 MC-PDFT energy at packed vector ``x`` (zero PySCF).
 
@@ -4020,6 +4247,8 @@ def evaluate_mc_pdft_at_x(
         n_ritz_recycle=n_ritz_recycle,
         use_fortran_kernel=use_fortran_kernel,
         fci_n_threads=fci_n_threads,
+        track_state_ref=track_state_ref,
+        n_track_roots=n_track_roots,
     )
     e_ot = _eval_ontop_energy_only(
         st["ao_eval"],
@@ -4075,6 +4304,9 @@ def compute_mc_pdft_orbital_gradient(
     n_ritz_recycle: int = 6,
     use_fortran_kernel: Optional[bool] = None,
     fci_n_threads: int = 1,
+    track_state_ref: Optional[np.ndarray] = None,
+    n_track_roots: int = 6,
+    z_reg_ha: float = 0.0,
 ) -> MCPDFTOrbitalGradientResult:
     """Compute exact analytic Variant O1 MC-PDFT energy and masked horizontal orbital gradient.
 
@@ -4136,6 +4368,8 @@ def compute_mc_pdft_orbital_gradient(
         n_ritz_recycle=n_ritz_recycle,
         use_fortran_kernel=use_fortran_kernel,
         fci_n_threads=fci_n_threads,
+        track_state_ref=track_state_ref,
+        n_track_roots=n_track_roots,
     )
     ints = model.ints
     n = st["n"]
@@ -4240,6 +4474,8 @@ def compute_mc_pdft_orbital_gradient(
             n_sigma_out=sigma_box_z,
             use_fortran_kernel=use_fortran_kernel,
             n_threads=fci_n_threads,
+            allow_indefinite=bool(track_state_ref is not None or st.get("tracked_root_index", 0) > 0),
+            z_reg_ha=z_reg_ha,
         )
         if timing_out is not None:
             timing_out["z_vector_s"] = timing_out.get("z_vector_s", 0.0) + float(time.perf_counter() - t_z0)
@@ -4768,6 +5004,9 @@ def optimize_mc_pdft_orbitals(
     use_fortran_kernel: Optional[bool] = None,
     allow_ao_cache_memmap: Optional[bool] = None,
     scratch_dir: Optional[Union[str, Path]] = None,
+    track_ci_root: bool = False,
+    n_track_roots: int = 8,
+    z_reg_ha: Optional[float] = None,
 ) -> OOMCPDFTResult:
     """Iteratively relax MaskedVB orbitals against ``E_MC-PDFT`` inside fixed domain masks.
 
@@ -4847,6 +5086,8 @@ def optimize_mc_pdft_orbitals(
     timing_acc: Dict[str, Any] = {}
     t_dict: Optional[Dict[str, float]] = timing_acc if record_timing_breakdown else None
 
+    eff_z_reg_ha = float(z_reg_ha) if z_reg_ha is not None else (1.0e-4 if track_ci_root else 0.0)
+    eff_n_ritz = max(int(n_ritz_recycle), int(n_track_roots)) if track_ci_root else int(n_ritz_recycle)
     last_trial: Dict[str, Any] = {"x": None, "st": None}
     state_0_holder: Dict[str, Any] = {}
     ref_0_holder: Dict[str, float] = {}
@@ -4855,6 +5096,8 @@ def optimize_mc_pdft_orbitals(
         if not adaptive_ci_tol:
             return float(ci_tol), float(z_tol), low_tol
         if prev_state is None:
+            if track_ci_root:
+                return min(float(ci_tol), 1.0e-9), min(float(z_tol), 1.0e-9), low_tol
             eff_ci = min(1.0e-4, max(float(ci_tol), 1.0e-6))
             eff_z = min(1.0e-4, max(float(z_tol), 1.0e-5))
             return eff_ci, eff_z, low_tol
@@ -4867,6 +5110,10 @@ def optimize_mc_pdft_orbitals(
             g_inf = 1.0
         if g_inf <= 5.0 * tr_cfg.gtol:
             return 1.0e-12, 1.0e-12, low_tol
+        if track_ci_root:
+            eff_ci = min(1.0e-9, max(1.0e-11, 1.0e-6 * g_norm))
+            eff_z = min(1.0e-9, max(1.0e-11, 1.0e-6 * g_norm))
+            return eff_ci, eff_z, low_tol
         eff_ci = min(1.0e-4, max(1.0e-8, 1.0e-3 * g_norm))
         eff_z = min(1.0e-4, max(1.0e-8, 1.0e-3 * g_norm))
         return eff_ci, eff_z, low_tol
@@ -4883,6 +5130,7 @@ def optimize_mc_pdft_orbitals(
         else:
             ci_box = list(ci_state) if ci_state is not None else None
 
+        t_ref = (prev_state.get("ci_vec") if prev_state is not None else None) if track_ci_root else None
         if not need_grad:
             st = _prepare_cas_and_grid_state(
                 model,
@@ -4903,9 +5151,11 @@ def optimize_mc_pdft_orbitals(
                 need_low_space=bool(trial_need_low_space and low_tol is not None),
                 low_tol=eff_low_tol,
                 timing_out=t_dict,
-                n_ritz_recycle=n_ritz_recycle,
+                n_ritz_recycle=eff_n_ritz,
                 use_fortran_kernel=use_fortran_kernel,
                 fci_n_threads=n_thr,
+                track_state_ref=t_ref,
+                n_track_roots=n_track_roots,
             )
             if skip_trial_grid_on_guard:
                 e_ref_try = float(st["e_cas_tot"])
@@ -5002,9 +5252,12 @@ def optimize_mc_pdft_orbitals(
             ao_cache=ao_cache,
             low_tol=eff_low_tol,
             timing_out=t_dict,
-            n_ritz_recycle=n_ritz_recycle,
+            n_ritz_recycle=eff_n_ritz,
             use_fortran_kernel=use_fortran_kernel,
             fci_n_threads=n_thr,
+            track_state_ref=t_ref,
+            n_track_roots=n_track_roots,
+            z_reg_ha=eff_z_reg_ha,
         )
         out = {
             "e_tot_ha": float(gres.energy_ha),
@@ -5074,9 +5327,12 @@ def optimize_mc_pdft_orbitals(
                 ao_cache=ao_cache,
                 low_tol=low_tol,
                 timing_out=t_dict,
-                n_ritz_recycle=n_ritz_recycle,
+                n_ritz_recycle=eff_n_ritz,
                 use_fortran_kernel=use_fortran_kernel,
                 fci_n_threads=n_thr,
+                track_state_ref=(res_fin.civec if track_ci_root else None),
+                n_track_roots=n_track_roots,
+                z_reg_ha=eff_z_reg_ha,
             )
             final_grad_l2 = float(res_fin.grad_pdft_norm_l2)
             final_grad_inf = float(res_fin.grad_pdft_norm_inf)
