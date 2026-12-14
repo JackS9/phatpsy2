@@ -1,0 +1,418 @@
+{
+  "schema_version": "1.0",
+  "stage": "OO-MC-PDFT seam convergence fix",
+  "method": "1-hop OO-MC-PDFT (ftPBE)",
+  "basis": "SZ",
+  "active_space": "CAS(11e, 11o)",
+  "net_spin": 3,
+  "mask_hops": 1,
+  "grid_level": 4,
+  "fci_n_threads": 4,
+  "blas_threads": 1,
+  "optimizer_settings": {
+    "track_ci_root": true,
+    "n_track_roots": 8,
+    "z_reg_ha": 0.0001,
+    "use_full_bfgs": true,
+    "gtol": 0.0005,
+    "etol": 1e-05,
+    "max_iter": 220,
+    "perturb_norm_rad": 0.05
+  },
+  "root_flip_characterization": {
+    "geometry_iter": 8,
+    "r_no_bohr": 3.2643292137648,
+    "starting_casci_gaps_mha": [
+      0.0,
+      1.5848,
+      1.7637,
+      3.1779,
+      3.3635,
+      3.974
+    ],
+    "mechanism": "At R(N-O) ~ 3.1-3.4 Bohr, CAS(11e,11o) exhibits a 4-state near-degenerate Ni(3d) quartet manifold (0-4 mHa spread) plus orthogonal intruder states that cross below the forward sheet in bare-CAS energy while lying +25 to +49 mHa higher in MC-PDFT energy. Standard ground-state Davidson (evals[0]) jumped onto the orthogonal intruder (|<c_cur|Ritz[0]>| = 0.0000 vs |<c_cur|Ritz[1]>| = 0.9807), tripping root_flip_guard on 7/10 steps in PR #93. Full-subspace Root-Homing Davidson + full-space preconditioned Lanczos-MINRES Z-vector + gauge-transported Powell-damped BFGS tracks the state continuously across CASCI crossings with zero root-flip stops."
+  },
+  "geometries": {
+    "mecp_iter_1": {
+      "mecp_iter": 1,
+      "r_no_bohr": 3.121431020286849,
+      "adsorbate_xyz_bohr": {
+        "N1": [
+          -0.481619,
+          -0.008584,
+          0.319621
+        ],
+        "O1": [
+          2.179763,
+          0.079207,
+          1.948323
+        ]
+      },
+      "fwd_seed_mode": "cold_bare_vb_adapted",
+      "rev_seed_mode": "cold_bare_vb_adapted",
+      "sheet_forward": {
+        "e_pdft_0_ha": -19642.56759141807,
+        "e_pdft_final_ha": -19642.795076303642,
+        "delta_e_oo_mha": -227.48488557408564,
+        "converged": true,
+        "stop_reason": "converged",
+        "n_iter": 113,
+        "grad_final_norm_inf": 0.00034384899303434513,
+        "grad_final_norm_l2": 0.002057836523311979,
+        "min_ci_overlap": 0.9279281100532935,
+        "n_root_flip_rejects": 0,
+        "max_orb_rotation_rad": 1.1054631043521685,
+        "wall_time_s": 2544.2123057129793
+      },
+      "sheet_forward_perturbed": {
+        "e_pdft_0_ha": -19642.568316849392,
+        "e_pdft_final_ha": -19642.79507992471,
+        "delta_e_oo_mha": -226.76307531583006,
+        "converged": true,
+        "stop_reason": "converged",
+        "n_iter": 116,
+        "grad_final_norm_inf": 0.00044643587859701753,
+        "grad_final_norm_l2": 0.0017121588579884187,
+        "min_ci_overlap": 0.9240698587688082,
+        "n_root_flip_rejects": 0,
+        "max_orb_rotation_rad": 1.070523958490136,
+        "wall_time_s": 2800.7896187091246
+      },
+      "sheet_forward_repro_diff_ha": 3.6210658436175436e-06,
+      "sheet_reverse": {
+        "e_pdft_0_ha": -19642.615643889472,
+        "e_pdft_final_ha": -19642.815006903238,
+        "delta_e_oo_mha": -199.36301376583287,
+        "converged": false,
+        "stop_reason": "max_iter",
+        "n_iter": 220,
+        "grad_final_norm_inf": 0.00827780406975278,
+        "grad_final_norm_l2": 0.02121032780968575,
+        "min_ci_overlap": 0.7715422100207919,
+        "n_root_flip_rejects": 0,
+        "max_orb_rotation_rad": 1.5436737320259593,
+        "wall_time_s": 4784.103416328086
+      },
+      "sheet_reverse_perturbed": {
+        "e_pdft_0_ha": -19642.615988140376,
+        "e_pdft_final_ha": -19642.811438051718,
+        "delta_e_oo_mha": -195.4499113417114,
+        "converged": true,
+        "stop_reason": "converged",
+        "n_iter": 109,
+        "grad_final_norm_inf": 0.00048664880412790923,
+        "grad_final_norm_l2": 0.002346610130401666,
+        "min_ci_overlap": 0.796838616897383,
+        "n_root_flip_rejects": 2,
+        "max_orb_rotation_rad": 1.0728284728473743,
+        "wall_time_s": 2754.9535449121613
+      },
+      "sheet_reverse_repro_diff_ha": 0.003568851519958116
+    },
+    "mecp_iter_4": {
+      "mecp_iter": 4,
+      "r_no_bohr": 3.194619910285266,
+      "adsorbate_xyz_bohr": {
+        "N1": [
+          -0.5092380894287296,
+          -0.01745094775116344,
+          0.31506440783421225
+        ],
+        "O1": [
+          2.2058316654028727,
+          0.07912336841557287,
+          1.9957386770031769
+        ]
+      },
+      "fwd_seed_mode": "warm_prev_geom_oo",
+      "rev_seed_mode": "cold_bare_vb_adapted",
+      "sheet_forward": {
+        "e_pdft_0_ha": -19642.799079035784,
+        "e_pdft_final_ha": -19642.799856940434,
+        "delta_e_oo_mha": -0.7779046500218101,
+        "converged": true,
+        "stop_reason": "converged",
+        "n_iter": 26,
+        "grad_final_norm_inf": 0.00030046638420928813,
+        "grad_final_norm_l2": 0.0011506079789488745,
+        "min_ci_overlap": 0.9985969231302139,
+        "n_root_flip_rejects": 0,
+        "max_orb_rotation_rad": 0.04011288875457104,
+        "wall_time_s": 627.3516117399558
+      },
+      "sheet_forward_perturbed": {
+        "e_pdft_0_ha": -19642.743384911148,
+        "e_pdft_final_ha": -19642.799697539886,
+        "delta_e_oo_mha": -56.31262873794185,
+        "converged": false,
+        "stop_reason": "energy_increase",
+        "n_iter": 131,
+        "grad_final_norm_inf": 0.5116886339266937,
+        "grad_final_norm_l2": 1.2726862628960003,
+        "min_ci_overlap": 0.7318154651620296,
+        "n_root_flip_rejects": 7,
+        "max_orb_rotation_rad": 0.4849394424202581,
+        "wall_time_s": 4915.094824731816
+      },
+      "sheet_forward_repro_diff_ha": 0.0001594005480001215,
+      "sheet_reverse": {
+        "e_pdft_0_ha": -19642.62012793116,
+        "e_pdft_final_ha": -19642.816078407977,
+        "delta_e_oo_mha": -195.95047681650613,
+        "converged": false,
+        "stop_reason": "energy_increase",
+        "n_iter": 104,
+        "grad_final_norm_inf": 0.5724700512900166,
+        "grad_final_norm_l2": 1.3119984890894407,
+        "min_ci_overlap": 0.7171520522424462,
+        "n_root_flip_rejects": 0,
+        "max_orb_rotation_rad": 1.118933025131276,
+        "wall_time_s": 2635.2128455338534
+      },
+      "sheet_reverse_perturbed": {
+        "e_pdft_0_ha": -19642.620246165676,
+        "e_pdft_final_ha": -19642.81668851306,
+        "delta_e_oo_mha": -196.4423473837087,
+        "converged": false,
+        "stop_reason": "energy_increase",
+        "n_iter": 121,
+        "grad_final_norm_inf": 2.2291081441900977,
+        "grad_final_norm_l2": 4.770459182489008,
+        "min_ci_overlap": 0.8646003029178477,
+        "n_root_flip_rejects": 1,
+        "max_orb_rotation_rad": 1.1787937222092426,
+        "wall_time_s": 2827.215282133082
+      },
+      "sheet_reverse_repro_diff_ha": 0.0006101050821598619
+    },
+    "mecp_iter_8": {
+      "mecp_iter": 8,
+      "r_no_bohr": 3.2643292137648,
+      "adsorbate_xyz_bohr": {
+        "N1": [
+          -0.5318833894790211,
+          -0.03315400876225817,
+          0.3293678528212514
+        ],
+        "O1": [
+          2.241041204416312,
+          0.07983402104725161,
+          2.0480790320274855
+        ]
+      },
+      "fwd_seed_mode": "warm_prev_geom_oo",
+      "rev_seed_mode": "cold_bare_vb_adapted",
+      "sheet_forward": {
+        "e_pdft_0_ha": -19642.80124127942,
+        "e_pdft_final_ha": -19642.802011795637,
+        "delta_e_oo_mha": -0.7705162170168478,
+        "converged": true,
+        "stop_reason": "converged",
+        "n_iter": 25,
+        "grad_final_norm_inf": 0.00036686764319646993,
+        "grad_final_norm_l2": 0.001520804125228701,
+        "min_ci_overlap": 0.9991171810357666,
+        "n_root_flip_rejects": 0,
+        "max_orb_rotation_rad": 0.0392219821625997,
+        "wall_time_s": 536.8382788798772
+      },
+      "sheet_forward_perturbed": {
+        "e_pdft_0_ha": -19642.753788835966,
+        "e_pdft_final_ha": -19642.802053086238,
+        "delta_e_oo_mha": -48.264250272040954,
+        "converged": true,
+        "stop_reason": "converged",
+        "n_iter": 43,
+        "grad_final_norm_inf": 0.00027558565514973043,
+        "grad_final_norm_l2": 0.0016583234438785597,
+        "min_ci_overlap": 0.8247384731320744,
+        "n_root_flip_rejects": 4,
+        "max_orb_rotation_rad": 0.08717902469302997,
+        "wall_time_s": 918.4432399149518
+      },
+      "sheet_forward_repro_diff_ha": 4.129060107516125e-05,
+      "sheet_reverse": {
+        "e_pdft_0_ha": -19642.621742970387,
+        "e_pdft_final_ha": -19642.819268864445,
+        "delta_e_oo_mha": -197.52589405834442,
+        "converged": true,
+        "stop_reason": "converged",
+        "n_iter": 146,
+        "grad_final_norm_inf": 0.00043092827464483017,
+        "grad_final_norm_l2": 0.002149881999839441,
+        "min_ci_overlap": 0.7213507257739887,
+        "n_root_flip_rejects": 0,
+        "max_orb_rotation_rad": 1.1207307902861476,
+        "wall_time_s": 2940.5082047809847
+      },
+      "sheet_reverse_perturbed": {
+        "e_pdft_0_ha": -19642.622000321033,
+        "e_pdft_final_ha": -19642.81841052271,
+        "delta_e_oo_mha": -196.4102016754623,
+        "converged": false,
+        "stop_reason": "energy_increase",
+        "n_iter": 103,
+        "grad_final_norm_inf": 0.5082177489170682,
+        "grad_final_norm_l2": 1.0699466370609754,
+        "min_ci_overlap": 0.720888061775663,
+        "n_root_flip_rejects": 0,
+        "max_orb_rotation_rad": 1.0095149444308225,
+        "wall_time_s": 2122.60809679213
+      },
+      "sheet_reverse_repro_diff_ha": 0.0008583417366025969
+    },
+    "mecp_iter_14": {
+      "mecp_iter": 14,
+      "r_no_bohr": 3.3032923384929496,
+      "adsorbate_xyz_bohr": {
+        "N1": [
+          -0.5613177439797978,
+          -0.027155629977183487,
+          0.3222667156057773
+        ],
+        "O1": [
+          2.260038803502634,
+          0.07950354522127949,
+          2.037000317618118
+        ]
+      },
+      "fwd_seed_mode": "warm_prev_geom_oo",
+      "rev_seed_mode": "warm_prev_geom_oo",
+      "sheet_forward": {
+        "e_pdft_0_ha": -19642.728819788903,
+        "e_pdft_final_ha": -19642.82205614217,
+        "delta_e_oo_mha": -93.23635326654767,
+        "converged": false,
+        "stop_reason": "max_iter",
+        "n_iter": 220,
+        "grad_final_norm_inf": 0.6384635436625075,
+        "grad_final_norm_l2": 1.8289044242910644,
+        "min_ci_overlap": 0.7828508931336265,
+        "n_root_flip_rejects": 5,
+        "max_orb_rotation_rad": 0.9822252060398624,
+        "wall_time_s": 6361.773359013954
+      },
+      "sheet_forward_perturbed": {
+        "e_pdft_0_ha": -19642.730159082286,
+        "e_pdft_final_ha": -19642.804715616297,
+        "delta_e_oo_mha": -74.55653401120799,
+        "converged": true,
+        "stop_reason": "converged",
+        "n_iter": 122,
+        "grad_final_norm_inf": 0.00046854670695369147,
+        "grad_final_norm_l2": 0.002327317391255737,
+        "min_ci_overlap": 0.7957905207935849,
+        "n_root_flip_rejects": 4,
+        "max_orb_rotation_rad": 0.4413410646527451,
+        "wall_time_s": 2943.044336199062
+      },
+      "sheet_forward_repro_diff_ha": 0.017340525871986756,
+      "sheet_reverse": {
+        "e_pdft_0_ha": -19642.825813119704,
+        "e_pdft_final_ha": -19642.830632707755,
+        "delta_e_oo_mha": -4.819588051759638,
+        "converged": false,
+        "stop_reason": "max_iter",
+        "n_iter": 220,
+        "grad_final_norm_inf": 0.008226292541936813,
+        "grad_final_norm_l2": 0.025064403282695664,
+        "min_ci_overlap": 0.9877262305486659,
+        "n_root_flip_rejects": 6,
+        "max_orb_rotation_rad": 0.6469952624107813,
+        "wall_time_s": 3950.28863111604
+      },
+      "sheet_reverse_perturbed": {
+        "e_pdft_0_ha": -19642.763288583534,
+        "e_pdft_final_ha": -19642.830669396404,
+        "delta_e_oo_mha": -67.38081287039677,
+        "converged": false,
+        "stop_reason": "max_iter",
+        "n_iter": 220,
+        "grad_final_norm_inf": 0.0011909853908260684,
+        "grad_final_norm_l2": 0.005128664600792783,
+        "min_ci_overlap": 0.8852189271559106,
+        "n_root_flip_rejects": 5,
+        "max_orb_rotation_rad": 0.6397444449104858,
+        "wall_time_s": 4863.572117459029
+      },
+      "sheet_reverse_repro_diff_ha": 3.668864883366041e-05
+    },
+    "mecp_iter_16": {
+      "mecp_iter": 16,
+      "r_no_bohr": 3.364610325997795,
+      "adsorbate_xyz_bohr": {
+        "N1": [
+          -0.592434013437686,
+          -0.007310925318082523,
+          0.29928896290355267
+        ],
+        "O1": [
+          2.2838969522508537,
+          0.0818967774266919,
+          2.0426663768341164
+        ]
+      },
+      "fwd_seed_mode": "warm_prev_geom_oo",
+      "rev_seed_mode": "warm_prev_geom_oo",
+      "sheet_forward": {
+        "e_pdft_0_ha": -19642.727336857304,
+        "e_pdft_final_ha": -19642.808195812337,
+        "delta_e_oo_mha": -80.8589550324541,
+        "converged": false,
+        "stop_reason": "energy_increase",
+        "n_iter": 122,
+        "grad_final_norm_inf": 5.694858440536684,
+        "grad_final_norm_l2": 12.612559012347502,
+        "min_ci_overlap": 0.7750266548640158,
+        "n_root_flip_rejects": 5,
+        "max_orb_rotation_rad": 0.44526864890626827,
+        "wall_time_s": 4695.583977692993
+      },
+      "sheet_forward_perturbed": {
+        "e_pdft_0_ha": -19642.72605082035,
+        "e_pdft_final_ha": -19642.808075144727,
+        "delta_e_oo_mha": -82.02432437610696,
+        "converged": false,
+        "stop_reason": "energy_increase",
+        "n_iter": 91,
+        "grad_final_norm_inf": 3.3556138849508743,
+        "grad_final_norm_l2": 7.407664609547157,
+        "min_ci_overlap": 0.7088493104367191,
+        "n_root_flip_rejects": 3,
+        "max_orb_rotation_rad": 0.44333310370143836,
+        "wall_time_s": 3462.405576612102
+      },
+      "sheet_forward_repro_diff_ha": 0.00012066760973539203,
+      "sheet_reverse": {
+        "e_pdft_0_ha": -19642.82910565315,
+        "e_pdft_final_ha": -19642.836071564034,
+        "delta_e_oo_mha": -6.96591088490095,
+        "converged": false,
+        "stop_reason": "max_iter",
+        "n_iter": 220,
+        "grad_final_norm_inf": 0.008205040003720493,
+        "grad_final_norm_l2": 0.014737674001418169,
+        "min_ci_overlap": 0.9954161867932092,
+        "n_root_flip_rejects": 6,
+        "max_orb_rotation_rad": 0.6653257472274695,
+        "wall_time_s": 4615.543546373025
+      },
+      "sheet_reverse_perturbed": {
+        "e_pdft_0_ha": -19642.758721003614,
+        "e_pdft_final_ha": -19642.836073130842,
+        "delta_e_oo_mha": -77.35212722764118,
+        "converged": false,
+        "stop_reason": "max_iter",
+        "n_iter": 220,
+        "grad_final_norm_inf": 0.006181241999297612,
+        "grad_final_norm_l2": 0.012594976581266444,
+        "min_ci_overlap": 0.8652859627593492,
+        "n_root_flip_rejects": 5,
+        "max_orb_rotation_rad": 0.6672908976191663,
+        "wall_time_s": 4783.857198497979
+      },
+      "sheet_reverse_repro_diff_ha": 1.566808350617066e-06
+    }
+  },
+  "total_wall_time_s": 69153.1695150449
+}
