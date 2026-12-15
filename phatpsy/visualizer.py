@@ -432,6 +432,15 @@ def generate_html(
       overflow: hidden;
       width: 100vw;
       height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }}
+    #stage-wrap {{
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
     }}
     #canvas-container {{
       width: 100%;
@@ -441,47 +450,53 @@ def generate_html(
       left: 0;
     }}
     #top-bar {{
-      position: absolute;
-      top: 0;
-      left: 0;
-      width: 100vw;
-      height: 48px;
-      background: rgba(15, 23, 42, 0.88);
+      position: relative;
+      flex: 0 0 auto;
+      width: 100%;
+      min-height: 44px;
+      background: rgba(15, 23, 42, 0.94);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border-bottom: 1px solid rgba(255, 255, 255, 0.12);
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      padding: 0 16px;
+      gap: 6px 10px;
+      padding: 6px 12px;
       z-index: 500;
     }}
     .brand-group {{
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 12px;
+      gap: 8px;
+      min-width: 0;
     }}
     .brand-logo {{
       font-weight: 800;
-      font-size: 0.95rem;
+      font-size: 0.92rem;
       letter-spacing: -0.02em;
       background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
+      white-space: nowrap;
     }}
     .deck-title {{
-      font-size: 0.88rem;
+      font-size: 0.84rem;
       font-weight: 600;
       color: #f1f5f9;
-      max-width: 260px;
+      max-width: min(260px, 50vw);
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }}
     .top-actions {{
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
+      min-width: 0;
     }}
     .nav-btn {{
       background: rgba(30, 41, 59, 0.85);
@@ -547,8 +562,8 @@ def generate_html(
     }}
     .editor-panel {{
       position: absolute;
-      top: 60px;
-      background: rgba(15, 23, 42, 0.92);
+      top: 10px;
+      background: rgba(15, 23, 42, 0.94);
       backdrop-filter: blur(16px);
       -webkit-backdrop-filter: blur(16px);
       border: 1px solid rgba(255, 255, 255, 0.12);
@@ -556,16 +571,22 @@ def generate_html(
       box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
       z-index: 200;
       flex-direction: column;
-      max-height: calc(100vh - 80px);
+      max-height: calc(100% - 20px);
+      max-width: calc(100% - 20px);
       overflow-y: auto;
     }}
     #system-panel {{
-      right: 20px;
-      width: 330px;
+      right: 12px;
+      width: min(330px, calc(100% - 24px));
     }}
     #atom-panel {{
-      right: 365px;
-      width: 320px;
+      right: 356px;
+      width: min(320px, calc(100% - 24px));
+    }}
+    @media (max-width: 760px) {{
+      #atom-panel {{
+        right: 12px;
+      }}
     }}
     .panel-header {{
       padding: 12px 16px;
@@ -734,25 +755,48 @@ def generate_html(
     }}
     .btn-xs:hover {{ background: rgba(56, 189, 248, 0.2); }}
 
-    .ui-panel {{
+    #left-overlay-stack {{
       position: absolute;
-      top: 60px;
-      left: 20px;
-      background: rgba(15, 23, 42, 0.85);
-      backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 12px;
-      padding: 16px 20px;
-      max-width: 380px;
-      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+      top: 10px;
+      left: 10px;
+      bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      gap: 8px;
+      max-width: min(350px, calc(100% - 20px));
+      max-height: calc(100% - 20px);
+      overflow-y: auto;
+      pointer-events: none;
       z-index: 100;
     }}
+    .ui-panel {{
+      position: static;
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
+      padding: 12px 14px;
+      width: 100%;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+    }}
+    .ui-panel.collapsed {{
+      display: none;
+    }}
+    .ui-panel-header {{
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }}
     .ui-panel h1 {{
-      font-size: 1.15rem;
+      font-size: 1rem;
       font-weight: 700;
       letter-spacing: -0.01em;
       color: #38bdf8;
-      margin-bottom: 6px;
+      margin-bottom: 4px;
+      overflow-wrap: anywhere;
     }}
     .badge-bar {{
       display: flex;
@@ -828,19 +872,24 @@ def generate_html(
     .btn:hover {{ background: #0369a1; }}
     
     .legend-box {{
-      position: absolute;
-      bottom: 20px;
-      left: 20px;
-      background: rgba(15, 23, 42, 0.85);
+      position: static;
+      pointer-events: auto;
+      background: rgba(15, 23, 42, 0.88);
       backdrop-filter: blur(12px);
-      border: 1px solid rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-radius: 10px;
-      padding: 12px 16px;
-      font-size: 0.78rem;
+      padding: 10px 14px;
+      font-size: 0.76rem;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-      z-index: 100;
+      gap: 5px;
+      width: 100%;
+    }}
+    .legend-box.collapsed {{
+      display: none;
+    }}
+    .legend-box:empty {{
+      display: none;
     }}
     .legend-item {{
       display: flex;
@@ -881,6 +930,8 @@ def generate_html(
       <span id="badge-sys-basis" class="badge badge-blue">Basis: {data.get('default_basis', 'DZ')}</span>
     </div>
     <div class="top-actions">
+      <button id="btn-toggle-ui" class="nav-btn" title="Show or Hide Display Controls">🎛️ Controls</button>
+      <button id="btn-toggle-legend" class="nav-btn" title="Show or Hide Legend">🏷️ Legend</button>
       <button id="btn-toggle-system" class="nav-btn" title="Edit System &amp; Basis Parameters">⚙️ System Controls</button>
       <button id="btn-toggle-atom" class="nav-btn" title="Inspect &amp; Edit Selected Atom">🔬 Atom Inspector</button>
       <button id="btn-export-yaml" class="nav-btn nav-btn-primary" title="Export CalculationDeck as YAML">💾 Export YAML</button>
@@ -897,6 +948,7 @@ def generate_html(
     </div>
   </header>
 
+  <div id="stage-wrap">
   <div id="canvas-container">
     <div id="loading-msg" style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); color: #94a3b8; font-size: 0.9rem; text-align: center; pointer-events: none; z-index: 10;">
       Loading 3D WebGL Scene...
@@ -1053,8 +1105,12 @@ def generate_html(
     </div>
   </div>
   
-  <div class="ui-panel">
-    <h1>{data['title']}</h1>
+  <div id="left-overlay-stack">
+  <div class="ui-panel" id="ui-controls-panel">
+    <div class="ui-panel-header">
+      <h1>{data['title']}</h1>
+      <button class="close-btn" id="close-ui-panel" title="Collapse Display Controls">&times;</button>
+    </div>
     <div class="badge-bar">
       <span class="badge badge-blue">Total: {data['stats']['total_atoms']}</span>
       {f'<span class="badge badge-blue">Field: {data.get("field_type", "3D Grid").capitalize()}</span>' if data.get('surfaces') else ''}
@@ -1131,7 +1187,7 @@ def generate_html(
     </div>
   </div>
 
-  <div class="legend-box">
+  <div class="legend-box" id="legend-box">
     {f'''
     <div class="legend-item"><span class="dot" style="background: #ef4444; box-shadow: 0 0 6px #ef4444;"></span> <b>Red</b>: Negative / Electron-Rich (Nucleophilic)</div>
     <div class="legend-item"><span class="dot" style="background: #ffffff; box-shadow: 0 0 6px #ffffff;"></span> <b>White</b>: Neutral Potential</div>
@@ -1149,8 +1205,10 @@ def generate_html(
     {f'<div class="legend-item"><span class="dot" style="background: transparent; border: 2px dashed #c084fc;"></span> <b>Virtual Center</b>: Ghost basis / external probe</div>' if data['stats'].get('virtual', 0) > 0 else ''}
     {f'<div class="legend-item"><span class="dot" style="background: transparent; border: 2px solid #94a3b8;"></span> <b>Fixed Atom</b>: Frozen orbitals & potential</div>' if data['stats'].get('fixed', 0) > 0 else ''}
   </div>
+  </div>
 
   <div id="tooltip"></div>
+  </div>
 
   <script>
     const MOL_DATA = {json_payload};
@@ -1627,12 +1685,51 @@ def generate_html(
     scene.add(selectionTorus);
 
     // Interactive panel toggles
+    const uiPanel = document.getElementById('ui-controls-panel');
+    const legendBox = document.getElementById('legend-box');
+    const btnToggleUi = document.getElementById('btn-toggle-ui');
+    const btnToggleLegend = document.getElementById('btn-toggle-legend');
+    const closeUiBtn = document.getElementById('close-ui-panel');
     const systemPanel = document.getElementById('system-panel');
     const atomPanel = document.getElementById('atom-panel');
     const btnToggleSys = document.getElementById('btn-toggle-system');
     const btnToggleAtom = document.getElementById('btn-toggle-atom');
     const closeSysBtn = document.getElementById('close-system-panel');
     const closeAtomBtn = document.getElementById('close-atom-panel');
+
+    if (uiPanel && window.innerWidth < 720) {{
+      uiPanel.classList.add('collapsed');
+    }}
+    if (legendBox && window.innerWidth < 560) {{
+      legendBox.classList.add('collapsed');
+    }}
+    if (btnToggleUi && uiPanel) {{
+      btnToggleUi.addEventListener('click', () => {{
+        uiPanel.classList.toggle('collapsed');
+      }});
+    }}
+    if (closeUiBtn && uiPanel) {{
+      closeUiBtn.addEventListener('click', () => {{
+        uiPanel.classList.add('collapsed');
+      }});
+    }}
+    if (btnToggleLegend && legendBox) {{
+      btnToggleLegend.addEventListener('click', () => {{
+        legendBox.classList.toggle('collapsed');
+      }});
+    }}
+
+    if (typeof ResizeObserver !== 'undefined' && container) {{
+      const ro = new ResizeObserver(() => {{
+        const w = getW(), h = getH();
+        if (w > 0 && h > 0) {{
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }}
+      }});
+      ro.observe(container);
+    }}
 
     if (btnToggleSys && systemPanel) {{
       btnToggleSys.addEventListener('click', () => {{
@@ -6839,27 +6936,54 @@ def generate_assembler_html(assembler: Any, title: str = "Valence-Bond Molecular
       overflow: hidden;
       width: 100vw;
       height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }}
+    #canvas-stage {{
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      width: 100%;
+      overflow: hidden;
     }}
     #canvas-container {{ width: 100%; height: 100%; position: absolute; top: 0; left: 0; }}
     .header-bar {{
-      position: absolute; top: 12px; left: 16px; right: 16px;
-      display: flex; justify-content: space-between; align-items: center;
-      pointer-events: none; z-index: 10;
+      position: relative;
+      flex: 0 0 auto;
+      width: 100%;
+      padding: 8px 12px;
+      background: rgba(15, 23, 42, 0.94);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      z-index: 10;
     }}
     .panel {{
-      background: rgba(15, 23, 42, 0.85);
+      background: rgba(15, 23, 42, 0.88);
       backdrop-filter: blur(12px);
       border: 1px solid rgba(255, 255, 255, 0.15);
       border-radius: 8px;
-      padding: 10px 16px;
+      padding: 8px 12px;
       pointer-events: auto;
       box-shadow: 0 4px 16px rgba(0,0,0,0.4);
+      max-width: 100%;
+    }}
+    .header-bar .panel {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      box-shadow: none;
+      padding: 6px 10px;
     }}
     .btn {{
       background: #1e293b; color: #f8fafc;
       border: 1px solid rgba(255,255,255,0.2);
-      border-radius: 6px; padding: 6px 12px;
-      cursor: pointer; font-size: 13px; font-weight: 500;
+      border-radius: 6px; padding: 5px 10px;
+      cursor: pointer; font-size: 12.5px; font-weight: 500;
       transition: all 0.15s ease;
     }}
     .btn:hover {{ background: #334155; border-color: rgba(255,255,255,0.4); }}
@@ -6872,8 +6996,11 @@ def generate_assembler_html(assembler: Any, title: str = "Valence-Bond Molecular
       background: #334155; font-size: 12px; font-weight: 600; color: #94a3b8;
     }}
     #attach-modal {{
-      position: absolute; bottom: 24px; left: 50%; transform: translateX(-50%);
-      width: 360px; display: none; z-index: 20;
+      position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
+      width: min(360px, calc(100% - 20px));
+      max-height: calc(100% - 24px);
+      overflow-y: auto;
+      display: none; z-index: 20;
     }}
     .elem-grid {{
       display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0;
@@ -6884,29 +7011,30 @@ def generate_assembler_html(assembler: Any, title: str = "Valence-Bond Molecular
       padding: 6px 8px; font-size: 13px; margin: 6px 0 10px 0;
     }}
     .help-hint {{
-      position: absolute; bottom: 16px; left: 16px; pointer-events: none;
-      font-size: 12px; color: #94a3b8;
+      position: absolute; bottom: 12px; left: 12px; right: 12px; pointer-events: none;
+      font-size: 12px; color: #94a3b8; max-width: 520px;
     }}
   </style>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js/controls/OrbitControls.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
 </head>
 <body>
-  <div id="canvas-container"></div>
-
   <div class="header-bar">
-    <div class="panel" style="display:flex; align-items:center; gap:12px;">
+    <div class="panel">
       <span style="font-weight:700; font-size:14px; letter-spacing:0.5px;">PHATPSY 2.0</span>
       <span style="font-size:13px; color:#cbd5e1;">Molecular Assembler</span>
       <span id="atom-badge" class="badge">Loading...</span>
     </div>
-    <div class="panel" style="display:flex; gap:8px;">
+    <div class="panel">
       <button id="btn-cap-all" class="btn btn-success">Cap All with H</button>
       <button id="btn-download-yaml" class="btn">Export Deck (YAML)</button>
       <button id="btn-download-xyz" class="btn">Export XYZ</button>
       <button id="btn-reset-view" class="btn">Reset View</button>
     </div>
   </div>
+
+  <div id="canvas-stage">
+  <div id="canvas-container"></div>
 
   <div class="help-hint panel">
     Tip: Click any translucent <span style="color:#38bdf8; font-weight:bold;">(+) placeholder sphere</span> to attach an atom or cap with hydrogen.
@@ -6955,6 +7083,7 @@ def generate_assembler_html(assembler: Any, title: str = "Valence-Bond Molecular
       <button id="btn-modal-cap" class="btn btn-success" style="flex:1;">Cap with H</button>
     </div>
   </div>
+  </div>
 
   <script>
     const INITIAL_STATE = {init_state_json};
@@ -6981,11 +7110,13 @@ def generate_assembler_html(assembler: Any, title: str = "Valence-Bond Molecular
       scene = new THREE.Scene();
       scene.background = new THREE.Color(0x0f172a);
 
-      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+      const initW = container.clientWidth || window.innerWidth;
+      const initH = container.clientHeight || window.innerHeight;
+      camera = new THREE.PerspectiveCamera(45, initW / (initH || 1), 0.1, 1000);
       camera.position.set(0, 4, 10);
 
       renderer = new THREE.WebGLRenderer({{ antialias: true }});
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setSize(initW, initH);
       renderer.setPixelRatio(window.devicePixelRatio);
       container.appendChild(renderer.domElement);
 
@@ -7085,16 +7216,26 @@ def generate_assembler_html(assembler: Any, title: str = "Valence-Bond Molecular
       const raycaster = new THREE.Raycaster();
       const mouse = new THREE.Vector2();
 
-      window.addEventListener("resize", () => {{
-        camera.aspect = window.innerWidth / window.innerHeight;
-        camera.updateProjectionMatrix();
-        renderer.setSize(window.innerWidth, window.innerHeight);
-      }});
+      const syncSize = () => {{
+        const container = document.getElementById("canvas-container");
+        const w = (container && container.clientWidth) || window.innerWidth;
+        const h = (container && container.clientHeight) || window.innerHeight;
+        if (w > 0 && h > 0) {{
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+          renderer.setSize(w, h);
+        }}
+      }};
+      window.addEventListener("resize", syncSize);
+      if (typeof ResizeObserver !== "undefined") {{
+        const c = document.getElementById("canvas-container");
+        if (c) new ResizeObserver(syncSize).observe(c);
+      }}
 
-      window.addEventListener("pointerdown", (event) => {{
-        if (event.clientY < 70 || event.clientY > window.innerHeight - 150) return;
-        mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-        mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+      renderer.domElement.addEventListener("pointerdown", (event) => {{
+        const rect = renderer.domElement.getBoundingClientRect();
+        mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+        mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(mouse, camera);
         const intersects = raycaster.intersectObjects(placeholderGroup.children);
         if (intersects.length > 0 && intersects[0].object.userData.parentId) {{

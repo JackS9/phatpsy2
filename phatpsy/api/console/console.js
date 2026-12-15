@@ -365,6 +365,46 @@
     }
   }
 
+  function setPanelCollapsed(panelId, collapsed) {
+    const panel = $(panelId);
+    if (!panel) return;
+    panel.classList.toggle("is-collapsed", collapsed);
+    const btn = panel.querySelector(`[data-collapse-target="${panelId}"]`);
+    if (btn) {
+      btn.setAttribute("aria-expanded", String(!collapsed));
+      btn.textContent = collapsed ? "Expand" : "Collapse";
+    }
+  }
+
+  let currentViewerMode = "structure";
+
+  function setViewerMode(mode) {
+    currentViewerMode = mode;
+    const stage = $("viewer-stage");
+    const structPane = $("structure-viewer-pane");
+    const jobPane = $("grid-viewer-pane");
+    if (!stage || !structPane || !jobPane) return;
+
+    stage.classList.toggle("layout-split", mode === "split");
+    structPane.classList.toggle("hidden", mode === "job");
+    jobPane.classList.toggle("hidden", mode === "structure");
+
+    for (const btn of document.querySelectorAll("[data-viewer-mode]")) {
+      const active = btn.dataset.viewerMode === mode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", String(active));
+    }
+  }
+
+  function setViewerHeightPreset(preset) {
+    const cls = `height-${preset}`;
+    for (const wrap of document.querySelectorAll(".viewer-scroll-wrap")) {
+      wrap.classList.remove("height-compact", "height-standard", "height-tall");
+      wrap.classList.add(cls);
+      wrap.style.height = "";
+    }
+  }
+
   async function previewStructure() {
     const yamlText = $("deck-editor").value;
     const res = await fetch("/console/viewer", {
@@ -374,6 +414,8 @@
     });
     if (res.ok) {
       $("structure-viewer").srcdoc = await res.text();
+      setPanelCollapsed("results-panel", false);
+      if (currentViewerMode === "job") setViewerMode("structure");
     } else {
       const err = await res.json();
       $("validate-status").textContent = `Structure preview failed: ${err.error?.message || res.status}`;
@@ -493,10 +535,12 @@
       link.href = vizUrl;
       link.textContent = `Open ${kind} viewer`;
       link.classList.remove("hidden");
+      if (currentViewerMode === "structure") setViewerMode("job");
     } else if (result && result.viewer_html) {
       iframe.removeAttribute("src");
       iframe.srcdoc = result.viewer_html;
       link.classList.add("hidden");
+      if (currentViewerMode === "structure") setViewerMode("job");
     } else {
       link.classList.add("hidden");
     }
@@ -943,6 +987,54 @@
     $("vb-export-btn").addEventListener("click", exportBuiltStructure);
     $("slab-build-btn").addEventListener("click", buildSlabDeck);
     $("slab-run-chemisorption-btn").addEventListener("click", runChemisorptionOnBuiltDeck);
+
+    // Responsive collapsible cards, viewer tabs, and height presets
+    for (const btn of document.querySelectorAll("[data-collapse-target]")) {
+      btn.addEventListener("click", () => {
+        const targetId = btn.dataset.collapseTarget;
+        const panel = $(targetId);
+        if (!panel) return;
+        setPanelCollapsed(targetId, !panel.classList.contains("is-collapsed"));
+      });
+    }
+    for (const btn of document.querySelectorAll("[data-viewer-mode]")) {
+      btn.addEventListener("click", () => setViewerMode(btn.dataset.viewerMode));
+    }
+    const heightSel = $("viewer-height-select");
+    if (heightSel) {
+      heightSel.addEventListener("change", () => setViewerHeightPreset(heightSel.value));
+    }
+    const expandAllBtn = $("layout-expand-all-btn");
+    if (expandAllBtn) {
+      expandAllBtn.addEventListener("click", () => {
+        for (const id of ["deck-editor-panel", "run-panel", "results-panel", "vb-builder-panel", "slab-builder-panel"]) {
+          setPanelCollapsed(id, false);
+        }
+      });
+    }
+    const focusViewersBtn = $("layout-focus-viewers-btn");
+    if (focusViewersBtn) {
+      focusViewersBtn.addEventListener("click", () => {
+        setPanelCollapsed("deck-editor-panel", true);
+        setPanelCollapsed("run-panel", true);
+        setPanelCollapsed("slab-builder-panel", true);
+        setPanelCollapsed("results-panel", false);
+        const meta = $("results-meta-details");
+        if (meta) meta.open = false;
+        const resPanel = $("results-panel");
+        if (resPanel) resPanel.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    }
+    const toggleBuildersBtn = $("layout-collapse-builders-btn");
+    if (toggleBuildersBtn) {
+      toggleBuildersBtn.addEventListener("click", () => {
+        const vb = $("vb-builder-panel");
+        const shouldCollapse = vb ? !vb.classList.contains("is-collapsed") : true;
+        setPanelCollapsed("vb-builder-panel", shouldCollapse);
+        setPanelCollapsed("slab-builder-panel", shouldCollapse);
+      });
+    }
+    setViewerMode("structure");
 
     initChrome();
     seedAssemblerIframe();
