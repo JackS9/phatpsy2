@@ -3,11 +3,12 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>PHATPSY 2.0 — REST API Test Console (Phase 1)</title>
+  <title>PHATPSY 2.0 — REST API Test Console</title>
   <style>
     :root {
       --bg: #0f172a;
       --panel: #1e293b;
+      --panel-alt: #0b1220;
       --border: #334155;
       --text: #e2e8f0;
       --muted: #94a3b8;
@@ -15,10 +16,16 @@
       --ok: #22c55e;
       --warn: #f59e0b;
       --err: #ef4444;
+      --viewer-height: clamp(460px, 64vh, 720px);
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
+      padding: 0;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+    body {
       font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--text);
@@ -29,57 +36,167 @@
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.75rem;
-      padding: 0.85rem 1.25rem;
+      gap: 0.65rem;
+      padding: 0.75rem 1rem;
       background: #020617;
       border-bottom: 1px solid var(--border);
     }
-    header h1 { margin: 0; font-size: 1.15rem; font-weight: 600; }
-    .status-bar { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; font-size: 0.82rem; }
+    header h1 {
+      margin: 0;
+      font-size: 1.1rem;
+      font-weight: 600;
+      min-width: 0;
+    }
+    .status-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      font-size: 0.82rem;
+      min-width: 0;
+      max-width: 100%;
+    }
     .pill {
       padding: 0.2rem 0.55rem;
       border-radius: 999px;
       background: var(--panel);
       border: 1px solid var(--border);
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.78rem;
+      max-width: 100%;
+      overflow-wrap: anywhere;
     }
     .pill.ok { border-color: var(--ok); color: var(--ok); }
     .pill.err { border-color: var(--err); color: var(--err); }
-    main {
-      max-width: 1400px;
-      margin: 0 auto;
-      padding: 1rem 1.25rem 2rem;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 1rem;
+    .workspace-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.5rem 1rem;
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.8rem;
     }
-    @media (max-width: 960px) { main { grid-template-columns: 1fr; } }
+    .workspace-toolbar .row { gap: 0.4rem; }
+    main {
+      width: 100%;
+      max-width: 1680px;
+      margin: 0 auto;
+      padding: 0.9rem 1rem 2rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0.95rem;
+      align-items: start;
+    }
+    @media (max-width: 960px) {
+      main {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 0.75rem 0.65rem 1.75rem;
+      }
+      header { padding: 0.65rem 0.75rem; }
+      .workspace-toolbar { padding: 0.5rem 0.75rem; }
+    }
     section.card {
       background: var(--panel);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 1rem;
+      padding: 0.85rem 0.95rem;
       display: flex;
       flex-direction: column;
       gap: 0.7rem;
+      min-width: 0;
+      max-width: 100%;
     }
     section.card.full { grid-column: 1 / -1; }
-    h2 { margin: 0; font-size: 1rem; color: var(--accent); border-bottom: 1px solid var(--border); padding-bottom: 0.35rem; }
-    h3 { margin: 0.3rem 0 0; font-size: 0.88rem; color: var(--muted); }
-    .row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-    label { font-size: 0.82rem; color: var(--muted); display: flex; flex-direction: column; gap: 0.2rem; }
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.4rem;
+      min-width: 0;
+    }
+    section.card.is-collapsed .card-header {
+      border-bottom-color: transparent;
+      padding-bottom: 0;
+    }
+    section.card.is-collapsed .card-body {
+      display: none;
+    }
+    .card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+      min-width: 0;
+    }
+    h2 {
+      margin: 0;
+      font-size: 1rem;
+      color: var(--accent);
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+    h3 {
+      margin: 0.25rem 0 0;
+      font-size: 0.88rem;
+      color: var(--muted);
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      min-width: 0;
+    }
+    label {
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-direction: column;
+      gap: 0.2rem;
+      min-width: 0;
+      max-width: 100%;
+    }
+    label.inline-check {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.4rem;
+      cursor: pointer;
+    }
+    label.inline-field {
+      flex-direction: row;
+      align-items: center;
+      gap: 0.35rem;
+      flex-wrap: wrap;
+    }
     input, select, textarea, button {
       font: inherit;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       border-radius: 5px;
       border: 1px solid var(--border);
       background: #0f172a;
       color: var(--text);
-      padding: 0.4rem 0.55rem;
+      padding: 0.38rem 0.55rem;
+      max-width: 100%;
+      min-width: 0;
+    }
+    input[type="checkbox"] {
+      width: auto;
+      padding: 0;
+      accent-color: var(--accent);
+      flex: 0 0 auto;
+    }
+    input[type="file"] {
+      font-size: 0.78rem;
+      padding: 0.25rem 0.4rem;
+      max-width: 220px;
     }
     textarea {
       width: 100%;
-      min-height: 220px;
+      min-height: 200px;
       font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
       font-size: 0.8rem;
       resize: vertical;
@@ -89,23 +206,62 @@
       background: #0284c7;
       border-color: #0369a1;
       font-weight: 600;
+      white-space: nowrap;
     }
     button:hover { background: #0369a1; }
     button.secondary { background: #334155; border-color: #475569; }
     button.secondary:hover { background: #475569; }
     button.danger { background: #991b1b; border-color: #b91c1c; }
+    button.collapse-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.76rem;
+      padding: 0.2rem 0.55rem;
+      flex: 0 0 auto;
+    }
+    button.collapse-btn:hover {
+      background: #334155;
+      color: var(--text);
+      border-color: var(--accent);
+    }
+    button.tab-btn {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 0.8rem;
+      padding: 0.32rem 0.65rem;
+    }
+    button.tab-btn:hover {
+      color: var(--text);
+      border-color: var(--accent);
+      background: #1e293b;
+    }
+    button.tab-btn.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #ffffff;
+    }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .form-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(min(170px, 100%), 1fr));
       gap: 0.55rem;
+      min-width: 0;
     }
-    .msg { font-size: 0.82rem; padding: 0.4rem 0.6rem; border-radius: 5px; background: #0f172a; border: 1px solid var(--border); }
+    .msg {
+      font-size: 0.82rem;
+      padding: 0.4rem 0.6rem;
+      border-radius: 5px;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      overflow-wrap: anywhere;
+    }
     .msg.ok { border-color: var(--ok); color: #86efac; }
     .msg.err { border-color: var(--err); color: #fca5a5; }
     pre {
       margin: 0;
-      padding: 0.7rem;
+      padding: 0.65rem;
       border-radius: 6px;
       background: #020617;
       border: 1px solid var(--border);
@@ -113,18 +269,160 @@
       font-size: 0.78rem;
       overflow-x: auto;
       max-height: 260px;
+      max-width: 100%;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-    th, td { border: 1px solid var(--border); padding: 0.35rem 0.55rem; text-align: left; }
-    th { background: #0f172a; color: var(--muted); }
-    iframe.viewer {
+    .table-scroll {
       width: 100%;
-      height: 420px;
+      max-width: 100%;
+      overflow-x: auto;
+      overflow-y: auto;
+      max-height: 220px;
+      border-radius: 6px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 0.35rem 0.55rem;
+      text-align: left;
+      overflow-wrap: anywhere;
+    }
+    th { background: #0f172a; color: var(--muted); }
+
+    /* Collapsible sub-widgets (<details>) */
+    details.sub-panel {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.55);
+      padding: 0.45rem 0.65rem;
+      min-width: 0;
+    }
+    details.sub-panel > summary {
+      cursor: pointer;
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--muted);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      user-select: none;
+    }
+    details.sub-panel > summary::-webkit-details-marker { display: none; }
+    details.sub-panel > summary::after {
+      content: "▸ Show";
+      font-size: 0.74rem;
+      color: var(--accent);
+      font-weight: 500;
+      white-space: nowrap;
+      flex: 0 0 auto;
+    }
+    details.sub-panel[open] > summary::after {
+      content: "▾ Hide";
+    }
+    details.sub-panel > .sub-panel-body {
+      margin-top: 0.6rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.6rem;
+      min-width: 0;
+    }
+
+    /* Responsive 2-column subgrid for Results Table + Exact Request/CLI */
+    .meta-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 0.85rem;
+      min-width: 0;
+    }
+    @media (max-width: 860px) {
+      .meta-grid { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* Full-width, scrollable, toggleable Graphics Stage */
+    .viewer-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.45rem 0.6rem;
+      border-radius: 6px;
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+    }
+    .viewer-stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.85rem;
+      min-width: 0;
+      width: 100%;
+    }
+    .viewer-stage.layout-split {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    @media (max-width: 1100px) {
+      .viewer-stage.layout-split {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+    .viewer-pane {
+      display: flex;
+      flex-direction: column;
+      gap: 0.4rem;
+      min-width: 0;
+      width: 100%;
+    }
+    .viewer-pane-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+    }
+    .viewer-pane-header h3 { margin: 0; }
+    .viewer-scroll-wrap {
+      width: 100%;
+      max-width: 100%;
+      height: var(--viewer-height);
+      min-height: 360px;
+      overflow: auto;
+      resize: vertical;
       border: 1px solid var(--border);
       border-radius: 6px;
       background: #020617;
     }
-    .hidden { display: none; }
+    iframe.viewer {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 356px;
+      border: 0;
+      background: #020617;
+    }
+    .viewer-scroll-wrap.height-compact { height: 420px; }
+    .viewer-scroll-wrap.height-standard { height: clamp(480px, 64vh, 660px); }
+    .viewer-scroll-wrap.height-tall { height: clamp(620px, 80vh, 860px); }
+
+    .pes-svg {
+      width: 100%;
+      max-width: 100%;
+      height: auto;
+      aspect-ratio: 640 / 240;
+      background: #020617;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      display: block;
+    }
+    .hidden { display: none !important; }
+    @media (max-width: 560px) {
+      button { white-space: normal; text-align: center; }
+      input[type="file"] { max-width: 100%; width: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -133,7 +431,7 @@
     <div class="status-bar" id="server-status-bar">
       <span class="pill" id="health-pill">health: checking...</span>
       <span class="pill" id="version-pill">version: ...</span>
-      <label style="flex-direction:row;align-items:center;gap:0.35rem;">
+      <label class="inline-field">
         <span>Element:</span>
         <select id="elements-select" aria-label="Element basis inspector"></select>
         <button type="button" class="secondary" id="inspect-element-btn">Inspect</button>
@@ -142,207 +440,293 @@
     </div>
   </header>
 
+  <nav class="workspace-toolbar" aria-label="Console workspace layout controls">
+    <div class="row">
+      <span style="color:var(--muted);font-weight:600;">Workspace:</span>
+      <button type="button" class="secondary" id="layout-expand-all-btn">Expand All Panels</button>
+      <button type="button" class="secondary" id="layout-focus-viewers-btn">Focus 3D Viewers</button>
+      <button type="button" class="secondary" id="layout-collapse-builders-btn">Toggle Builders</button>
+    </div>
+    <div class="row">
+      <a href="#results-panel" style="color:var(--accent);text-decoration:none;">3D Viewers &amp; Results</a>
+      <span style="color:var(--border);">|</span>
+      <a href="#vb-builder-panel" style="color:var(--accent);text-decoration:none;">VB Assembler</a>
+      <span style="color:var(--border);">|</span>
+      <a href="#slab-builder-panel" style="color:var(--accent);text-decoration:none;">Slab Builder</a>
+    </div>
+  </nav>
+
   <main>
     <!-- Deck Editor Panel -->
     <section class="card" id="deck-editor-panel">
-      <h2>1. Deck Editor</h2>
-      <div class="row">
-        <select id="examples-select" aria-label="Bundled example decks" style="flex:1;min-width:180px;"></select>
-        <button type="button" class="secondary" id="load-example-btn">Load Example</button>
-        <button type="button" id="validate-deck-btn">Validate Deck</button>
-        <button type="button" class="secondary" id="preview-structure-btn">Preview 3D Structure</button>
-        <label class="secondary" style="font-size:0.78rem;color:var(--muted);display:inline-flex;align-items:center;gap:0.35rem;">
-          Import YAML:
-          <input type="file" id="deck-file-input" accept=".yaml,.yml" style="max-width:170px;" />
-        </label>
+      <div class="card-header">
+        <h2>1. Deck Editor</h2>
+        <button type="button" class="collapse-btn" data-collapse-target="deck-editor-panel" aria-expanded="true">Collapse</button>
       </div>
-      <div class="msg" id="validate-status">Load an example or paste a YAML CalculationDeck, then click Validate.</div>
-      <textarea id="deck-editor" spellcheck="false" aria-label="YAML CalculationDeck editor" placeholder="Paste YAML CalculationDeck here..."></textarea>
+      <div class="card-body">
+        <div class="row">
+          <select id="examples-select" aria-label="Bundled example decks" style="flex:1 1 180px;"></select>
+          <button type="button" class="secondary" id="load-example-btn">Load Example</button>
+          <button type="button" id="validate-deck-btn">Validate Deck</button>
+          <button type="button" class="secondary" id="preview-structure-btn">Preview 3D Structure</button>
+        </div>
+        <div class="row">
+          <label class="inline-field" style="font-size:0.8rem;">
+            <span>Import YAML:</span>
+            <input type="file" id="deck-file-input" accept=".yaml,.yml" />
+          </label>
+        </div>
+        <div class="msg" id="validate-status">Load an example or paste a YAML CalculationDeck, then click Validate.</div>
+        <textarea id="deck-editor" spellcheck="false" aria-label="YAML CalculationDeck editor" placeholder="Paste YAML CalculationDeck here..."></textarea>
 
-      <h3>Deck Builders (Sync API)</h3>
-      <div class="row">
-        <select id="deck-tool-select" aria-label="Deck builder endpoint">
-          <option value="/api/v1/convert">POST /api/v1/convert (YAML / JSON / XYZ)</option>
-          <option value="/api/v1/build">POST /api/v1/build (Build from XYZ)</option>
-          <option value="/api/v1/supercell">POST /api/v1/supercell (Bulk / Slab)</option>
-          <option value="/api/v1/assemble">POST /api/v1/assemble (HybridAssembler)</option>
-        </select>
-        <button type="button" class="secondary" id="run-deck-tool-btn">Run Deck Tool</button>
+        <details class="sub-panel" id="deck-builders-details">
+          <summary>Deck Builders (Sync API)</summary>
+          <div class="sub-panel-body">
+            <div class="row">
+              <select id="deck-tool-select" aria-label="Deck builder endpoint" style="flex:1 1 200px;">
+                <option value="/api/v1/convert">POST /api/v1/convert (YAML / JSON / XYZ)</option>
+                <option value="/api/v1/build">POST /api/v1/build (Build from XYZ)</option>
+                <option value="/api/v1/supercell">POST /api/v1/supercell (Bulk / Slab)</option>
+                <option value="/api/v1/assemble">POST /api/v1/assemble (HybridAssembler)</option>
+              </select>
+              <button type="button" class="secondary" id="run-deck-tool-btn">Run Deck Tool</button>
+            </div>
+            <div class="form-grid" id="deck-tool-fields"></div>
+          </div>
+        </details>
       </div>
-      <div class="form-grid" id="deck-tool-fields"></div>
     </section>
 
     <!-- Run Panel -->
     <section class="card" id="run-panel">
-      <h2>2. Run Panel (Compute Endpoints)</h2>
-      <div class="row">
-        <select id="endpoint-select" aria-label="Compute endpoint picker" style="flex:1;"></select>
-        <button type="button" id="run-job-btn">Run</button>
-        <button type="button" class="danger" id="cancel-job-btn" disabled>Cancel / Delete</button>
+      <div class="card-header">
+        <h2>2. Run Panel (Compute Endpoints)</h2>
+        <button type="button" class="collapse-btn" data-collapse-target="run-panel" aria-expanded="true">Collapse</button>
       </div>
-      <div class="msg" id="endpoint-note">Select a compute endpoint to configure its CLI-mapped parameters.</div>
-      <div class="form-grid" id="endpoint-fields"></div>
+      <div class="card-body">
+        <div class="row">
+          <select id="endpoint-select" aria-label="Compute endpoint picker" style="flex:1 1 200px;"></select>
+          <button type="button" id="run-job-btn">Run</button>
+          <button type="button" class="danger" id="cancel-job-btn" disabled>Cancel / Delete</button>
+        </div>
+        <div class="msg" id="endpoint-note">Select a compute endpoint to configure its CLI-mapped parameters.</div>
+        <div class="form-grid" id="endpoint-fields"></div>
 
-      <div id="neb-final-wrap" class="hidden">
-        <h3>Final Deck (Product, YAML — for POST /api/v1/neb)</h3>
-        <textarea id="neb-final-editor" style="min-height:110px;" spellcheck="false" placeholder="Paste product YAML deck..."></textarea>
-      </div>
+        <div id="neb-final-wrap" class="hidden">
+          <h3>Final Deck (Product, YAML — for POST /api/v1/neb)</h3>
+          <textarea id="neb-final-editor" style="min-height:110px;" spellcheck="false" placeholder="Paste product YAML deck..."></textarea>
+        </div>
 
-      <h3>Job History &amp; Live Status</h3>
-      <div class="msg" id="job-status-line">Idle.</div>
-      <div class="row">
-        <button type="button" class="secondary" id="refresh-jobs-btn">Refresh History (GET /api/v1/jobs)</button>
-        <span style="font-size:0.8rem;color:var(--muted);" id="jobs-count-label"></span>
-      </div>
-      <div style="max-height:180px;overflow-y:auto;">
-        <table id="jobs-table">
-          <thead><tr><th>Job ID</th><th>Endpoint</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
-          <tbody></tbody>
-        </table>
+        <details class="sub-panel" id="job-history-details" open>
+          <summary>Job History &amp; Live Status</summary>
+          <div class="sub-panel-body">
+            <div class="msg" id="job-status-line">Idle.</div>
+            <div class="row">
+              <button type="button" class="secondary" id="refresh-jobs-btn">Refresh History (GET /api/v1/jobs)</button>
+              <span style="font-size:0.8rem;color:var(--muted);" id="jobs-count-label"></span>
+            </div>
+            <div class="table-scroll">
+              <table id="jobs-table">
+                <thead><tr><th>Job ID</th><th>Endpoint</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
 
-    <!-- Results & Exact Request Panel -->
+    <!-- Results & Exact Request Panel (Full-Width Graphics Stage + Collapsible Metadata) -->
     <section class="card full" id="results-panel">
-      <h2>3. Results, Exact Request &amp; 3D Viewers</h2>
-      <div class="row">
-        <button type="button" class="secondary" id="download-json-btn" disabled>Download Result JSON</button>
-        <button type="button" class="secondary" id="download-yaml-btn" disabled>Download Result YAML</button>
+      <div class="card-header">
+        <h2>3. 3D Viewers, Results &amp; Exact Request</h2>
+        <button type="button" class="collapse-btn" data-collapse-target="results-panel" aria-expanded="true">Collapse</button>
       </div>
+      <div class="card-body">
+        <div class="viewer-toolbar" role="toolbar" aria-label="3D viewer layout controls">
+          <div class="row" role="tablist" aria-label="Active 3D viewer">
+            <button type="button" class="tab-btn active" id="viewer-tab-structure" data-viewer-mode="structure" role="tab" aria-selected="true">Structure Viewer</button>
+            <button type="button" class="tab-btn" id="viewer-tab-job" data-viewer-mode="job" role="tab" aria-selected="false">Job Output Viewer</button>
+            <button type="button" class="tab-btn" id="viewer-tab-stacked" data-viewer-mode="stacked" role="tab" aria-selected="false">Both (Stacked)</button>
+            <button type="button" class="tab-btn" id="viewer-tab-split" data-viewer-mode="split" role="tab" aria-selected="false">Side-by-Side</button>
+          </div>
+          <div class="row">
+            <label class="inline-field" style="font-size:0.78rem;">
+              <span>Viewer Height:</span>
+              <select id="viewer-height-select" aria-label="Viewer height preset">
+                <option value="compact">Compact (420px)</option>
+                <option value="standard" selected>Standard (Full)</option>
+                <option value="tall">Tall (Expanded)</option>
+              </select>
+            </label>
+            <button type="button" class="secondary" id="download-json-btn" disabled>Download Result JSON</button>
+            <button type="button" class="secondary" id="download-yaml-btn" disabled>Download Result YAML</button>
+          </div>
+        </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;">
-        <div>
-          <h3>Key Results Table</h3>
-          <table id="results-table">
-            <thead><tr><th>Field</th><th>Value</th></tr></thead>
-            <tbody><tr><td colspan="2" style="color:var(--muted);">No results yet.</td></tr></tbody>
-          </table>
-        </div>
-        <div>
-          <h3>Exact Request Sent (Reproducible from CLI)</h3>
-          <pre id="sent-request">{}</pre>
-          <h3>Equivalent CLI Command</h3>
-          <pre id="cli-command"># Submit a run to see the CLI equivalent</pre>
-        </div>
-      </div>
+        <div class="viewer-stage" id="viewer-stage">
+          <div class="viewer-pane" id="structure-viewer-pane">
+            <div class="viewer-pane-header">
+              <h3>Structure Viewer (Three.js <code>visualize_deck</code>)</h3>
+            </div>
+            <div class="viewer-scroll-wrap height-standard" id="structure-viewer-wrap">
+              <iframe id="structure-viewer" class="viewer" title="Structure 3D Viewer"></iframe>
+            </div>
+          </div>
 
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.85rem;">
-        <div>
-          <h3>Structure Viewer (Three.js <code>visualize_deck</code>)</h3>
-          <iframe id="structure-viewer" class="viewer" title="Structure 3D Viewer"></iframe>
+          <div class="viewer-pane hidden" id="grid-viewer-pane">
+            <div class="viewer-pane-header">
+              <h3>Job Output Viewer</h3>
+              <a id="job-viz-link" href="#" target="_blank" rel="noopener" style="color:var(--accent);font-size:0.8rem;" class="hidden">Open standalone</a>
+            </div>
+            <div class="viewer-scroll-wrap height-standard" id="grid-viewer-wrap">
+              <iframe id="grid-viewer" class="viewer" title="Job Output 3D Viewer"></iframe>
+            </div>
+          </div>
         </div>
-        <div>
-          <h3>
-            Job Output Viewer (<a id="job-viz-link" href="#" target="_blank" rel="noopener" style="color:var(--accent);font-size:0.8rem;" class="hidden">Open standalone</a>)
-          </h3>
-          <iframe id="grid-viewer" class="viewer" title="Job Output 3D Viewer"></iframe>
-        </div>
-      </div>
 
-      <div id="pes-plot-container" class="hidden" style="margin-top:0.85rem;">
-        <h3>PES Curve (Client-Side Plot from <code>/api/v1/scan</code> Result)</h3>
-        <div id="pes-plot-meta" class="msg"></div>
-        <svg id="pes-plot-svg" viewBox="0 0 640 240" style="width:100%;max-width:720px;height:240px;background:#020617;border:1px solid var(--border);border-radius:6px;"></svg>
+        <div id="pes-plot-container" class="hidden">
+          <h3>PES Curve (Client-Side Plot from <code>/api/v1/scan</code> Result)</h3>
+          <div id="pes-plot-meta" class="msg"></div>
+          <svg id="pes-plot-svg" class="pes-svg" viewBox="0 0 640 240"></svg>
+        </div>
+
+        <details class="sub-panel" id="results-meta-details" open>
+          <summary>Key Results Table, Exact Request &amp; Equivalent CLI Command</summary>
+          <div class="sub-panel-body">
+            <div class="meta-grid">
+              <div style="min-width:0;">
+                <h3>Key Results Table</h3>
+                <div class="table-scroll">
+                  <table id="results-table">
+                    <thead><tr><th>Field</th><th>Value</th></tr></thead>
+                    <tbody><tr><td colspan="2" style="color:var(--muted);">No results yet.</td></tr></tbody>
+                  </table>
+                </div>
+              </div>
+              <div style="min-width:0;display:flex;flex-direction:column;gap:0.5rem;">
+                <h3>Exact Request Sent (Reproducible from CLI)</h3>
+                <pre id="sent-request">{}</pre>
+                <h3>Equivalent CLI Command</h3>
+                <pre id="cli-command"># Submit a run to see the CLI equivalent</pre>
+              </div>
+            </div>
+          </div>
+        </details>
       </div>
     </section>
 
     <!-- Phase 2: Hybridized VB Builder Panel -->
     <section class="card full" id="vb-builder-panel">
-      <h2>4. Hybridized VB Builder (Interactive Assembler)</h2>
-      <div class="row">
-        <label style="font-size:0.82rem;color:var(--muted);">
-          Root:
-          <input type="text" id="vb-root" value="C" style="width:60px;" />
-        </label>
-        <label style="font-size:0.82rem;color:var(--muted);">
-          Hybridization:
-          <select id="vb-hybridization">
-            <option value="sp3" selected>sp3</option>
-            <option value="sp2">sp2</option>
-            <option value="sp">sp</option>
-            <option value="sp3_pyramidal">sp3_pyramidal</option>
-            <option value="sp3_bent">sp3_bent</option>
-            <option value="dsp2">dsp2</option>
-            <option value="d2sp3">d2sp3</option>
-            <option value="delta">delta</option>
-          </select>
-        </label>
-        <label style="font-size:0.82rem;color:var(--muted);">
-          Basis (optional):
-          <input type="text" id="vb-basis" value="" placeholder="default" style="width:90px;" />
-        </label>
-        <label style="font-size:0.82rem;color:var(--muted);display:inline-flex;align-items:center;gap:0.35rem;">
-          <input type="checkbox" id="vb-localized" checked />
-          localized_vb
-        </label>
-        <button type="button" class="secondary" id="vb-seed-btn">Seed Assembler</button>
-        <button type="button" class="secondary" id="vb-quickstart-btn">Quick-Start (Cap H)</button>
-        <button type="button" id="vb-export-btn">Export Built Structure via POST /api/v1/assemble</button>
+      <div class="card-header">
+        <h2>4. Hybridized VB Builder (Interactive Assembler)</h2>
+        <button type="button" class="collapse-btn" data-collapse-target="vb-builder-panel" aria-expanded="true">Collapse</button>
       </div>
-      <div class="msg" id="vb-builder-status">
-        Click translucent (+) spheres in the 3D assembler below to attach atoms or cap with H, then export into the Deck Editor.
+      <div class="card-body">
+        <div class="row">
+          <label>
+            Root:
+            <input type="text" id="vb-root" value="C" style="width:64px;" />
+          </label>
+          <label>
+            Hybridization:
+            <select id="vb-hybridization">
+              <option value="sp3" selected>sp3</option>
+              <option value="sp2">sp2</option>
+              <option value="sp">sp</option>
+              <option value="sp3_pyramidal">sp3_pyramidal</option>
+              <option value="sp3_bent">sp3_bent</option>
+              <option value="dsp2">dsp2</option>
+              <option value="d2sp3">d2sp3</option>
+              <option value="delta">delta</option>
+            </select>
+          </label>
+          <label>
+            Basis (optional):
+            <input type="text" id="vb-basis" value="" placeholder="default" style="width:96px;" />
+          </label>
+          <label class="inline-check" style="margin-top:0.8rem;">
+            <input type="checkbox" id="vb-localized" checked />
+            <span>localized_vb</span>
+          </label>
+        </div>
+        <div class="row">
+          <button type="button" class="secondary" id="vb-seed-btn">Seed Assembler</button>
+          <button type="button" class="secondary" id="vb-quickstart-btn">Quick-Start (Cap H)</button>
+          <button type="button" id="vb-export-btn">Export Built Structure via POST /api/v1/assemble</button>
+        </div>
+        <div class="msg" id="vb-builder-status">
+          Click translucent (+) spheres in the 3D assembler below to attach atoms or cap with H, then export into the Deck Editor.
+        </div>
+        <div class="viewer-scroll-wrap height-standard" id="assembler-viewer-wrap">
+          <iframe id="assembler-iframe" class="viewer" title="Hybridized VB Molecular Assembler"></iframe>
+        </div>
       </div>
-      <iframe id="assembler-iframe" class="viewer" style="height:460px;" title="Hybridized VB Molecular Assembler"></iframe>
     </section>
 
     <!-- Phase 2: Chemisorption Model Builder Panel -->
     <section class="card full" id="slab-builder-panel">
-      <h2>5. Chemisorption Model Builder (Slab + Adsorbate)</h2>
-      <div class="form-grid" id="slab-builder-fields">
-        <label>--element <input type="text" id="slab-element" value="Ni" /></label>
-        <label>--crystal
-          <select id="slab-crystal">
-            <option value="fcc" selected>fcc</option>
-            <option value="bcc">bcc</option>
-            <option value="hcp">hcp</option>
-            <option value="sc">sc</option>
-          </select>
-        </label>
-        <label>--miller <input type="text" id="slab-miller" value="1,0,0" /></label>
-        <label>--layers <input type="number" id="slab-layers" value="3" min="1" /></label>
-        <label>--repeat <input type="text" id="slab-repeat" value="2,2" /></label>
-        <label>--vacuum (Bohr) <input type="number" step="any" id="slab-vacuum" value="15.0" /></label>
-        <label>--fixed-layers <input type="number" id="slab-fixed-layers" value="1" min="0" /></label>
-        <label>--basis <input type="text" id="slab-basis" value="DZP" /></label>
-        <label style="flex-direction:row;align-items:center;gap:0.4rem;">
-          <input type="checkbox" id="slab-virtual-perimeter" /> --virtual-perimeter
-        </label>
-        <label style="flex-direction:row;align-items:center;gap:0.4rem;">
-          <input type="checkbox" id="slab-auto-spin" /> --auto-spin
-        </label>
+      <div class="card-header">
+        <h2>5. Chemisorption Model Builder (Slab + Adsorbate)</h2>
+        <button type="button" class="collapse-btn" data-collapse-target="slab-builder-panel" aria-expanded="true">Collapse</button>
       </div>
-      <h3>Adsorbate &amp; Chemisorption Analysis</h3>
-      <div class="form-grid" id="adsorbate-builder-fields">
-        <label>--adsorbate <input type="text" id="slab-adsorbate" value="CO" placeholder="e.g. CO, NO (empty for bare slab)" /></label>
-        <label>--site
-          <select id="slab-site">
-            <option value="top" selected>top</option>
-            <option value="bridge">bridge</option>
-            <option value="hollow">hollow</option>
-          </select>
-        </label>
-        <label>--height (Bohr) <input type="number" step="any" id="slab-height" value="3.5" /></label>
-        <label>--tilt (deg) <input type="number" step="any" id="slab-tilt" value="0.0" /></label>
-        <label>chemisorption mode
-          <select id="slab-chem-mode">
-            <option value="energy" selected>energy</option>
-            <option value="sites">sites</option>
-            <option value="vib">vib</option>
-            <option value="scls">scls</option>
-            <option value="all">all</option>
-          </select>
-        </label>
-        <label>--lattice (Bohr) <input type="number" step="any" id="slab-chem-lattice" value="4.71" /></label>
-        <label>--atom (SCLS) <input type="text" id="slab-chem-atom" value="Ni1" /></label>
-        <label style="flex-direction:row;align-items:center;gap:0.4rem;">
-          <input type="checkbox" id="slab-chem-c4v" /> --c4v
-        </label>
+      <div class="card-body">
+        <div class="form-grid" id="slab-builder-fields">
+          <label>--element <input type="text" id="slab-element" value="Ni" /></label>
+          <label>--crystal
+            <select id="slab-crystal">
+              <option value="fcc" selected>fcc</option>
+              <option value="bcc">bcc</option>
+              <option value="hcp">hcp</option>
+              <option value="sc">sc</option>
+            </select>
+          </label>
+          <label>--miller <input type="text" id="slab-miller" value="1,0,0" /></label>
+          <label>--layers <input type="number" id="slab-layers" value="3" min="1" /></label>
+          <label>--repeat <input type="text" id="slab-repeat" value="2,2" /></label>
+          <label>--vacuum (Bohr) <input type="number" step="any" id="slab-vacuum" value="15.0" /></label>
+          <label>--fixed-layers <input type="number" id="slab-fixed-layers" value="1" min="0" /></label>
+          <label>--basis <input type="text" id="slab-basis" value="DZP" /></label>
+          <label class="inline-check">
+            <input type="checkbox" id="slab-virtual-perimeter" /> --virtual-perimeter
+          </label>
+          <label class="inline-check">
+            <input type="checkbox" id="slab-auto-spin" /> --auto-spin
+          </label>
+        </div>
+        <h3>Adsorbate &amp; Chemisorption Analysis</h3>
+        <div class="form-grid" id="adsorbate-builder-fields">
+          <label>--adsorbate <input type="text" id="slab-adsorbate" value="CO" placeholder="e.g. CO, NO (empty for bare slab)" /></label>
+          <label>--site
+            <select id="slab-site">
+              <option value="top" selected>top</option>
+              <option value="bridge">bridge</option>
+              <option value="hollow">hollow</option>
+            </select>
+          </label>
+          <label>--height (Bohr) <input type="number" step="any" id="slab-height" value="3.5" /></label>
+          <label>--tilt (deg) <input type="number" step="any" id="slab-tilt" value="0.0" /></label>
+          <label>chemisorption mode
+            <select id="slab-chem-mode">
+              <option value="energy" selected>energy</option>
+              <option value="sites">sites</option>
+              <option value="vib">vib</option>
+              <option value="scls">scls</option>
+              <option value="all">all</option>
+            </select>
+          </label>
+          <label>--lattice (Bohr) <input type="number" step="any" id="slab-chem-lattice" value="4.71" /></label>
+          <label>--atom (SCLS) <input type="text" id="slab-chem-atom" value="Ni1" /></label>
+          <label class="inline-check">
+            <input type="checkbox" id="slab-chem-c4v" /> --c4v
+          </label>
+        </div>
+        <div class="row">
+          <button type="button" id="slab-build-btn">Build Slab Deck (POST /api/v1/supercell)</button>
+          <button type="button" class="secondary" id="slab-run-chemisorption-btn">Run Chemisorption on Built Deck (POST /api/v1/chemisorption)</button>
+        </div>
+        <div class="msg" id="slab-builder-status">Configure slab and adsorbate parameters, build the deck via /api/v1/supercell, then run /api/v1/chemisorption.</div>
       </div>
-      <div class="row">
-        <button type="button" id="slab-build-btn">Build Slab Deck (POST /api/v1/supercell)</button>
-        <button type="button" class="secondary" id="slab-run-chemisorption-btn">Run Chemisorption on Built Deck (POST /api/v1/chemisorption)</button>
-      </div>
-      <div class="msg" id="slab-builder-status">Configure slab and adsorbate parameters, build the deck via /api/v1/supercell, then run /api/v1/chemisorption.</div>
     </section>
   </main>
 
