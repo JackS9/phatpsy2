@@ -382,9 +382,59 @@ def run_masked_trust_region(
             stop_reason = "converged"
             break
 
-        # Base diagonal Hessian preconditioning (positive-definite floor)
-        has_diag = cfg.use_diag_precond and state_cur.get("diag_hess") is not None
-        if has_diag:
+        # Base Hessian preconditioning (positive-definite floor).
+        # Prefer gauge-invariant spectral block-Fock preconditioner (diag_hess_blocks) when
+        # available: H_p = V_p diag(max(|evals_p|, floor)) V_p^T is invariant to orthogonal
+        # rotations of the horizontal tangent basis Q_T (including degenerate SVD nullspaces).
+        dh_blocks_raw = state_cur.get("diag_hess_blocks") if cfg.use_diag_precond else None
+        h0_blocks: Optional[List[Tuple[int, int, np.ndarray, np.ndarray]]] = None
+        if dh_blocks_raw is not None:
+            _blocks: List[Tuple[int, int, np.ndarray, np.ndarray]] = []
+            _off = 0
+            _ok = True
+            for _ev, _vc in dh_blocks_raw:
+                _ev_a = np.asarray(_ev, dtype=float)
+                _vc_a = np.asarray(_vc, dtype=float)
+                _dp = int(_ev_a.size)
+                if _vc_a.shape != (_dp, _dp):
+                    _ok = False
+                    break
+                _blocks.append((_off, _off + _dp, np.maximum(np.abs(_ev_a), float(cfg.diag_hess_floor)), _vc_a))
+                _off += _dp
+            if _ok and _off == g_xi.size and _off > 0:
+                h0_blocks = _blocks
+
+        def _apply_h0(vec: np.ndarray) -> np.ndarray:
+            if h0_blocks is not None:
+                out_v = np.empty_like(vec)
+                for _i0, _i1, _ev_eff, _vc_a in h0_blocks:
+                    out_v[_i0:_i1] = _vc_a @ (_ev_eff * (_vc_a.T @ vec[_i0:_i1]))
+                return out_v
+            return vec * dh_eff
+
+        def _apply_h0_inv(vec: np.ndarray) -> np.ndarray:
+            if h0_blocks is not None:
+                out_v = np.empty_like(vec)
+                for _i0, _i1, _ev_eff, _vc_a in h0_blocks:
+                    out_v[_i0:_i1] = _vc_a @ ((_vc_a.T @ vec[_i0:_i1]) / _ev_eff)
+                return out_v
+            return vec * h0_diag
+
+        def _build_h0_dense() -> np.ndarray:
+            if h0_blocks is not None:
+                H_d = np.zeros((g_xi.size, g_xi.size), dtype=float)
+                for _i0, _i1, _ev_eff, _vc_a in h0_blocks:
+                    H_d[_i0:_i1, _i0:_i1] = (_vc_a * _ev_eff[None, :]) @ _vc_a.T
+                return 0.5 * (H_d + H_d.T)
+            return np.diag(dh_eff)
+
+        has_diag = cfg.use_diag_precond and (h0_blocks is not None or state_cur.get("diag_hess") is not None)
+        if h0_blocks is not None:
+            dh_eff = np.ones_like(g_xi)
+            h0_diag = np.ones_like(g_xi)
+            p_diag = -_apply_h0_inv(g_xi)
+            base_step_type = "diag_precond"
+        elif has_diag:
             dh = np.asarray(state_cur["diag_hess"], dtype=float)
             if dh.shape == g_xi.shape:
                 dh_eff = np.maximum(np.abs(dh), float(cfg.diag_hess_floor))
@@ -407,7 +457,7 @@ def run_masked_trust_region(
         p_dir = p_diag
         if cfg.use_full_bfgs and g_xi.size <= 1000:
             if B_bfgs is None or B_bfgs.shape != (g_xi.size, g_xi.size):
-                B_bfgs = np.diag(dh_eff)
+                B_bfgs = _build_h0_dense()
             step_type = "full_bfgs"
         elif cfg.use_lbfgs and lbfgs_hist:
             proj_pairs: List[Tuple[np.ndarray, np.ndarray, float]] = []
@@ -429,10 +479,10 @@ def run_masked_trust_region(
                     alpha_buf[idx_p] = a_k
                     q = q - a_k * y_k
                 s_last, y_last, _ = proj_pairs[-1]
-                y_h0_y = float(np.dot(y_last, h0_diag * y_last))
+                y_h0_y = float(np.dot(y_last, _apply_h0_inv(y_last)))
                 gamma = float(np.dot(s_last, y_last)) / max(y_h0_y, 1.0e-30)
                 gamma = min(max(gamma, 1.0e-4), 1.0e4)
-                r_vec = q * (gamma * h0_diag)
+                r_vec = gamma * _apply_h0_inv(q)
                 for idx_p in range(m_pairs):
                     s_k, y_k, rho_k = proj_pairs[idx_p]
                     b_k = rho_k * float(np.dot(y_k, r_vec))
@@ -476,7 +526,7 @@ def run_masked_trust_region(
                             1.0e-14,
                         )
                     elif has_diag:
-                        pred_red = -float(np.dot(g_xi, step_xi) + 0.5 * np.dot(step_xi * dh_eff, step_xi))
+                        pred_red = -float(np.dot(g_xi, step_xi) + 0.5 * np.dot(_apply_h0(step_xi), step_xi))
                     else:
                         pred_red = -float(np.dot(g_xi, step_xi))
                     pred_red = max(pred_red, 1.0e-14)
@@ -594,7 +644,7 @@ def run_masked_trust_region(
                             B_bfgs = U_tr @ B_bfgs @ U_tr.T
                             B_bfgs = 0.5 * (B_bfgs + B_bfgs.T)
                         else:
-                            B_bfgs = np.diag(dh_eff)
+                            B_bfgs = _build_h0_dense()
                         Bs = B_bfgs @ s_k
                         sBs = float(np.dot(s_k, Bs))
                         sy = float(np.dot(s_k, y_k))
