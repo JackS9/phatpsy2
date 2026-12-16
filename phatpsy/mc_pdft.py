@@ -4866,6 +4866,7 @@ class OOMCPDFTResult:
     final_rejected_iter_wall_time_s: float = 0.0
     timing_breakdown: Dict[str, Any] = field(default_factory=dict)
     e_ot_by_atom: Optional[List[float]] = None
+    civec_opt: Optional[np.ndarray] = None
 
     def summary_dict(self) -> Dict[str, Any]:
         """JSON-serializable summary without large MO/RDM coefficient arrays."""
@@ -5007,6 +5008,7 @@ def optimize_mc_pdft_orbitals(
     track_ci_root: bool = False,
     n_track_roots: int = 8,
     z_reg_ha: Optional[float] = None,
+    initial_track_state_ref: Optional[np.ndarray] = None,
 ) -> OOMCPDFTResult:
     """Iteratively relax MaskedVB orbitals against ``E_MC-PDFT`` inside fixed domain masks.
 
@@ -5130,7 +5132,7 @@ def optimize_mc_pdft_orbitals(
         else:
             ci_box = list(ci_state) if ci_state is not None else None
 
-        t_ref = (prev_state.get("ci_vec") if prev_state is not None else None) if track_ci_root else None
+        t_ref = (prev_state.get("ci_vec") if prev_state is not None else initial_track_state_ref) if track_ci_root else None
         if not need_grad:
             st = _prepare_cas_and_grid_state(
                 model,
@@ -5488,4 +5490,5 @@ def optimize_mc_pdft_orbitals(
         final_rejected_iter_wall_time_s=float(tr_res.final_rejected_iter_wall_time_s),
         timing_breakdown=timing_breakdown_out,
         e_ot_by_atom=([float(v) for v in otf] if otf is not None else None),
+        civec_opt=(res_fin.civec.copy() if res_fin.civec is not None else None),
     )

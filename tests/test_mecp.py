@@ -124,10 +124,18 @@ def test_mecp_ts_diss_dataset_integrity() -> None:
     assert mecp["converged"] is bars_met
     assert mecp["n_iterations"] == len(data["mecp_history"])
     assert mecp["pr93_initial_iterations"] == 8
+    assert mecp["pr93_continuation_iterations"] == 10
+    assert mecp["rerun_root_homing_iterations"] == 7
     assert mecp["continuation_iterations"] == len(data["mecp_history"]) - 8
+    rerun_recs = [r for r in data["mecp_history"] if r.get("leg") == "rerun_root_homing"]
+    assert len(rerun_recs) == mecp["rerun_root_homing_iterations"]
+    for rec in rerun_recs:
+        assert rec["oo1_stop_reason"] != "root_flip_guard"
+        assert rec["oo2_stop_reason"] != "root_flip_guard"
     if not mecp["converged"]:
         assert "obstruction_report" in data
-        assert data["obstruction_report"]["continuation_iterations_run"] == mecp["continuation_iterations"]
+        assert data["obstruction_report"]["leg"] == "rerun_root_homing"
+        assert data["obstruction_report"]["continuation_iterations_run"] == mecp["rerun_root_homing_iterations"]
 
     for sheet_key in ("sheet_forward", "sheet_reverse"):
         s = data[sheet_key]
