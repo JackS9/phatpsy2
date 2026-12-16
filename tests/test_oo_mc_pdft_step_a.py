@@ -385,7 +385,11 @@ def test_frozen_slab_context_matches_full_cluster_s1_energy_and_fd_gradient() ->
         coulomb_eval_fn=coul_fn, functional="ftpbe", slab_mode="s1",
         evaluator=slab_ctx.ao_eval, grid=slab_ctx.grid,
     )
-    assert abs(grad_res.energy_ha - sp_emb.energy_ha) < 1.0e-12
+    # At |E| ~ 1755.54 Ha, 1 ULP = np.spacing(|E|) = 2.2737e-13 Ha (1e-12 Ha was ~4.4 ULPs).
+    # FrozenSlabPDFTContext decomposes E via embedded_ints 4-index ERIs and cached (ao_v @ L_bp) @ C_act,
+    # whereas evaluate_mc_pdft_embedded uses full-cluster PySCF J(D_tot) and ao_v @ (L_bp @ C_act).
+    # Observed difference: 0-3 ULPs (macOS Accelerate, 25x pinned & unpinned) and 5 ULPs (Linux OpenBLAS CI).
+    assert abs(grad_res.energy_ha - sp_emb.energy_ha) <= 8 * np.spacing(abs(sp_emb.energy_ha))
 
     # Check sample of horizontal tangent directions (active + inactive) vs 4-pt central FD
     ts = grad_res.tangent
