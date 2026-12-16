@@ -1,0 +1,2157 @@
+{
+  "title": "Synthetic Li-F Ionic/Covalent Avoided Crossing",
+  "description": "Synthetic two-sheet diabatic crossing generated from an analytic 2x2 Hamiltonian (not an ab initio calculation).",
+  "synthetic": true,
+  "coordinate_label": "R(Li-F) (bohr)",
+  "coordinates": [
+    2.5,
+    2.65,
+    2.8,
+    2.95,
+    3.1,
+    3.25,
+    3.4,
+    3.55,
+    3.7,
+    3.8499999999999996,
+    4.0,
+    4.15,
+    4.3,
+    4.45,
+    4.6,
+    4.75,
+    4.9,
+    5.05,
+    5.199999999999999,
+    5.35,
+    5.5,
+    5.65,
+    5.8,
+    5.949999999999999,
+    6.1,
+    6.25,
+    6.4,
+    6.55,
+    6.7,
+    6.85,
+    7.0,
+    7.1499999999999995,
+    7.3,
+    7.45,
+    7.6,
+    7.75,
+    7.8999999999999995,
+    8.05,
+    8.2,
+    8.35,
+    8.5
+  ],
+  "energies_hartree": [
+    -106.96787090417278,
+    -106.99769476758381,
+    -107.01910586673998,
+    -107.03380978449981,
+    -107.04332128459207,
+    -107.04886377801496,
+    -107.05140383676782,
+    -107.05169873609734,
+    -107.05033924312117,
+    -107.04778516098823,
+    -107.04439417308485,
+    -107.04044514448417,
+    -107.03615708068907,
+    -107.03170485633933,
+    -107.02723270621571,
+    -107.02286625359353,
+    -107.01872324151755,
+    -107.01492142969484,
+    -107.01157853838451,
+    -107.00879575307917,
+    -107.00662355898082,
+    -107.0050335486328,
+    -107.00392898867321,
+    -107.00318762543468,
+    -107.0026992575305,
+    -107.00238032983636,
+    -107.00217279966142,
+    -107.00203792225497,
+    -107.00195021344874,
+    -107.0018929578001,
+    -107.00185517109487,
+    -107.00182961778732,
+    -107.00181152883914,
+    -107.00179777013497,
+    -107.00178629869072,
+    -107.00177580344823,
+    -107.00176546557721,
+    -107.00175479704289,
+    -107.00174353104416,
+    -107.00173154722394,
+    -107.00171882043313
+  ],
+  "diabatic_series": {
+    "schema_version": "1.0",
+    "coordinate_label": "R(Li-F) (bohr)",
+    "coordinate_units": "bohr",
+    "energy_units": "hartree",
+    "points": [
+      {
+        "point_index": 0,
+        "coordinate": 2.5,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              2.5
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.9648628139249,
+          "covalent_sheet": -106.92
+        },
+        "structure_weights": {
+          "ionic_vb": 0.940877560923832,
+          "covalent_vb": 0.059122439076167994
+        },
+        "structure_energies": {
+          "ionic_vb": -106.9648628139249,
+          "covalent_vb": -106.92
+        },
+        "adiabatic_eigenvalues": [
+          -106.96787090417278,
+          -106.91699190975211
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 2.50 Bohr"
+      },
+      {
+        "point_index": 1,
+        "coordinate": 2.65,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              2.65
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.99556433922429,
+          "covalent_sheet": -106.93010272706496
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9694441634984585,
+          "covalent_vb": 0.03055583650154165
+        },
+        "structure_energies": {
+          "ionic_vb": -106.99556433922429,
+          "covalent_vb": -106.93010272706496
+        },
+        "adiabatic_eigenvalues": [
+          -106.99769476758381,
+          -106.92797229870544
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 2.65 Bohr"
+      },
+      {
+        "point_index": 2,
+        "coordinate": 2.8,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              2.8
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.01730982311621,
+          "covalent_sheet": -106.93892964045305
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9780896195052288,
+          "covalent_vb": 0.021910380494771082
+        },
+        "structure_energies": {
+          "ionic_vb": -107.01730982311621,
+          "covalent_vb": -106.93892964045305
+        },
+        "adiabatic_eigenvalues": [
+          -107.01910586673998,
+          -106.93713359682928
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 2.80 Bohr"
+      },
+      {
+        "point_index": 3,
+        "coordinate": 2.95,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              2.95
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.03215780078236,
+          "covalent_sheet": -106.94664185513132
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9814007505744193,
+          "covalent_vb": 0.018599249425580396
+        },
+        "structure_energies": {
+          "ionic_vb": -107.03215780078236,
+          "covalent_vb": -106.94664185513132
+        },
+        "adiabatic_eigenvalues": [
+          -107.03380978449981,
+          -106.94498987141387
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 2.95 Bohr"
+      },
+      {
+        "point_index": 4,
+        "coordinate": 3.1,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              3.1
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.0417202375924,
+          "covalent_sheet": -106.95338013981008
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9825102833075301,
+          "covalent_vb": 0.017489716692470132
+        },
+        "structure_energies": {
+          "ionic_vb": -107.0417202375924,
+          "covalent_vb": -106.95338013981008
+        },
+        "adiabatic_eigenvalues": [
+          -107.04332128459207,
+          -106.95177909281041
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 3.10 Bohr"
+      },
+      {
+        "point_index": 5,
+        "coordinate": 3.25,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              3.25
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.04725656863914,
+          "covalent_sheet": -106.9592674863514
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9823777666701441,
+          "covalent_vb": 0.017622233329856
+        },
+        "structure_energies": {
+          "ionic_vb": -107.04725656863914,
+          "covalent_vb": -106.9592674863514
+        },
+        "adiabatic_eigenvalues": [
+          -107.04886377801496,
+          -106.95766027697557
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 3.25 Bohr"
+      },
+      {
+        "point_index": 6,
+        "coordinate": 3.4,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              3.4
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.04974852131318,
+          "covalent_sheet": -106.96441135470216
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9813270549191845,
+          "covalent_vb": 0.01867294508081556
+        },
+        "structure_energies": {
+          "ionic_vb": -107.04974852131318,
+          "covalent_vb": -106.96441135470216
+        },
+        "adiabatic_eigenvalues": [
+          -107.05140383676782,
+          -106.96275603924752
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 3.40 Bohr"
+      },
+      {
+        "point_index": 7,
+        "coordinate": 3.55,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              3.55
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.0499594607601,
+          "covalent_sheet": -106.96890563432785
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9794247435508716,
+          "covalent_vb": 0.0205752564491285
+        },
+        "structure_energies": {
+          "ionic_vb": -107.0499594607601,
+          "covalent_vb": -106.96890563432785
+        },
+        "adiabatic_eigenvalues": [
+          -107.05169873609734,
+          -106.96716635899062
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 3.55 Bohr"
+      },
+      {
+        "point_index": 8,
+        "coordinate": 3.7,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              3.7
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.04848134366257,
+          "covalent_sheet": -106.9728323579484
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9765903798866656,
+          "covalent_vb": 0.023409620113334476
+        },
+        "structure_energies": {
+          "ionic_vb": -107.04848134366257,
+          "covalent_vb": -106.9728323579484
+        },
+        "adiabatic_eigenvalues": [
+          -107.05033924312117,
+          -106.9709744584898
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 3.70 Bohr"
+      },
+      {
+        "point_index": 9,
+        "coordinate": 3.8499999999999996,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              3.8499999999999996
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.04577179340563,
+          "covalent_sheet": -106.97626319885647
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9726204044991682,
+          "covalent_vb": 0.027379595500831688
+        },
+        "structure_energies": {
+          "ionic_vb": -107.04577179340563,
+          "covalent_vb": -106.97626319885647
+        },
+        "adiabatic_eigenvalues": [
+          -107.04778516098823,
+          -106.97424983127388
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 3.85 Bohr"
+      },
+      {
+        "point_index": 10,
+        "coordinate": 4.0,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              4.0
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.04218332560254,
+          "covalent_sheet": -106.97926077914833
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9671709497984176,
+          "covalent_vb": 0.03282905020158222
+        },
+        "structure_energies": {
+          "ionic_vb": -107.04218332560254,
+          "covalent_vb": -106.97926077914833
+        },
+        "adiabatic_eigenvalues": [
+          -107.04439417308485,
+          -106.97704993166602
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 4.00 Bohr"
+      },
+      {
+        "point_index": 11,
+        "coordinate": 4.15,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              4.15
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.03798635195749,
+          "covalent_sheet": -106.98187981274589
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9597078605176693,
+          "covalent_vb": 0.040292139482330895
+        },
+        "structure_energies": {
+          "ionic_vb": -107.03798635195749,
+          "covalent_vb": -106.98187981274589
+        },
+        "adiabatic_eigenvalues": [
+          -107.04044514448417,
+          -106.9794210202192
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 4.15 Bohr"
+      },
+      {
+        "point_index": 12,
+        "coordinate": 4.3,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              4.3
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.03338726275123,
+          "covalent_sheet": -106.9841681040733
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9494178430987291,
+          "covalent_vb": 0.05058215690127084
+        },
+        "structure_energies": {
+          "ionic_vb": -107.03338726275123,
+          "covalent_vb": -106.9841681040733
+        },
+        "adiabatic_eigenvalues": [
+          -107.03615708068907,
+          -106.98139828613547
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 4.30 Bohr"
+      },
+      {
+        "point_index": 13,
+        "coordinate": 4.45,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              4.45
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.02854262294356,
+          "covalent_sheet": -106.98616742061667
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9350666348865592,
+          "covalent_vb": 0.06493336511344085
+        },
+        "structure_energies": {
+          "ionic_vb": -107.02854262294356,
+          "covalent_vb": -106.98616742061667
+        },
+        "adiabatic_eigenvalues": [
+          -107.03170485633933,
+          -106.9830051872209
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 4.45 Bohr"
+      },
+      {
+        "point_index": 14,
+        "coordinate": 4.6,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              4.6
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.02357030353653,
+          "covalent_sheet": -106.98791425529309
+        },
+        "structure_weights": {
+          "ionic_vb": 0.9147899035904045,
+          "covalent_vb": 0.08521009640959573
+        },
+        "structure_energies": {
+          "ionic_vb": -107.02357030353653,
+          "covalent_vb": -106.98791425529309
+        },
+        "adiabatic_eigenvalues": [
+          -107.02723270621571,
+          -106.98425185261391
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 4.60 Bohr"
+      },
+      {
+        "point_index": 15,
+        "coordinate": 4.75,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              4.75
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.01855819910254,
+          "covalent_sheet": -106.98944049254497
+        },
+        "structure_weights": {
+          "ionic_vb": 0.8858304035945095,
+          "covalent_vb": 0.1141695964054906
+        },
+        "structure_energies": {
+          "ionic_vb": -107.01855819910254,
+          "covalent_vb": -106.98944049254497
+        },
+        "adiabatic_eigenvalues": [
+          -107.02286625359353,
+          -106.98513243805398
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 4.75 Bohr"
+      },
+      {
+        "point_index": 16,
+        "coordinate": 4.9,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              4.9
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.01357104624168,
+          "covalent_sheet": -106.99077399031695
+        },
+        "structure_weights": {
+          "ionic_vb": 0.8443513554751546,
+          "covalent_vb": 0.15564864452484514
+        },
+        "structure_energies": {
+          "ionic_vb": -107.01357104624168,
+          "covalent_vb": -106.99077399031695
+        },
+        "adiabatic_eigenvalues": [
+          -107.01872324151755,
+          -106.98562179504108
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 4.90 Bohr"
+      },
+      {
+        "point_index": 17,
+        "coordinate": 5.05,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              5.05
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.00865574949191,
+          "covalent_sheet": -106.99193908853853
+        },
+        "structure_weights": {
+          "ionic_vb": 0.7857742195285368,
+          "covalent_vb": 0.21422578047146315
+        },
+        "structure_energies": {
+          "ionic_vb": -107.00865574949191,
+          "covalent_vb": -106.99193908853853
+        },
+        "adiabatic_eigenvalues": [
+          -107.01492142969484,
+          -106.9856734083356
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 5.05 Bohr"
+      },
+      {
+        "point_index": 18,
+        "coordinate": 5.199999999999999,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              5.199999999999999
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -107.00384553534697,
+          "covalent_sheet": -106.99295705339341
+        },
+        "structure_weights": {
+          "ionic_vb": 0.7065773757721117,
+          "covalent_vb": 0.29342262422788834
+        },
+        "structure_energies": {
+          "ionic_vb": -107.00384553534697,
+          "covalent_vb": -106.99295705339341
+        },
+        "adiabatic_eigenvalues": [
+          -107.01157853838451,
+          -106.98522405035587
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 5.20 Bohr"
+      },
+      {
+        "point_index": 19,
+        "coordinate": 5.35,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              5.35
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.9991631870395,
+          "covalent_sheet": -106.99384646548465
+        },
+        "structure_weights": {
+          "ionic_vb": 0.6081432188551021,
+          "covalent_vb": 0.39185678114489786
+        },
+        "structure_energies": {
+          "ionic_vb": -106.9991631870395,
+          "covalent_vb": -106.99384646548465
+        },
+        "adiabatic_eigenvalues": [
+          -107.00879575307917,
+          -106.98421389944498
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 5.35 Bohr"
+      },
+      {
+        "point_index": 20,
+        "coordinate": 5.5,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              5.5
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.99462355898082,
+          "covalent_sheet": -106.99462355898082
+        },
+        "structure_weights": {
+          "ionic_vb": 0.4999999999999999,
+          "covalent_vb": 0.4999999999999999
+        },
+        "structure_energies": {
+          "ionic_vb": -106.99462355898082,
+          "covalent_vb": -106.99462355898082
+        },
+        "adiabatic_eigenvalues": [
+          -107.00662355898082,
+          -106.98262355898082
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 5.50 Bohr"
+      },
+      {
+        "point_index": 21,
+        "coordinate": 5.65,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              5.65
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.9902355272878,
+          "covalent_sheet": -106.9953025179333
+        },
+        "structure_weights": {
+          "ionic_vb": 0.39671450335073916,
+          "covalent_vb": 0.6032854966492609
+        },
+        "structure_energies": {
+          "ionic_vb": -106.9902355272878,
+          "covalent_vb": -106.9953025179333
+        },
+        "adiabatic_eigenvalues": [
+          -107.0050335486328,
+          -106.9805044965883
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 5.65 Bohr"
+      },
+      {
+        "point_index": 22,
+        "coordinate": 5.8,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              5.8
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.98600349933017,
+          "covalent_sheet": -106.99589573517345
+        },
+        "structure_weights": {
+          "ionic_vb": 0.30946234755698565,
+          "covalent_vb": 0.6905376524430145
+        },
+        "structure_energies": {
+          "ionic_vb": -106.98600349933017,
+          "covalent_vb": -106.99589573517345
+        },
+        "adiabatic_eigenvalues": [
+          -107.00392898867321,
+          -106.9779702458304
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 5.80 Bohr"
+      },
+      {
+        "point_index": 23,
+        "coordinate": 5.949999999999999,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              5.949999999999999
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.98192857883012,
+          "covalent_sheet": -106.99641403851525
+        },
+        "structure_weights": {
+          "ionic_vb": 0.24163220032924823,
+          "covalent_vb": 0.7583677996707517
+        },
+        "structure_energies": {
+          "ionic_vb": -106.98192857883012,
+          "covalent_vb": -106.99641403851525
+        },
+        "adiabatic_eigenvalues": [
+          -107.00318762543468,
+          -106.9751549919107
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 5.95 Bohr"
+      },
+      {
+        "point_index": 24,
+        "coordinate": 6.1,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.1
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.97800946225479,
+          "covalent_sheet": -106.99686688839208
+        },
+        "structure_weights": {
+          "ionic_vb": 0.1910863547973505,
+          "covalent_vb": 0.8089136452026494
+        },
+        "structure_energies": {
+          "ionic_vb": -106.97800946225479,
+          "covalent_vb": -106.99686688839208
+        },
+        "adiabatic_eigenvalues": [
+          -107.0026992575305,
+          -106.97217709311637
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 6.10 Bohr"
+      },
+      {
+        "point_index": 25,
+        "coordinate": 6.25,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.25
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.97424312588072,
+          "covalent_sheet": -106.99726255053507
+        },
+        "structure_weights": {
+          "ionic_vb": 0.15389510984691623,
+          "covalent_vb": 0.8461048901530838
+        },
+        "structure_energies": {
+          "ionic_vb": -106.97424312588072,
+          "covalent_vb": -106.99726255053507
+        },
+        "adiabatic_eigenvalues": [
+          -107.00238032983636,
+          -106.96912534657943
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 6.25 Bohr"
+      },
+      {
+        "point_index": 26,
+        "coordinate": 6.4,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.4
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.97062535004417,
+          "covalent_sheet": -106.99760824684505
+        },
+        "structure_weights": {
+          "ionic_vb": 0.12639988116881087,
+          "covalent_vb": 0.8736001188311893
+        },
+        "structure_energies": {
+          "ionic_vb": -106.97062535004417,
+          "covalent_vb": -106.99760824684505
+        },
+        "adiabatic_eigenvalues": [
+          -107.00217279966142,
+          -106.9660607972278
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 6.40 Bohr"
+      },
+      {
+        "point_index": 27,
+        "coordinate": 6.55,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.55
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.96715111698025,
+          "covalent_sheet": -106.99791028721168
+        },
+        "structure_weights": {
+          "ionic_vb": 0.10579762287084174,
+          "covalent_vb": 0.8942023771291581
+        },
+        "structure_energies": {
+          "ionic_vb": -106.96715111698025,
+          "covalent_vb": -106.99791028721168
+        },
+        "adiabatic_eigenvalues": [
+          -107.00203792225497,
+          -106.96302348193696
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 6.55 Bohr"
+      },
+      {
+        "point_index": 28,
+        "coordinate": 6.7,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.7
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.96381491071469,
+          "covalent_sheet": -106.998174184686
+        },
+        "structure_weights": {
+          "ionic_vb": 0.09009565260503614,
+          "covalent_vb": 0.909904347394964
+        },
+        "structure_energies": {
+          "ionic_vb": -106.96381491071469,
+          "covalent_vb": -106.998174184686
+        },
+        "adiabatic_eigenvalues": [
+          -107.00195021344874,
+          -106.96003888195195
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 6.70 Bohr"
+      },
+      {
+        "point_index": 29,
+        "coordinate": 6.85,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.85
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.96061094124111,
+          "covalent_sheet": -106.99840475610834
+        },
+        "structure_weights": {
+          "ionic_vb": 0.07791343951501714,
+          "covalent_vb": 0.9220865604849828
+        },
+        "structure_energies": {
+          "ionic_vb": -106.96061094124111,
+          "covalent_vb": -106.99840475610834
+        },
+        "adiabatic_eigenvalues": [
+          -107.0018929578001,
+          -106.95712273954936
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 6.85 Bohr"
+      },
+      {
+        "point_index": 30,
+        "coordinate": 7.0,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              7.0
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.95753331032994,
+          "covalent_sheet": -106.99860621002884
+        },
+        "structure_weights": {
+          "ionic_vb": 0.06829734995094165,
+          "covalent_vb": 0.9317026500490582
+        },
+        "structure_energies": {
+          "ionic_vb": -106.95753331032994,
+          "covalent_vb": -106.99860621002884
+        },
+        "adiabatic_eigenvalues": [
+          -107.00185517109487,
+          -106.9542843492639
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 7.00 Bohr"
+      },
+      {
+        "point_index": 31,
+        "coordinate": 7.1499999999999995,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              7.1499999999999995
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.95457613248564,
+          "covalent_sheet": -106.99878222352464
+        },
+        "structure_weights": {
+          "ionic_vb": 0.06058331959744737,
+          "covalent_vb": 0.9394166804025528
+        },
+        "structure_energies": {
+          "ionic_vb": -106.95457613248564,
+          "covalent_vb": -106.99878222352464
+        },
+        "adiabatic_eigenvalues": [
+          -107.00182961778732,
+          -106.95152873822296
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 7.15 Bohr"
+      },
+      {
+        "point_index": 32,
+        "coordinate": 7.3,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              7.3
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.95173362157006,
+          "covalent_sheet": -106.99893600931661
+        },
+        "structure_weights": {
+          "ionic_vb": 0.05430280336438397,
+          "covalent_vb": 0.945697196635616
+        },
+        "structure_energies": {
+          "ionic_vb": -106.95173362157006,
+          "covalent_vb": -106.99893600931661
+        },
+        "adiabatic_eigenvalues": [
+          -107.00181152883914,
+          -106.94885810204752
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 7.30 Bohr"
+      },
+      {
+        "point_index": 33,
+        "coordinate": 7.45,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              7.45
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.94900015126272,
+          "covalent_sheet": -106.99907037441002
+        },
+        "structure_weights": {
+          "ionic_vb": 0.04912012621230454,
+          "covalent_vb": 0.9508798737876955
+        },
+        "structure_energies": {
+          "ionic_vb": -106.94900015126272,
+          "covalent_vb": -106.99907037441002
+        },
+        "adiabatic_eigenvalues": [
+          -107.00179777013497,
+          -106.94627275553778
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 7.45 Bohr"
+      },
+      {
+        "point_index": 34,
+        "coordinate": 7.6,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              7.6
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.9463702956946,
+          "covalent_sheet": -106.99918777133013
+        },
+        "structure_weights": {
+          "ionic_vb": 0.044790974685377245,
+          "covalent_vb": 0.9552090253146229
+        },
+        "structure_energies": {
+          "ionic_vb": -106.9463702956946,
+          "covalent_vb": -106.99918777133013
+        },
+        "adiabatic_eigenvalues": [
+          -107.00178629869072,
+          -106.94377176833402
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 7.60 Bohr"
+      },
+      {
+        "point_index": 35,
+        "coordinate": 7.75,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              7.75
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.94383885515836,
+          "covalent_sheet": -106.9992903428872
+        },
+        "structure_weights": {
+          "ionic_vb": 0.041134747989756484,
+          "covalent_vb": 0.9588652520102434
+        },
+        "structure_energies": {
+          "ionic_vb": -106.94383885515836,
+          "covalent_vb": -106.9992903428872
+        },
+        "adiabatic_eigenvalues": [
+          -107.00177580344823,
+          -106.94135339459734
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 7.75 Bohr"
+      },
+      {
+        "point_index": 36,
+        "coordinate": 7.8999999999999995,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              7.8999999999999995
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.94140087068034,
+          "covalent_sheet": -106.99937996128871
+        },
+        "structure_weights": {
+          "ionic_vb": 0.038015944507948235,
+          "covalent_vb": 0.9619840554920518
+        },
+        "structure_energies": {
+          "ionic_vb": -106.94140087068034,
+          "covalent_vb": -106.99937996128871
+        },
+        "adiabatic_eigenvalues": [
+          -107.00176546557721,
+          -106.93901536639184
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 7.90 Bohr"
+      },
+      {
+        "point_index": 37,
+        "coordinate": 8.05,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              8.05
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.93905163036797,
+          "covalent_sheet": -106.99945826231209
+        },
+        "structure_weights": {
+          "ionic_vb": 0.035331465854959,
+          "covalent_vb": 0.9646685341450408
+        },
+        "structure_energies": {
+          "ionic_vb": -106.93905163036797,
+          "covalent_vb": -106.99945826231209
+        },
+        "adiabatic_eigenvalues": [
+          -107.00175479704289,
+          -106.93675509563717
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 8.05 Bohr"
+      },
+      {
+        "point_index": 38,
+        "coordinate": 8.2,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              8.2
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.93678666976776,
+          "covalent_sheet": -106.9995266751621
+        },
+        "structure_weights": {
+          "ionic_vb": 0.03300183428616601,
+          "covalent_vb": 0.9669981657138341
+        },
+        "structure_energies": {
+          "ionic_vb": -106.93678666976776,
+          "covalent_vb": -106.9995266751621
+        },
+        "adiabatic_eigenvalues": [
+          -107.00174353104416,
+          -106.9345698138857
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 8.20 Bohr"
+      },
+      {
+        "point_index": 39,
+        "coordinate": 8.35,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              8.35
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.93460176794213,
+          "covalent_sheet": -106.99958644855774
+        },
+        "structure_weights": {
+          "ionic_vb": 0.03096502988881247,
+          "covalent_vb": 0.9690349701111874
+        },
+        "structure_energies": {
+          "ionic_vb": -106.93460176794213,
+          "covalent_vb": -106.99958644855774
+        },
+        "adiabatic_eigenvalues": [
+          -107.00173154722394,
+          -106.93245666927592
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 8.35 Bohr"
+      },
+      {
+        "point_index": 40,
+        "coordinate": 8.5,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              8.5
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.9324929405643,
+          "covalent_sheet": -106.99963867352459
+        },
+        "structure_weights": {
+          "ionic_vb": 0.029172105115791557,
+          "covalent_vb": 0.9708278948842085
+        },
+        "structure_energies": {
+          "ionic_vb": -106.9324929405643,
+          "covalent_vb": -106.99963867352459
+        },
+        "adiabatic_eigenvalues": [
+          -107.00171882043313,
+          -106.93041279365576
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_vb": "ionic",
+          "covalent_vb": "covalent"
+        },
+        "label": "R = 8.50 Bohr"
+      }
+    ],
+    "metadata": {
+      "synthetic": true,
+      "model": "analytic_2x2_diabatic_crossing",
+      "generator": "tools/generate_diabatic_crossing_fixture.py",
+      "coupling_ha": 0.012,
+      "crossing_coordinate_bohr": 5.5
+    }
+  }
+}
