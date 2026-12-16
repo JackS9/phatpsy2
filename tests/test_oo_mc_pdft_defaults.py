@@ -78,7 +78,7 @@ def test_oo_mc_pdft_approved_defaults_api_yaml_cli_rest_parity(tmp_path: Path) -
     with pytest.raises(ValueError, match="mc_pdft_min_ci_overlap"):
         ControlConfig(mc_pdft_min_ci_overlap=1.2)
 
-    # 2. Defaults-off H2O SZ bit-identity (exact 0.0 Ha diff vs Stage 2b)
+    # 2. Defaults-off H2O SZ identity vs Stage 2b (exact VB energy; MC-PDFT energy to numerical precision)
     def _make_h2o_sz_off_deck() -> CalculationDeck:
         d = build_block_a_deck("H2O", "SZ", 1.8088)
         d.control.method = "masked_vb"
@@ -99,7 +99,14 @@ def test_oo_mc_pdft_approved_defaults_api_yaml_cli_rest_parity(tmp_path: Path) -
     h2o_explicit_off.control.mc_pdft_optimize_orbitals = False
     s_off = run_localized_vb(h2o_explicit_off, quiet=True)
     assert s_off["total_energy"] == s_2b["total_energy"]
-    assert abs(s_off["mc_pdft"]["energy_ha"] - s_2b["mc_pdft"]["energy_ha"]) == 0.0
+    # Observed 1-ULP (1.42e-14 Ha at |E| ~ 76 Ha) nondeterminism (2026-12-16, PR #98;
+    # reproduced pinned & unpinned): single-threaded BLAS ddot alignment peeling in upstream
+    # VB L-BFGS shifts converged orbitals by ~1e-15, which is 2nd-order (0 ULP) in stationary
+    # E_VB but 1st-order (1 ULP) in non-stationary post-VB E_MC-PDFT. Defaults-off identity
+    # holds to numerical precision.
+    assert abs(s_off["mc_pdft"]["energy_ha"] - s_2b["mc_pdft"]["energy_ha"]) <= 4 * np.spacing(
+        abs(s_2b["mc_pdft"]["energy_ha"])
+    )
     assert "orbital_optimization" not in s_off["mc_pdft"]
 
     # 3. YAML round-trip with additive fields
