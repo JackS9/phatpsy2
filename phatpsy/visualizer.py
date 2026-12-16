@@ -8745,6 +8745,1121 @@ def show_vb_orbitals(
         return inline_html
 
 
+# ---------------------------------------------------------------------------
+# Multi-state Diabatic Crossing Viewer (with Legacy Sheet-Level Fallback)
+# ---------------------------------------------------------------------------
+
+CHARACTER_TAG_COLORS: Dict[str, str] = {
+    "covalent": "#38bdf8",    # Sky blue
+    "ionic": "#f59e0b",       # Amber
+    "spin-sheet": "#10b981",  # Emerald
+}
+
+_LEGACY_SHEET_PALETTE: Tuple[str, ...] = (
+    "#38bdf8",
+    "#f59e0b",
+    "#10b981",
+    "#a78bfa",
+    "#f472b6",
+    "#fb7185",
+)
+
+_ADIABATIC_CURVE_COLORS: Tuple[str, ...] = (
+    "#f8fafc",
+    "#cbd5e1",
+    "#94a3b8",
+    "#64748b",
+)
+
+
+def _compute_atoms_and_bonds_bohr(
+    elements: Sequence[str],
+    coords_bohr: Sequence[Sequence[float]],
+    atom_labels: Optional[Sequence[str]] = None,
+) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """Build compact per-frame atom/bond lists directly from Bohr coordinates."""
+    atoms: List[Dict[str, Any]] = []
+    radii: List[float] = []
+    for i, (elem, xyz) in enumerate(zip(elements, coords_bohr)):
+        el = str(elem).strip()
+        r_bohr = float(get_covalent_radius_bohr(el))
+        radii.append(r_bohr)
+        lbl = str(atom_labels[i]) if atom_labels is not None and i < len(atom_labels) else f"{el}{i + 1}"
+        atoms.append(
+            {
+                "index": i,
+                "element": el,
+                "label": lbl,
+                "xyz_bohr": [float(xyz[0]), float(xyz[1]), float(xyz[2])],
+                "color": get_atom_color(el),
+                "radius_bohr": round(r_bohr, 4),
+            }
+        )
+
+    bonds: List[Dict[str, Any]] = []
+    n_atoms = len(atoms)
+    for i in range(n_atoms):
+        x1, y1, z1 = atoms[i]["xyz_bohr"]
+        for j in range(i + 1, n_atoms):
+            x2, y2, z2 = atoms[j]["xyz_bohr"]
+            dist = float(np.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2 + (z2 - z1) ** 2))
+            if dist <= 1.3 * (radii[i] + radii[j]):
+                bonds.append(
+                    {
+                        "atom1": i,
+                        "atom2": j,
+                        "distance_bohr": round(dist, 4),
+                    }
+                )
+    return atoms, bonds
+
+
+def _element_from_atom_label(label: str) -> str:
+    """Extract leading alphabetic element symbol from an atom label like 'C1' or 'Ni3'."""
+    chars: List[str] = []
+    for ch in label.strip():
+        if ch.isalpha():
+            chars.append(ch)
+        else:
+            break
+    if not chars:
+        return "X"
+    sym = "".join(chars)
+    return sym[0].upper() + sym[1:].lower()
+
+
+def _extract_legacy_sheet_data(
+    payload: Dict[str, Any],
+    title: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Gracefully extract sheet-level energies from legacy JSONs lacking ``diabatic_series``."""
+    resolved_title = (
+        title
+        or payload.get("title")
+        or payload.get("step")
+        or payload.get("stage")
+        or "Legacy Sheet-Level Pathway"
+    )
+    coords: List[float] = []
+    coord_label = str(payload.get("coordinate_label") or "Point index")
+    coord_units = str(payload.get("coordinate_units") or "index")
+    sheet_map: Dict[str, List[Optional[float]]] = {}
+    frame_atoms: List[List[Dict[str, Any]]] = []
+    frame_bonds: List[List[Dict[str, Any]]] = []
+    frame_labels: List[str] = []
+
+    raw_points = payload.get("points")
+    if isinstance(raw_points, list) and len(raw_points) > 0 and isinstance(raw_points[0], dict):
+        # Detect legacy IRC / trajectory format (points[].energy_ha) or
+        # multi-sheet diagnostic format (points[].forward / points[].reverse).
+        sample = raw_points[0]
+        if "s_bohr_amu_half" in sample:
+            coord_label = "IRC s (bohr·amu^1/2)"
+            coord_units = "bohr·amu^1/2"
+        elif "r_no_bohr" in sample:
+            coord_label = "R(N-O) (bohr)"
+            coord_units = "bohr"
+        elif "coordinate" in sample:
+            coord_label = str(payload.get("coordinate_label") or "Coordinate")
+
+        for idx, pt in enumerate(raw_points):
+            if "s_bohr_amu_half" in pt:
+                coords.append(float(pt["s_bohr_amu_half"]))
+            elif "r_no_bohr" in pt:
+                coords.append(float(pt["r_no_bohr"]))
+            elif "coordinate" in pt:
+                coords.append(float(pt["coordinate"]))
+            else:
+                coords.append(float(idx))
+            frame_labels.append(str(pt.get("label") or pt.get("point_id") or f"Point {idx}"))
+
+            # Energies: single-sheet energy_ha or directional sheets (forward/reverse)
+            if "energy_ha" in pt and isinstance(pt["energy_ha"], (int, float)):
+                sheet_map.setdefault("sheet_0", []).append(float(pt["energy_ha"]))
+            else:
+                found_sheet = False
+                for branch_key in ("forward", "reverse"):
+                    branch = pt.get(branch_key)
+                    if isinstance(branch, dict):
+                        for e_key in ("e_oo_pdft_ha", "e_pdft_0_ha", "e_vb_1hop_ha", "energy_ha"):
+                            val = branch.get(e_key)
+                            if isinstance(val, (int, float)):
+                                sheet_map.setdefault(branch_key, [None] * idx).append(float(val))
+                                found_sheet = True
+                                break
+                if not found_sheet:
+                    for e_key in ("e_oo_pdft_ha", "e_vb_1hop_ha", "energy"):
+                        val = pt.get(e_key)
+                        if isinstance(val, (int, float)):
+                            sheet_map.setdefault("sheet_0", [None] * idx).append(float(val))
+                            break
+
+            # Optional geometry extraction
+            atoms_list: List[Dict[str, Any]] = []
+            bonds_list: List[Dict[str, Any]] = []
+            if isinstance(pt.get("adsorbate_xyz_bohr"), dict):
+                adsorbate = pt["adsorbate_xyz_bohr"]
+                lbls = list(adsorbate.keys())
+                elems = [_element_from_atom_label(k) for k in lbls]
+                xyzs = [adsorbate[k] for k in lbls]
+                atoms_list, bonds_list = _compute_atoms_and_bonds_bohr(elems, xyzs, lbls)
+            elif isinstance(pt.get("coordinates"), list) and len(pt["coordinates"]) > 0:
+                xyzs = pt["coordinates"]
+                net_charges = pt.get("net_charges")
+                if isinstance(net_charges, dict) and len(net_charges) == len(xyzs):
+                    lbls = list(net_charges.keys())
+                    elems = [_element_from_atom_label(k) for k in lbls]
+                else:
+                    lbls = [f"A{k + 1}" for k in range(len(xyzs))]
+                    elems = ["X"] * len(xyzs)
+                atoms_list, bonds_list = _compute_atoms_and_bonds_bohr(elems, xyzs, lbls)
+            frame_atoms.append(atoms_list)
+            frame_bonds.append(bonds_list)
+
+        # Pad any sheet lists that didn't appear on every point
+        n_pts = len(raw_points)
+        for vals in sheet_map.values():
+            while len(vals) < n_pts:
+                vals.append(None)
+
+    elif isinstance(payload.get("energies_hartree") or payload.get("energies"), list):
+        raw_energies = payload.get("energies_hartree") or payload.get("energies")
+        n_pts = len(raw_energies)
+        raw_coords = payload.get("coordinates") or payload.get("path_distances")
+        if isinstance(raw_coords, list) and len(raw_coords) == n_pts:
+            coords = [float(c) for c in raw_coords]
+            coord_label = str(payload.get("coordinate_label") or "Path coordinate")
+        else:
+            coords = [float(i) for i in range(n_pts)]
+        sheet_map["sheet_0"] = [float(e) for e in raw_energies]
+        raw_images = payload.get("images")
+        for idx in range(n_pts):
+            frame_labels.append(f"Image {idx}")
+            atoms_list = []
+            bonds_list = []
+            if isinstance(raw_images, list) and idx < len(raw_images) and isinstance(raw_images[idx], dict):
+                raw_atoms = raw_images[idx].get("atoms", [])
+                if raw_atoms:
+                    elems = [str(a.get("element", "X")) for a in raw_atoms]
+                    xyzs = [a.get("xyz", [0.0, 0.0, 0.0]) for a in raw_atoms]
+                    atoms_list, bonds_list = _compute_atoms_and_bonds_bohr(elems, xyzs)
+            frame_atoms.append(atoms_list)
+            frame_bonds.append(bonds_list)
+
+    if not coords or not sheet_map:
+        raise ValueError(
+            "Input JSON has no 'diabatic_series' block and no recognizable legacy "
+            "sheet/pathway energy series (expected 'points' or 'energies_hartree')."
+        )
+
+    sheet_curves = []
+    for idx, (sid, vals) in enumerate(sheet_map.items()):
+        sheet_curves.append(
+            {
+                "id": sid,
+                "label": sid,
+                "character_tag": None,
+                "color": _LEGACY_SHEET_PALETTE[idx % len(_LEGACY_SHEET_PALETTE)],
+                "energies_ha": vals,
+            }
+        )
+
+    frames = []
+    for i in range(len(coords)):
+        sheet_entries = []
+        for sc in sheet_curves:
+            val = sc["energies_ha"][i]
+            if val is not None:
+                sheet_entries.append(
+                    {
+                        "id": sc["id"],
+                        "energy_ha": val,
+                        "character_tag": None,
+                        "color": sc["color"],
+                    }
+                )
+        frames.append(
+            {
+                "point_index": i,
+                "coordinate": coords[i],
+                "label": frame_labels[i],
+                "atoms": frame_atoms[i],
+                "bonds": frame_bonds[i],
+                "sheet_energies": sheet_entries,
+                "structure_weights": [],
+                "adiabatic_eigenvalues": [],
+                "adiabatic_gap_ha": None,
+            }
+        )
+
+    return {
+        "mode": "legacy_sheet_fallback",
+        "schema_version": None,
+        "title": str(resolved_title),
+        "coordinate_label": coord_label,
+        "coordinate_units": coord_units,
+        "energy_units": "hartree",
+        "fallback_notice": "Legacy sheet-level view (no diabatic_series block present)",
+        "coordinates": coords,
+        "sheet_curves": sheet_curves,
+        "structure_curves": [],
+        "adiabatic_curves": [],
+        "crossing_marker": None,
+        "character_legend": [],
+        "frames": frames,
+    }
+
+
+def generate_diabatic_crossing_data(
+    result: Union[Dict[str, Any], Any, str, Path],
+    title: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Build visualization payload for the diabatic crossing viewer or legacy fallback.
+
+    Accepts a :class:`~phatpsy.diabatic_series.DiabaticSeries`, a path/NEB/MECP
+    result dict (with or without ``diabatic_series``), a raw ``diabatic_series``
+    dict, or a path to a JSON file on disk.
+
+    When ``diabatic_series`` is present, validates strictly (schema violations
+    raise :class:`~phatpsy.diabatic_series.DiabaticSeriesValidationError`) and
+    computes all curves, character-tag colors, and the minimum adiabatic gap
+    marker directly from the computed energies and weights.  When absent,
+    degrades gracefully to a legacy sheet-level view.
+    """
+    from phatpsy.diabatic_series import (
+        DiabaticSeries,
+        extract_diabatic_series,
+        validate_diabatic_series,
+    )
+
+    series: Optional[DiabaticSeries] = None
+    raw_payload: Dict[str, Any] = {}
+
+    if isinstance(result, (str, Path)):
+        raw_payload = json.loads(Path(result).read_text(encoding="utf-8"))
+        if not isinstance(raw_payload, dict):
+            raise ValueError("JSON file must contain a top-level object.")
+    elif isinstance(result, DiabaticSeries):
+        series = result
+    elif isinstance(result, dict):
+        raw_payload = result
+    else:
+        raise TypeError(
+            f"Unsupported input type {type(result).__name__}; expected DiabaticSeries, dict, or JSON path."
+        )
+
+    if series is None:
+        if "diabatic_series" in raw_payload:
+            series = extract_diabatic_series(raw_payload)
+        elif (
+            "schema_version" in raw_payload
+            and "points" in raw_payload
+            and isinstance(raw_payload["points"], list)
+            and len(raw_payload["points"]) > 0
+            and isinstance(raw_payload["points"][0], dict)
+            and "adiabatic_eigenvalues" in raw_payload["points"][0]
+        ):
+            series = validate_diabatic_series(raw_payload)
+
+    if series is None:
+        return _extract_legacy_sheet_data(raw_payload, title=title)
+
+    resolved_title = (
+        title
+        or raw_payload.get("title")
+        or str(series.metadata.get("title", "Diabatic Crossing Viewer"))
+    )
+
+    coords = [pt.coordinate for pt in series.points]
+    sheet_ids = series.sheet_ids()
+    structure_ids = series.structure_ids()
+
+    # Determine character tags from points (every curve colored by character tag)
+    seen_tags: Dict[str, str] = {}
+    sheet_curves = []
+    for sid in sheet_ids:
+        tag = next(
+            (pt.character_tags[sid] for pt in series.points if sid in pt.character_tags),
+            "covalent",
+        )
+        color = CHARACTER_TAG_COLORS[tag]
+        seen_tags[tag] = color
+        sheet_curves.append(
+            {
+                "id": sid,
+                "label": sid,
+                "character_tag": tag,
+                "color": color,
+                "energies_ha": [pt.sheet_energies.get(sid) for pt in series.points],
+            }
+        )
+
+    structure_curves = []
+    for st_id in structure_ids:
+        tag = next(
+            (pt.character_tags[st_id] for pt in series.points if st_id in pt.character_tags),
+            "covalent",
+        )
+        color = CHARACTER_TAG_COLORS[tag]
+        seen_tags[tag] = color
+        structure_curves.append(
+            {
+                "id": st_id,
+                "label": st_id,
+                "character_tag": tag,
+                "color": color,
+                "energies_ha": [pt.structure_energies.get(st_id) for pt in series.points],
+            }
+        )
+
+    max_states = max(len(pt.adiabatic_eigenvalues) for pt in series.points)
+    adiabatic_curves = []
+    for k in range(max_states):
+        adiabatic_curves.append(
+            {
+                "state_index": k,
+                "label": f"Adiabatic E{k}",
+                "color": _ADIABATIC_CURVE_COLORS[k % len(_ADIABATIC_CURVE_COLORS)],
+                "energies_ha": [
+                    float(pt.adiabatic_eigenvalues[k]) if k < len(pt.adiabatic_eigenvalues) else None
+                    for pt in series.points
+                ],
+            }
+        )
+
+    crossing_marker = series.minimum_adiabatic_gap()
+
+    frames = []
+    for pt in series.points:
+        atoms, bonds = _compute_atoms_and_bonds_bohr(
+            pt.geometry.elements,
+            pt.geometry.coords_bohr,
+            pt.geometry.atom_labels,
+        )
+        weight_entries = []
+        for st_id in structure_ids:
+            if st_id in pt.structure_weights:
+                tag = pt.character_tags[st_id]
+                weight_entries.append(
+                    {
+                        "id": st_id,
+                        "weight": float(pt.structure_weights[st_id]),
+                        "energy_ha": float(pt.structure_energies[st_id]),
+                        "character_tag": tag,
+                        "color": CHARACTER_TAG_COLORS[tag],
+                    }
+                )
+        sheet_entries = []
+        for sid in sheet_ids:
+            if sid in pt.sheet_energies:
+                tag = pt.character_tags[sid]
+                sheet_entries.append(
+                    {
+                        "id": sid,
+                        "energy_ha": float(pt.sheet_energies[sid]),
+                        "character_tag": tag,
+                        "color": CHARACTER_TAG_COLORS[tag],
+                    }
+                )
+        frames.append(
+            {
+                "point_index": pt.point_index,
+                "coordinate": pt.coordinate,
+                "label": pt.label or f"Point {pt.point_index}",
+                "atoms": atoms,
+                "bonds": bonds,
+                "sheet_energies": sheet_entries,
+                "structure_weights": weight_entries,
+                "adiabatic_eigenvalues": [float(e) for e in pt.adiabatic_eigenvalues],
+                "adiabatic_gap_ha": pt.adiabatic_gap_ha,
+            }
+        )
+
+    character_legend = [
+        {"tag": tag, "color": color} for tag, color in seen_tags.items()
+    ]
+
+    return {
+        "mode": "diabatic_crossing",
+        "schema_version": series.schema_version,
+        "title": str(resolved_title),
+        "coordinate_label": series.coordinate_label,
+        "coordinate_units": series.coordinate_units,
+        "energy_units": series.energy_units,
+        "fallback_notice": None,
+        "coordinates": coords,
+        "sheet_curves": sheet_curves,
+        "structure_curves": structure_curves,
+        "adiabatic_curves": adiabatic_curves,
+        "crossing_marker": crossing_marker,
+        "character_legend": character_legend,
+        "frames": frames,
+    }
+
+
+def generate_diabatic_crossing_html(
+    result: Union[Dict[str, Any], Any, str, Path],
+    title: Optional[str] = None,
+) -> str:
+    """Generate standalone zero-CDN HTML for the character-colored diabatic crossing scrubber."""
+    import html as html_lib
+
+    data = generate_diabatic_crossing_data(result, title=title)
+    safe_title = html_lib.escape(data["title"])
+    payload_json = json.dumps(data).replace("</", "<\\/")
+
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{safe_title} - PHATPSY Diabatic Crossing Viewer</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    * {{ box-sizing: border-box; margin: 0; padding: 0; }}
+    body {{
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0f172a;
+      color: #f8fafc;
+      min-height: 100vh;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }}
+    .header {{
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      background: rgba(30, 41, 59, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      border-radius: 12px;
+      padding: 12px 18px;
+    }}
+    .header h1 {{
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #f8fafc;
+    }}
+    .badges {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }}
+    .badge {{
+      font-size: 0.76rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      background: rgba(15, 23, 42, 0.7);
+      color: #e2e8f0;
+    }}
+    .badge-crossing {{
+      background: rgba(244, 63, 94, 0.16);
+      border-color: rgba(244, 63, 94, 0.45);
+      color: #fda4af;
+    }}
+    .badge-fallback {{
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.45);
+      color: #fcd34d;
+    }}
+    .panel {{
+      background: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }}
+    .panel-title {{
+      font-size: 0.85rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #94a3b8;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }}
+    #energy-svg {{
+      width: 100%;
+      height: 310px;
+      display: block;
+      cursor: crosshair;
+      background: rgba(15, 23, 42, 0.65);
+      border-radius: 8px;
+    }}
+    .legend-bar {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 10px;
+      font-size: 0.8rem;
+      color: #cbd5e1;
+    }}
+    .legend-item {{
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }}
+    .swatch {{
+      width: 18px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }}
+    .swatch-dashed {{
+      width: 18px;
+      height: 0;
+      border-top: 2px dashed #e2e8f0;
+      display: inline-block;
+    }}
+    .grid-2 {{
+      display: grid;
+      grid-template-columns: minmax(260px, 1fr) minmax(300px, 1.3fr);
+      gap: 14px;
+    }}
+    @media (max-width: 780px) {{
+      .grid-2 {{ grid-template-columns: 1fr; }}
+    }}
+    #geom-svg {{
+      width: 100%;
+      height: 220px;
+      display: block;
+      background: rgba(15, 23, 42, 0.65);
+      border-radius: 8px;
+      cursor: grab;
+    }}
+    .geom-meta {{
+      margin-top: 8px;
+      font-size: 0.78rem;
+      color: #94a3b8;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }}
+    .weight-row {{
+      margin-bottom: 10px;
+    }}
+    .weight-header {{
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.82rem;
+      margin-bottom: 4px;
+    }}
+    .weight-track {{
+      width: 100%;
+      height: 12px;
+      background: rgba(15, 23, 42, 0.8);
+      border-radius: 6px;
+      overflow: hidden;
+    }}
+    .weight-fill {{
+      height: 100%;
+      border-radius: 6px;
+      transition: width 80ms linear;
+    }}
+    .energy-table {{
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+      font-size: 0.78rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }}
+    .energy-table th, .energy-table td {{
+      padding: 5px 8px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+      text-align: left;
+    }}
+    .energy-table th {{
+      color: #94a3b8;
+      font-weight: 600;
+    }}
+    .scrubber {{
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.24);
+      border-radius: 12px;
+      padding: 12px 16px;
+    }}
+    .scrubber button {{
+      background: rgba(56, 189, 248, 0.16);
+      color: #e0f2fe;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      cursor: pointer;
+    }}
+    .scrubber button:hover {{
+      background: rgba(56, 189, 248, 0.28);
+    }}
+    .scrubber input[type="range"] {{
+      flex: 1 1 220px;
+      accent-color: #38bdf8;
+    }}
+    .scrubber-readout {{
+      font-size: 0.82rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      color: #e2e8f0;
+      min-width: 210px;
+      text-align: right;
+    }}
+    .fallback-box {{
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: #fde68a;
+      font-size: 0.82rem;
+      margin-bottom: 10px;
+    }}
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>{safe_title}</h1>
+    <div class="badges" id="header-badges"></div>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">
+      <span id="plot-heading">Diabatic &amp; Adiabatic Energy Profiles</span>
+      <span id="gap-readout"></span>
+    </div>
+    <svg id="energy-svg" viewBox="0 0 820 310" role="img" aria-label="Diabatic and adiabatic energy curves"></svg>
+    <div class="legend-bar" id="legend-bar"></div>
+  </div>
+
+  <div class="grid-2">
+    <div class="panel">
+      <div class="panel-title">
+        <span>Geometry Display (Bohr)</span>
+        <span id="geom-frame-label"></span>
+      </div>
+      <svg id="geom-svg" viewBox="0 0 360 220" role="img" aria-label="Molecular geometry at current reaction coordinate"></svg>
+      <div class="geom-meta" id="geom-meta"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">
+        <span id="weights-heading">VB Structure Weights &amp; Energies</span>
+        <span id="weights-sum"></span>
+      </div>
+      <div id="weights-container"></div>
+    </div>
+  </div>
+
+  <div class="scrubber">
+    <button type="button" id="prev-btn">Prev</button>
+    <button type="button" id="play-btn">Play</button>
+    <button type="button" id="next-btn">Next</button>
+    <button type="button" id="crossing-btn" style="display:none;">Jump to Crossing</button>
+    <input type="range" id="scrubber-slider" min="0" max="0" step="1" value="0" aria-label="Reaction coordinate scrubber">
+    <div class="scrubber-readout" id="scrubber-readout"></div>
+  </div>
+
+  <script>
+    const DATA = {payload_json};
+    const frames = DATA.frames || [];
+    const coords = DATA.coordinates || [];
+    const isDiabatic = DATA.mode === "diabatic_crossing";
+
+    let currentIdx = 0;
+    let playTimer = null;
+    let rotYaw = 0.45;
+    let rotPitch = 0.25;
+
+    // Header badges
+    const badgesEl = document.getElementById("header-badges");
+    if (isDiabatic) {{
+      badgesEl.innerHTML += `<span class="badge">diabatic_series v${{DATA.schema_version}}</span>`;
+      if (DATA.crossing_marker) {{
+        const cm = DATA.crossing_marker;
+        badgesEl.innerHTML += `<span class="badge badge-crossing">Min Gap: ΔE = ${{cm.gap_ha.toFixed(6)}} Ha @ q = ${{cm.coordinate.toFixed(3)}}</span>`;
+      }}
+    }} else {{
+      document.getElementById("plot-heading").textContent = "Sheet-Level Energy Profile (Legacy Fallback)";
+      document.getElementById("weights-heading").textContent = "Sheet-Level Energies";
+      badgesEl.innerHTML += `<span class="badge badge-fallback">${{DATA.fallback_notice || "Legacy sheet-level view"}}</span>`;
+    }}
+
+    // Compute energy bounds across all curves
+    const allEnergies = [];
+    (DATA.sheet_curves || []).forEach(c => (c.energies_ha || []).forEach(v => {{ if (v !== null) allEnergies.push(v); }}));
+    (DATA.structure_curves || []).forEach(c => (c.energies_ha || []).forEach(v => {{ if (v !== null) allEnergies.push(v); }}));
+    (DATA.adiabatic_curves || []).forEach(c => (c.energies_ha || []).forEach(v => {{ if (v !== null) allEnergies.push(v); }}));
+
+    const minX = Math.min(...coords);
+    const maxX = Math.max(...coords);
+    const rawMinY = Math.min(...allEnergies);
+    const rawMaxY = Math.max(...allEnergies);
+    const spanY = Math.max(rawMaxY - rawMinY, 1e-6);
+    const minY = rawMinY - 0.08 * spanY;
+    const maxY = rawMaxY + 0.08 * spanY;
+
+    const W = 820, H = 310;
+    const padL = 78, padR = 26, padT = 22, padB = 42;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+    const sx = (q) => padL + (maxX > minX ? ((q - minX) / (maxX - minX)) * plotW : plotW / 2);
+    const sy = (e) => padT + plotH - ((e - minY) / (maxY - minY)) * plotH;
+
+    function buildPolyline(energies) {{
+      const pts = [];
+      for (let i = 0; i < coords.length; i++) {{
+        const v = energies[i];
+        if (v !== null && v !== undefined) {{
+          pts.push(`${{sx(coords[i]).toFixed(2)}},${{sy(v).toFixed(2)}}`);
+        }}
+      }}
+      return pts.join(" ");
+    }}
+
+    function renderLegend() {{
+      const el = document.getElementById("legend-bar");
+      const items = [];
+      if (isDiabatic) {{
+        (DATA.character_legend || []).forEach(item => {{
+          items.push(`<span class="legend-item"><span class="swatch" style="background:${{item.color}}"></span>${{item.tag}} (diabatic)</span>`);
+        }});
+        (DATA.adiabatic_curves || []).forEach(c => {{
+          items.push(`<span class="legend-item"><span class="swatch-dashed" style="border-top-color:${{c.color}}"></span>${{c.label}}</span>`);
+        }});
+        if (DATA.crossing_marker) {{
+          items.push(`<span class="legend-item"><span class="swatch" style="background:#f43f5e"></span>Minimum Adiabatic Gap</span>`);
+        }}
+      }} else {{
+        (DATA.sheet_curves || []).forEach(c => {{
+          items.push(`<span class="legend-item"><span class="swatch" style="background:${{c.color}}"></span>${{c.label}}</span>`);
+        }});
+      }}
+      el.innerHTML = items.join("");
+    }}
+
+    function renderEnergyPlot() {{
+      const svg = document.getElementById("energy-svg");
+      let parts = [];
+
+      // Grid & ticks
+      for (let t = 0; t <= 4; t++) {{
+        const frac = t / 4;
+        const y = padT + frac * plotH;
+        const val = maxY - frac * (maxY - minY);
+        parts.push(`<line x1="${{padL}}" y1="${{y.toFixed(1)}}" x2="${{padL + plotW}}" y2="${{y.toFixed(1)}}" stroke="rgba(148,163,184,0.14)" />`);
+        parts.push(`<text x="${{padL - 8}}" y="${{(y + 4).toFixed(1)}}" fill="#94a3b8" font-size="11" text-anchor="end">${{val.toFixed(4)}}</text>`);
+      }}
+      for (let t = 0; t <= 4; t++) {{
+        const frac = t / 4;
+        const x = padL + frac * plotW;
+        const val = minX + frac * (maxX - minX);
+        parts.push(`<line x1="${{x.toFixed(1)}}" y1="${{padT}}" x2="${{x.toFixed(1)}}" y2="${{padT + plotH}}" stroke="rgba(148,163,184,0.10)" />`);
+        parts.push(`<text x="${{x.toFixed(1)}}" y="${{padT + plotH + 16}}" fill="#94a3b8" font-size="11" text-anchor="middle">${{val.toFixed(2)}}</text>`);
+      }}
+
+      // Axes
+      parts.push(`<line x1="${{padL}}" y1="${{padT + plotH}}" x2="${{padL + plotW}}" y2="${{padT + plotH}}" stroke="#64748b" />`);
+      parts.push(`<line x1="${{padL}}" y1="${{padT}}" x2="${{padL}}" y2="${{padT + plotH}}" stroke="#64748b" />`);
+      parts.push(`<text x="${{padL + plotW / 2}}" y="${{H - 6}}" fill="#cbd5e1" font-size="12" text-anchor="middle">${{DATA.coordinate_label}}</text>`);
+      parts.push(`<text x="16" y="${{padT + plotH / 2}}" fill="#cbd5e1" font-size="12" transform="rotate(-90 16 ${{padT + plotH / 2}})" text-anchor="middle">Energy (Ha)</text>`);
+
+      // Diabatic sheet curves (colored by character tag)
+      (DATA.sheet_curves || []).forEach(c => {{
+        const pts = buildPolyline(c.energies_ha || []);
+        if (pts) {{
+          parts.push(`<polyline fill="none" stroke="${{c.color}}" stroke-width="2.6" points="${{pts}}" data-curve-id="${{c.id}}" data-character-tag="${{c.character_tag || ''}}" />`);
+        }}
+      }});
+
+      // Adiabatic eigenvalue curves (dashed neutral lines showing avoided crossing)
+      (DATA.adiabatic_curves || []).forEach(c => {{
+        const pts = buildPolyline(c.energies_ha || []);
+        if (pts) {{
+          parts.push(`<polyline fill="none" stroke="${{c.color}}" stroke-width="2.0" stroke-dasharray="6,4" points="${{pts}}" data-adiabatic-state="${{c.state_index}}" />`);
+        }}
+      }});
+
+      // Crossing marker at minimum adiabatic gap
+      if (DATA.crossing_marker) {{
+        const cm = DATA.crossing_marker;
+        const cx = sx(cm.coordinate);
+        const midY = sy(0.5 * (cm.e0_ha + cm.e1_ha));
+        parts.push(`<line x1="${{cx.toFixed(2)}}" y1="${{padT}}" x2="${{cx.toFixed(2)}}" y2="${{padT + plotH}}" stroke="#f43f5e" stroke-width="1.6" stroke-dasharray="4,4" data-crossing-marker="true" />`);
+        parts.push(`<polygon points="${{cx.toFixed(1)}},${{(midY - 7).toFixed(1)}} ${{(cx + 7).toFixed(1)}},${{midY.toFixed(1)}} ${{cx.toFixed(1)}},${{(midY + 7).toFixed(1)}} ${{(cx - 7).toFixed(1)}},${{midY.toFixed(1)}}" fill="#f43f5e" stroke="#fff" stroke-width="1.2" />`);
+        parts.push(`<text x="${{(cx + 8).toFixed(1)}}" y="${{(padT + 14).toFixed(1)}}" fill="#fda4af" font-size="11" font-weight="600">Crossing (ΔE=${{cm.gap_ha.toFixed(4)}} Ha)</text>`);
+      }}
+
+      // Active scrubber cursor
+      const activeQ = coords[currentIdx];
+      const curX = sx(activeQ);
+      parts.push(`<line x1="${{curX.toFixed(2)}}" y1="${{padT}}" x2="${{curX.toFixed(2)}}" y2="${{padT + plotH}}" stroke="#38bdf8" stroke-width="1.8" opacity="0.85" />`);
+
+      // Active dots on sheet and adiabatic curves
+      (DATA.sheet_curves || []).forEach(c => {{
+        const v = (c.energies_ha || [])[currentIdx];
+        if (v !== null && v !== undefined) {{
+          parts.push(`<circle cx="${{curX.toFixed(2)}}" cy="${{sy(v).toFixed(2)}}" r="4.5" fill="${{c.color}}" stroke="#0f172a" stroke-width="1.5" />`);
+        }}
+      }});
+      (DATA.adiabatic_curves || []).forEach(c => {{
+        const v = (c.energies_ha || [])[currentIdx];
+        if (v !== null && v !== undefined) {{
+          parts.push(`<circle cx="${{curX.toFixed(2)}}" cy="${{sy(v).toFixed(2)}}" r="3.5" fill="${{c.color}}" stroke="#0f172a" stroke-width="1.2" />`);
+        }}
+      }});
+
+      svg.innerHTML = parts.join("");
+    }}
+
+    function renderGeometry(frame) {{
+      const svg = document.getElementById("geom-svg");
+      const meta = document.getElementById("geom-meta");
+      document.getElementById("geom-frame-label").textContent = frame.label || `Point ${{frame.point_index}}`;
+
+      const atoms = frame.atoms || [];
+      if (atoms.length === 0) {{
+        svg.innerHTML = `<text x="180" y="114" fill="#94a3b8" font-size="12" text-anchor="middle">No nuclear coordinates in dataset</text>`;
+        meta.textContent = "";
+        return;
+      }}
+
+      // Center coordinates and project orthogonally with interactive yaw/pitch
+      const cx0 = atoms.reduce((s, a) => s + a.xyz_bohr[0], 0) / atoms.length;
+      const cy0 = atoms.reduce((s, a) => s + a.xyz_bohr[1], 0) / atoms.length;
+      const cz0 = atoms.reduce((s, a) => s + a.xyz_bohr[2], 0) / atoms.length;
+
+      const cosY = Math.cos(rotYaw), sinY = Math.sin(rotYaw);
+      const cosP = Math.cos(rotPitch), sinP = Math.sin(rotPitch);
+
+      const projected = atoms.map(a => {{
+        const dx = a.xyz_bohr[0] - cx0;
+        const dy = a.xyz_bohr[1] - cy0;
+        const dz = a.xyz_bohr[2] - cz0;
+        // Put z along horizontal axis by default so diatomics stretch left-to-right cleanly
+        const x1 = dz * cosY + dx * sinY;
+        const z1 = -dz * sinY + dx * cosY;
+        const y2 = dy * cosP - z1 * sinP;
+        const z2 = dy * sinP + z1 * cosP;
+        return {{ atom: a, px: x1, py: y2, pz: z2 }};
+      }});
+
+      const maxSpan = Math.max(
+        2.0,
+        ...projected.map(p => Math.max(Math.abs(p.px), Math.abs(p.py)))
+      );
+      const scale = 82 / maxSpan;
+      const gx = (x) => 180 + x * scale;
+      const gy = (y) => 110 - y * scale;
+
+      const parts = [];
+      // Draw bonds or interatomic line for diatomic
+      const bonds = frame.bonds || [];
+      bonds.forEach(b => {{
+        const p1 = projected[b.atom1], p2 = projected[b.atom2];
+        if (!p1 || !p2) return;
+        parts.push(`<line x1="${{gx(p1.px).toFixed(1)}}" y1="${{gy(p1.py).toFixed(1)}}" x2="${{gx(p2.px).toFixed(1)}}" y2="${{gy(p2.py).toFixed(1)}}" stroke="#94a3b8" stroke-width="3.5" stroke-linecap="round" />`);
+      }});
+      if (bonds.length === 0 && projected.length === 2) {{
+        const p1 = projected[0], p2 = projected[1];
+        parts.push(`<line x1="${{gx(p1.px).toFixed(1)}}" y1="${{gy(p1.py).toFixed(1)}}" x2="${{gx(p2.px).toFixed(1)}}" y2="${{gy(p2.py).toFixed(1)}}" stroke="#64748b" stroke-width="1.6" stroke-dasharray="5,4" />`);
+      }}
+
+      // Depth-sort atoms back-to-front
+      projected.slice().sort((a, b) => a.pz - b.pz).forEach(p => {{
+        const rPx = Math.max(10, Math.min(24, (p.atom.radius_bohr || 1.2) * 7.5));
+        const x = gx(p.px), y = gy(p.py);
+        parts.push(`<circle cx="${{x.toFixed(1)}}" cy="${{y.toFixed(1)}}" r="${{rPx.toFixed(1)}}" fill="${{p.atom.color}}" stroke="#0f172a" stroke-width="1.8" />`);
+        parts.push(`<text x="${{x.toFixed(1)}}" y="${{(y + 4).toFixed(1)}}" fill="#0f172a" font-size="11" font-weight="700" text-anchor="middle">${{p.atom.label}}</text>`);
+      }});
+
+      svg.innerHTML = parts.join("");
+
+      if (atoms.length === 2) {{
+        const a0 = atoms[0].xyz_bohr, a1 = atoms[1].xyz_bohr;
+        const d = Math.hypot(a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]);
+        meta.textContent = `R(${{atoms[0].label}}-${{atoms[1].label}}) = ${{d.toFixed(4)}} bohr (${{(d / 1.8897261246).toFixed(4)}} Å)`;
+      }} else {{
+        meta.textContent = `${{atoms.length}} atoms | ${{bonds.length}} bonds (drag to rotate)`;
+      }}
+    }}
+
+    function renderWeights(frame) {{
+      const container = document.getElementById("weights-container");
+      const sumEl = document.getElementById("weights-sum");
+      const gapEl = document.getElementById("gap-readout");
+
+      if (!isDiabatic) {{
+        sumEl.textContent = "";
+        gapEl.textContent = "";
+        let rows = (frame.sheet_energies || []).map(s =>
+          `<tr><td><span class="swatch" style="background:${{s.color}}; vertical-align:middle; margin-right:6px;"></span>${{s.id}}</td><td>${{s.energy_ha.toFixed(6)}} Ha</td></tr>`
+        ).join("");
+        container.innerHTML =
+          `<div class="fallback-box">${{DATA.fallback_notice || "Legacy sheet-level view (no diabatic_series block)"}}</div>` +
+          `<table class="energy-table"><thead><tr><th>Sheet</th><th>Energy</th></tr></thead><tbody>${{rows}}</tbody></table>`;
+        return;
+      }}
+
+      const weights = frame.structure_weights || [];
+      const wSum = weights.reduce((acc, w) => acc + w.weight, 0);
+      sumEl.textContent = `Σw = ${{wSum.toFixed(6)}}`;
+      gapEl.textContent = frame.adiabatic_gap_ha !== null && frame.adiabatic_gap_ha !== undefined
+        ? `Local ΔE = ${{frame.adiabatic_gap_ha.toFixed(6)}} Ha`
+        : "";
+
+      const bars = weights.map(w => {{
+        const pct = Math.max(0, Math.min(100, w.weight * 100));
+        return `
+          <div class="weight-row">
+            <div class="weight-header">
+              <span><strong>${{w.id}}</strong> <span style="color:${{w.color}}">[${{w.character_tag}}]</span></span>
+              <span>${{pct.toFixed(2)}}% | H = ${{w.energy_ha.toFixed(6)}} Ha</span>
+            </div>
+            <div class="weight-track">
+              <div class="weight-fill" style="width:${{pct.toFixed(2)}}%; background:${{w.color}};"></div>
+            </div>
+          </div>`;
+      }}).join("");
+
+      const eigRows = (frame.adiabatic_eigenvalues || []).map((e, k) =>
+        `<tr><td>Adiabatic E${{k}}</td><td>${{e.toFixed(6)}} Ha</td></tr>`
+      ).join("");
+
+      container.innerHTML =
+        bars +
+        `<table class="energy-table"><thead><tr><th>Adiabatic State</th><th>Eigenvalue</th></tr></thead><tbody>${{eigRows}}</tbody></table>`;
+    }}
+
+    function applyFrame(idx) {{
+      currentIdx = Math.max(0, Math.min(frames.length - 1, idx));
+      const frame = frames[currentIdx];
+      const slider = document.getElementById("scrubber-slider");
+      slider.value = String(currentIdx);
+      document.getElementById("scrubber-readout").textContent =
+        `Point ${{currentIdx + 1}} / ${{frames.length}} | q = ${{frame.coordinate.toFixed(3)}}`;
+      renderEnergyPlot();
+      renderGeometry(frame);
+      renderWeights(frame);
+    }}
+
+    // Wire scrubber controls
+    const slider = document.getElementById("scrubber-slider");
+    slider.max = String(Math.max(0, frames.length - 1));
+    slider.addEventListener("input", (e) => applyFrame(parseInt(e.target.value, 10)));
+    document.getElementById("prev-btn").addEventListener("click", () => applyFrame(currentIdx - 1));
+    document.getElementById("next-btn").addEventListener("click", () => applyFrame(currentIdx + 1));
+
+    const playBtn = document.getElementById("play-btn");
+    playBtn.addEventListener("click", () => {{
+      if (playTimer) {{
+        clearInterval(playTimer);
+        playTimer = null;
+        playBtn.textContent = "Play";
+      }} else {{
+        playBtn.textContent = "Pause";
+        playTimer = setInterval(() => applyFrame((currentIdx + 1) % frames.length), 160);
+      }}
+    }});
+
+    if (DATA.crossing_marker) {{
+      const cBtn = document.getElementById("crossing-btn");
+      cBtn.style.display = "inline-block";
+      cBtn.addEventListener("click", () => applyFrame(DATA.crossing_marker.point_index));
+    }}
+
+    // Click on energy SVG to scrub directly
+    const energySvg = document.getElementById("energy-svg");
+    energySvg.addEventListener("click", (evt) => {{
+      const rect = energySvg.getBoundingClientRect();
+      const xSvg = ((evt.clientX - rect.left) / rect.width) * W;
+      let bestIdx = 0, bestDist = Infinity;
+      for (let i = 0; i < coords.length; i++) {{
+        const d = Math.abs(sx(coords[i]) - xSvg);
+        if (d < bestDist) {{ bestDist = d; bestIdx = i; }}
+      }}
+      applyFrame(bestIdx);
+    }});
+
+    // Drag on geometry SVG to rotate 3D projection
+    const geomSvg = document.getElementById("geom-svg");
+    let dragging = false, lastX = 0, lastY = 0;
+    geomSvg.addEventListener("mousedown", (e) => {{ dragging = true; lastX = e.clientX; lastY = e.clientY; }});
+    window.addEventListener("mouseup", () => {{ dragging = false; }});
+    window.addEventListener("mousemove", (e) => {{
+      if (!dragging) return;
+      rotYaw += (e.clientX - lastX) * 0.015;
+      rotPitch += (e.clientY - lastY) * 0.015;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      renderGeometry(frames[currentIdx]);
+    }});
+
+    renderLegend();
+    applyFrame(0);
+  </script>
+</body>
+</html>
+"""
+
+
+def visualize_diabatic_crossing(
+    result: Union[Dict[str, Any], Any, str, Path],
+    output_path: Optional[Union[str, Path]] = None,
+    open_browser: bool = False,
+    title: Optional[str] = None,
+) -> str:
+    """Render standalone HTML for the diabatic crossing scrubber (or legacy fallback)."""
+    html_content = generate_diabatic_crossing_html(result, title=title)
+    if output_path:
+        out_file: Optional[Path] = Path(output_path)
+    elif open_browser:
+        out_file = Path(tempfile.gettempdir()) / "phatpsy_diabatic_crossing.html"
+    else:
+        out_file = None
+
+    if out_file:
+        out_file.parent.mkdir(parents=True, exist_ok=True)
+        out_file.write_text(html_content, encoding="utf-8")
+        if open_browser:
+            webbrowser.open(out_file.as_uri())
+
+    return html_content
+
+
+def show_diabatic_crossing(
+    result: Union[Dict[str, Any], Any, str, Path],
+    height: int = 720,
+    title: Optional[str] = None,
+):
+    """Display the interactive diabatic crossing viewer inside Jupyter notebooks."""
+    import html as html_lib
+    import warnings
+
+    html_code = generate_diabatic_crossing_html(result, title=title)
+    escaped_html = html_lib.escape(html_code, quote=True)
+    iframe_html = (
+        f'<div style="width:100%; border-radius:8px; overflow:hidden; '
+        f'border:1px solid rgba(255,255,255,0.15); background:#0f172a;">'
+        f'<iframe srcdoc="{escaped_html}" width="100%" height="{height}" '
+        f'sandbox="allow-scripts allow-same-origin allow-popups" '
+        f'style="border:none; width:100%; height:{height}px; display:block; background:#0f172a;"></iframe>'
+        f'</div>'
+    )
+    try:
+        with warnings.catch_warnings():
+            warnings.filterwarnings("ignore", category=UserWarning, module="IPython.*")
+            from IPython.display import HTML
+            return HTML(iframe_html)
+    except ImportError:
+        return iframe_html
+
+
+
 
 
 
