@@ -42,6 +42,23 @@ def _load_fixture() -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _assert_payloads_match(actual, expected, *, abs_tol: float = 1.0e-12) -> None:
+    """Recursively compare JSON payloads with exact non-float equality and tight float tolerance."""
+    assert type(actual) is type(expected)
+    if isinstance(actual, dict):
+        assert set(actual.keys()) == set(expected.keys())
+        for k in actual:
+            _assert_payloads_match(actual[k], expected[k], abs_tol=abs_tol)
+    elif isinstance(actual, list):
+        assert len(actual) == len(expected)
+        for a, b in zip(actual, expected):
+            _assert_payloads_match(a, b, abs_tol=abs_tol)
+    elif isinstance(actual, float):
+        assert actual == pytest.approx(expected, abs=abs_tol)
+    else:
+        assert actual == expected
+
+
 def test_synthetic_fixture_validates_and_matches_generator():
     """Committed fixture validates strictly and matches the generator script output."""
     tools_dir = str(REPO_ROOT / "tools")
@@ -51,7 +68,8 @@ def test_synthetic_fixture_validates_and_matches_generator():
 
     committed = _load_fixture()
     regenerated = gen.build_synthetic_crossing_payload()
-    assert committed == regenerated
+    # Compare floats within 1e-12 to allow 1-2 ULP BLAS differences (macOS Accelerate vs OpenBLAS).
+    _assert_payloads_match(committed, regenerated, abs_tol=1.0e-12)
 
     series = extract_diabatic_series(committed)
     assert isinstance(series, DiabaticSeries)
