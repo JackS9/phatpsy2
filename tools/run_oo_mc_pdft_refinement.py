@@ -118,24 +118,48 @@ def _diagnose_curvature(
             "energy_increase_boundary_rad": 2.0 * opt_1d,
         }
 
-    dh_pdft = np.asarray(g_pdft.diag_hess, dtype=float)
-    dh_cas = np.asarray(g_cas.diag_hess, dtype=float)
     g_xi = np.asarray(g_pdft.g_xi, dtype=float)
-    p_pdft = -g_xi / np.maximum(np.abs(dh_pdft), 0.10)
-    p_cas = -g_xi / np.maximum(np.abs(dh_cas), 0.05)
+    blocks_pdft = g_pdft.diag_hess_blocks or []
+    blocks_cas = g_cas.diag_hess_blocks or []
 
-    top_idx = np.argsort(-np.abs(g_xi))[:8]
-    top_dirs = [
-        {
-            "dir_index": int(i),
-            "grad": float(g_xi[i]),
-            "diag_hess_pdft": float(dh_pdft[i]),
-            "diag_hess_cas": float(dh_cas[i]),
-            "ratio_pdft": float(-g_xi[i] / max(abs(dh_pdft[i]), 0.10)),
-            "ratio_cas": float(-g_xi[i] / max(abs(dh_cas[i]), 0.05)),
-        }
-        for i in top_idx
-    ]
+    def _apply_spectral_inv(blocks, vec: np.ndarray, floor: float) -> np.ndarray:
+        out_v = np.empty_like(vec)
+        off = 0
+        for ev_b, vc_b in blocks:
+            dp = int(ev_b.size)
+            ev_eff = np.maximum(np.abs(ev_b), floor)
+            out_v[off : off + dp] = vc_b @ ((vc_b.T @ vec[off : off + dp]) / ev_eff)
+            off += dp
+        return out_v
+
+    def _spectral_modes(blocks, vec: np.ndarray, floor: float):
+        modes = []
+        off = 0
+        for blk_idx, (ev_b, vc_b) in enumerate(blocks):
+            dp = int(ev_b.size)
+            g_rot = vc_b.T @ vec[off : off + dp]
+            for m_idx in range(dp):
+                ev_val = float(ev_b[m_idx])
+                gv = float(g_rot[m_idx])
+                modes.append({
+                    "block_index": blk_idx,
+                    "mode_index": m_idx,
+                    "grad_mode": gv,
+                    "eigval": ev_val,
+                    "ratio": float(-gv / max(abs(ev_val), floor)),
+                })
+            off += dp
+        return modes
+
+    dh_pdft = np.concatenate([ev_b for ev_b, _ in blocks_pdft]) if blocks_pdft else np.zeros(0, dtype=float)
+    dh_cas = np.concatenate([ev_b for ev_b, _ in blocks_cas]) if blocks_cas else np.zeros(0, dtype=float)
+    p_pdft = -_apply_spectral_inv(blocks_pdft, g_xi, 0.10)
+    p_cas = -_apply_spectral_inv(blocks_cas, g_xi, 0.05)
+
+    top_dirs = sorted(
+        _spectral_modes(blocks_pdft, g_xi, 0.10),
+        key=lambda m: -abs(m["grad_mode"]),
+    )[:8]
     return {
         "system": name,
         "basis": "DZ",

@@ -247,3 +247,73 @@ def test_stage3c_validation_dataset_gates():
     assert len(json.loads(LOCKED_REMAINDER_JSON.read_text(encoding="utf-8"))["entries"]) == 207
     assert len(json.loads(LOCKED_BOVB_JSON.read_text(encoding="utf-8"))["entries"]) == 18
     assert len(json.loads(LOCKED_STAGE3B_JSON.read_text(encoding="utf-8"))["block_a"]) == 56
+
+
+def test_pt2_spectral_block_fock_preconditioner_is_gauge_invariant():
+    """OO-PT2 spectral block-Fock preconditioner is invariant under arbitrary Q_T -> Q_T R rotations."""
+    from dataclasses import replace
+
+    atoms = [
+        AtomConfig(element="Li", id="Li1", xyz=[0.0, 0.0, 0.0], spin="up"),
+        AtomConfig(element="H", id="H1", xyz=[0.0, 0.0, 3.015], spin="down"),
+    ]
+    ints = build_sto6g_integrals(atoms, "DZ")
+    roles, m_vb, nelec_act, x0 = _build_general_vb_setup(
+        atoms, ints, "bond_local", "all_electron", 0, 0, sto_ng_primitives=6,
+    )
+    vb_m = MaskedVB(ints, roles, m_vb, nelec_act)
+    x_test = vb_m.pack(x0)
+
+    r0 = evaluate_pair_domain_pt2_and_grad(
+        vb_m, x_test, domain_tier="tier_full", domain_mode="fixed_path", need_grad=True,
+    )
+    assert "diag_hess" not in r0
+    assert "diag_hess_blocks" in r0 and len(r0["diag_hess_blocks"]) > 0
+
+    # Rotate every non-empty Q_T block by an independent random orthogonal matrix R_p
+    rng = np.random.default_rng(20261217)
+    orig_hts = vb_m.horizontal_tangent_space
+
+    def _rot_hts(x_vec: np.ndarray, **kwargs):
+        ts = orig_hts(x_vec, **kwargs)
+        rot_q = []
+        for Q_T in ts.Q_T_list:
+            dp = Q_T.shape[1]
+            if dp > 0:
+                R_p, _ = np.linalg.qr(rng.standard_normal((dp, dp)))
+                rot_q.append(Q_T @ R_p)
+            else:
+                rot_q.append(Q_T)
+        return replace(ts, Q_T_list=rot_q)
+
+    vb_m.horizontal_tangent_space = _rot_hts  # type: ignore[method-assign]
+    try:
+        r1 = evaluate_pair_domain_pt2_and_grad(
+            vb_m, x_test, domain_tier="tier_full", domain_mode="fixed_path", need_grad=True,
+        )
+    finally:
+        vb_m.horizontal_tangent_space = orig_hts  # type: ignore[method-assign]
+
+    floor = 0.05
+
+    def _ambient_precond_steps(res: dict) -> list[np.ndarray]:
+        ts = res["tangent"]
+        g_xi = res["g_xi"]
+        blocks = iter(res["diag_hess_blocks"])
+        steps = []
+        for p, Q_T in enumerate(ts.Q_T_list):
+            dp = Q_T.shape[1]
+            if dp == 0:
+                continue
+            ev, vc = next(blocks)
+            i0, i1 = int(ts.xi_off[p]), int(ts.xi_off[p + 1])
+            dh_eff = np.maximum(np.abs(ev), floor)
+            p_xi = -(vc @ ((vc.T @ g_xi[i0:i1]) / dh_eff))
+            steps.append(Q_T @ p_xi)
+        return steps
+
+    steps0 = _ambient_precond_steps(r0)
+    steps1 = _ambient_precond_steps(r1)
+    assert len(steps0) == len(steps1) and len(steps0) > 0
+    for s0, s1 in zip(steps0, steps1):
+        assert float(np.max(np.abs(s0 - s1))) < 1.0e-12

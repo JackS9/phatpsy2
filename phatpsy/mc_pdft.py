@@ -3303,7 +3303,6 @@ class MCPDFTOrbitalGradientResult:
     n_pi_clamped: int
     frac_r_gt_1_15: float
     wall_time_s: float
-    diag_hess: Optional[np.ndarray] = None
     diag_hess_blocks: Optional[List[Tuple[np.ndarray, np.ndarray]]] = None
     e_ot_by_atom: Optional[np.ndarray] = None
     z_vec: Optional[np.ndarray] = None
@@ -4537,11 +4536,9 @@ def compute_mc_pdft_orbital_gradient(
     g_l2 = float(np.linalg.norm(g_xi)) if g_xi.size else 0.0
     g_inf = float(np.max(np.abs(g_xi))) if g_xi.size else 0.0
 
-    diag_hess: Optional[np.ndarray] = None
     diag_hess_blocks: Optional[List[Tuple[np.ndarray, np.ndarray]]] = None
     if compute_diag_hess:
         orbs_cur = model.orbitals(model.unpack_u(ts.u_parts))
-        dh_parts: List[np.ndarray] = []
         dh_blocks: List[Tuple[np.ndarray, np.ndarray]] = []
         if diag_hess_mode == "cas_fock":
             # PT2-style generalized CAS Fock projected Hessian in each orbital's horizontal tangent block
@@ -4565,7 +4562,6 @@ def compute_mc_pdft_orbital_gradient(
                 evals_t, evecs_t = np.linalg.eigh(F_t)
                 dh_eig = 2.0 * occ_w * np.maximum(evals_t - e_p, 0.05)
                 dh_blocks.append((dh_eig, evecs_t))
-                dh_parts.append(2.0 * occ_w * np.maximum(np.diag(F_t) - e_p, 0.05))
         else:
             F_inact_pdft = 0.5 * ((F_cl + ot["V_inact"]) + (F_cl + ot["V_inact"]).T)
             F_act_pdft = 0.5 * ((F_cl + ot["V_act"]) + (F_cl + ot["V_act"]).T)
@@ -4583,8 +4579,6 @@ def compute_mc_pdft_orbital_gradient(
                 evals_t, evecs_t = np.linalg.eigh(F_t)
                 dh_eig = 2.0 * occ_w * np.maximum(evals_t - e_p, 0.10)
                 dh_blocks.append((dh_eig, evecs_t))
-                dh_parts.append(2.0 * occ_w * np.maximum(np.diag(F_t) - e_p, 0.10))
-        diag_hess = np.concatenate(dh_parts) if dh_parts else np.zeros(0, dtype=np.float64)
         diag_hess_blocks = dh_blocks
     if timing_out is not None:
         timing_out["pullback_and_diag_s"] = timing_out.get("pullback_and_diag_s", 0.0) + float(time.perf_counter() - t_pb0)
@@ -4616,7 +4610,6 @@ def compute_mc_pdft_orbital_gradient(
         n_pi_clamped=ot["n_pi_clamped"],
         frac_r_gt_1_15=ot["frac_r_gt_1_15"],
         wall_time_s=float(time.perf_counter() - t0),
-        diag_hess=diag_hess,
         diag_hess_blocks=diag_hess_blocks,
         e_ot_by_atom=ot.get("e_ot_by_atom"),
         z_vec=z_vec,
@@ -5279,7 +5272,6 @@ def optimize_mc_pdft_orbitals(
             "e_ref_ha": float(gres.e_cas_ha),
             "g_xi": gres.g_xi,
             "tangent": gres.tangent,
-            "diag_hess": gres.diag_hess,
             "diag_hess_blocks": gres.diag_hess_blocks,
             "ci_vec": gres.civec,
             "low_evecs": gres.low_evecs,

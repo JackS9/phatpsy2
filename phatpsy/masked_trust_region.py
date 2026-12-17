@@ -330,7 +330,10 @@ def run_masked_trust_region(
       - ``e_ref_ha`` (float): reference VB-CAS energy ``E_CAS``
       - ``g_xi`` (np.ndarray, required when ``need_grad=True``): horizontal tangent gradient
       - ``tangent`` (HorizontalTangentSpace, required when ``need_grad=True``)
-      - Optional: ``diag_hess`` (np.ndarray of length ``len(g_xi)``), ``min_denom_ha`` (float),
+      - Optional: ``diag_hess_blocks`` (preferred: list of ``(evals, evecs)`` spectral
+        block-Fock preconditioner tuples per orbital tangent block, gauge-invariant under
+        ``Q_T -> Q_T R``), ``diag_hess`` (legacy 1D diagonal fallback of length ``len(g_xi)``),
+        ``min_denom_ha`` (float),
         ``max_amp`` (float), ``ci_vec`` (np.ndarray), ``D_tot_ao`` (np.ndarray),
         ``amp_diff`` (float, max amplitude change vs previous step).
     """
