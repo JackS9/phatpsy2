@@ -1,0 +1,2049 @@
+{
+  "title": "LiF Bond Stretch Diabatic Crossing \u2014 Ionic (Li+ F-) vs Covalent (Li. F.)",
+  "description": "Textbook two-state strictly atom-localized valence-bond (VB) scan of LiF in the ADF-DZ (STO-6G) basis across R = 2.5 to 16.0 Bohr (26 points, refined around the computed crossing). Each diabatic structure is variationally optimized with strictly one-center atomic orbitals (breathing-orbital / BOVB-L style) via LocalizedVBModel: closed-shell ionic Li+ F- versus Heitler-London singlet covalent Li. F.. Exact 2-state non-orthogonal overlap and Hamiltonian matrix elements (S_12, H_12) are evaluated from Lowdin corresponding orbitals and transformed by exact symmetric Lowdin orthogonalization S^{-1/2} H S^{-1/2} before LAPACK eigh diagonalization. ADF-DZ is the smallest PHATPSY STO basis that binds F- (EA = +1.25 eV vs -9.92 eV in SZ and -0.79 eV in Clementi DZ); because uncorrelated VB omits ~2.1 eV of differential dynamic correlation in F- (exp. EA = 3.40 eV), the computed crossing lies near 6.8 Bohr rather than the experimental ~13.7 Bohr crossing (classic Bauschlicher-Langhoff / Hiberty result).",
+  "synthetic": false,
+  "provenance": {
+    "reference_decks": {
+      "ionic": "examples/LiF_ionic_localized_vb.yaml",
+      "covalent": "examples/LiF_covalent_localized_vb.yaml"
+    },
+    "method": "Strictly 1-center breathing-orbital localized VB (LocalizedVBModel) + exact 2-state Lowdin-orthogonalized NOCI",
+    "basis": "ADF-DZ",
+    "sto_ng_primitives": 6,
+    "solver_config": {
+      "model": "LocalizedVBModel",
+      "ionic_method": "pp",
+      "covalent_method": "pp",
+      "domain_mode": "strict_1c",
+      "basis": "ADF-DZ",
+      "integral_backend": "sto_ng",
+      "sto_ng_primitives": 6,
+      "optimizer": "BFGS (central finite difference, h=1e-6)",
+      "maxiter": 200,
+      "gtol": 1e-06,
+      "seeding": "independent deterministic m-block-diagonal isolated-atom RHF",
+      "orthogonalization": "exact symmetric Lowdin S^{-1/2} H S^{-1/2}",
+      "phase_convention": "S_12 >= 0",
+      "non_default_settings": {
+        "basis": "ADF-DZ (deck default is ADF-TZP; chosen as smallest PHATPSY STO basis binding F-)",
+        "maxiter": "200 (LocalizedVBModel.optimize default is 400)"
+      }
+    },
+    "atomic_asymptotes": {
+      "e_li_ha": -7.428643810327915,
+      "e_li_plus_ha": -7.233500738163967,
+      "e_f_ha": -99.34619279154155,
+      "e_f_minus_ha": -99.39204157006742,
+      "ip_li_ha": 0.19514307216394844,
+      "ea_f_ha": 0.04584877852586544,
+      "ip_minus_ea_ha": 0.149294293638083,
+      "harpoon_rc_est_bohr": 6.6981796532972995
+    },
+    "workers": 4,
+    "total_wall_time_s": 25.362678778124973
+  },
+  "diabatic_crossing_bohr": {
+    "r_cross_bohr": 6.764080749818954,
+    "bracket_low_bohr": 6.75,
+    "bracket_high_bohr": 6.8
+  },
+  "minimum_adiabatic_gap": {
+    "point_index": 19,
+    "coordinate": 8.0,
+    "gap_ha": 0.036783345851958416,
+    "e0_ha": -106.7801368130982,
+    "e1_ha": -106.74335346724624
+  },
+  "coordinate_label": "Li-F Bond Length R (bohr)",
+  "coordinates": [
+    2.5,
+    2.955,
+    3.5,
+    4.0,
+    4.5,
+    5.0,
+    5.5,
+    6.0,
+    6.25,
+    6.5,
+    6.6,
+    6.7,
+    6.75,
+    6.8,
+    6.9,
+    7.0,
+    7.25,
+    7.5,
+    7.75,
+    8.0,
+    8.5,
+    9.0,
+    10.0,
+    12.0,
+    14.0,
+    16.0
+  ],
+  "energies_hartree": [
+    -106.85451508462587,
+    -106.90232912019303,
+    -106.89603424554723,
+    -106.87651638641705,
+    -106.85668179703283,
+    -106.8389626149239,
+    -106.82354460714649,
+    -106.81032597229864,
+    -106.80453349564738,
+    -106.79929820399083,
+    -106.79736367963578,
+    -106.79552246867307,
+    -106.79463716352826,
+    -106.79377559711571,
+    -106.79212418747714,
+    -106.79056908019454,
+    -106.78710483374898,
+    -106.78423764878379,
+    -106.78193478814393,
+    -106.7801368130982,
+    -106.77773867548292,
+    -106.77641714980896,
+    -106.77531614152122,
+    -106.77488553708626,
+    -106.77484203204577,
+    -106.77483726379245
+  ],
+  "diabatic_series": {
+    "schema_version": "1.0",
+    "coordinate_label": "Li-F Bond Length R (bohr)",
+    "coordinate_units": "bohr",
+    "energy_units": "hartree",
+    "points": [
+      {
+        "point_index": 0,
+        "coordinate": 2.5,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              2.5
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.854444336281,
+          "covalent_sheet": -106.64571713237106
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.9996612783788693,
+          "covalent_li_f_hl": 0.00033872162113081643
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.854444336281,
+          "covalent_li_f_hl": -106.64571713237106
+        },
+        "adiabatic_eigenvalues": [
+          -106.85451508462587,
+          -106.6456463840262
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=2.500 a0"
+      },
+      {
+        "point_index": 1,
+        "coordinate": 2.955,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              2.955
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.901371501088,
+          "covalent_sheet": -106.71287399393837
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.9949708245462463,
+          "covalent_li_f_hl": 0.005029175453753884
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.901371501088,
+          "covalent_li_f_hl": -106.71287399393837
+        },
+        "adiabatic_eigenvalues": [
+          -106.90232912019303,
+          -106.71191637483334
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=2.955 a0"
+      },
+      {
+        "point_index": 2,
+        "coordinate": 3.5,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              3.5
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.8909643535438,
+          "covalent_sheet": -106.74089992839407
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.9683535655515184,
+          "covalent_li_f_hl": 0.031646434448481656
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.8909643535438,
+          "covalent_li_f_hl": -106.74089992839407
+        },
+        "adiabatic_eigenvalues": [
+          -106.89603424554723,
+          -106.73583003639064
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=3.500 a0"
+      },
+      {
+        "point_index": 3,
+        "coordinate": 4.0,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              4.0
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.86629953043276,
+          "covalent_sheet": -106.75155564255247
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.9244190162000311,
+          "covalent_li_f_hl": 0.0755809837999691
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.86629953043276,
+          "covalent_li_f_hl": -106.75155564255247
+        },
+        "adiabatic_eigenvalues": [
+          -106.87651638641705,
+          -106.74133878656818
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=4.000 a0"
+      },
+      {
+        "point_index": 4,
+        "coordinate": 4.5,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              4.5
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.84175710942303,
+          "covalent_sheet": -106.75786338552852
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.8687859947016574,
+          "covalent_li_f_hl": 0.13121400529834282
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.84175710942303,
+          "covalent_li_f_hl": -106.75786338552852
+        },
+        "adiabatic_eigenvalues": [
+          -106.85668179703283,
+          -106.74293869791872
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=4.500 a0"
+      },
+      {
+        "point_index": 5,
+        "coordinate": 5.0,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              5.0
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.82078102890476,
+          "covalent_sheet": -106.76247148775239
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.8079532591135977,
+          "covalent_li_f_hl": 0.1920467408864023
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.82078102890476,
+          "covalent_li_f_hl": -106.76247148775239
+        },
+        "adiabatic_eigenvalues": [
+          -106.8389626149239,
+          -106.74428990173325
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=5.000 a0"
+      },
+      {
+        "point_index": 6,
+        "coordinate": 5.5,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              5.5
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.80350077509821,
+          "covalent_sheet": -106.76603522415793
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.7415473744221116,
+          "covalent_li_f_hl": 0.2584526255778885
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.80350077509821,
+          "covalent_li_f_hl": -106.76603522415793
+        },
+        "adiabatic_eigenvalues": [
+          -106.82354460714649,
+          -106.74599139210966
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=5.500 a0"
+      },
+      {
+        "point_index": 7,
+        "coordinate": 6.0,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.0
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.78920136526595,
+          "covalent_sheet": -106.7687366560191
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.6631592170128466,
+          "covalent_li_f_hl": 0.3368407829871535
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.78920136526595,
+          "covalent_li_f_hl": -106.7687366560191
+        },
+        "adiabatic_eigenvalues": [
+          -106.81032597229864,
+          -106.74761204898641
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=6.000 a0"
+      },
+      {
+        "point_index": 8,
+        "coordinate": 6.25,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.25
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.78293475264336,
+          "covalent_sheet": -106.7698048118007
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.6165501566178453,
+          "covalent_li_f_hl": 0.38344984338215476
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.78293475264336,
+          "covalent_li_f_hl": -106.7698048118007
+        },
+        "adiabatic_eigenvalues": [
+          -106.80453349564738,
+          -106.74820606879668
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=6.250 a0"
+      },
+      {
+        "point_index": 9,
+        "coordinate": 6.5,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.5
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.7771530577433,
+          "covalent_sheet": -106.77070849653819
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.5635121690032056,
+          "covalent_li_f_hl": 0.43648783099679456
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.7771530577433,
+          "covalent_li_f_hl": -106.77070849653819
+        },
+        "adiabatic_eigenvalues": [
+          -106.79929820399083,
+          -106.74856335029067
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=6.500 a0"
+      },
+      {
+        "point_index": 10,
+        "coordinate": 6.6,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.6
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.7749618167329,
+          "covalent_sheet": -106.77102819677715
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.5403552952492899,
+          "covalent_li_f_hl": 0.45964470475071
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.7749618167329,
+          "covalent_li_f_hl": -106.77102819677715
+        },
+        "adiabatic_eigenvalues": [
+          -106.79736367963578,
+          -106.74862633387427
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=6.600 a0"
+      },
+      {
+        "point_index": 11,
+        "coordinate": 6.7,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.7
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.77283449765461,
+          "covalent_sheet": -106.77132577109239
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.5160897646000362,
+          "covalent_li_f_hl": 0.48391023539996375
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.77283449765461,
+          "covalent_li_f_hl": -106.77132577109239
+        },
+        "adiabatic_eigenvalues": [
+          -106.79552246867307,
+          -106.74863780007394
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=6.700 a0"
+      },
+      {
+        "point_index": 12,
+        "coordinate": 6.75,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.75
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.77179380769812,
+          "covalent_sheet": -106.7714666548859
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.5035549373647342,
+          "covalent_li_f_hl": 0.4964450626352659
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.77179380769812,
+          "covalent_li_f_hl": -106.7714666548859
+        },
+        "adiabatic_eigenvalues": [
+          -106.79463716352826,
+          -106.74862329905575
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=6.750 a0"
+      },
+      {
+        "point_index": 13,
+        "coordinate": 6.8,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.8
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.77076791249998,
+          "covalent_sheet": -106.77160246207018
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.4907643378710544,
+          "covalent_li_f_hl": 0.5092356621289456
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.77076791249998,
+          "covalent_li_f_hl": -106.77160246207018
+        },
+        "adiabatic_eigenvalues": [
+          -106.79377559711571,
+          -106.74859477745444
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=6.800 a0"
+      },
+      {
+        "point_index": 14,
+        "coordinate": 6.9,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              6.9
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.76875905456717,
+          "covalent_sheet": -106.77185943049406
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.46446958799928467,
+          "covalent_li_f_hl": 0.5355304120007153
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.76875905456717,
+          "covalent_li_f_hl": -106.77185943049406
+        },
+        "adiabatic_eigenvalues": [
+          -106.79212418747714,
+          -106.74849429758409
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=6.900 a0"
+      },
+      {
+        "point_index": 15,
+        "coordinate": 7.0,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              7.0
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.76680515431728,
+          "covalent_sheet": -106.77209782406595
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.43734287983014275,
+          "covalent_li_f_hl": 0.5626571201698572
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.76680515431728,
+          "covalent_li_f_hl": -106.77209782406595
+        },
+        "adiabatic_eigenvalues": [
+          -106.79056908019454,
+          -106.74833389818869
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=7.000 a0"
+      },
+      {
+        "point_index": 16,
+        "coordinate": 7.25,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              7.25
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.762144446715,
+          "covalent_sheet": -106.77261974408128
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.36721801531882436,
+          "covalent_li_f_hl": 0.6327819846811755
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.762144446715,
+          "covalent_li_f_hl": -106.77261974408128
+        },
+        "adiabatic_eigenvalues": [
+          -106.78710483374898,
+          -106.7476593570473
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=7.250 a0"
+      },
+      {
+        "point_index": 17,
+        "coordinate": 7.5,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              7.5
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.75777639759974,
+          "covalent_sheet": -106.77304873938704
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.29718092098815074,
+          "covalent_li_f_hl": 0.7028190790118493
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.75777639759974,
+          "covalent_li_f_hl": -106.77304873938704
+        },
+        "adiabatic_eigenvalues": [
+          -106.78423764878379,
+          -106.74658748820299
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=7.500 a0"
+      },
+      {
+        "point_index": 18,
+        "coordinate": 7.75,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              7.75
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.75367162024949,
+          "covalent_sheet": -106.7733994809266
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.2319473073654748,
+          "covalent_li_f_hl": 0.7680526926345251
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.75367162024949,
+          "covalent_li_f_hl": -106.7733994809266
+        },
+        "adiabatic_eigenvalues": [
+          -106.78193478814393,
+          -106.74513631303216
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=7.750 a0"
+      },
+      {
+        "point_index": 19,
+        "coordinate": 8.0,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              8.0
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.74980539211647,
+          "covalent_sheet": -106.77368488822796
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.1754034256752754,
+          "covalent_li_f_hl": 0.8245965743247247
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.74980539211647,
+          "covalent_li_f_hl": -106.77368488822796
+        },
+        "adiabatic_eigenvalues": [
+          -106.7801368130982,
+          -106.74335346724624
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=8.000 a0"
+      },
+      {
+        "point_index": 20,
+        "coordinate": 8.5,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              8.5
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.7427073006321,
+          "covalent_sheet": -106.7741028292081
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.09402915878020407,
+          "covalent_li_f_hl": 0.9059708412197958
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.7427073006321,
+          "covalent_li_f_hl": -106.7741028292081
+        },
+        "adiabatic_eigenvalues": [
+          -106.77773867548292,
+          -106.73907145435729
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=8.500 a0"
+      },
+      {
+        "point_index": 21,
+        "coordinate": 9.0,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              9.0
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.73634525230584,
+          "covalent_sheet": -106.77437345969528
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.04852574140188605,
+          "covalent_li_f_hl": 0.9514742585981141
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.73634525230584,
+          "covalent_li_f_hl": -106.77437345969528
+        },
+        "adiabatic_eigenvalues": [
+          -106.77641714980896,
+          -106.73430156219216
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=9.000 a0"
+      },
+      {
+        "point_index": 22,
+        "coordinate": 10.0,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              10.0
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.72542549349043,
+          "covalent_sheet": -106.77465635184937
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.013052106011908406,
+          "covalent_li_f_hl": 0.9869478939880917
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.72542549349043,
+          "covalent_li_f_hl": -106.77465635184937
+        },
+        "adiabatic_eigenvalues": [
+          -106.77531614152122,
+          -106.72476570381859
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=10.000 a0"
+      },
+      {
+        "point_index": 23,
+        "coordinate": 12.0,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              12.0
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.7088674560445,
+          "covalent_sheet": -106.77481130473784
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.0011231615996028764,
+          "covalent_li_f_hl": 0.9988768384003971
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.7088674560445,
+          "covalent_li_f_hl": -106.77481130473784
+        },
+        "adiabatic_eigenvalues": [
+          -106.77488553708626,
+          -106.70879322369608
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=12.000 a0"
+      },
+      {
+        "point_index": 24,
+        "coordinate": 14.0,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              14.0
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.69697553028143,
+          "covalent_sheet": -106.77483337638891
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 0.00011114785701577486,
+          "covalent_li_f_hl": 0.9998888521429841
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.69697553028143,
+          "covalent_li_f_hl": -106.77483337638891
+        },
+        "adiabatic_eigenvalues": [
+          -106.77484203204577,
+          -106.69696687462458
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=14.000 a0"
+      },
+      {
+        "point_index": 25,
+        "coordinate": 16.0,
+        "geometry": {
+          "elements": [
+            "Li",
+            "F"
+          ],
+          "coords_bohr": [
+            [
+              0.0,
+              0.0,
+              0.0
+            ],
+            [
+              0.0,
+              0.0,
+              16.0
+            ]
+          ],
+          "units": "bohr",
+          "atom_labels": [
+            "Li1",
+            "F1"
+          ]
+        },
+        "sheet_energies": {
+          "ionic_sheet": -106.68804646919321,
+          "covalent_sheet": -106.77483624946161
+        },
+        "structure_weights": {
+          "ionic_li_plus_f_minus": 1.168694192170908e-05,
+          "covalent_li_f_hl": 0.9999883130580783
+        },
+        "structure_energies": {
+          "ionic_li_plus_f_minus": -106.68804646919321,
+          "covalent_li_f_hl": -106.77483624946161
+        },
+        "adiabatic_eigenvalues": [
+          -106.77483726379245,
+          -106.68804545486238
+        ],
+        "character_tags": {
+          "ionic_sheet": "ionic",
+          "covalent_sheet": "covalent",
+          "ionic_li_plus_f_minus": "ionic",
+          "covalent_li_f_hl": "covalent"
+        },
+        "label": "R=16.000 a0"
+      }
+    ],
+    "metadata": {
+      "synthetic": false,
+      "system": "LiF (12 electrons, singlet, strictly 1-center localized VB)",
+      "reference_decks": {
+        "ionic": "examples/LiF_ionic_localized_vb.yaml",
+        "covalent": "examples/LiF_covalent_localized_vb.yaml"
+      },
+      "method": "Strictly 1-center breathing-orbital localized VB (LocalizedVBModel) + exact 2-state Lowdin-orthogonalized NOCI",
+      "basis": "ADF-DZ",
+      "sto_ng_primitives": 6,
+      "net_spin": 0,
+      "generator": "tools/generate_lif_diabatic_series.py",
+      "solver_config": {
+        "model": "LocalizedVBModel",
+        "ionic_method": "pp",
+        "covalent_method": "pp",
+        "domain_mode": "strict_1c",
+        "basis": "ADF-DZ",
+        "integral_backend": "sto_ng",
+        "sto_ng_primitives": 6,
+        "optimizer": "BFGS (central finite difference, h=1e-6)",
+        "maxiter": 200,
+        "gtol": 1e-06,
+        "seeding": "independent deterministic m-block-diagonal isolated-atom RHF",
+        "orthogonalization": "exact symmetric Lowdin S^{-1/2} H S^{-1/2}",
+        "phase_convention": "S_12 >= 0",
+        "non_default_settings": {
+          "basis": "ADF-DZ (deck default is ADF-TZP; chosen as smallest PHATPSY STO basis binding F-)",
+          "maxiter": "200 (LocalizedVBModel.optimize default is 400)"
+        }
+      },
+      "atomic_asymptotes": {
+        "e_li_ha": -7.428643810327915,
+        "e_li_plus_ha": -7.233500738163967,
+        "e_f_ha": -99.34619279154155,
+        "e_f_minus_ha": -99.39204157006742,
+        "ip_li_ha": 0.19514307216394844,
+        "ea_f_ha": 0.04584877852586544,
+        "ip_minus_ea_ha": 0.149294293638083,
+        "harpoon_rc_est_bohr": 6.6981796532972995
+      },
+      "character_tag_assignment": {
+        "ionic_sheet": "ionic (closed-shell Li+ F- singlet)",
+        "covalent_sheet": "covalent (Heitler-London Li. F. singlet)"
+      },
+      "n_points": 26,
+      "n_obstructed_points": 0,
+      "diabatic_crossing_bohr": {
+        "r_cross_bohr": 6.764080749818954,
+        "bracket_low_bohr": 6.75,
+        "bracket_high_bohr": 6.8
+      },
+      "point_status": [
+        {
+          "point_index": 0,
+          "r_bohr": 2.5,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 15,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 24,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.345154247013852,
+          "noci": {
+            "e_ionic_raw_ha": -106.8537036342862,
+            "e_covalent_raw_ha": -106.64578280211926,
+            "s12": 0.08781592181434911,
+            "h12_raw_ha": -9.370513293228713,
+            "e_ionic_lowdin_ha": -106.854444336281,
+            "e_covalent_lowdin_ha": -106.64571713237106,
+            "v12_lowdin_ha": 0.003843450212296419
+          }
+        },
+        {
+          "point_index": 1,
+          "r_bohr": 2.955,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 18,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 24,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.392955942777917,
+          "noci": {
+            "e_ionic_raw_ha": -106.9022573406475,
+            "e_covalent_raw_ha": -106.71476113740135,
+            "s12": 0.1029360819201099,
+            "h12_raw_ha": -11.007776178071273,
+            "e_ionic_lowdin_ha": -106.901371501088,
+            "e_covalent_lowdin_ha": -106.71287399393837,
+            "v12_lowdin_ha": -0.013469441282034256
+          }
+        },
+        {
+          "point_index": 2,
+          "r_bohr": 3.5,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 18,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 28,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.6509601050056517,
+          "noci": {
+            "e_ionic_raw_ha": -106.89378087277127,
+            "e_covalent_raw_ha": -106.74479446443155,
+            "s12": 0.119648573788937,
+            "h12_raw_ha": -12.808418799700624,
+            "e_ionic_lowdin_ha": -106.8909643535438,
+            "e_covalent_lowdin_ha": -106.74089992839407,
+            "v12_lowdin_ha": -0.028044861097798992
+          }
+        },
+        {
+          "point_index": 3,
+          "r_bohr": 4.0,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 17,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 27,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.440106065943837,
+          "noci": {
+            "e_ionic_raw_ha": -106.87049469586137,
+            "e_covalent_raw_ha": -106.75674438211755,
+            "s12": 0.13131313495880567,
+            "h12_raw_ha": -14.061146144838743,
+            "e_ionic_lowdin_ha": -106.86629953043276,
+            "e_covalent_lowdin_ha": -106.75155564255247,
+            "v12_lowdin_ha": -0.03573102186832789
+          }
+        },
+        {
+          "point_index": 4,
+          "r_bohr": 4.5,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 18,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 27,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.1856341829989105,
+          "noci": {
+            "e_ionic_raw_ha": -106.84658719748666,
+            "e_covalent_raw_ha": -106.76347186413265,
+            "s12": 0.13590621408745565,
+            "h12_raw_ha": -14.553161442517565,
+            "e_ionic_lowdin_ha": -106.84175710942303,
+            "e_covalent_lowdin_ha": -106.75786338552852,
+            "v12_lowdin_ha": -0.038403566524473576
+          }
+        },
+        {
+          "point_index": 5,
+          "r_bohr": 5.0,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 18,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 24,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.1793179628439248,
+          "noci": {
+            "e_ionic_raw_ha": -106.82546973079796,
+            "e_covalent_raw_ha": -106.76767535646292,
+            "s12": 0.1326348803682718,
+            "h12_raw_ha": -14.201587065760883,
+            "e_ionic_lowdin_ha": -106.82078102890476,
+            "e_covalent_lowdin_ha": -106.76247148775239,
+            "v12_lowdin_ha": -0.037292492654277316
+          }
+        },
+        {
+          "point_index": 6,
+          "r_bohr": 5.5,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 18,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 27,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.2575096099171788,
+          "noci": {
+            "e_ionic_raw_ha": -106.80754441868065,
+            "e_covalent_raw_ha": -106.77036480345642,
+            "s12": 0.12331131362773902,
+            "h12_raw_ha": -13.201721577281777,
+            "e_ionic_lowdin_ha": -106.80350077509821,
+            "e_covalent_lowdin_ha": -106.76603522415793,
+            "v12_lowdin_ha": -0.03395155981428159
+          }
+        },
+        {
+          "point_index": 7,
+          "r_bohr": 6.0,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 15,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 26,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.1122093801386654,
+          "noci": {
+            "e_ionic_raw_ha": -106.79241262618982,
+            "e_covalent_raw_ha": -106.77207313251976,
+            "s12": 0.11045262703775148,
+            "h12_raw_ha": -11.823658118065214,
+            "e_ionic_lowdin_ha": -106.78920136526595,
+            "e_covalent_lowdin_ha": -106.7687366560191,
+            "v12_lowdin_ha": -0.029640478457057553
+          }
+        },
+        {
+          "point_index": 8,
+          "r_bohr": 6.25,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 17,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 25,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.182502164039761,
+          "noci": {
+            "e_ionic_raw_ha": -106.78573116467064,
+            "e_covalent_raw_ha": -106.7726715866104,
+            "s12": 0.1033885616436925,
+            "h12_raw_ha": -11.066843168340055,
+            "e_ionic_lowdin_ha": -106.78293475264336,
+            "e_covalent_lowdin_ha": -106.7698048118007,
+            "v12_lowdin_ha": -0.027387879021064456
+          }
+        },
+        {
+          "point_index": 9,
+          "r_bohr": 6.5,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 16,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 26,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.3365477439947426,
+          "noci": {
+            "e_ionic_raw_ha": -106.77955841032508,
+            "e_covalent_raw_ha": -106.7731437317877,
+            "s12": 0.09618868266193337,
+            "h12_raw_ha": -10.295605684648985,
+            "e_ionic_lowdin_ha": -106.7771530577433,
+            "e_covalent_lowdin_ha": -106.77070849653819,
+            "v12_lowdin_ha": -0.025161940559353814
+          }
+        },
+        {
+          "point_index": 10,
+          "r_bohr": 6.6,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 16,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 26,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.42985075712204,
+          "noci": {
+            "e_ionic_raw_ha": -106.7772195968455,
+            "e_covalent_raw_ha": -106.7733031379213,
+            "s12": 0.09330744696895063,
+            "h12_raw_ha": -9.987004741309525,
+            "e_ionic_lowdin_ha": -106.7749618167329,
+            "e_covalent_lowdin_ha": -106.77102819677715,
+            "v12_lowdin_ha": -0.02428917200071494
+          }
+        },
+        {
+          "point_index": 11,
+          "r_bohr": 6.7,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 16,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 28,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.504987063119188,
+          "noci": {
+            "e_ionic_raw_ha": -106.7749504458147,
+            "e_covalent_raw_ha": -106.77344790223138,
+            "s12": 0.0904405521829381,
+            "h12_raw_ha": -9.679956078701805,
+            "e_ionic_lowdin_ha": -106.77283449765461,
+            "e_covalent_lowdin_ha": -106.77132577109239,
+            "v12_lowdin_ha": -0.02343019362815026
+          }
+        },
+        {
+          "point_index": 12,
+          "r_bohr": 6.75,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 17,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 25,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.4231866968329996,
+          "noci": {
+            "e_ionic_raw_ha": -106.77384105718889,
+            "e_covalent_raw_ha": -106.77351520306534,
+            "s12": 0.08901450123738898,
+            "h12_raw_ha": -9.52722976206642,
+            "e_ionic_lowdin_ha": -106.77179380769812,
+            "e_covalent_lowdin_ha": -106.7714666548859,
+            "v12_lowdin_ha": -0.023006350725035835
+          }
+        },
+        {
+          "point_index": 13,
+          "r_bohr": 6.8,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 16,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 25,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.403233256889507,
+          "noci": {
+            "e_ionic_raw_ha": -106.77274797923091,
+            "e_covalent_raw_ha": -106.77357932095609,
+            "s12": 0.08759471055677846,
+            "h12_raw_ha": -9.375177617977338,
+            "e_ionic_lowdin_ha": -106.77076791249998,
+            "e_covalent_lowdin_ha": -106.77160246207018,
+            "v12_lowdin_ha": -0.022586555692918394
+          }
+        },
+        {
+          "point_index": 14,
+          "r_bohr": 6.9,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 16,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 25,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.2660043500363827,
+          "noci": {
+            "e_ionic_raw_ha": -106.77060936854097,
+            "e_covalent_raw_ha": -106.77369858292374,
+            "s12": 0.08477713513361539,
+            "h12_raw_ha": -9.07344073133324,
+            "e_ionic_lowdin_ha": -106.76875905456717,
+            "e_covalent_lowdin_ha": -106.77185943049406,
+            "v12_lowdin_ha": -0.02175979642133021
+          }
+        },
+        {
+          "point_index": 15,
+          "r_bohr": 7.0,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 16,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 24,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.2273574979044497,
+          "noci": {
+            "e_ionic_raw_ha": -106.76853192882477,
+            "e_covalent_raw_ha": -106.77380677727052,
+            "s12": 0.08199387895382776,
+            "h12_raw_ha": -8.775392604527383,
+            "e_ionic_lowdin_ha": -106.76680515431728,
+            "e_covalent_lowdin_ha": -106.77209782406595,
+            "v12_lowdin_ha": -0.020951123156031516
+          }
+        },
+        {
+          "point_index": 16,
+          "r_bohr": 7.25,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 17,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 25,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.3013279121369123,
+          "noci": {
+            "e_ionic_raw_ha": -106.76358955448639,
+            "e_covalent_raw_ha": -106.7740351751808,
+            "s12": 0.07521970162489919,
+            "h12_raw_ha": -8.050025183234041,
+            "e_ionic_lowdin_ha": -106.762144446715,
+            "e_covalent_lowdin_ha": -106.77261974408128,
+            "v12_lowdin_ha": -0.01901455874658576
+          }
+        },
+        {
+          "point_index": 17,
+          "r_bohr": 7.5,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 16,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 22,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.3891526791267097,
+          "noci": {
+            "e_ionic_raw_ha": -106.75897757121092,
+            "e_covalent_raw_ha": -106.77421376903085,
+            "s12": 0.06875796040282517,
+            "h12_raw_ha": -7.358178768390438,
+            "e_ionic_lowdin_ha": -106.75777639759974,
+            "e_covalent_lowdin_ha": -106.77304873938704,
+            "v12_lowdin_ha": -0.017206758614659038
+          }
+        },
+        {
+          "point_index": 18,
+          "r_bohr": 7.75,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 17,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 25,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.4353878339752555,
+          "noci": {
+            "e_ionic_raw_ha": -106.7546640936476,
+            "e_covalent_raw_ha": -106.77435319757797,
+            "s12": 0.06265204541599333,
+            "h12_raw_ha": -6.704485614014732,
+            "e_ionic_lowdin_ha": -106.75367162024949,
+            "e_covalent_lowdin_ha": -106.7733994809266,
+            "v12_lowdin_ha": -0.015531735927255673
+          }
+        },
+        {
+          "point_index": 19,
+          "r_bohr": 8.0,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 16,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 25,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.496788474963978,
+          "noci": {
+            "e_ionic_raw_ha": -106.75062111873518,
+            "e_covalent_raw_ha": -106.77446189007362,
+            "s12": 0.0569273171088117,
+            "h12_raw_ha": -6.091648861093662,
+            "e_ionic_lowdin_ha": -106.74980539211647,
+            "e_covalent_lowdin_ha": -106.77368488822796,
+            "v12_lowdin_ha": -0.013989140408953306
+          }
+        },
+        {
+          "point_index": 20,
+          "r_bohr": 8.5,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 16,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 27,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.545561352977529,
+          "noci": {
+            "e_ionic_raw_ha": -106.74325094509096,
+            "e_covalent_raw_ha": -106.77461228434082,
+            "s12": 0.04665606434399433,
+            "h12_raw_ha": -4.992212789925686,
+            "e_ionic_lowdin_ha": -106.7427073006321,
+            "e_covalent_lowdin_ha": -106.7741028292081,
+            "v12_lowdin_ha": -0.011285773954531847
+          }
+        },
+        {
+          "point_index": 21,
+          "r_bohr": 9.0,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 16,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 26,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.50857349508442,
+          "noci": {
+            "e_ionic_raw_ha": -106.73670210079155,
+            "e_covalent_raw_ha": -106.77470295542524,
+            "s12": 0.03792141255473636,
+            "h12_raw_ha": -4.057363584820548,
+            "e_ionic_lowdin_ha": -106.73634525230584,
+            "e_covalent_lowdin_ha": -106.77437345969528,
+            "v12_lowdin_ha": -0.009049560252498841
+          }
+        },
+        {
+          "point_index": 22,
+          "r_bohr": 10.0,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 19,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 25,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.4129221520852298,
+          "noci": {
+            "e_ionic_raw_ha": -106.72557378750899,
+            "e_covalent_raw_ha": -106.77478980351424,
+            "s12": 0.02455358698132289,
+            "h12_raw_ha": -2.62683377806314,
+            "e_ionic_lowdin_ha": -106.72542549349043,
+            "e_covalent_lowdin_ha": -106.77465635184937,
+            "v12_lowdin_ha": -0.005737363008583836
+          }
+        },
+        {
+          "point_index": 23,
+          "r_bohr": 12.0,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 20,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 21,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 3.0177821351680905,
+          "noci": {
+            "e_ionic_raw_ha": -106.70889045850308,
+            "e_covalent_raw_ha": -106.77483121037048,
+            "s12": 0.009691280190084701,
+            "h12_raw_ha": -1.0366788207598674,
+            "e_ionic_lowdin_ha": -106.7088674560445,
+            "e_covalent_lowdin_ha": -106.77481130473784,
+            "v12_lowdin_ha": -0.002213747319477119
+          }
+        },
+        {
+          "point_index": 24,
+          "r_bohr": 14.0,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 18,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 24,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 2.8635858811903745,
+          "noci": {
+            "e_ionic_raw_ha": -106.69697877097137,
+            "e_covalent_raw_ha": -106.77483610290982,
+            "s12": 0.0036342603455225353,
+            "h12_raw_ha": -0.3887270313315031,
+            "e_ionic_lowdin_ha": -106.69697553028143,
+            "e_covalent_lowdin_ha": -106.77483337638891,
+            "v12_lowdin_ha": -0.0008209663332480631
+          }
+        },
+        {
+          "point_index": 25,
+          "r_bohr": 16.0,
+          "converged": true,
+          "obstructed": false,
+          "ionic_converged": true,
+          "ionic_nit": 14,
+          "ionic_message": "Optimization terminated successfully.",
+          "covalent_converged": true,
+          "covalent_nit": 21,
+          "covalent_message": "Optimization terminated successfully.",
+          "wall_time_s": 2.5076342888642102,
+          "noci": {
+            "e_ionic_raw_ha": -106.6880469025417,
+            "e_covalent_raw_ha": -106.77483660593528,
+            "s12": 0.0013309834400139777,
+            "h12_raw_ha": -0.14235448719429553,
+            "e_ionic_lowdin_ha": -106.68804646919321,
+            "e_covalent_lowdin_ha": -106.77483624946161,
+            "v12_lowdin_ha": -0.0002967062162198975
+          }
+        }
+      ]
+    }
+  }
+}

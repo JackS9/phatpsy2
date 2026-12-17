@@ -119,6 +119,7 @@ nav:
           - user/python/volumetric.md
           - user/mc_pdft.md
           - user/pair_domain_pt2.md
+          - user/lif_diabatic_crossing.md
           - user/python/reference.md
       - Practical Guidance:
           - user/guide/troubleshooting.md

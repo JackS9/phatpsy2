@@ -57,4 +57,5 @@ To ensure physical consistency across all calculations, PHATPSY 2.0 strictly adh
 | **Calculate EOM properties (dipole, polarizability, UV-Vis, susceptibility)** | [EOM Properties](python/restarts-scans-optimization.md#electronic-optical-magnetic-eom-properties) | `phatpsy eom`, `compute_eom()` |
 | **Run Born-Oppenheimer Molecular Dynamics (BOMD)** | [Molecular Dynamics](python/restarts-scans-optimization.md#born-oppenheimer-molecular-dynamics-bomd) | `phatpsy md`, `run_md()` |
 | **Interactive work in Jupyter Notebooks** | [Python Notebook Setup](python/setup-and-run.md) | `LocalizedVBDriver`, `CalculationDeck` |
+| **Explore a textbook diabatic crossing (LiF)** | [LiF Diabatic Crossing](lif_diabatic_crossing.md) | `LocalizedVBModel`, `diabatic_series`, `visualize_diabatic_crossing()` |
 | **Diagnose convergence issues** | [Troubleshooting Guide](guide/troubleshooting.md) | Diagnostics, basis & domain checks |
