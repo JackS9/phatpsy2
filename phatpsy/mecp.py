@@ -50,9 +50,10 @@ class MECPResult:
     tangent_grad_l2: float
     seam_normal: np.ndarray
     history: List[Dict[str, Any]] = field(default_factory=list)
+    diabatic_series: Optional[Any] = None
 
     def to_summary_dict(self) -> Dict[str, Any]:
-        return {
+        out: Dict[str, Any] = {
             "converged": bool(self.converged),
             "stop_reason": str(self.stop_reason),
             "n_iterations": int(self.n_iterations),
@@ -69,6 +70,11 @@ class MECPResult:
             "seam_normal": [float(v) for v in self.seam_normal],
             "history": list(self.history),
         }
+        if self.diabatic_series is not None:
+            from phatpsy.diabatic_series import attach_diabatic_series
+
+            attach_diabatic_series(out, self.diabatic_series)
+        return out
 
 
 def harvey_projected_gradient(
