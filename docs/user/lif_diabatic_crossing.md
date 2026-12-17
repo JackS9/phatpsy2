@@ -2,10 +2,10 @@
 
 Lithium fluoride ($\mathrm{LiF}$) is the textbook two-state avoided crossing in quantum chemistry: near equilibrium ($R_e = 2.955\text{ Bohr}$) the ground state is ionic ($\mathrm{Li}^+\,\mathrm{F}^-$), while at dissociation ($R \to \infty$) it is covalent ($\mathrm{Li}\cdot\,\mathrm{F}\cdot$) because $\mathrm{IP}(\mathrm{Li}) > \mathrm{EA}(\mathrm{F})$.
 
-PHATPSY 2.0 ships this example as a fast, notebook-first tutorial paired with two reference YAML decks, a parallel scan generator, and a validated `diabatic_series` dataset.
+PHATPSY 2.0 ships this example as a built-in PHATPSY Console example and fast tutorial notebook paired with two reference YAML decks, a parallel scan generator, and a validated `diabatic_series` dataset.
 
-!!! note "Console integration is a follow-up"
-    This example is intentionally notebook-first. Built-in registration in the PHATPSY Console is tracked as a follow-up; in the meantime, render the interactive HTML scrubber directly with `visualize_diabatic_crossing()`.
+!!! tip "Open in the PHATPSY Console"
+    Launch the local server with `phatpsy serve --host 127.0.0.1 --port 8000`, open `http://127.0.0.1:8000/`, choose **LiF Diabatic vs Adiabatic Crossing** under **Diabatic Crossing Examples** in the **1. Deck Editor** example dropdown, and click **Load Example**. The Console loads `examples/LiF_ionic_localized_vb.yaml` into the Structure Viewer alongside the interactive diabatic scrubber (both reference decks are also available individually in the dropdown).
 
 ---
 

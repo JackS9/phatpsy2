@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import json
 import os
 from pathlib import Path
 from typing import Any, Dict, Optional, Union
@@ -20,6 +21,62 @@ from phatpsy.api.routes import router as v1_router
 from phatpsy.api.routes_stage2 import router as v1_stage2_router
 from phatpsy.api.routes_stage3 import router as v1_stage3_router
 from phatpsy.api.storage import InMemoryJobStore, JobStore, SQLiteJobStore
+
+
+CONSOLE_DIABATIC_EXAMPLES: tuple[Dict[str, Any], ...] = (
+    {
+        "id": "lif_diabatic_crossing",
+        "title": "LiF Diabatic vs Adiabatic Crossing",
+        "dataset": "data/diagnostics/lif_diabatic_series.json",
+        "default_deck": "LiF_ionic_localized_vb.yaml",
+        "reference_decks": {
+            "ionic": "examples/LiF_ionic_localized_vb.yaml",
+            "covalent": "examples/LiF_covalent_localized_vb.yaml",
+        },
+    },
+)
+
+
+def _load_console_diabatic_example(
+    example_id: str, repo_root: Path
+) -> tuple[Dict[str, Any], Dict[str, Any], Any]:
+    """Resolve and validate a registered Console diabatic-crossing example."""
+    from phatpsy.diabatic_series import extract_diabatic_series
+
+    entry = next((item for item in CONSOLE_DIABATIC_EXAMPLES if item["id"] == example_id), None)
+    if entry is None:
+        raise APIError(
+            status_code=404,
+            code="DIABATIC_EXAMPLE_NOT_FOUND",
+            message=f"Diabatic example '{example_id}' is not registered.",
+            field="id",
+        )
+    dataset_path = repo_root / entry["dataset"]
+    if not dataset_path.is_file():
+        raise APIError(
+            status_code=404,
+            code="DIABATIC_EXAMPLE_NOT_FOUND",
+            message=f"Dataset file '{entry['dataset']}' for '{example_id}' not found.",
+            field="id",
+        )
+    try:
+        raw_payload = json.loads(dataset_path.read_text(encoding="utf-8"))
+        series = extract_diabatic_series(raw_payload)
+    except (OSError, ValueError, KeyError, TypeError) as exc:
+        raise APIError(
+            status_code=422,
+            code="INVALID_DIABATIC_SERIES",
+            message=f"Failed to validate diabatic series '{example_id}': {exc}",
+            field="id",
+        ) from exc
+    if series is None:
+        raise APIError(
+            status_code=422,
+            code="INVALID_DIABATIC_SERIES",
+            message=f"Dataset '{entry['dataset']}' does not contain a valid diabatic_series block.",
+            field="id",
+        )
+    return entry, raw_payload, series
 
 
 def _pin_single_thread_env() -> None:
@@ -105,7 +162,8 @@ def create_app(
     app.include_router(v1_stage3_router)
 
     # Stage 4: Phase 1 Test Console (page + static assets; excluded from OpenAPI schema)
-    docs_assets_dir = Path(__file__).resolve().parents[2] / "docs" / "assets"
+    repo_root = Path(__file__).resolve().parents[2]
+    docs_assets_dir = repo_root / "docs" / "assets"
     if docs_assets_dir.is_dir():
         app.mount("/assets", StaticFiles(directory=str(docs_assets_dir)), name="console-assets")
         favicon_path = docs_assets_dir / "favicon.ico"
@@ -122,6 +180,64 @@ def create_app(
         @app.get("/", include_in_schema=False)
         async def _serve_console_index():
             return FileResponse(str(console_dir / "index.html"), media_type="text/html")
+
+        @app.get("/console/diabatic-examples", include_in_schema=False)
+        async def _list_or_get_console_diabatic_examples(
+            id: Optional[str] = Query(
+                default=None, description="Optional registered diabatic example ID."
+            ),
+            principal: Principal = Depends(require_principal),
+        ):
+            if id is not None:
+                entry, raw_payload, series = _load_console_diabatic_example(id, repo_root)
+                resp: Dict[str, Any] = {
+                    "id": entry["id"],
+                    "title": entry["title"],
+                    "dataset": entry["dataset"],
+                    "default_deck": entry.get("default_deck"),
+                    "reference_decks": dict(entry.get("reference_decks", {})),
+                    "viewer_url": f"/console/diabatic-viewer?id={entry['id']}",
+                    "schema_version": series.schema_version,
+                    "num_points": len(series.points),
+                    "coordinate_label": series.coordinate_label,
+                    "coordinate_units": series.coordinate_units,
+                    "energy_units": series.energy_units,
+                    "minimum_adiabatic_gap": series.minimum_adiabatic_gap(),
+                    "provenance": raw_payload.get("provenance", {}),
+                }
+                if "diabatic_crossing_bohr" in raw_payload:
+                    resp["diabatic_crossing_bohr"] = raw_payload["diabatic_crossing_bohr"]
+                return resp
+
+            items = [
+                {
+                    "id": item["id"],
+                    "title": item["title"],
+                    "dataset": item["dataset"],
+                    "default_deck": item.get("default_deck"),
+                    "reference_decks": dict(item.get("reference_decks", {})),
+                    "viewer_url": f"/console/diabatic-viewer?id={item['id']}",
+                }
+                for item in CONSOLE_DIABATIC_EXAMPLES
+                if (repo_root / item["dataset"]).is_file()
+            ]
+            return {"count": len(items), "examples": items}
+
+        @app.get("/console/diabatic-viewer", include_in_schema=False)
+        async def _render_console_diabatic_viewer(
+            id: str = Query(..., description="Registered diabatic example ID."),
+            principal: Principal = Depends(require_principal),
+        ):
+            from phatpsy.visualizer import visualize_diabatic_crossing
+
+            entry, raw_payload, _series = _load_console_diabatic_example(id, repo_root)
+            html_str = visualize_diabatic_crossing(
+                raw_payload,
+                output_path=None,
+                open_browser=False,
+                title=entry["title"],
+            )
+            return HTMLResponse(content=html_str)
 
         @app.post("/console/viewer", include_in_schema=False)
         async def _render_console_structure_viewer(

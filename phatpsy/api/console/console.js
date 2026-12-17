@@ -463,16 +463,18 @@
 
   async function initChrome() {
     try {
-      const [hRes, vRes, eRes, exRes] = await Promise.all([
+      const [hRes, vRes, eRes, exRes, dExRes] = await Promise.all([
         fetch("/api/v1/health"),
         fetch("/api/v1/version"),
         fetch("/api/v1/elements"),
         fetch("/api/v1/examples"),
+        fetch("/console/diabatic-examples"),
       ]);
       const h = await hRes.json();
       const v = await vRes.json();
       const el = await eRes.json();
       const ex = await exRes.json();
+      const dEx = dExRes.ok ? await dExRes.json() : { examples: [] };
 
       const hp = $("health-pill");
       hp.textContent = `health: ${h.status} (core=${h.fortran_core_available})`;
@@ -491,12 +493,29 @@
 
       const exSel = $("examples-select");
       exSel.innerHTML = "";
+      const diabaticItems = dEx.examples || [];
+      if (diabaticItems.length > 0) {
+        const dGroup = document.createElement("optgroup");
+        dGroup.label = "Diabatic Crossing Examples";
+        for (const item of diabaticItems) {
+          const o = document.createElement("option");
+          o.value = `diabatic:${item.id}`;
+          o.textContent = item.title;
+          dGroup.appendChild(o);
+        }
+        exSel.appendChild(dGroup);
+      }
+      const deckContainer = diabaticItems.length > 0 ? document.createElement("optgroup") : exSel;
+      if (deckContainer !== exSel) {
+        deckContainer.label = "Example YAML Decks";
+        exSel.appendChild(deckContainer);
+      }
       for (const item of ex.examples || []) {
         const o = document.createElement("option");
         o.value = item.name;
         o.textContent = `${item.name} (${item.num_atoms} atoms)`;
         if (item.name === "n2.yaml") o.selected = true;
-        exSel.appendChild(o);
+        deckContainer.appendChild(o);
       }
     } catch (err) {
       $("health-pill").textContent = `health: error (${err})`;
@@ -504,9 +523,99 @@
     }
   }
 
+  async function loadDiabaticExample(exampleId) {
+    const res = await fetch(`/console/diabatic-examples?id=${encodeURIComponent(exampleId)}`);
+    const data = await res.json();
+    if (!res.ok) {
+      const e = data.error || {};
+      $("validate-status").textContent = `Failed to load diabatic example: ${e.message || res.status}`;
+      $("validate-status").className = "msg err";
+      return;
+    }
+
+    let loadedYaml = "";
+    if (data.default_deck) {
+      const deckRes = await fetch(`/api/v1/examples?name=${encodeURIComponent(data.default_deck)}`);
+      const deckData = deckRes.ok ? await deckRes.json() : null;
+      if (deckData && deckData.yaml) {
+        loadedYaml = deckData.yaml;
+        $("deck-editor").value = loadedYaml;
+        await onDeckLoadedInEditor(`examples/${data.default_deck}`);
+      }
+    } else if (activeJobId !== null || jobViewState.hasContent || jobViewState.jobId !== null) {
+      activeJobId = null;
+      activeJobResult = null;
+      $("download-json-btn").disabled = true;
+      $("download-yaml-btn").disabled = true;
+      $("cancel-job-btn").disabled = true;
+      updateSelectedJobRow();
+    }
+
+    const viewerUrl = data.viewer_url || `/console/diabatic-viewer?id=${encodeURIComponent(exampleId)}`;
+    const iframe = $("grid-viewer");
+    const link = $("job-viz-link");
+    if (iframe) {
+      iframe.removeAttribute("srcdoc");
+      iframe.src = viewerUrl;
+    }
+    if (link) {
+      link.href = viewerUrl;
+      link.textContent = "Open diabatic crossing viewer";
+      link.classList.remove("hidden");
+    }
+    $("pes-plot-container").classList.add("hidden");
+    jobViewState = {
+      jobId: null,
+      deckKey: loadedYaml ? normalizeDeckKey(loadedYaml) : null,
+      label: data.title,
+      hasContent: true,
+    };
+    setPanelCollapsed("results-panel", false);
+    if (currentViewerMode === "structure") {
+      setViewerMode(structureViewState.hasContent ? "split" : "job");
+    }
+    syncPaneContextBadges();
+
+    const prov = {};
+    prov.dataset = data.dataset;
+    if (data.coordinate_label) prov.coordinate_label = data.coordinate_label;
+    if (data.provenance && data.provenance.basis) prov.basis = data.provenance.basis;
+    if (data.provenance && data.provenance.method) prov.method = data.provenance.method;
+    if (data.minimum_adiabatic_gap) {
+      prov.min_adiabatic_gap_ha = Number(data.minimum_adiabatic_gap.gap_ha).toFixed(6);
+      prov.min_adiabatic_gap_coord = data.minimum_adiabatic_gap.coordinate;
+    }
+    if (data.reference_decks) {
+      for (const [role, path] of Object.entries(data.reference_decks)) {
+        prov[`reference_deck_${role}`] = path;
+      }
+    }
+    renderResultsTable({
+      mode: "diabatic_crossing",
+      num_points: data.num_points,
+      provenance: prov,
+    });
+    setSentRequest(
+      "GET",
+      viewerUrl,
+      null,
+      `python -c "from phatpsy.visualizer import visualize_diabatic_crossing; visualize_diabatic_crossing('${data.dataset}', open_browser=True)"`
+    );
+
+    const refList = data.reference_decks ? Object.values(data.reference_decks).join(", ") : "";
+    $("validate-status").textContent =
+      `Loaded ${data.title} (${data.num_points} points, ${data.dataset})` +
+      (refList ? ` — reference decks: ${refList}.` : ".");
+    $("validate-status").className = "msg ok";
+  }
+
   async function loadSelectedExample() {
     const name = $("examples-select").value;
     if (!name) return;
+    if (name.startsWith("diabatic:")) {
+      await loadDiabaticExample(name.slice("diabatic:".length));
+      return;
+    }
     const res = await fetch(`/api/v1/examples?name=${encodeURIComponent(name)}`);
     const data = await res.json();
     if (res.ok && data.yaml) {
