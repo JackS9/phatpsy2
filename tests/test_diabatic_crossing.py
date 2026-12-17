@@ -561,6 +561,40 @@ def test_real_ts_diss_diabatic_series_schema_weights_bracketing_and_provenance(t
     assert "provenance" in raw
     assert raw["provenance"]["source_dataset"] == "data/diagnostics/mecp_ts_diss.json"
 
+    # Framing & solver_config provenance match generator defaults (no drift, no overclaiming)
+    from tools.generate_ts_diss_diabatic_series import (
+        DEFAULT_DESCRIPTION,
+        DEFAULT_TITLE,
+        _build_solver_config,
+    )
+
+    assert raw["title"] == DEFAULT_TITLE
+    assert raw["description"] == DEFAULT_DESCRIPTION
+    assert "no crossing" in raw["title"].lower()
+    assert "seam-crossing" not in raw["title"].lower()
+    assert "do not cross" in raw["description"].lower()
+
+    expected_cfg = _build_solver_config(use_pr97_cfg=False)
+    for key in (
+        "max_orb_rotation_rad",
+        "max_ref_rise_ha",
+        "optimizer",
+        "ci_tol",
+        "z_tol",
+        "adaptive_ci_tol",
+    ):
+        assert key in raw["provenance"]["solver_config"]
+        assert key in raw["diabatic_series"]["metadata"]["solver_config"]
+        got_p = raw["provenance"]["solver_config"][key]
+        got_m = raw["diabatic_series"]["metadata"]["solver_config"][key]
+        exp_v = expected_cfg[key]
+        if isinstance(exp_v, float):
+            assert got_p == pytest.approx(exp_v, rel=0.0, abs=1.0e-15)
+            assert got_m == pytest.approx(exp_v, rel=0.0, abs=1.0e-15)
+        else:
+            assert got_p == exp_v
+            assert got_m == exp_v
+
     series = extract_diabatic_series(raw)
     assert series is not None
     assert series.schema_version == DIABATIC_SERIES_SCHEMA_VERSION

@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Generate real ``diabatic_series`` dataset for NO/Ni(100) TS_diss MECP seam path.
+"""Generate real ``diabatic_series`` dataset for the NO/Ni(100) TS_diss MECP seam-approach path.
 
-Reads the 7 stored geometries of the ``rerun_root_homing`` seam-crossing leg
-(iters 19-25) from ``data/diagnostics/mecp_ts_diss.json`` (read-only input;
-never overwritten), recomputes each geometry independently (embarrassingly
-parallel across path points) at 1-hop OO-MC-PDFT (ftPBE) / SZ / CAS(11e, 11o)
-/ net_spin=3 production defaults, evaluates exact 2-state biorthogonal CAS
-non-orthogonal CI coupling ``(S_12, H_12, V_12)``, diagonalizes the 2x2
-Lowdin-orthogonalized SI-PDFT effective Hamiltonian via LAPACK ``eigh``, and
-writes a validated ``diabatic_series`` dataset to
-``data/diagnostics/ts_diss_diabatic_series.json``.
+Reads the 7 stored geometries of the ``rerun_root_homing`` leg (iters 19-25)
+from ``data/diagnostics/mecp_ts_diss.json`` (read-only input; never overwritten),
+recomputes each geometry independently (embarrassingly parallel across path
+points) at 1-hop OO-MC-PDFT (ftPBE) / SZ / CAS(11e, 11o) / net_spin=3 production
+defaults, evaluates exact 2-state biorthogonal CAS non-orthogonal CI coupling
+``(S_12, H_12, V_12)``, diagonalizes the 2x2 Lowdin-orthogonalized SI-PDFT
+effective Hamiltonian via LAPACK ``eigh``, and writes a validated
+``diabatic_series`` dataset to ``data/diagnostics/ts_diss_diabatic_series.json``.
+
+Note: Under default production safeguards (``max_orb_rotation_rad=0.50``,
+``max_ref_rise_ha=0.25``, ``min_ci_overlap=0.70``, ``track_ci_root=False``),
+the two sheets do not cross across iters 19-25 (minimum adiabatic gap
+``+0.0333 Ha`` at iter 24); use ``--pr97-trust-config`` for the relaxed PR #97
+trust-region configuration.
 
 Usage:
     PYTHONPATH=. .venv/bin/python tools/generate_ts_diss_diabatic_series.py --workers 4
@@ -53,7 +58,7 @@ from phatpsy.diabatic_series import (
 )
 from phatpsy.localized_vb import MaskedVB
 from phatpsy.masked_trust_region import MaskedTrustRegionConfig
-from phatpsy.mc_pdft import optimize_mc_pdft_orbitals
+from phatpsy.mc_pdft import default_oo_mc_pdft_trust_config, optimize_mc_pdft_orbitals
 from tools.run_no_ni100_dissociation import _ni4_ni9_geometry
 from tools.run_ts_diss_diagnostic import (
     BASIS,
@@ -74,6 +79,62 @@ STRUCT_ID_FWD = "forward_covalent"
 STRUCT_ID_REV = "reverse_spin_sheet"
 CHAR_TAG_FWD = "covalent"
 CHAR_TAG_REV = "spin-sheet"
+
+DEFAULT_CI_TOL = 1.0e-7
+DEFAULT_Z_TOL = 1.0e-6
+DEFAULT_ADAPTIVE_CI_TOL = True
+DEFAULT_TRACK_CI_ROOT = False
+
+DEFAULT_TITLE = (
+    "NO/Ni(100) TS_diss Diabatic Series — Seam Approach, No Crossing Under Production Safeguards"
+)
+DEFAULT_DESCRIPTION = (
+    "Real 1-hop OO-MC-PDFT (ftPBE) / SZ / CAS(11e, 11o) / net_spin=3 two-sheet "
+    "state-interaction diabatic series evaluated at the 7 stored geometries of the "
+    "MECP rerun_root_homing path (iters 19-25 of data/diagnostics/mecp_ts_diss.json). "
+    "Sheets do not cross in this dataset under default production safeguards "
+    "(max_orb_rotation_rad=0.50, max_ref_rise_ha=0.25, min_ci_overlap=0.70, "
+    "track_ci_root=False): delta_e_ha remains +0.033 to +0.081 Ha across all 7 points "
+    "(reverse-sheet weight ~0.999995 everywhere, all 7 points obstructed/unconverged, "
+    "E1 stopping on interpretability_rotation_guard ~150 mHa above its PR #97 relaxed "
+    "basin), with a minimum adiabatic gap of +0.0333 Ha at iter 24. Evaluating the "
+    "crossing under the relaxed PR #97 trust-region config with root-homed "
+    "continuation is a separate, pending calculation."
+)
+
+
+def _build_solver_config(
+    *,
+    use_pr97_cfg: bool = False,
+    oo_maxiter: int = 40,
+    gtol: float = 1.0e-4,
+) -> Dict[str, Any]:
+    """Return the exact OO-MC-PDFT solver configuration dict for provenance/metadata."""
+    cfg = _production_trust_cfg(oo_maxiter=oo_maxiter, gtol=gtol) if use_pr97_cfg else default_oo_mc_pdft_trust_config()
+    use_lbfgs = bool(getattr(cfg, "use_lbfgs", False))
+    use_full_bfgs = bool(getattr(cfg, "use_full_bfgs", False))
+    optimizer = "L-BFGS" if use_lbfgs else ("BFGS" if use_full_bfgs else "steepest_descent")
+    out: Dict[str, Any] = {
+        "trust_config_name": "pr97_relaxed_trust_config" if use_pr97_cfg else "default_oo_mc_pdft_trust_config",
+        "optimizer": optimizer,
+        "max_iter": int(cfg.max_iter),
+        "gtol": float(cfg.gtol),
+        "etol": float(cfg.etol),
+        "ttol": float(cfg.ttol),
+        "trust_radius": float(cfg.trust_radius),
+        "trust_radius_min": float(cfg.trust_radius_min),
+        "trust_radius_max": float(cfg.trust_radius_max),
+        "max_orb_rotation_rad": float(cfg.max_orb_rotation_rad),
+        "max_ref_rise_ha": float(cfg.max_ref_rise_ha),
+        "min_ci_overlap": float(cfg.min_ci_overlap),
+        "ci_tol": float(DEFAULT_CI_TOL),
+        "z_tol": float(DEFAULT_Z_TOL),
+        "adaptive_ci_tol": bool(DEFAULT_ADAPTIVE_CI_TOL),
+        "track_ci_root": bool(DEFAULT_TRACK_CI_ROOT),
+    }
+    if use_lbfgs:
+        out["lbfgs_memory"] = int(getattr(cfg, "lbfgs_memory", 8))
+    return out
 
 
 def _vec_to_xyz(x: Sequence[float]) -> Dict[str, List[float]]:
@@ -289,12 +350,12 @@ def _eval_single_point_worker(task: Dict[str, Any]) -> Dict[str, Any]:
             slab_ctx=ctx["slab_ctx"],
             trust_config=cfg,
             is_slab=True,
-            ci_tol=1.0e-7,
-            z_tol=1.0e-6,
+            ci_tol=DEFAULT_CI_TOL,
+            z_tol=DEFAULT_Z_TOL,
             r2_cutoff_exp=50.0,
             fci_n_threads=fci_threads,
-            adaptive_ci_tol=True,
-            track_ci_root=False,
+            adaptive_ci_tol=DEFAULT_ADAPTIVE_CI_TOL,
+            track_ci_root=DEFAULT_TRACK_CI_ROOT,
         )
         return oo, e_vb, time.perf_counter() - ts
 
@@ -415,7 +476,7 @@ def _eval_single_point_worker(task: Dict[str, Any]) -> Dict[str, Any]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Generate real NO/Ni(100) TS_diss MECP seam-crossing diabatic_series dataset."
+        description="Generate real NO/Ni(100) TS_diss MECP seam-approach diabatic_series dataset."
     )
     parser.add_argument(
         "-o",
@@ -523,6 +584,11 @@ def main() -> None:
     total_wall = time.perf_counter() - t_wall0
 
     n_obstructed = sum(1 for s in point_status if s["obstructed"])
+    solver_config = _build_solver_config(
+        use_pr97_cfg=bool(args.pr97_trust_config),
+        oo_maxiter=int(args.oo_maxiter),
+        gtol=float(args.gtol),
+    )
     raw_series = {
         "schema_version": DIABATIC_SERIES_SCHEMA_VERSION,
         "coordinate_label": "MECP Seam Path Arc Length (bohr)",
@@ -540,6 +606,7 @@ def main() -> None:
             "mask_hops": 1,
             "grid_level": GRID_LEVEL,
             "generator": "tools/generate_ts_diss_diabatic_series.py",
+            "solver_config": dict(solver_config),
             "character_tag_assignment": {
                 SHEET_ID_FWD: "covalent (NO_eta2_precursor-seeded sheet; intact N-O covalent bond)",
                 SHEET_ID_REV: "spin-sheet (N_hollow_O_bridge-seeded sheet; surface spin-rearranged dissociated sheet)",
@@ -558,13 +625,8 @@ def main() -> None:
     min_gap = validated.minimum_adiabatic_gap()
 
     payload: Dict[str, Any] = {
-        "title": "NO/Ni(100) TS_diss Real Seam-Crossing Diabatic Series",
-        "description": (
-            "Real 1-hop OO-MC-PDFT (ftPBE) / SZ / CAS(11e, 11o) / net_spin=3 "
-            "two-sheet state-interaction diabatic series along the 7-point "
-            "MECP rerun_root_homing seam-crossing path (iters 19-25 of "
-            "data/diagnostics/mecp_ts_diss.json)."
-        ),
+        "title": DEFAULT_TITLE,
+        "description": DEFAULT_DESCRIPTION,
         "synthetic": False,
         "provenance": {
             "source_dataset": "data/diagnostics/mecp_ts_diss.json",
@@ -578,6 +640,8 @@ def main() -> None:
             "vb_maxiter": args.vb_maxiter,
             "oo_maxiter": args.oo_maxiter,
             "gtol": args.gtol,
+            "pr97_trust_config": bool(args.pr97_trust_config),
+            "solver_config": dict(solver_config),
             "workers": args.workers,
             "fci_threads": args.fci_threads,
             "total_wall_time_s": float(total_wall),

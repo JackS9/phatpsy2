@@ -1,6 +1,6 @@
 {
-  "title": "NO/Ni(100) TS_diss Real Seam-Crossing Diabatic Series",
-  "description": "Real 1-hop OO-MC-PDFT (ftPBE) / SZ / CAS(11e, 11o) / net_spin=3 two-sheet state-interaction diabatic series along the 7-point MECP rerun_root_homing seam-crossing path (iters 19-25 of data/diagnostics/mecp_ts_diss.json).",
+  "title": "NO/Ni(100) TS_diss Diabatic Series — Seam Approach, No Crossing Under Production Safeguards",
+  "description": "Real 1-hop OO-MC-PDFT (ftPBE) / SZ / CAS(11e, 11o) / net_spin=3 two-sheet state-interaction diabatic series evaluated at the 7 stored geometries of the MECP rerun_root_homing path (iters 19-25 of data/diagnostics/mecp_ts_diss.json). Sheets do not cross in this dataset under default production safeguards (max_orb_rotation_rad=0.50, max_ref_rise_ha=0.25, min_ci_overlap=0.70, track_ci_root=False): delta_e_ha remains +0.033 to +0.081 Ha across all 7 points (reverse-sheet weight ~0.999995 everywhere, all 7 points obstructed/unconverged, E1 stopping on interpretability_rotation_guard ~150 mHa above its PR #97 relaxed basin), with a minimum adiabatic gap of +0.0333 Ha at iter 24. Evaluating the crossing under the relaxed PR #97 trust-region config with root-homed continuation is a separate, pending calculation.",
   "synthetic": false,
   "provenance": {
     "source_dataset": "data/diagnostics/mecp_ts_diss.json",
@@ -22,6 +22,26 @@
     "vb_maxiter": 0,
     "oo_maxiter": 40,
     "gtol": 0.0001,
+    "pr97_trust_config": false,
+    "solver_config": {
+      "trust_config_name": "default_oo_mc_pdft_trust_config",
+      "optimizer": "L-BFGS",
+      "max_iter": 60,
+      "gtol": 0.0001,
+      "etol": 1e-06,
+      "ttol": 0.0001,
+      "trust_radius": 0.1,
+      "trust_radius_min": 0.0001,
+      "trust_radius_max": 0.25,
+      "max_orb_rotation_rad": 0.5,
+      "max_ref_rise_ha": 0.25,
+      "min_ci_overlap": 0.7,
+      "ci_tol": 1e-07,
+      "z_tol": 1e-06,
+      "adaptive_ci_tol": true,
+      "track_ci_root": false,
+      "lbfgs_memory": 8
+    },
     "workers": 7,
     "fci_threads": 2,
     "total_wall_time_s": 3867.153292105999
@@ -1057,6 +1077,25 @@
       "mask_hops": 1,
       "grid_level": 4,
       "generator": "tools/generate_ts_diss_diabatic_series.py",
+      "solver_config": {
+        "trust_config_name": "default_oo_mc_pdft_trust_config",
+        "optimizer": "L-BFGS",
+        "max_iter": 60,
+        "gtol": 0.0001,
+        "etol": 1e-06,
+        "ttol": 0.0001,
+        "trust_radius": 0.1,
+        "trust_radius_min": 0.0001,
+        "trust_radius_max": 0.25,
+        "max_orb_rotation_rad": 0.5,
+        "max_ref_rise_ha": 0.25,
+        "min_ci_overlap": 0.7,
+        "ci_tol": 1e-07,
+        "z_tol": 1e-06,
+        "adaptive_ci_tol": true,
+        "track_ci_root": false,
+        "lbfgs_memory": 8
+      },
       "character_tag_assignment": {
         "forward_sheet": "covalent (NO_eta2_precursor-seeded sheet; intact N-O covalent bond)",
         "reverse_sheet": "spin-sheet (N_hollow_O_bridge-seeded sheet; surface spin-rearranged dissociated sheet)"
