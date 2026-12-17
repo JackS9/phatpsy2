@@ -560,7 +560,7 @@ def evaluate_pair_domain_pt2_and_grad(
     need_grad: bool = True,
 ) -> Dict[str, Any]:
     """Evaluate E_CAS, E_PT2, and (when ``need_grad=True``) exact analytic horizontal
-    tangent gradients ``g_vb_xi``, ``g_pt2_xi``, ``g_tot_xi`` + diagonal CAS Hessian.
+    tangent gradients ``g_vb_xi``, ``g_pt2_xi``, ``g_tot_xi`` + spectral block-Fock CAS Hessian.
 
     Zero PySCF imports (AST-enforced).
     """
@@ -1890,9 +1890,9 @@ def evaluate_pair_domain_pt2_and_grad(
     g_pt2_xi = _project_to_xi(Xi_pt2_bar, Xa_pt2_bar)
     g_tot_xi = g_vb_xi + g_pt2_xi
 
-    # Approximate positive-definite diagonal CAS orbital Hessian in tangent basis
-    # Using Fock-based 2 * (F_virt - F_occ) estimate per tangent direction
-    diag_hess_parts: List[np.ndarray] = []
+    # Gauge-invariant spectral block-Fock CAS orbital Hessian in each horizontal tangent block:
+    # H_p = V_p diag(2 * occ_w * max(evals_t - e_p, 0.05)) V_p^T is invariant under Q_T -> Q_T R.
+    diag_hess_blocks: List[Tuple[np.ndarray, np.ndarray]] = []
     orbs_cur = model.orbitals(x_norm)
     for p, (m_p, B_p, Q_T) in enumerate(zip(model.masks, B_list, ts.Q_T_list)):
         d_p = Q_T.shape[1]
@@ -1904,9 +1904,10 @@ def evaluate_pair_domain_pt2_and_grad(
         F_m = F_ao[np.ix_(m_p, m_p)]
         F_u = B_p.T @ F_m @ B_p
         F_t = Q_T.T @ F_u @ Q_T
-        h_diag_p = 2.0 * occ_w * np.maximum(np.diag(F_t) - e_p, 0.05)
-        diag_hess_parts.append(h_diag_p)
-    diag_hess = np.concatenate(diag_hess_parts) if diag_hess_parts else np.zeros(0, dtype=float)
+        F_t = 0.5 * (F_t + F_t.T)
+        evals_t, evecs_t = np.linalg.eigh(F_t)
+        dh_eig = 2.0 * occ_w * np.maximum(evals_t - e_p, 0.05)
+        diag_hess_blocks.append((dh_eig, evecs_t))
 
     return {
         "e_ref_ha": float(e_ref),
@@ -1919,7 +1920,7 @@ def evaluate_pair_domain_pt2_and_grad(
         "g_tot_xi": g_tot_xi,
         "g_xi": g_tot_xi,
         "tangent": ts,
-        "diag_hess": diag_hess,
+        "diag_hess_blocks": diag_hess_blocks,
         "ci_vec": ci0,
         "D_tot_ao": Dtot_ao,
         "pair_energies_ha": pair_energies,

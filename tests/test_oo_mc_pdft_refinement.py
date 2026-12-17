@@ -143,9 +143,12 @@ def test_cas_fock_diag_hess_and_tr_growth_stop_categories() -> None:
     g_cas = compute_mc_pdft_orbital_gradient(
         model, x_vb, evaluator=ev, grid=grid, compute_diag_hess=True, diag_hess_mode="cas_fock"
     )
-    assert g_pdft.diag_hess is not None and g_cas.diag_hess is not None
-    assert float(np.min(g_cas.diag_hess)) >= 0.05 * 2.0 - 1.0e-12
-    assert not np.allclose(g_pdft.diag_hess, g_cas.diag_hess)
+    assert not hasattr(g_pdft, "diag_hess")
+    assert g_pdft.diag_hess_blocks is not None and g_cas.diag_hess_blocks is not None
+    ev_pdft = np.concatenate([ev_b for ev_b, _ in g_pdft.diag_hess_blocks])
+    ev_cas = np.concatenate([ev_b for ev_b, _ in g_cas.diag_hess_blocks])
+    assert float(np.min(ev_cas)) >= 0.05 * 2.0 - 1.0e-12
+    assert not np.allclose(ev_pdft, ev_cas)
 
     cfg_max = MaskedTrustRegionConfig(
         max_iter=2, trust_radius=0.10, trust_radius_max=0.30, denom_min=0.0, t_max=1.0e9,
