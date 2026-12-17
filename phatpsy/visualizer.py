@@ -171,7 +171,7 @@ def generate_grid_visualization_data(
                 "name": f"Isosurface ({iso:.4f}) with {property_grid.title}",
                 "isovalue": iso,
                 "color": "#ffffff",
-                "opacity": 0.80,
+                "opacity": 0.35,
                 "vertices": v_aa,
                 "faces": faces,
                 "normals": normals,
@@ -186,7 +186,7 @@ def generate_grid_visualization_data(
                 "name": f"Positive Phase (+{iso:.4f})",
                 "isovalue": +iso,
                 "color": "#00e5ff",
-                "opacity": 0.75,
+                "opacity": 0.35,
                 "vertices": np.round(mesh_pos["vertices"] / BOHR_PER_ANGSTROM, 3).tolist(),
                 "faces": mesh_pos["faces"].tolist(),
                 "normals": np.round(mesh_pos["normals"], 3).tolist(),
@@ -198,7 +198,7 @@ def generate_grid_visualization_data(
                 "name": f"Negative Phase (-{iso:.4f})",
                 "isovalue": -iso,
                 "color": "#ff9100",
-                "opacity": 0.75,
+                "opacity": 0.35,
                 "vertices": np.round(mesh_neg["vertices"] / BOHR_PER_ANGSTROM, 3).tolist(),
                 "faces": mesh_neg["faces"].tolist(),
                 "normals": np.round(mesh_neg["normals"], 3).tolist(),
@@ -213,7 +213,7 @@ def generate_grid_visualization_data(
                 "name": f"Isosurface ({iso:.4f})",
                 "isovalue": iso,
                 "color": "#38bdf8",
-                "opacity": 0.65,
+                "opacity": 0.35,
                 "vertices": np.round(mesh["vertices"] / BOHR_PER_ANGSTROM, 3).tolist(),
                 "faces": mesh["faces"].tolist(),
                 "normals": np.round(mesh["normals"], 3).tolist(),
@@ -1131,10 +1131,10 @@ def generate_html(
       </div>
       <div class="control-row">
         <label for="surface-opacity">Mesh Opacity:</label>
-        <input type="range" id="surface-opacity" min="0.1" max="1.0" step="0.05" value="0.75" style="width: 120px; accent-color: #38bdf8; cursor: pointer;">
+        <input type="range" id="surface-opacity" min="0.1" max="1.0" step="0.05" value="0.35" style="width: 120px; accent-color: #38bdf8; cursor: pointer;">
       </div>
       <div class="control-row">
-        <label><input type="checkbox" id="toggle-wireframe"> Wireframe Mode</label>
+        <label><input type="checkbox" id="toggle-wireframe" checked> Wireframe Mode</label>
       </div>
       ''' if data.get('surfaces') else ''}
       {f'''
@@ -1504,7 +1504,8 @@ def generate_html(
           color: hasColors ? 0xffffff : (s.color || 0x38bdf8),
           vertexColors: hasColors,
           transparent: true,
-          opacity: s.opacity || 0.75,
+          opacity: s.opacity ?? 0.35,
+          wireframe: true,
           roughness: 0.35,
           metalness: 0.05,
           side: THREE.DoubleSide,
@@ -6637,7 +6638,7 @@ def generate_hybrid_orbitals_visualization_data(
                 "name": f"{orb_label} (+{iso:.3f})",
                 "isovalue": +iso,
                 "color": pos_color,
-                "opacity": 0.75,
+                "opacity": 0.35,
                 "vertices": np.round(mesh_pos["vertices"] / BOHR_PER_ANGSTROM, 3).tolist(),
                 "faces": mesh_pos["faces"].tolist(),
                 "normals": np.round(mesh_pos["normals"], 3).tolist(),
@@ -6652,7 +6653,7 @@ def generate_hybrid_orbitals_visualization_data(
                     "name": f"{orb_label} (-{iso:.3f})",
                     "isovalue": -iso,
                     "color": neg_color,
-                    "opacity": 0.75,
+                    "opacity": 0.35,
                     "vertices": np.round(mesh_neg["vertices"] / BOHR_PER_ANGSTROM, 3).tolist(),
                     "faces": mesh_neg["faces"].tolist(),
                     "normals": np.round(mesh_neg["normals"], 3).tolist(),
@@ -7551,7 +7552,7 @@ def generate_vb_orbitals_visualization_data(
                 "visible": is_vis,
                 "isovalue": +iso,
                 "color": "#00e5ff",
-                "opacity": 0.75,
+                "opacity": 0.35,
                 "vertices": np.round(mesh_pos["vertices"] / BOHR_PER_ANGSTROM, 3).tolist(),
                 "faces": mesh_pos["faces"].tolist(),
                 "normals": np.round(mesh_pos["normals"], 2).tolist(),
@@ -7565,7 +7566,7 @@ def generate_vb_orbitals_visualization_data(
                 "visible": is_vis,
                 "isovalue": -iso,
                 "color": "#ff9100",
-                "opacity": 0.75,
+                "opacity": 0.35,
                 "vertices": np.round(mesh_neg["vertices"] / BOHR_PER_ANGSTROM, 3).tolist(),
                 "faces": mesh_neg["faces"].tolist(),
                 "normals": np.round(mesh_neg["normals"], 2).tolist(),
@@ -7710,8 +7711,8 @@ _VB_ORBITALS_INLINE_SCRIPT_TEMPLATE = r"""
   var panY = 0.0;
 
   var showSurfaces = toggleSurf ? !!toggleSurf.checked : true;
-  var surfaceOpacity = opacitySlider ? parseFloat(opacitySlider.value) : 0.72;
-  var wireframe = toggleWire ? !!toggleWire.checked : false;
+  var surfaceOpacity = opacitySlider ? parseFloat(opacitySlider.value) : 0.35;
+  var wireframe = toggleWire ? !!toggleWire.checked : true;
   var showBonds = toggleBonds ? !!toggleBonds.checked : true;
   var showLabels = toggleLabels ? !!toggleLabels.checked : true;
   var dirty = true;
@@ -8658,10 +8659,10 @@ def _generate_vb_orbitals_inline_html(data: Dict[str, Any], height: int = 600) -
     <div style="border-top:1px solid rgba(255,255,255,0.1);padding-top:7px;display:flex;flex-direction:column;gap:5px;font-size:11.5px;color:#cbd5e1;">
       <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="{uid}_toggle_surf" checked style="accent-color:#38bdf8;cursor:pointer;"> 3D Isosurface Envelope</label>
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;">
-        <label for="{uid}_opacity" style="white-space:nowrap;">Opacity: <span id="{uid}_opac_val" style="color:#38bdf8;font-weight:600;">0.72</span></label>
-        <input type="range" id="{uid}_opacity" min="0.10" max="1.00" step="0.02" value="0.72" style="width:125px;accent-color:#38bdf8;cursor:pointer;">
+        <label for="{uid}_opacity" style="white-space:nowrap;">Opacity: <span id="{uid}_opac_val" style="color:#38bdf8;font-weight:600;">0.35</span></label>
+        <input type="range" id="{uid}_opacity" min="0.10" max="1.00" step="0.05" value="0.35" style="width:125px;accent-color:#38bdf8;cursor:pointer;">
       </div>
-      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="{uid}_toggle_wire" style="accent-color:#38bdf8;cursor:pointer;"> Wireframe Mode</label>
+      <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="{uid}_toggle_wire" checked style="accent-color:#38bdf8;cursor:pointer;"> Wireframe Mode</label>
       <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="{uid}_toggle_bonds" checked style="accent-color:#38bdf8;cursor:pointer;"> Covalent Bonds</label>
       <label style="display:flex;align-items:center;gap:6px;cursor:pointer;"><input type="checkbox" id="{uid}_toggle_labels" checked style="accent-color:#38bdf8;cursor:pointer;"> Atom Labels</label>
       <button type="button" id="{uid}_btn_reset" style="margin-top:2px;background:#1e293b;color:#38bdf8;border:1px solid rgba(56,189,248,0.4);border-radius:6px;padding:4px 10px;font-size:11.5px;font-weight:600;cursor:pointer;">Reset Camera</button>

@@ -197,8 +197,180 @@
   let activeJobId = null;
   let activeJobResult = null;
   let pollTimer = null;
+  let polledJobId = null;
+  const runningJobIds = new Set();
+  let busyUseGifFallback = false;
+  let structurePreviewSeq = 0;
+  let structureViewState = { jobId: null, deckKey: null, label: "", hasContent: false };
+  let jobViewState = { jobId: null, deckKey: null, label: "", hasContent: false };
 
   const $ = (id) => document.getElementById(id);
+
+  function normalizeDeckKey(yamlText) {
+    return String(yamlText || "").trim();
+  }
+
+  function escapeHtml(text) {
+    return String(text || "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function placeholderIframeHtml(message) {
+    return (
+      '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" />' +
+      '<style>html,body{margin:0;height:100%;background:#020617;color:#94a3b8;' +
+      'font-family:system-ui,-apple-system,sans-serif;display:flex;align-items:center;' +
+      'justify-content:center;text-align:center;padding:1.25rem;box-sizing:border-box;font-size:0.88rem;}</style>' +
+      `</head><body><div>${escapeHtml(message)}</div></body></html>`
+    );
+  }
+
+  function isReducedMotion() {
+    return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  }
+
+  function syncBusyIndicator() {
+    const indicator = $("job-busy-indicator");
+    if (!indicator) return;
+    const video = $("job-busy-video");
+    const gif = $("job-busy-gif");
+    const label = $("job-busy-label");
+    const count = runningJobIds.size;
+    const busy = count > 0;
+
+    indicator.dataset.busy = String(busy);
+    indicator.classList.toggle("hidden", !busy);
+    if (label) {
+      label.textContent = count === 1 ? "Running job…" : `${count} jobs running`;
+    }
+
+    if (busy && !isReducedMotion()) {
+      if (!busyUseGifFallback && video && typeof video.canPlayType === "function") {
+        if (video.canPlayType("video/webm") === "") {
+          busyUseGifFallback = true;
+        }
+      }
+      if (busyUseGifFallback) {
+        if (video) {
+          video.classList.add("hidden");
+          try { video.pause(); } catch (_) {}
+        }
+        if (gif) {
+          if (!gif.getAttribute("src") && gif.dataset.src) {
+            gif.setAttribute("src", gif.dataset.src);
+          }
+          gif.classList.remove("hidden");
+        }
+      } else {
+        if (gif) {
+          gif.classList.add("hidden");
+          gif.removeAttribute("src");
+        }
+        if (video) {
+          video.classList.remove("hidden");
+          const playPromise = video.play && video.play();
+          if (playPromise && typeof playPromise.catch === "function") {
+            playPromise.catch(() => {});
+          }
+        }
+      }
+    } else {
+      if (video) {
+        try {
+          video.pause();
+          if (!busy) video.currentTime = 0;
+        } catch (_) {}
+      }
+      if (gif) {
+        gif.classList.add("hidden");
+        if (!busy) gif.removeAttribute("src");
+      }
+    }
+  }
+
+  function updateSelectedJobRow() {
+    const table = $("jobs-table");
+    if (!table) return;
+    for (const tr of table.querySelectorAll("tbody tr")) {
+      tr.classList.toggle("selected-job", Boolean(activeJobId && tr.dataset.jobId === activeJobId));
+    }
+  }
+
+  function syncPaneContextBadges() {
+    const sBadge = $("structure-viewer-context");
+    const jBadge = $("job-viewer-context");
+    const editorEl = $("deck-editor");
+    const editorKey = editorEl ? normalizeDeckKey(editorEl.value) : "";
+
+    if (sBadge) {
+      let sText = structureViewState.hasContent ? structureViewState.label : "No deck loaded";
+      let sStale = false;
+      if (structureViewState.hasContent && structureViewState.jobId === null && editorKey !== structureViewState.deckKey) {
+        sText += " (editor modified)";
+        sStale = true;
+      }
+      sBadge.textContent = sText;
+      sBadge.classList.toggle("stale", sStale);
+    }
+
+    if (jBadge) {
+      let jText = jobViewState.label || "No job selected";
+      let jStale = false;
+      const bothOpen = currentViewerMode === "stacked" || currentViewerMode === "split";
+      if (bothOpen && structureViewState.hasContent && jobViewState.hasContent) {
+        const sameJob = Boolean(structureViewState.jobId && structureViewState.jobId === jobViewState.jobId);
+        const sameDeck = Boolean(structureViewState.deckKey && jobViewState.deckKey && structureViewState.deckKey === jobViewState.deckKey);
+        if (!sameJob && !sameDeck) {
+          jText += " (stale — differs from structure)";
+          jStale = true;
+        }
+      }
+      jBadge.textContent = jText;
+      jBadge.classList.toggle("stale", jStale);
+    }
+  }
+
+  function clearStructureOutput(reason) {
+    const iframe = $("structure-viewer");
+    if (iframe) {
+      iframe.removeAttribute("src");
+      iframe.srcdoc = placeholderIframeHtml(reason || "No deck loaded.");
+    }
+    structureViewState = { jobId: null, deckKey: null, label: "", hasContent: false };
+    syncPaneContextBadges();
+  }
+
+  function clearJobOutput(reason, labelOverride) {
+    const iframe = $("grid-viewer");
+    if (iframe) {
+      iframe.removeAttribute("src");
+      iframe.srcdoc = placeholderIframeHtml(reason || "No job output selected.");
+    }
+    const link = $("job-viz-link");
+    if (link) link.classList.add("hidden");
+    const pes = $("pes-plot-container");
+    if (pes) pes.classList.add("hidden");
+    jobViewState = { jobId: null, deckKey: null, label: labelOverride || "", hasContent: false };
+    syncPaneContextBadges();
+  }
+
+  async function onDeckLoadedInEditor(sourceLabel) {
+    if (activeJobId !== null || jobViewState.hasContent || jobViewState.jobId !== null) {
+      activeJobId = null;
+      activeJobResult = null;
+      $("download-json-btn").disabled = true;
+      $("download-yaml-btn").disabled = true;
+      $("cancel-job-btn").disabled = true;
+      renderResultsTable(null);
+      clearJobOutput(`Deck changed (${sourceLabel}). Run a job or select one from Job History.`, "Cleared (deck changed)");
+      updateSelectedJobRow();
+    }
+    await previewStructure({ sourceLabel, jobId: null, preserveMode: true });
+  }
 
   function renderFields(container, fields, prefix) {
     container.innerHTML = "";
@@ -341,6 +513,7 @@
       $("deck-editor").value = data.yaml;
       $("validate-status").textContent = `Loaded examples/${name} (${data.num_atoms} atoms).`;
       $("validate-status").className = "msg ok";
+      await onDeckLoadedInEditor(`examples/${name}`);
     }
   }
 
@@ -394,6 +567,7 @@
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-selected", String(active));
     }
+    syncPaneContextBadges();
   }
 
   function setViewerHeightPreset(preset) {
@@ -405,21 +579,40 @@
     }
   }
 
-  async function previewStructure() {
-    const yamlText = $("deck-editor").value;
+  async function previewStructure(opts) {
+    const options =
+      opts && typeof opts === "object" && !("target" in opts && "preventDefault" in opts)
+        ? opts
+        : {};
+    const yamlText = typeof options.yamlOverride === "string" ? options.yamlOverride : $("deck-editor").value;
+    const sourceLabel = options.sourceLabel || "Editor deck";
+    const jobId = options.jobId ?? null;
+    const deckKey = normalizeDeckKey(yamlText);
+    if (!deckKey) {
+      clearStructureOutput("No deck to preview.");
+      return false;
+    }
+    const seq = ++structurePreviewSeq;
     const res = await fetch("/console/viewer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ deck: yamlText, input_format: "yaml" }),
     });
+    if (seq !== structurePreviewSeq) return false;
     if (res.ok) {
       $("structure-viewer").srcdoc = await res.text();
+      structureViewState = { jobId, deckKey, label: sourceLabel, hasContent: true };
       setPanelCollapsed("results-panel", false);
-      if (currentViewerMode === "job") setViewerMode("structure");
+      if (currentViewerMode === "job") {
+        setViewerMode(jobViewState.hasContent ? "split" : "structure");
+      }
+      syncPaneContextBadges();
+      return true;
     } else {
       const err = await res.json();
       $("validate-status").textContent = `Structure preview failed: ${err.error?.message || res.status}`;
       $("validate-status").className = "msg err";
+      return false;
     }
   }
 
@@ -440,11 +633,18 @@
     });
     const data = await res.json();
     if (res.ok) {
-      if (data.yaml) $("deck-editor").value = data.yaml;
-      else if (data.content && path === "/api/v1/supercell") $("deck-editor").value = data.content;
+      let updatedDeck = false;
+      if (data.yaml) {
+        $("deck-editor").value = data.yaml;
+        updatedDeck = true;
+      } else if (data.content && path === "/api/v1/supercell") {
+        $("deck-editor").value = data.content;
+        updatedDeck = true;
+      }
       renderResultsTable(data);
       $("validate-status").textContent = `${path} succeeded.`;
       $("validate-status").className = "msg ok";
+      if (updatedDeck) await onDeckLoadedInEditor(path);
     } else {
       $("validate-status").textContent = `${path} failed: ${data.error?.message || res.status}`;
       $("validate-status").className = "msg err";
@@ -524,10 +724,11 @@
     wrap.classList.add("hidden");
   }
 
-  function attachJobVisualization(jobId, endpoint, result) {
+  function attachJobVisualization(jobId, endpoint, result, deckYaml) {
     const link = $("job-viz-link");
     const iframe = $("grid-viewer");
     const kind = ENDPOINT_VIZ_KIND[endpoint];
+    const deckKey = normalizeDeckKey(deckYaml);
     if (kind) {
       const vizUrl = `/console/job-viz?job_id=${encodeURIComponent(jobId)}&kind=${encodeURIComponent(kind)}`;
       iframe.removeAttribute("srcdoc");
@@ -535,14 +736,25 @@
       link.href = vizUrl;
       link.textContent = `Open ${kind} viewer`;
       link.classList.remove("hidden");
-      if (currentViewerMode === "structure") setViewerMode("job");
+      jobViewState = { jobId, deckKey, label: `Job ${jobId} (${kind})`, hasContent: true };
+      if (currentViewerMode === "structure") {
+        setViewerMode(structureViewState.hasContent ? "split" : "job");
+      }
     } else if (result && result.viewer_html) {
       iframe.removeAttribute("src");
       iframe.srcdoc = result.viewer_html;
       link.classList.add("hidden");
-      if (currentViewerMode === "structure") setViewerMode("job");
+      jobViewState = { jobId, deckKey, label: `Job ${jobId} (${endpoint})`, hasContent: true };
+      if (currentViewerMode === "structure") {
+        setViewerMode(structureViewState.hasContent ? "split" : "job");
+      }
     } else {
-      link.classList.add("hidden");
+      clearJobOutput(
+        `Job ${jobId} (${endpoint}) has no 3D/HTML visual output. See Key Results Table below.`,
+        `Job ${jobId} (no visual output)`
+      );
+      jobViewState.jobId = jobId;
+      jobViewState.deckKey = deckKey;
     }
 
     if (endpoint === "/api/v1/scan") {
@@ -550,6 +762,48 @@
     } else {
       $("pes-plot-container").classList.add("hidden");
     }
+    syncPaneContextBadges();
+  }
+
+  async function startPollingJob(jobId) {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+    polledJobId = jobId;
+    runningJobIds.add(jobId);
+    syncBusyIndicator();
+    await pollJobOnce(jobId, { forceRender: true });
+    if (runningJobIds.has(jobId) && polledJobId === jobId) {
+      pollTimer = setInterval(() => pollJobOnce(jobId), 1000);
+    }
+  }
+
+  async function selectJobForViewing(job, { loadIntoEditor }) {
+    activeJobId = job.job_id;
+    activeJobResult = null;
+    $("download-json-btn").disabled = true;
+    $("download-yaml-btn").disabled = true;
+    $("cancel-job-btn").disabled = false;
+    if (loadIntoEditor && job.deck_yaml) {
+      $("deck-editor").value = job.deck_yaml;
+    }
+    updateSelectedJobRow();
+    setPanelCollapsed("results-panel", false);
+    if (job.deck_yaml) {
+      await previewStructure({
+        yamlOverride: job.deck_yaml,
+        sourceLabel: `Job ${job.job_id} input`,
+        jobId: job.job_id,
+        preserveMode: true,
+      });
+    } else {
+      clearStructureOutput(`No input deck stored for job ${job.job_id}.`);
+    }
+    if (currentViewerMode === "structure") {
+      setViewerMode(job.deck_yaml ? "split" : "job");
+    }
+    await pollJobOnce(job.job_id, { forceRender: true });
   }
 
   async function rerunJob(job) {
@@ -577,11 +831,16 @@
       $("cancel-job-btn").disabled = false;
       $("job-status-line").textContent = `Re-ran ${job.job_id} as ${sub.job_id} -> polling ${sub.status_url}...`;
       $("job-status-line").className = "msg";
-      if (pollTimer) clearInterval(pollTimer);
-      await pollJobOnce(sub.job_id);
-      if (!activeJobResult) {
-        pollTimer = setInterval(() => pollJobOnce(sub.job_id), 1000);
+      if (job.deck_yaml) {
+        await previewStructure({
+          yamlOverride: job.deck_yaml,
+          sourceLabel: `Job ${sub.job_id} input`,
+          jobId: sub.job_id,
+          preserveMode: true,
+        });
       }
+      clearJobOutput(`Job ${sub.job_id} queued…`, `Job ${sub.job_id} (queued)`);
+      await startPollingJob(sub.job_id);
       refreshJobs();
     } else {
       const err = await res.json();
@@ -593,11 +852,22 @@
   async function refreshJobs() {
     const res = await fetch("/api/v1/jobs");
     const data = await res.json();
+    const jobs = data.jobs || [];
+    runningJobIds.clear();
+    for (const j of jobs) {
+      if (j.status === "queued" || j.status === "running") {
+        runningJobIds.add(j.job_id);
+      }
+    }
+    syncBusyIndicator();
+
     $("jobs-count-label").textContent = `${data.count || 0} job(s)`;
     const tbody = $("jobs-table").querySelector("tbody");
     tbody.innerHTML = "";
-    for (const j of (data.jobs || []).slice().reverse()) {
+    for (const j of jobs.slice().reverse()) {
       const tr = document.createElement("tr");
+      tr.dataset.jobId = j.job_id;
+      if (activeJobId && j.job_id === activeJobId) tr.classList.add("selected-job");
       const canRerun = Boolean(j.request_json) || !MULTI_INPUT_ENDPOINTS.has(j.endpoint);
       const rerunTitle = canRerun
         ? `Re-run ${j.endpoint} with stored request`
@@ -608,43 +878,83 @@
         `<td>${j.status}</td>` +
         `<td>${j.created_at || ""}</td>` +
         `<td style="display:flex;gap:0.3rem;">` +
-        `<button type="button" class="secondary" data-action="inspect">Inspect</button>` +
+        `<button type="button" class="secondary" data-action="inspect" title="Load job deck into editor and view results">Inspect</button>` +
+        `<button type="button" class="secondary" data-action="show-results" title="Show job output and input structure without modifying the editor">Show results</button>` +
         `<button type="button" class="secondary" data-action="rerun" ${canRerun ? "" : "disabled"} title="${rerunTitle}">Re-run</button>` +
         `</td>`;
       tr.querySelector('[data-action="inspect"]').addEventListener("click", () => {
-        if (j.deck_yaml) $("deck-editor").value = j.deck_yaml;
-        pollJobOnce(j.job_id);
+        selectJobForViewing(j, { loadIntoEditor: true });
+      });
+      tr.querySelector('[data-action="show-results"]').addEventListener("click", () => {
+        selectJobForViewing(j, { loadIntoEditor: false });
       });
       tr.querySelector('[data-action="rerun"]').addEventListener("click", () => rerunJob(j));
       tbody.appendChild(tr);
     }
   }
 
-  async function pollJobOnce(jobId) {
+  async function pollJobOnce(jobId, opts) {
+    const forceRender = Boolean(opts && opts.forceRender);
     const res = await fetch(`/api/v1/jobs/${encodeURIComponent(jobId)}`);
     if (!res.ok) return;
     const data = await res.json();
-    activeJobId = jobId;
-    $("cancel-job-btn").disabled = false;
-    const line = $("job-status-line");
-    line.textContent = `Job ${jobId} (${data.endpoint}): ${data.status}`;
-    line.className = data.status === "done" ? "msg ok" : (data.status === "failed" ? "msg err" : "msg");
 
-    if (data.status === "done") {
+    const isRunning = data.status === "queued" || data.status === "running";
+    const isTerminal = data.status === "done" || data.status === "failed" || data.status === "cancelled";
+    if (isRunning) {
+      runningJobIds.add(jobId);
+    } else if (isTerminal) {
+      runningJobIds.delete(jobId);
+    }
+    syncBusyIndicator();
+
+    if (isTerminal && polledJobId === jobId) {
       clearInterval(pollTimer);
       pollTimer = null;
-      activeJobResult = data.result;
-      renderResultsTable(data.result);
-      $("download-json-btn").disabled = false;
-      $("download-yaml-btn").disabled = false;
-      attachJobVisualization(jobId, data.endpoint, data.result);
-      refreshJobs();
-    } else if (data.status === "failed" || data.status === "cancelled") {
-      clearInterval(pollTimer);
-      pollTimer = null;
-      if (data.error) {
-        line.textContent += ` — ${data.error.code}: ${data.error.message}`;
+      polledJobId = null;
+    }
+
+    const shouldRender = forceRender || activeJobId === jobId;
+    if (shouldRender) {
+      activeJobId = jobId;
+      $("cancel-job-btn").disabled = false;
+      const line = $("job-status-line");
+      line.textContent = `Job ${jobId} (${data.endpoint}): ${data.status}`;
+      line.className = data.status === "done" ? "msg ok" : (data.status === "failed" ? "msg err" : "msg");
+
+      if (data.status === "done") {
+        activeJobResult = data.result;
+        renderResultsTable(data.result);
+        $("download-json-btn").disabled = false;
+        $("download-yaml-btn").disabled = false;
+        attachJobVisualization(jobId, data.endpoint, data.result, data.deck_yaml);
+      } else if (data.status === "failed" || data.status === "cancelled") {
+        activeJobResult = null;
+        $("download-json-btn").disabled = true;
+        $("download-yaml-btn").disabled = true;
+        if (data.error) {
+          line.textContent += ` — ${data.error.code}: ${data.error.message}`;
+        }
+        clearJobOutput(
+          `Job ${jobId} ${data.status}.${data.error ? ` ${data.error.code}: ${data.error.message}` : ""}`,
+          `Job ${jobId} (${data.status})`
+        );
+        jobViewState.jobId = jobId;
+        jobViewState.deckKey = normalizeDeckKey(data.deck_yaml);
+        syncPaneContextBadges();
+      } else if (forceRender) {
+        activeJobResult = null;
+        $("download-json-btn").disabled = true;
+        $("download-yaml-btn").disabled = true;
+        clearJobOutput(`Job ${jobId} is ${data.status}…`, `Job ${jobId} (${data.status})`);
+        jobViewState.jobId = jobId;
+        jobViewState.deckKey = normalizeDeckKey(data.deck_yaml);
+        syncPaneContextBadges();
       }
+      updateSelectedJobRow();
+    }
+
+    if (isTerminal) {
       refreshJobs();
     }
   }
@@ -690,11 +1000,22 @@
       $("cancel-job-btn").disabled = false;
       $("job-status-line").textContent = `Submitted ${sub.job_id} -> polling ${sub.status_url}...`;
       $("job-status-line").className = "msg";
-      if (pollTimer) clearInterval(pollTimer);
-      await pollJobOnce(sub.job_id);
-      if (!activeJobResult) {
-        pollTimer = setInterval(() => pollJobOnce(sub.job_id), 1000);
+      if (deckYaml && normalizeDeckKey(deckYaml)) {
+        if (structureViewState.hasContent && structureViewState.deckKey === normalizeDeckKey(deckYaml)) {
+          structureViewState.jobId = sub.job_id;
+          structureViewState.label = `Job ${sub.job_id} input`;
+          syncPaneContextBadges();
+        } else {
+          await previewStructure({
+            yamlOverride: deckYaml,
+            sourceLabel: `Job ${sub.job_id} input`,
+            jobId: sub.job_id,
+            preserveMode: true,
+          });
+        }
       }
+      clearJobOutput(`Job ${sub.job_id} queued…`, `Job ${sub.job_id} (queued)`);
+      await startPollingJob(sub.job_id);
       refreshJobs();
     } else if (res.ok) {
       const data = await res.json();
@@ -741,6 +1062,7 @@
       el.className = "msg ok";
       renderResultsTable(data);
       await validateDeck();
+      await onDeckLoadedInEditor(`Assembled ${root} (${hyb})`);
     } else {
       el.textContent = `Assemble failed (${res.status}): ${data.error?.message || "error"}`;
       el.className = "msg err";
@@ -818,6 +1140,7 @@
       el.className = "msg ok";
       renderResultsTable(data);
       await validateDeck();
+      await onDeckLoadedInEditor("Interactive assembler export");
     } else {
       el.textContent = `Export failed (${res.status}): ${data.error?.message || "error"}`;
       el.className = "msg err";
@@ -864,6 +1187,7 @@
       el.className = "msg ok";
       renderResultsTable(data);
       await validateDeck();
+      await onDeckLoadedInEditor(`Slab ${body.element}(${body.miller})`);
     } else {
       el.textContent = `Slab build failed (${res.status}): ${data.error?.message || "error"}`;
       el.className = "msg err";
@@ -896,8 +1220,23 @@
       $("job-status-line").className = "msg";
       el.textContent = `Submitted POST /api/v1/chemisorption job ${activeJobId} (mode=${body.mode}). Polling live status above.`;
       el.className = "msg ok";
+      if (deckText && normalizeDeckKey(deckText)) {
+        if (structureViewState.hasContent && structureViewState.deckKey === normalizeDeckKey(deckText)) {
+          structureViewState.jobId = activeJobId;
+          structureViewState.label = `Job ${activeJobId} input`;
+          syncPaneContextBadges();
+        } else {
+          await previewStructure({
+            yamlOverride: deckText,
+            sourceLabel: `Job ${activeJobId} input`,
+            jobId: activeJobId,
+            preserveMode: true,
+          });
+        }
+      }
+      clearJobOutput(`Job ${activeJobId} queued…`, `Job ${activeJobId} (queued)`);
+      await startPollingJob(activeJobId);
       refreshJobs();
-      pollJob(activeJobId);
     } else {
       const err = await res.json();
       el.textContent = `Chemisorption submit failed (${res.status}): ${err.error?.message || "error"}`;
@@ -980,7 +1319,25 @@
         if (!file) return;
         $("deck-editor").value = await file.text();
         await validateDeck();
+        await onDeckLoadedInEditor(file.name);
       });
+    }
+    const deckEditor = $("deck-editor");
+    if (deckEditor) {
+      deckEditor.addEventListener("input", () => syncPaneContextBadges());
+    }
+    const busyVideoSource = document.querySelector("#job-busy-video source");
+    if (busyVideoSource) {
+      busyVideoSource.addEventListener("error", () => {
+        busyUseGifFallback = true;
+        syncBusyIndicator();
+      });
+    }
+    if (window.matchMedia) {
+      const rmQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+      if (typeof rmQuery.addEventListener === "function") {
+        rmQuery.addEventListener("change", () => syncBusyIndicator());
+      }
     }
     $("vb-seed-btn").addEventListener("click", seedAssemblerIframe);
     $("vb-quickstart-btn").addEventListener("click", quickStartAssemble);

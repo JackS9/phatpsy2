@@ -1,3 +1,7 @@
+<p>
+  <img src="docs/assets/phatpsy-logo-128.png" alt="PHATPSY 2.0 logo" width="80" height="80" />
+</p>
+
 # PHATPSY 2.0: Projected Hamiltonian Approach to Polyatomic Systems
 
 **PHATPSY** is a quantum chemistry package designed for non-empirical self-consistent field (SCF) calculations on polyatomic molecules, chemisorption complexes, and surface clusters using localized pseudopotentials and projected core/valence basis sets.
