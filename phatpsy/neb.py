@@ -59,6 +59,7 @@ class NEBResult:
     final_states: List[Optional[CalculationState]] = field(default_factory=list, repr=False)
     final_max_force: Optional[float] = None
     sheet_guard_report: Optional[Dict[str, Any]] = None
+    diabatic_series: Optional[Any] = None
 
     @property
     def barrier_forward_kcal(self) -> float:
@@ -114,6 +115,10 @@ class NEBResult:
         }
         if self.sheet_guard_report is not None:
             out["sheet_guard_report"] = self.sheet_guard_report
+        if self.diabatic_series is not None:
+            from phatpsy.diabatic_series import attach_diabatic_series
+
+            attach_diabatic_series(out, self.diabatic_series)
         return out
 
     def save_json(self, filepath: Union[str, Path]) -> None:

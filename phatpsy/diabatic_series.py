@@ -576,3 +576,266 @@ def extract_diabatic_series(payload: Mapping[str, Any]) -> Optional[DiabaticSeri
     if "diabatic_series" not in payload or payload["diabatic_series"] is None:
         return None
     return validate_diabatic_series(payload["diabatic_series"])
+
+
+def attach_diabatic_series(
+    payload: Dict[str, Any],
+    series: Optional[DiabaticSeries],
+) -> Dict[str, Any]:
+    """Attach a validated ``diabatic_series`` block to a path/NEB/MECP result dict.
+
+    If ``series`` is ``None``, ``payload`` is returned unchanged without adding
+    a ``diabatic_series`` key (preserving legacy sheet-level fallback behavior).
+    """
+    if series is None:
+        return payload
+    if isinstance(series, DiabaticSeries):
+        validated = validate_diabatic_series(series.to_dict())
+    elif isinstance(series, Mapping):
+        validated = validate_diabatic_series(series)
+    else:
+        raise DiabaticSeriesValidationError(
+            f"Expected DiabaticSeries or mapping, got {type(series).__name__}"
+        )
+    payload["diabatic_series"] = validated.to_dict()
+    return payload
+
+
+def compute_cas_biorthogonal_noci(
+    S: Any,
+    h: Any,
+    eri: Any,
+    e_const: float,
+    Ci1: Any,
+    Ca1: Any,
+    c1: Any,
+    Ci2: Any,
+    Ca2: Any,
+    c2: Any,
+    nelec_act: Tuple[int, int],
+    *,
+    e1_cas_ha: Optional[float] = None,
+    e2_cas_ha: Optional[float] = None,
+    min_singular_value: float = 1.0e-6,
+) -> Dict[str, float]:
+    """Compute exact 2-state CAS non-orthogonal overlap ``S_12`` and coupling ``H_12``.
+
+    Uses exact doubly-occupied inactive Schur complement (leaving both CAS
+    wavefunctions identically invariant by Pauli exclusion) followed by active-space
+    SVD biorthogonalization (Malmqvist 1986) and exact transition 1-/2-RDMs.
+
+    Parameters
+    ----------
+    S, h, eri : array-like
+        AO overlap, core one-electron Hamiltonian (including embedding potential),
+        and 4-index AO two-electron integrals in chemist's notation ``(mn|ls)``.
+    e_const : float
+        Constant nuclear + frozen-environment energy offset (Hartrees).
+    Ci1, Ca1, c1 : array-like
+        Inactive MOs ``(nao, n_inact)``, active MOs ``(nao, n_act)``, and
+        normalized CAS FCI vector ``(n_alpha_str, n_beta_str)`` for state 1.
+    Ci2, Ca2, c2 : array-like
+        Inactive MOs, active MOs, and normalized CAS FCI vector for state 2.
+    nelec_act : tuple of (int, int)
+        Active ``(n_alpha, n_beta)`` electron counts.
+    e1_cas_ha, e2_cas_ha : float, optional
+        Diagonal CAS energies ``H_11`` and ``H_22`` (Hartrees).  When provided
+        (or computed if omitted), also computes the exact Lowdin-orthogonalized
+        off-diagonal coupling ``V_12 = (H_12 - 0.5 * S_12 * (H_11 + H_22)) / (1 - S_12^2)``.
+    min_singular_value : float
+        Minimum allowed inactive/active biorthogonal singular value before
+        raising ``ValueError`` (prevents silent division by near-zero values).
+    """
+    import numpy as np
+    from pyscf import ao2mo, fci
+
+    S_a = np.asarray(S, dtype=np.float64)
+    h_a = np.asarray(h, dtype=np.float64)
+    Ci1_a = np.asarray(Ci1, dtype=np.float64)
+    Ca1_a = np.asarray(Ca1, dtype=np.float64)
+    Ci2_a = np.asarray(Ci2, dtype=np.float64)
+    Ca2_a = np.asarray(Ca2, dtype=np.float64)
+
+    n_inact = Ci1_a.shape[1]
+    n_act = Ca1_a.shape[1]
+    na_str = fci.cistring.make_strings(range(n_act), int(nelec_act[0]))
+    nb_str = fci.cistring.make_strings(range(n_act), int(nelec_act[1]))
+    c1_a = np.asarray(c1, dtype=np.float64).reshape(len(na_str), len(nb_str))
+    c2_a = np.asarray(c2, dtype=np.float64).reshape(len(na_str), len(nb_str))
+    c1_a = c1_a / float(np.linalg.norm(c1_a))
+    c2_a = c2_a / float(np.linalg.norm(c2_a))
+
+    # 1. Exact inactive-block Schur complement (Pauli-invariant for doubly occupied cores)
+    if n_inact > 0:
+        Mii = Ci1_a.T @ S_a @ Ci2_a
+        Mia = Ci1_a.T @ S_a @ Ca2_a
+        Mai = Ca1_a.T @ S_a @ Ci2_a
+        Maa = Ca1_a.T @ S_a @ Ca2_a
+
+        Ui, sig_i, Vti = np.linalg.svd(Mii)
+        min_sig_i = float(np.min(sig_i))
+        if min_sig_i < min_singular_value:
+            raise ValueError(
+                f"Inactive overlap matrix M_ii is near-singular (min_sigma={min_sig_i:.3e} < {min_singular_value:.3e})"
+            )
+        Mii_inv = (Vti.T * (1.0 / sig_i)[None, :]) @ Ui.T
+        det_Mii = float(np.linalg.det(Mii))
+        d_inact_fac = det_Mii * det_Mii
+
+        Ca1_hat = Ca1_a - Ci1_a @ (Mii_inv.T @ Mai.T)
+        Ca2_hat = Ca2_a - Ci2_a @ (Mii_inv @ Mia)
+        Maa_tilde = Maa - Mai @ Mii_inv @ Mia
+        Di12 = Ci2_a @ Mii_inv @ Ci1_a.T
+    else:
+        min_sig_i = 1.0
+        d_inact_fac = 1.0
+        Ca1_hat = Ca1_a.copy()
+        Ca2_hat = Ca2_a.copy()
+        Maa_tilde = Ca1_a.T @ S_a @ Ca2_a
+        Di12 = np.zeros_like(S_a)
+
+    # 2. Active-space SVD biorthogonalization + exact CI orbital rotation
+    Ua, sig_a, Vta = np.linalg.svd(Maa_tilde)
+    Va = Vta.T
+    min_sig_a = float(np.min(sig_a))
+    if min_sig_a < min_singular_value:
+        raise ValueError(
+            f"Active Schur overlap matrix M_aa_tilde is near-singular (min_sigma={min_sig_a:.3e} < {min_singular_value:.3e})"
+        )
+
+    c1_t = fci.addons.transform_ci_for_orbital_rotation(c1_a, n_act, nelec_act, Ua)
+    c2_t = fci.addons.transform_ci_for_orbital_rotation(c2_a, n_act, nelec_act, Va)
+
+    occ_a_prod = np.array(
+        [math.prod(float(sig_a[o]) for o in range(n_act) if (int(s) >> o) & 1) for s in na_str],
+        dtype=np.float64,
+    )
+    occ_b_prod = np.array(
+        [math.prod(float(sig_a[o]) for o in range(n_act) if (int(s) >> o) & 1) for s in nb_str],
+        dtype=np.float64,
+    )
+    c2_hat = d_inact_fac * (occ_a_prod[:, None] * occ_b_prod[None, :]) * c2_t
+
+    s12 = float(np.sum(c1_t * c2_hat))
+
+    # 3. Biorthogonal active MOs (La^T S Ra = I) and transition Hamiltonian integrals
+    La = Ca1_hat @ Ua
+    Ra = (Ca2_hat @ Va) * (1.0 / sig_a)[None, :]
+
+    eri_4d = np.asarray(eri, dtype=np.float64)
+    if eri_4d.ndim != 4:
+        eri_4d = ao2mo.restore(1, eri_4d, S_a.shape[0])
+
+    if n_inact > 0:
+        J_i = np.einsum("mnls,sl->mn", eri_4d, Di12, optimize=True)
+        K_i = np.einsum("msln,sl->mn", eri_4d, Di12, optimize=True)
+        e_core_12 = float(
+            e_const
+            + 2.0 * np.sum(h_a * Di12.T)
+            + np.sum((2.0 * J_i - K_i) * Di12.T)
+        )
+        F_i12 = h_a + 2.0 * J_i - K_i
+    else:
+        e_core_12 = float(e_const)
+        F_i12 = h_a
+
+    h_eff_12 = La.T @ F_i12 @ Ra
+    # Contract (mn|ls) -> (p q | r k) using 4 sequential quarter-transforms O(nao^4 * n_act)
+    t1 = np.einsum("mnls,mp->pnls", eri_4d, La, optimize=True)
+    t2 = np.einsum("pnls,nq->pqls", t1, Ra, optimize=True)
+    t3 = np.einsum("pqls,lr->pqrs", t2, La, optimize=True)
+    eri_12 = np.einsum("pqrs,sk->pqrk", t3, Ra, optimize=True)
+
+    # PySCF trans_rdm12 convention: dm1[q,p] = <bra|p^+ q|ket>, dm2[p,q,r,s] = <bra|p^+ r^+ s q|ket>
+    dm1_12, dm2_12 = fci.direct_spin1.trans_rdm12(c1_t, c2_hat, n_act, nelec_act)
+    h12 = float(
+        s12 * e_core_12
+        + np.sum(h_eff_12 * dm1_12.T)
+        + 0.5 * np.sum(eri_12 * dm2_12)
+    )
+
+    out: Dict[str, float] = {
+        "s12": s12,
+        "h12_cas_ha": h12,
+        "min_sigma_inact": min_sig_i,
+        "min_sigma_act": min_sig_a,
+        "det_m_inact": float(np.sqrt(d_inact_fac)),
+    }
+    if e1_cas_ha is not None and e2_cas_ha is not None:
+        denom = 1.0 - s12 * s12
+        if denom <= 1.0e-10:
+            raise ValueError(
+                f"States are nearly linearly dependent (|S_12|={abs(s12):.6f}); "
+                "cannot Lowdin-orthogonalize 2-state basis"
+            )
+        v12 = (h12 - 0.5 * s12 * (float(e1_cas_ha) + float(e2_cas_ha))) / denom
+        out["e1_cas_ha"] = float(e1_cas_ha)
+        out["e2_cas_ha"] = float(e2_cas_ha)
+        out["v12_lowdin_ha"] = float(v12)
+    return out
+
+
+def build_two_state_diabatic_point(
+    *,
+    point_index: int,
+    coordinate: float,
+    geometry: PointGeometry,
+    sheet_id_1: str,
+    sheet_id_2: str,
+    structure_id_1: str,
+    structure_id_2: str,
+    e1_ha: float,
+    e2_ha: float,
+    v12_ha: float,
+    character_tag_1: str,
+    character_tag_2: str,
+    label: Optional[str] = None,
+) -> DiabaticSeriesPoint:
+    """Build a validated 2-state :class:`DiabaticSeriesPoint` via LAPACK ``eigh``.
+
+    Diagonalizes the symmetric 2x2 diabatic effective Hamiltonian::
+
+        H_eff = [[e1_ha,  v12_ha],
+                 [v12_ha, e2_ha ]]
+
+    yielding adiabatic eigenvalues ``(E_0, E_1)`` that strictly bracket
+    ``(e1_ha, e2_ha)`` and ground-state structure weights ``|c_{0,I}|^2``
+    summing to 1.0 to machine precision.
+    """
+    import numpy as np
+
+    h_mat = np.array(
+        [[float(e1_ha), float(v12_ha)], [float(v12_ha), float(e2_ha)]],
+        dtype=np.float64,
+    )
+    evals, evecs = np.linalg.eigh(h_mat)
+    c0 = evecs[:, 0]
+    w1 = float(c0[0] * c0[0])
+    w2 = float(c0[1] * c0[1])
+
+    tags: Dict[str, str] = {
+        sheet_id_1: character_tag_1,
+        sheet_id_2: character_tag_2,
+        structure_id_1: character_tag_1,
+        structure_id_2: character_tag_2,
+    }
+    return DiabaticSeriesPoint(
+        point_index=int(point_index),
+        coordinate=float(coordinate),
+        geometry=geometry,
+        sheet_energies={
+            sheet_id_1: float(e1_ha),
+            sheet_id_2: float(e2_ha),
+        },
+        structure_weights={
+            structure_id_1: w1,
+            structure_id_2: w2,
+        },
+        structure_energies={
+            structure_id_1: float(e1_ha),
+            structure_id_2: float(e2_ha),
+        },
+        adiabatic_eigenvalues=(float(evals[0]), float(evals[1])),
+        character_tags=tags,
+        label=label,
+    )

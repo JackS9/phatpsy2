@@ -9129,6 +9129,13 @@ def generate_diabatic_crossing_data(
 
     crossing_marker = series.minimum_adiabatic_gap()
 
+    raw_point_status = series.metadata.get("point_status")
+    status_by_idx: Dict[int, Dict[str, Any]] = {}
+    if isinstance(raw_point_status, list):
+        for entry in raw_point_status:
+            if isinstance(entry, dict) and "point_index" in entry:
+                status_by_idx[int(entry["point_index"])] = entry
+
     frames = []
     for pt in series.points:
         atoms, bonds = _compute_atoms_and_bonds_bohr(
@@ -9161,6 +9168,8 @@ def generate_diabatic_crossing_data(
                         "color": CHARACTER_TAG_COLORS[tag],
                     }
                 )
+        st_rec = status_by_idx.get(pt.point_index)
+        is_obstructed = bool(st_rec.get("obstructed", False)) if st_rec else False
         frames.append(
             {
                 "point_index": pt.point_index,
@@ -9172,21 +9181,27 @@ def generate_diabatic_crossing_data(
                 "structure_weights": weight_entries,
                 "adiabatic_eigenvalues": [float(e) for e in pt.adiabatic_eigenvalues],
                 "adiabatic_gap_ha": pt.adiabatic_gap_ha,
+                "obstructed": is_obstructed,
+                "convergence_status": st_rec,
             }
         )
 
     character_legend = [
         {"tag": tag, "color": color} for tag, color in seen_tags.items()
     ]
+    n_obstructed = sum(1 for f in frames if f["obstructed"])
 
     return {
         "mode": "diabatic_crossing",
         "schema_version": series.schema_version,
         "title": str(resolved_title),
+        "synthetic": bool(series.metadata.get("synthetic", raw_payload.get("synthetic", False))),
         "coordinate_label": series.coordinate_label,
         "coordinate_units": series.coordinate_units,
         "energy_units": series.energy_units,
         "fallback_notice": None,
+        "n_obstructed_points": n_obstructed,
+        "obstruction_note": series.metadata.get("obstruction_note"),
         "coordinates": coords,
         "sheet_curves": sheet_curves,
         "structure_curves": structure_curves,
@@ -9483,6 +9498,9 @@ def generate_diabatic_crossing_html(
         const cm = DATA.crossing_marker;
         badgesEl.innerHTML += `<span class="badge badge-crossing">Min Gap: ΔE = ${{cm.gap_ha.toFixed(6)}} Ha @ q = ${{cm.coordinate.toFixed(3)}}</span>`;
       }}
+      if (DATA.n_obstructed_points && DATA.n_obstructed_points > 0) {{
+        badgesEl.innerHTML += `<span class="badge badge-fallback">Unconverged/Obstructed: ${{DATA.n_obstructed_points}}/${{frames.length}} pts</span>`;
+      }}
     }} else {{
       document.getElementById("plot-heading").textContent = "Sheet-Level Energy Profile (Legacy Fallback)";
       document.getElementById("weights-heading").textContent = "Sheet-Level Energies";
@@ -9730,7 +9748,17 @@ def generate_diabatic_crossing_html(
         `<tr><td>Adiabatic E${{k}}</td><td>${{e.toFixed(6)}} Ha</td></tr>`
       ).join("");
 
+      let obstructionHtml = "";
+      if (frame.obstructed) {{
+        const cs = frame.convergence_status || {{}};
+        const detail = (cs.oo1_stop_reason || cs.oo2_stop_reason)
+          ? ` (E1: ${{cs.oo1_stop_reason || "n/a"}}, E2: ${{cs.oo2_stop_reason || "n/a"}})`
+          : "";
+        obstructionHtml = `<div class="fallback-box">Unconverged / obstructed point${{detail}}</div>`;
+      }}
+
       container.innerHTML =
+        obstructionHtml +
         bars +
         `<table class="energy-table"><thead><tr><th>Adiabatic State</th><th>Eigenvalue</th></tr></thead><tbody>${{eigRows}}</tbody></table>`;
     }}
