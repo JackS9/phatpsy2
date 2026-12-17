@@ -17,6 +17,8 @@ validation:
 
 theme:
   name: material
+  logo: assets/phatpsy-logo-64.png
+  favicon: assets/favicon.ico
   features:
     - navigation.tabs
     - navigation.sections

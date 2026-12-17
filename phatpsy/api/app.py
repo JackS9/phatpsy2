@@ -105,6 +105,16 @@ def create_app(
     app.include_router(v1_stage3_router)
 
     # Stage 4: Phase 1 Test Console (page + static assets; excluded from OpenAPI schema)
+    docs_assets_dir = Path(__file__).resolve().parents[2] / "docs" / "assets"
+    if docs_assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(docs_assets_dir)), name="console-assets")
+        favicon_path = docs_assets_dir / "favicon.ico"
+        if favicon_path.is_file():
+
+            @app.get("/favicon.ico", include_in_schema=False)
+            async def _serve_favicon():
+                return FileResponse(str(favicon_path), media_type="image/x-icon")
+
     console_dir = Path(__file__).resolve().parent / "console"
     if console_dir.is_dir():
         app.mount("/static", StaticFiles(directory=str(console_dir)), name="console-static")

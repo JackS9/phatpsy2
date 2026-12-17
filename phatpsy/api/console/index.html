@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>PHATPSY 2.0 — REST API Test Console</title>
+  <link rel="icon" href="/assets/favicon.ico" />
   <style>
     :root {
       --bg: #0f172a;
@@ -41,6 +42,19 @@
       background: #020617;
       border-bottom: 1px solid var(--border);
     }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+    }
+    .brand-logo {
+      display: block;
+      width: 32px;
+      height: 32px;
+      flex: 0 0 auto;
+      border-radius: 6px;
+    }
     header h1 {
       margin: 0;
       font-size: 1.1rem;
@@ -68,6 +82,26 @@
     }
     .pill.ok { border-color: var(--ok); color: var(--ok); }
     .pill.err { border-color: var(--err); color: var(--err); }
+    .pill.busy-indicator {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .busy-media {
+      display: block;
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      flex: 0 0 auto;
+      object-fit: contain;
+    }
+    .busy-media-static { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      .busy-media-anim { display: none !important; }
+      .busy-media-static { display: block; }
+    }
     .workspace-toolbar {
       display: flex;
       flex-wrap: wrap;
@@ -291,6 +325,18 @@
       overflow-wrap: anywhere;
     }
     th { background: #0f172a; color: var(--muted); }
+    #jobs-table {
+      width: max-content;
+      min-width: 100%;
+    }
+    #jobs-table tbody tr.selected-job td {
+      background: rgba(56, 189, 248, 0.14);
+    }
+    #jobs-table th,
+    #jobs-table td {
+      white-space: nowrap;
+      overflow-wrap: normal;
+    }
 
     /* Collapsible sub-widgets (<details>) */
     details.sub-panel {
@@ -385,6 +431,20 @@
       gap: 0.4rem;
     }
     .viewer-pane-header h3 { margin: 0; }
+    .pane-context {
+      font-size: 0.74rem;
+      color: var(--muted);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      padding: 0.12rem 0.45rem;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      overflow-wrap: anywhere;
+    }
+    .pane-context.stale {
+      border-color: var(--warn);
+      color: #fde68a;
+    }
     .viewer-scroll-wrap {
       width: 100%;
       max-width: 100%;
@@ -427,8 +487,19 @@
 </head>
 <body>
   <header>
-    <h1>PHATPSY 2.0 — REST API Test Console</h1>
+    <div class="brand">
+      <img class="brand-logo" src="/assets/phatpsy-logo-64.png" alt="PHATPSY 2.0 logo" width="32" height="32" />
+      <h1>PHATPSY 2.0 — REST API Test Console</h1>
+    </div>
     <div class="status-bar" id="server-status-bar">
+      <span class="pill busy-indicator hidden" id="job-busy-indicator" data-busy="false" role="status" aria-live="polite" aria-label="Job status">
+        <video class="busy-media busy-media-anim" id="job-busy-video" width="20" height="20" muted loop playsinline preload="none" aria-hidden="true">
+          <source src="/assets/phatpsy-logo-animated-256.webm" type="video/webm" />
+        </video>
+        <img class="busy-media busy-media-anim hidden" id="job-busy-gif" data-src="/assets/phatpsy-logo-animated-160.gif" alt="" width="20" height="20" aria-hidden="true" />
+        <img class="busy-media busy-media-static" id="job-busy-static" src="/assets/phatpsy-logo-32.png" alt="" width="20" height="20" aria-hidden="true" />
+        <span id="job-busy-label">Running…</span>
+      </span>
       <span class="pill" id="health-pill">health: checking...</span>
       <span class="pill" id="version-pill">version: ...</span>
       <label class="inline-field">
@@ -567,7 +638,10 @@
         <div class="viewer-stage" id="viewer-stage">
           <div class="viewer-pane" id="structure-viewer-pane">
             <div class="viewer-pane-header">
-              <h3>Structure Viewer (Three.js <code>visualize_deck</code>)</h3>
+              <div class="row" style="gap:0.45rem;">
+                <h3>Structure Viewer (Three.js <code>visualize_deck</code>)</h3>
+                <span class="pane-context" id="structure-viewer-context">No deck loaded</span>
+              </div>
             </div>
             <div class="viewer-scroll-wrap height-standard" id="structure-viewer-wrap">
               <iframe id="structure-viewer" class="viewer" title="Structure 3D Viewer"></iframe>
@@ -576,7 +650,10 @@
 
           <div class="viewer-pane hidden" id="grid-viewer-pane">
             <div class="viewer-pane-header">
-              <h3>Job Output Viewer</h3>
+              <div class="row" style="gap:0.45rem;">
+                <h3>Job Output Viewer</h3>
+                <span class="pane-context" id="job-viewer-context">No job selected</span>
+              </div>
               <a id="job-viz-link" href="#" target="_blank" rel="noopener" style="color:var(--accent);font-size:0.8rem;" class="hidden">Open standalone</a>
             </div>
             <div class="viewer-scroll-wrap height-standard" id="grid-viewer-wrap">
