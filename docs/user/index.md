@@ -60,6 +60,7 @@ To ensure physical consistency across all calculations, PHATPSY 2.0 strictly adh
 | **Add dynamic correlation (MC-PDFT / OO-MC-PDFT)** | [MC-PDFT & OO-MC-PDFT](mc_pdft.md) | `mc_pdft_functional`, `mc_pdft_optimize_orbitals`, `mask_hops` |
 | **Add dynamic correlation (pair-domain PT2 / OO-PT2)** | [Local Pair-Domain PT2](pair_domain_pt2.md) | `pt2_method`, `pt2_orbital_feedback` |
 | **Launch the local REST API & browser Console** | [REST API Getting Started](api/getting-started.md) | `phatpsy serve`, `/api/v1`, Test Console |
+| **Run closed-shell $\mathrm{N}_2$ / $\mathrm{CO}$ triple bonds** | [$\mathrm{N}_2$ & $\mathrm{CO}$ Localized VB](n2_co_diatomics.md) | `LocalizedVB`, `valence_config`, dative-$\pi$, `DZ` |
 | **Run an open-shell doublet radical (NO)** | [NO Open-Shell Radical](no_open_shell_radical.md) | `MaskedVB`, `net_spin=1`, `physical_net_spin=1` |
 | **Explore a textbook diabatic crossing (LiF)** | [LiF Diabatic Crossing](lif_diabatic_crossing.md) | `LocalizedVBModel`, `diabatic_series`, `visualize_diabatic_crossing()` |
 | **Trace a polyatomic diradical pathway (EO → AA)** | [EO → AA Isomerization](eo_to_aa.md) | `MaskedVB`, `CAS(4e,4o)`, CI-NEB, P-RFO, `summary.json` |

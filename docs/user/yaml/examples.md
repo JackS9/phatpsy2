@@ -4,20 +4,29 @@ This chapter presents production-ready calculation decks from the `examples/` di
 
 ---
 
-## 1. Diatomic Nitrogen ($N_2$) — Canonical Deck (`examples/n2.yaml`)
+## 1. Diatomic Nitrogen ($\mathrm{N}_2$) — Canonical LVB Deck (`examples/N2_localized_vb.yaml`)
 
-This calculation computes the closed-shell $N_2$ molecule at its equilibrium experimental bond distance ($R_e = 2.0744\text{ Bohrs} \approx 1.0977\text{ \AA}$) using the canonical `examples/n2.yaml` deck with explicit `valence_config`:
+This self-contained deck computes closed-shell $\mathrm{N}_2$ at its experimental equilibrium bond distance ($R_e = 2.0744\text{ Bohr} \approx 1.0977\text{ \AA}$) using exact-integral localized valence bond (`method: localized_vb`, `vb_wavefunction: cas`, `domain_mode: bond_local`, `integral_backend: prolate`, explicit `DZ` basis) and explicit `valence_config`. See [$\mathrm{N}_2$ & $\mathrm{CO}$ Localized VB](../n2_co_diatomics.md) for the full pedagogical walkthrough.
 
 ```yaml
-title: 'Dinitrogen (N2), R=2.0744 Bohr, N(4S) + N(4S)'
+title: 'Dinitrogen (N2) Localized VB (DZ, bond_local, R=2.0744 Bohr)'
 net_spin: 0
+physical_net_spin: 0
+control:
+  method: localized_vb
+  vb_wavefunction: cas
+  domain_mode: bond_local
+  core_embedding: unprojected_eri
+  environment_embedding: exact_joint_pk
+  integral_backend: prolate
+  spin_unrestricted: false
+  default_basis: DZ
 geometry:
 - element: N
-  xyz:
-  - 0.0
-  - 0.0
-  - 1.0372
+  xyz: [0.0, 0.0, 1.0372]
   id: N1
+  active: true
+  basis: DZ
   spin: up
   hybridization: sp
   valence_config:
@@ -36,11 +45,10 @@ geometry:
   - orbital_type: lone_pair
     occupation: 2
 - element: N
-  xyz:
-  - 0.0
-  - 0.0
-  - -1.0372
+  xyz: [0.0, 0.0, -1.0372]
   id: N2
+  active: true
+  basis: DZ
   equivalent_to: N1
   symmetry_op: -1
   symmetry_axis: 1
@@ -68,26 +76,37 @@ elements:
 ```
 
 ### Key Features:
-* `spin: up` and `spin: down` with explicit `valence_config`: Declares the alternating-spin $sp$-hybridized triple bond and outward lone pairs.
+* `spin: up` and `spin: down` with explicit `valence_config`: Declares the alternating-spin $sp$-hybridized triple bond and outward lone pairs (`CAS(6e, 6o)`, $400$ determinants).
 * `equivalent_to: N1`: Declares the symmetry-equivalent partner atom.
-* Reference energies at $R = 2.0744\text{ Bohr}$ (from `data/diagnostics/notebook_01_n2_prestash.json`, `THREADS=1`, tolerance $\le 10^{-5}\text{ Ha}$ for cross-BLAS optimizer rounding): `LocalizedVB` (`DZ`, pinned in `examples/N2_localized_vb.yaml`) gives $E = -109.003840\text{ Ha}$ ($-V/T = 1.9923$, $D_e = 5.658\text{ eV}$); the heritage `phatpsy_scf` engine (`DZP`, D3 exponents, when running `examples/n2.yaml` without a `control:` block) gives $E = -108.858649\text{ Ha}$ ($-V/T = 1.9701$). Exact non-relativistic $\mathrm{N}_2$ is $\approx -109.542\text{ Ha}$.
+* `default_basis: DZ` and per-atom `basis: DZ`: Pins `DZ` explicitly (whereas `ControlConfig.localized_vb()` defaults to `ADF-TZP` when omitted).
+* Reference energies at $R = 2.0744\text{ Bohr}$ (from `data/diagnostics/notebook_01_n2_prestash.json`, `THREADS=1`, tolerance $\le 10^{-5}\text{ Ha}$ for cross-BLAS optimizer rounding): `LocalizedVB` (`DZ`) gives $E = -109.003840\text{ Ha}$, $-V/T = 1.9923$, $\mu = 1.92 \times 10^{-7}\text{ D}$, and $D_e = 5.658\text{ eV}$ *(bare `CAS` omits dynamic correlation; expt $D_e = 9.91\text{ eV}$, exact non-relativistic $E \approx -109.542\text{ Ha}$)*.
+* **Heritage comparison (`examples/n2.yaml`):** Omits `control:` and shares the same geometry and `valence_config`; under the legacy `phatpsy_scf` engine (`DZP` default, D3 `free_2exp` exponents), it gives $E = -108.858649\text{ Ha}$ ($-V/T = 1.9701$).
 
 ---
 
-## 2. Carbon Monoxide (CO) — Canonical Deck (`examples/CO.yaml`)
+## 2. Carbon Monoxide ($\mathrm{CO}$) — Canonical LVB Deck (`examples/CO_localized_vb.yaml`)
 
-A heteronuclear diatomic molecule ($R_e = 2.132\text{ Bohr} \approx 1.1282\text{ \AA}$) demonstrating unequal nuclear charges and dative-$\pi$ bonding, synced to `examples/CO.yaml`:
+A polar heteronuclear diatomic ($R_e = 2.132\text{ Bohr} \approx 1.1282\text{ \AA}$) demonstrating a neutral **dative-$\pi$ triple bond** with **zero formal charges** (an `O1` `lone_pair` with `occupation: 2` donates into a vacant `C1` `pi` orbital with `occupation: 0`), synced to `examples/CO_localized_vb.yaml`:
 
 ```yaml
-title: '... CO, R=2.132 ...'
+title: 'Carbon Monoxide (CO) Localized VB (DZ, bond_local, R=2.132 Bohr)'
 net_spin: 0
+physical_net_spin: 0
+control:
+  method: localized_vb
+  vb_wavefunction: cas
+  domain_mode: bond_local
+  core_embedding: unprojected_eri
+  environment_embedding: exact_joint_pk
+  integral_backend: prolate
+  spin_unrestricted: false
+  default_basis: DZ
 geometry:
 - element: C
-  xyz:
-  - 0.0
-  - 0.0
-  - 0.0
+  xyz: [0.0, 0.0, 0.0]
   id: C1
+  active: true
+  basis: DZ
   spin: up
   hybridization: sp
   valence_config:
@@ -107,11 +126,10 @@ geometry:
     occupation: 2
     orbital_type: lone_pair
 - element: O
-  xyz:
-  - 0.0
-  - 0.0
-  - 2.132
+  xyz: [0.0, 0.0, 2.132]
   id: O1
+  active: true
+  basis: DZ
   spin: down
   hybridization: sp
   valence_config:
@@ -139,12 +157,14 @@ elements:
     atomic_number: 8
 ```
 
-!!! tip "Canonical Localized-VB Decks for $\mathrm{N}_2$, $\mathrm{CO}$, and $\mathrm{NO}$"
-    `examples/n2.yaml`, `examples/CO.yaml`, and `examples/NO.yaml` omit a `control:` block so they can be shared across both `phatpsy vb` and the heritage `phatpsy` (`phatpsy_scf`) driver. For self-contained localized-VB decks with explicit `control:` settings and canonical bases, use:
+### Key Features:
+* Neutral dative-$\pi$ `valence_config` (no formal charges): `C1` ($4$ valence $e^-$) holds two covalent electrons (`sigma`, `pi`, `spin: up`), one vacant `pi` acceptor (`occupation: 0, connect_to: O1`), and one outward lone pair (`occupation: 2`); `O1` ($6$ valence $e^-$) supplies the matching `sigma`/`pi` (`spin: down`), the dative donor `lone_pair` (`occupation: 2, connect_to: C1`), and one outward lone pair (`occupation: 2`).
+* Reference quantities at $R = 2.132\text{ Bohr}$ (from `data/diagnostics/notebook_02_co_prestash.json`, `THREADS=1`, tolerance $\le 10^{-5}\text{ Ha}$, $\le 10^{-4}\text{ D}$): $E = -112.793971\text{ Ha}$, $-V/T = 1.9928$, $\mu = 0.1271\text{ D}$ ($\mu_z = +0.05000\text{ a.u.}$, $\mathrm{C}^{\delta-}\mathrm{O}^{\delta+}$ matching expt $0.112\text{ D}$), and $D_e = 8.231\text{ eV}$ *(bare `CAS` omits dynamic correlation; expt $D_e = 11.23\text{ eV}$)*.
+* **Heritage comparison (`examples/CO.yaml`):** Omits `control:` and shares the same geometry and `valence_config`; under the legacy `phatpsy_scf` engine (`DZP` default, D3 `free_2exp` exponents), it gives $E = -112.054746\text{ Ha}$, $-V/T = 1.9772$, and an inverted dipole $\mu_z = -0.380\text{ D}$.
 
-    - `examples/N2_localized_vb.yaml` — `localized_vb` (`cas`, `bond_local`, `prolate`, `DZ`, $R = 2.0744\text{ Bohr}$)
-    - `examples/CO_localized_vb.yaml` — `localized_vb` (`cas`, `bond_local`, `prolate`, `DZ`, $R = 2.132\text{ Bohr}$; $E = -112.793971\text{ Ha}$, $\mu = 0.1271\text{ D}$, $-V/T = 1.9928$, tolerance $\le 10^{-5}\text{ Ha}$)
-    - `examples/NO_localized_vb.yaml` — `masked_vb` (`cas`, `bond_local`, `exact_backprojected`, `STO-6G`, `DZP`, $R = 2.1747\text{ Bohr}$, explicit doublet `net_spin: 1` / `physical_net_spin: 1`; see [NO Open-Shell Radical](../no_open_shell_radical.md))
+!!! tip "Open-Shell & Heritage Comparison Decks"
+    - For the standalone open-shell doublet radical $\mathrm{NO}$ ($X\,{}^2\Pi$, $R = 2.1747\text{ Bohr}$), use `examples/NO_localized_vb.yaml` (`masked_vb`, `DZP/STO-6G`, `net_spin: 1` / `physical_net_spin: 1`; see [NO Open-Shell Radical](../no_open_shell_radical.md)).
+    - `examples/n2.yaml`, `examples/CO.yaml`, and `examples/NO.yaml` omit a `control:` block and are retained as heritage `phatpsy_scf` comparison decks (and shared geometry baselines).
 
 ---
 

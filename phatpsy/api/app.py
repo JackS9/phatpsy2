@@ -38,6 +38,32 @@ CONSOLE_DIABATIC_EXAMPLES: tuple[Dict[str, Any], ...] = (
 
 CONSOLE_TUTORIAL_EXAMPLES: tuple[Dict[str, Any], ...] = (
     {
+        "id": "n2_dinitrogen_lvb",
+        "rung": "1a",
+        "title": "N2 Dinitrogen Triple Bond (Localized VB)",
+        "default_deck": "N2_localized_vb.yaml",
+        "reference_deck": "examples/N2_localized_vb.yaml",
+        "legacy_deck": "examples/n2.yaml",
+        "recommended_endpoint": "/api/v1/vb",
+        "basis": "DZ",
+        "bond_length_bohr": 2.0744,
+        "spin_note": "Closed-shell singlet (net_spin=0, physical_net_spin=0, CAS(6e,6o), 400 dets, bond_local, prolate exact 2c integrals, R=2.0744 Bohr): E=-109.003840 Ha, -V/T=1.9923, D_e=5.658 eV vs. expt 9.91 eV (bare CAS omits dynamic correlation; explicit DZ vs. ADF-TZP API default). Heritage comparison: examples/n2.yaml (phatpsy_scf, DZP).",
+        "docs_path": "docs/user/n2_co_diatomics.md",
+    },
+    {
+        "id": "co_carbon_monoxide_lvb",
+        "rung": "1b",
+        "title": "CO Carbon Monoxide Dative-π Bond (Localized VB)",
+        "default_deck": "CO_localized_vb.yaml",
+        "reference_deck": "examples/CO_localized_vb.yaml",
+        "legacy_deck": "examples/CO.yaml",
+        "recommended_endpoint": "/api/v1/vb",
+        "basis": "DZ",
+        "bond_length_bohr": 2.132,
+        "spin_note": "Closed-shell singlet (net_spin=0, physical_net_spin=0, neutral dative-π valence_config with no formal charges, CAS(6e,6o), 400 dets, bond_local, prolate exact 2c integrals, R=2.132 Bohr): E=-112.793971 Ha, -V/T=1.9928, μ=0.1271 D (C^δ−O^δ+, expt 0.112 D), D_e=8.231 eV vs. expt 11.23 eV (bare CAS omits dynamic correlation; explicit DZ vs. ADF-TZP API default). Heritage comparison: examples/CO.yaml (phatpsy_scf, DZP).",
+        "docs_path": "docs/user/n2_co_diatomics.md",
+    },
+    {
         "id": "no_open_shell_radical",
         "rung": "2a",
         "title": "NO Open-Shell Doublet Radical (X²Π)",

@@ -41,8 +41,10 @@ Current Console capabilities include:
 - **Deck Editor & Built-In Examples:** Load top-level YAML decks from `examples/`
   (via `GET /api/v1/examples`; `examples/backup_yaml/` is excluded), curated
   tutorial entries under **Tutorial Examples** (via `/console/tutorial-examples`,
-  including **NO Open-Shell Doublet Radical (X²Π)** and **H2O Orbital-Optimized
-  Dynamic Correlation (OO-MC-PDFT / OO-PT2)**), or curated diabatic examples
+  including **N2 Dinitrogen Triple Bond (Localized VB)**, **CO Carbon Monoxide
+  Dative-π Bond (Localized VB)**, **NO Open-Shell Doublet Radical (X²Π)**, and
+  **H2O Orbital-Optimized Dynamic Correlation (OO-MC-PDFT / OO-PT2)**), or
+  curated diabatic examples
   under **Diabatic Crossing Examples**, including **LiF Diabatic vs Adiabatic
   Crossing** (loads `examples/LiF_ionic_localized_vb.yaml` alongside its
   interactive diabatic scrubber and framing caveat banner).
