@@ -205,14 +205,14 @@ def _assert_seed_independence_and_lowering(
         ("CO_1.5Re", "C", "O", 2.132 * 1.5, "DZ"),
     ],
 )
-def test_stage3_seed_independence_diatomics_re_and_stretched(name, e1, e2, r_bohr, basis):
+@pytest.mark.parametrize("mode", ["strict_1c", "bond_local"])
+def test_stage3_seed_independence_diatomics_re_and_stretched(name, e1, e2, r_bohr, basis, mode):
     """Stage 3 gate: Seed A, bare-atom Seed B, and 0.30-rad rotated Seed C converge
     to identical E_opt (< 1e-6 Ha) and 1-RDM (< 1e-4) under strict_1c and bond_local."""
     deck = build_diatomic(e1, e2, r_bohr, basis=basis, spins=["up", "down"], net_spin=0, units="bohr")
     atoms = list(deck.geometry)
     ints = _build_sto6g_integrals(atoms, basis)
-    for mode in ("strict_1c", "bond_local"):
-        _assert_seed_independence_and_lowering(name, atoms, ints, mode)
+    _assert_seed_independence_and_lowering(name, atoms, ints, mode)
 
 
 def test_stage3_seed_independence_polyatomic_h2o_and_eo_driver_reporting():

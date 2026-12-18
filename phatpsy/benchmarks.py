@@ -1031,7 +1031,21 @@ def evaluate_co_ni100_blyholder_benchmark(
 
 
 if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Evaluate PHATPSY 2.0 Layer B literature benchmarks.")
+    parser.add_argument(
+        "--json-out",
+        default=None,
+        help="Optional path to write the full JSON summary for reuse by tests/test_benchmarks.py.",
+    )
+    args = parser.parse_args()
+
     print("Evaluating all benchmark systems against Layer B literature...")
     summ = evaluate_all_benchmarks()
+    if args.json_out:
+        out_path = Path(args.json_out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        out_path.write_text(json.dumps(summ, indent=2, default=float), encoding="utf-8")
     table_str = format_benchmark_summary_table(summ)
     print("\n" + table_str + "\n")

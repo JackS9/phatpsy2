@@ -3,6 +3,10 @@
 Tests for Phase 5 Benchmark Validation & Literature Error Vector Evaluation.
 """
 
+import json
+import os
+from pathlib import Path
+
 import pytest
 from phatpsy.benchmarks import (
     load_experimental_benchmarks,
@@ -22,6 +26,21 @@ from phatpsy.driver import PhatpsyDriver
 @pytest.fixture(scope="module")
 def driver():
     return PhatpsyDriver(quiet=True)
+
+
+def _cached_calculated(key: str):
+    """Return pre-computed live benchmark entry when PHATPSY_BENCHMARKS_JSON is set (CI A4)."""
+    path_str = os.environ.get("PHATPSY_BENCHMARKS_JSON", "").strip()
+    if not path_str:
+        return None
+    p = Path(path_str)
+    if not p.is_file():
+        return None
+    data = json.loads(p.read_text(encoding="utf-8"))
+    entry = (data.get("benchmarks") or {}).get(key)
+    if isinstance(entry, dict) and "calculated" in entry:
+        return entry["calculated"]
+    return None
 
 
 def test_load_experimental_benchmarks():
@@ -48,7 +67,7 @@ def test_load_experimental_benchmarks():
 @pytest.mark.slow
 def test_n2_benchmark(driver):
     """Verify N2 benchmark evaluation against NIST CCCBDB."""
-    res = evaluate_n2_benchmark(driver)
+    res = _cached_calculated("N2") or evaluate_n2_benchmark(driver)
     assert res["converged"]
     assert abs(res["r_bohr"] - 2.0744) < 1e-4
     assert abs(res["virial_ratio"] - 2.0) < 0.10
@@ -58,7 +77,7 @@ def test_n2_benchmark(driver):
 @pytest.mark.slow
 def test_co_benchmark(driver):
     """Verify CO benchmark evaluation against NIST CCCBDB."""
-    res = evaluate_co_benchmark(driver)
+    res = _cached_calculated("CO") or evaluate_co_benchmark(driver)
     assert res["converged"]
     assert abs(res["r_bohr"] - 2.132) < 1e-4
     assert abs(res["virial_ratio"] - 2.0) < 0.10
@@ -69,7 +88,7 @@ def test_co_benchmark(driver):
 @pytest.mark.slow
 def test_no_benchmark(driver):
     """Verify NO doublet radical benchmark (R_e = 2.1747 Bohr, bond order = 2.5)."""
-    res = evaluate_no_benchmark(driver)
+    res = _cached_calculated("NO") or evaluate_no_benchmark(driver)
     assert res["converged"]
     assert abs(res["r_bohr"] - 2.1747) < 1e-4
     assert res["ground_state"] == "X^2Pi"
@@ -85,7 +104,7 @@ def test_no_benchmark(driver):
 
 def test_bulk_ni_unit_scale_benchmark(driver):
     """Verify Bulk Ni13 FCC cluster evaluates stably with theoretical PKSCAL=1.0."""
-    res = evaluate_bulk_ni_benchmark(driver)
+    res = _cached_calculated("Bulk_Ni13") or evaluate_bulk_ni_benchmark(driver)
     assert res["converged"]
     assert res["pk_scale"] == 1.0
     assert res["net_spin"] == 13
@@ -97,7 +116,7 @@ def test_bulk_ni_unit_scale_benchmark(driver):
 
 def test_ni100_slab_benchmark(driver):
     """Verify 3-layer Ni(100) surface slab produces reusable surface and subsurface atoms."""
-    res = evaluate_ni100_slab_benchmark(driver)
+    res = _cached_calculated("Ni100_Slab") or evaluate_ni100_slab_benchmark(driver)
     assert res["converged"]
     assert res["surface_atom_available"]
     assert res["subsurface_atom_available"]
@@ -106,7 +125,7 @@ def test_ni100_slab_benchmark(driver):
 
 def test_co_ni100_benchmark(driver):
     """Verify CO on Ni(100) chemisorption cluster converges and satisfies virial invariant."""
-    res = evaluate_co_ni100_benchmark(driver)
+    res = _cached_calculated("CO_on_Ni100") or evaluate_co_ni100_benchmark(driver)
     assert res["converged"]
     assert res["system"] == "CO_on_Ni100"
     assert abs(res["virial_ratio"] - 2.0) < 0.05

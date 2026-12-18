@@ -295,7 +295,8 @@ class TestPolarizedCalculations:
         assert diff_quad < 1.50
 
     @pytest.mark.slow
-    def test_dzp_pes_and_geometry_optimization_bound_minima(self, driver):
+    @pytest.mark.parametrize("system", ["N2", "CO", "H2O"])
+    def test_dzp_pes_and_geometry_optimization_bound_minima(self, driver, system):
         """
         Regression test for Phase 2/3 DZP PES and BFGS geometry optimization:
         - N2 (DZP, sp): 1D PES scan across [1.95, 2.30] Bohr has a bound interior minimum
@@ -324,70 +325,71 @@ class TestPolarizedCalculations:
                     ecfg.potential_exponent_scale = None
             return d
 
-        # 1. N2 (DZP) PES and BFGS optimization
-        deck_n2 = _pin_tfexp(build_diatomic("N", "N", bond_length=2.0744, basis="DZP", hybridization="sp"))
-        pes_n2 = scan_1d(deck_n2, ("bond", 0, 1), [1.95, 2.11, 2.30], driver=driver, warm_restart=True)
-        assert all(pes_n2.converged)
-        assert pes_n2.min_index == 1  # Strictly interior minimum near 2.11 Bohr
-        assert 2.05 <= pes_n2.equilibrium_value <= 2.20
+        if system == "N2":
+            # 1. N2 (DZP) PES and BFGS optimization
+            deck_n2 = _pin_tfexp(build_diatomic("N", "N", bond_length=2.0744, basis="DZP", hybridization="sp"))
+            pes_n2 = scan_1d(deck_n2, ("bond", 0, 1), [1.95, 2.11, 2.30], driver=driver, warm_restart=True)
+            assert all(pes_n2.converged)
+            assert pes_n2.min_index == 1  # Strictly interior minimum near 2.11 Bohr
+            assert 2.05 <= pes_n2.equilibrium_value <= 2.20
 
-        opt_n2 = optimize_geometry(deck_n2, driver=driver, max_steps=10, grad_tol=1e-3, warm_restart=True)
-        assert opt_n2.converged
-        r_opt_n2 = float(np.linalg.norm(
-            np.array(opt_n2.optimized_deck.geometry[1].xyz) - np.array(opt_n2.optimized_deck.geometry[0].xyz)
-        ))
-        assert 2.05 <= r_opt_n2 <= 2.20
-        vib_n2 = compute_vibrations(opt_n2.optimized_deck, driver=driver, gradient_method="relaxed")
-        assert len(vib_n2.vibrational_modes) == 1
-        assert vib_n2.vibrational_modes[0].frequency_cm > 2000.0
-
-        # 2. CO (DZP) with dative-pi valence_config
-        c1_vc = [
-            ValenceOrbital(spin="up",   occupation=1, orbital_type="sigma",     connect_to="O2"),
-            ValenceOrbital(spin="up",   occupation=1, orbital_type="pi",        connect_to="O2"),
-            ValenceOrbital(spin="none", occupation=0, orbital_type="pi",        connect_to="O2"),
-            ValenceOrbital(spin="none", occupation=2, orbital_type="lone_pair"),
-        ]
-        o2_vc = [
-            ValenceOrbital(spin="down", occupation=1, orbital_type="sigma",     connect_to="C1"),
-            ValenceOrbital(spin="down", occupation=1, orbital_type="pi",        connect_to="C1"),
-            ValenceOrbital(spin="none", occupation=2, orbital_type="lone_pair", connect_to="C1"),
-            ValenceOrbital(spin="none", occupation=2, orbital_type="lone_pair"),
-        ]
-        deck_co = _pin_tfexp(build_diatomic(
-            "C", "O", bond_length=2.132, basis="DZP", hybridization="sp",
-            spins=["up", "down"], valence_configs=[c1_vc, o2_vc],
-            net_spin=0, physical_net_spin=0,
-        ))
-        opt_co = optimize_geometry(deck_co, driver=driver, max_steps=10, grad_tol=1e-3, warm_restart=True)
-        assert opt_co.converged
-        r_opt_co = float(np.linalg.norm(
-            np.array(opt_co.optimized_deck.geometry[1].xyz) - np.array(opt_co.optimized_deck.geometry[0].xyz)
-        ))
-        assert 2.25 <= r_opt_co <= 2.50
-
-        # 3. H2O (DZP vs DZ) symmetric O-H stretch scan
-        half_ang = np.radians(104.48 / 2.0)
-        r0 = 1.810
-        geom_h2o = [
-            ("O", [0.0, 0.0, 0.0]),
-            ("H", [0.0, float(r0 * np.sin(half_ang)), float(r0 * np.cos(half_ang))]),
-            ("H", [0.0, float(-r0 * np.sin(half_ang)), float(r0 * np.cos(half_ang))]),
-        ]
-        deck_h2o_dzp = _pin_tfexp(build_molecule(
-            geometry=geom_h2o, basis="DZP", spins=["up", "down", "down"],
-            net_spin=-1, seed_hybrids=True,
-        ))
-        deck_h2o_dz = _pin_tfexp(build_molecule(
-            geometry=geom_h2o, basis="DZ", spins=["up", "down", "down"],
-            net_spin=-1, seed_hybrids=True,
-        ))
-        pes_h2o_dzp = scan_1d(deck_h2o_dzp, ("bond", 0, 1), [1.55, 1.81, 2.00], driver=driver, warm_restart=True)
-        pes_h2o_dz = scan_1d(deck_h2o_dz, ("bond", 0, 1), [1.55, 1.81, 2.00], driver=driver, warm_restart=True)
-        assert all(pes_h2o_dzp.converged)
-        assert pes_h2o_dzp.min_index == 1  # Bound interior minimum at 1.81 Bohr (no short-R collapse!)
-        for e_dzp, e_dz in zip(pes_h2o_dzp.energies, pes_h2o_dz.energies):
-            assert e_dzp < e_dz
+            opt_n2 = optimize_geometry(deck_n2, driver=driver, max_steps=10, grad_tol=1e-3, warm_restart=True)
+            assert opt_n2.converged
+            r_opt_n2 = float(np.linalg.norm(
+                np.array(opt_n2.optimized_deck.geometry[1].xyz) - np.array(opt_n2.optimized_deck.geometry[0].xyz)
+            ))
+            assert 2.05 <= r_opt_n2 <= 2.20
+            vib_n2 = compute_vibrations(opt_n2.optimized_deck, driver=driver, gradient_method="relaxed")
+            assert len(vib_n2.vibrational_modes) == 1
+            assert vib_n2.vibrational_modes[0].frequency_cm > 2000.0
+        elif system == "CO":
+            # 2. CO (DZP) with dative-pi valence_config
+            c1_vc = [
+                ValenceOrbital(spin="up",   occupation=1, orbital_type="sigma",     connect_to="O2"),
+                ValenceOrbital(spin="up",   occupation=1, orbital_type="pi",        connect_to="O2"),
+                ValenceOrbital(spin="none", occupation=0, orbital_type="pi",        connect_to="O2"),
+                ValenceOrbital(spin="none", occupation=2, orbital_type="lone_pair"),
+            ]
+            o2_vc = [
+                ValenceOrbital(spin="down", occupation=1, orbital_type="sigma",     connect_to="C1"),
+                ValenceOrbital(spin="down", occupation=1, orbital_type="pi",        connect_to="C1"),
+                ValenceOrbital(spin="none", occupation=2, orbital_type="lone_pair", connect_to="C1"),
+                ValenceOrbital(spin="none", occupation=2, orbital_type="lone_pair"),
+            ]
+            deck_co = _pin_tfexp(build_diatomic(
+                "C", "O", bond_length=2.132, basis="DZP", hybridization="sp",
+                spins=["up", "down"], valence_configs=[c1_vc, o2_vc],
+                net_spin=0, physical_net_spin=0,
+            ))
+            opt_co = optimize_geometry(deck_co, driver=driver, max_steps=10, grad_tol=1e-3, warm_restart=True)
+            assert opt_co.converged
+            r_opt_co = float(np.linalg.norm(
+                np.array(opt_co.optimized_deck.geometry[1].xyz) - np.array(opt_co.optimized_deck.geometry[0].xyz)
+            ))
+            assert 2.25 <= r_opt_co <= 2.50
+        else:
+            # 3. H2O (DZP vs DZ) symmetric O-H stretch scan
+            half_ang = np.radians(104.48 / 2.0)
+            r0 = 1.810
+            geom_h2o = [
+                ("O", [0.0, 0.0, 0.0]),
+                ("H", [0.0, float(r0 * np.sin(half_ang)), float(r0 * np.cos(half_ang))]),
+                ("H", [0.0, float(-r0 * np.sin(half_ang)), float(r0 * np.cos(half_ang))]),
+            ]
+            deck_h2o_dzp = _pin_tfexp(build_molecule(
+                geometry=geom_h2o, basis="DZP", spins=["up", "down", "down"],
+                net_spin=-1, seed_hybrids=True,
+            ))
+            deck_h2o_dz = _pin_tfexp(build_molecule(
+                geometry=geom_h2o, basis="DZ", spins=["up", "down", "down"],
+                net_spin=-1, seed_hybrids=True,
+            ))
+            pes_h2o_dzp = scan_1d(deck_h2o_dzp, ("bond", 0, 1), [1.55, 1.81, 2.00], driver=driver, warm_restart=True)
+            pes_h2o_dz = scan_1d(deck_h2o_dz, ("bond", 0, 1), [1.55, 1.81, 2.00], driver=driver, warm_restart=True)
+            assert all(pes_h2o_dzp.converged)
+            assert pes_h2o_dzp.min_index == 1  # Bound interior minimum at 1.81 Bohr (no short-R collapse!)
+            for e_dzp, e_dz in zip(pes_h2o_dzp.energies, pes_h2o_dz.energies):
+                assert e_dzp < e_dz
 
     def test_h2_seeded_and_unseeded_electron_conservation_and_gradient_parity(self, driver):
         """

@@ -64,7 +64,7 @@ def _ni_atom_deck(basis: str, backend: str, n_prim: int = 20) -> CalculationDeck
     )
 
 
-@pytest.mark.parametrize("basis", ["SZ", "DZP"])
+@pytest.mark.parametrize("basis", ["SZ", pytest.param("DZP", marks=pytest.mark.slow)])
 def test_oracle_ni_atom_sto_ng_vs_one_center(basis: str):
     """External 1c exact oracle for Ni atom (l=0,1,2) in SZ and DZP (< 5e-3 Ha)."""
     drv = LocalizedVBDriver(quiet=True)
@@ -78,7 +78,7 @@ def test_oracle_ni_atom_sto_ng_vs_one_center(basis: str):
     )
 
 
-@pytest.mark.parametrize("basis", ["SZ", "DZP"])
+@pytest.mark.parametrize("basis", ["SZ", pytest.param("DZP", marks=pytest.mark.slow)])
 def test_oracle_tilted_nih_l2_condon_shortley_vs_prolate(basis: str):
     """Amendment 4 oracle: tilted 3D NiH at (1.4, 1.1, 1.9) Bohr checks all l=2 phases & shell ordering.
 
@@ -265,8 +265,8 @@ def test_oracle_ni2_sz_d_d_overlap_vs_prolate():
     R_nini = 4.709
     b_a = atom_basis((0.0, 0.0, 0.0), "Ni", "SZ")
     b_b = atom_basis((0.0, 0.0, R_nini), "Ni", "SZ")
-    ints_sto = sto_ng_ao_integrals([(28.0, (0.0, 0.0, 0.0), b_a), (28.0, (0.0, 0.0, R_nini), b_b)], n_prim=12)
-    ints_pro = diatomic_ao_integrals(b_a, b_b, 28.0, 28.0, n_eta=64, lmax=24)
+    ints_sto = sto_ng_ao_integrals([(28.0, (0.0, 0.0, 0.0), b_a), (28.0, (0.0, 0.0, R_nini), b_b)], n_prim=12, build_eri=False)
+    ints_pro = diatomic_ao_integrals(b_a, b_b, 28.0, 28.0, n_eta=64, lmax=24, build_eri=False)
 
     n_a = len(b_a)
     d_a = [i for i, f in enumerate(b_a) if f.l == 2]
@@ -275,6 +275,7 @@ def test_oracle_ni2_sz_d_d_overlap_vs_prolate():
     assert dd_err < 5e-4, f"Ni2 SZ d-d overlap max diff = {dd_err:.3e} >= 5e-4"
 
 
+@pytest.mark.slow
 def test_gate1a_lih_exact_backprojected_analytical_gradient():
     """Gate 1a: LiH exact_backprojected STO-6G analytical gradient vs central FD (< 1e-5 Ha/Bohr)."""
     deck = CalculationDeck(
@@ -333,6 +334,7 @@ def _ni4_ni9_plaquette_atoms():
     return active_ni, spectator_ni
 
 
+@pytest.mark.slow
 def test_gate1b_embedded_ni_plaquette_no_analytical_gradient():
     """Gate 1b: Non-collinear 3D Ni2(active) + NO(active) + Ni1(spectator) all free (fixed=False).
 
@@ -406,6 +408,7 @@ def test_gate1b_embedded_ni_plaquette_no_analytical_gradient():
         )
 
 
+@pytest.mark.slow
 def test_gate2_ni4_ni9_no_embedding_size_consistency():
     """Gate 2: Embedded Ni4/Ni9 + NO asymptotic size-consistency (< 1e-5 Ha at z_N = 35 Bohr)
     and physical O(R^-4) long-range cluster-quadrupole / dipole multipole decay to z_N = 15 Bohr.
@@ -500,9 +503,8 @@ def test_gate2_ni4_ni9_no_embedding_size_consistency():
     )
 
 
-def test_step3_clamped_partial_hessian_and_adsorbate_thermochemistry():
-    """Step 3: 3*N_free partial-Hessian sub-block and quasi-RRHO adsorbate thermochemistry."""
-    # Unit test on compute_thermochemistry(is_adsorbate=True)
+def test_step3_adsorbate_thermochemistry_unit():
+    """Step 3 unit test: quasi-RRHO adsorbate thermochemistry (no electronic solve)."""
     coords = np.array([[0.0, 0.0, 0.0], [0.0, 0.0, 2.2]], dtype=float)
     masses = np.array([14.003074, 15.994915], dtype=float)
     th_low = compute_thermochemistry(
@@ -539,6 +541,10 @@ def test_step3_clamped_partial_hessian_and_adsorbate_thermochemistry():
     )
     assert th_low.entropy_cal_mol_k["electronic"] > 0.0
 
+
+@pytest.mark.slow
+def test_step3_clamped_partial_hessian_and_adsorbate_thermochemistry():
+    """Step 3: end-to-end 3*N_free clamped partial-Hessian sub-block and adsorbate thermochemistry."""
     # End-to-end clamped Ni1(fixed) + NO(free) partial Hessian (3 * 2 = 6 modes, zero fixed Ni displacement)
     ctrl = ControlConfig.localized_vb(
         method="masked_vb",
