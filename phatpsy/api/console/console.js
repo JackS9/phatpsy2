@@ -463,18 +463,20 @@
 
   async function initChrome() {
     try {
-      const [hRes, vRes, eRes, exRes, dExRes] = await Promise.all([
+      const [hRes, vRes, eRes, exRes, dExRes, tExRes] = await Promise.all([
         fetch("/api/v1/health"),
         fetch("/api/v1/version"),
         fetch("/api/v1/elements"),
         fetch("/api/v1/examples"),
         fetch("/console/diabatic-examples"),
+        fetch("/console/tutorial-examples"),
       ]);
       const h = await hRes.json();
       const v = await vRes.json();
       const el = await eRes.json();
       const ex = await exRes.json();
       const dEx = dExRes.ok ? await dExRes.json() : { examples: [] };
+      const tEx = tExRes.ok ? await tExRes.json() : { examples: [] };
 
       const hp = $("health-pill");
       hp.textContent = `health: ${h.status} (core=${h.fortran_core_available})`;
@@ -493,6 +495,18 @@
 
       const exSel = $("examples-select");
       exSel.innerHTML = "";
+      const tutorialItems = tEx.examples || [];
+      if (tutorialItems.length > 0) {
+        const tGroup = document.createElement("optgroup");
+        tGroup.label = "Tutorial Examples";
+        for (const item of tutorialItems) {
+          const o = document.createElement("option");
+          o.value = `tutorial:${item.id}`;
+          o.textContent = item.title;
+          tGroup.appendChild(o);
+        }
+        exSel.appendChild(tGroup);
+      }
       const diabaticItems = dEx.examples || [];
       if (diabaticItems.length > 0) {
         const dGroup = document.createElement("optgroup");
@@ -505,7 +519,10 @@
         }
         exSel.appendChild(dGroup);
       }
-      const deckContainer = diabaticItems.length > 0 ? document.createElement("optgroup") : exSel;
+      const deckContainer =
+        tutorialItems.length > 0 || diabaticItems.length > 0
+          ? document.createElement("optgroup")
+          : exSel;
       if (deckContainer !== exSel) {
         deckContainer.label = "Example YAML Decks";
         exSel.appendChild(deckContainer);
@@ -619,9 +636,44 @@
     $("validate-status").className = "msg ok";
   }
 
+  async function loadTutorialExample(exampleId) {
+    const res = await fetch(`/console/tutorial-examples?id=${encodeURIComponent(exampleId)}`);
+    const data = await res.json();
+    if (!res.ok) {
+      const e = data.error || {};
+      $("validate-status").textContent = `Failed to load tutorial example: ${e.message || res.status}`;
+      $("validate-status").className = "msg err";
+      return;
+    }
+    const deckRes = await fetch(`/api/v1/examples?name=${encodeURIComponent(data.default_deck)}`);
+    const deckData = deckRes.ok ? await deckRes.json() : null;
+    if (!deckData || !deckData.yaml) {
+      $("validate-status").textContent = `Failed to load deck ${data.default_deck}.`;
+      $("validate-status").className = "msg err";
+      return;
+    }
+    $("deck-editor").value = deckData.yaml;
+    await onDeckLoadedInEditor(`examples/${data.default_deck}`);
+    if (data.recommended_endpoint) {
+      const epSel = $("endpoint-select");
+      if (epSel && Array.from(epSel.options).some((o) => o.value === data.recommended_endpoint)) {
+        epSel.value = data.recommended_endpoint;
+        epSel.dispatchEvent(new Event("change"));
+      }
+    }
+    const note = data.spin_note ? ` — ${data.spin_note}` : "";
+    $("validate-status").textContent =
+      `Loaded ${data.title} (examples/${data.default_deck}, basis ${data.basis || "deck default"})${note}`;
+    $("validate-status").className = "msg ok";
+  }
+
   async function loadSelectedExample() {
     const name = $("examples-select").value;
     if (!name) return;
+    if (name.startsWith("tutorial:")) {
+      await loadTutorialExample(name.slice("tutorial:".length));
+      return;
+    }
     if (name.startsWith("diabatic:")) {
       await loadDiabaticExample(name.slice("diabatic:".length));
       return;

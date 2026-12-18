@@ -16,11 +16,12 @@ This section is written for **chemists and materials scientists familiar with HF
 | :--- | :--- | :--- |
 | **Five-Minute Tour ($\text{N}_2$ Three Ways)** | Running your first localized VB calculation via YAML/CLI, XYZ builder, and Python API | [Five-Minute Tour](../getting-started/tour.md) |
 | **Core Concepts** | Translating MO/CAS intuition into LVB domains, `valence_config`, and exact-integral embedding | [Core Concepts](../getting-started/concepts.md) |
+| **NO Open-Shell Doublet Radical ($X\,{}^2\Pi$)** | Explicit spin framing (`net_spin=1` vs. `physical_net_spin=1`), $2c\text{-}3e$ $\pi$ bond, and `MaskedVB` on an odd-electron radical | [NO Open-Shell Radical](../no_open_shell_radical.md) · also built into the [Web Console](../api/getting-started.md#web-console) |
 | **LiF Diabatic vs. Adiabatic Crossing** | Seeing how strictly one-center VB structures (`Li+ F-` vs. `Li. F.`) give diabatic curves by construction, plus exact 2-state NOCI and interactive scrubber | [LiF Diabatic Crossing](../lif_diabatic_crossing.md) · also built into the [Web Console](../api/getting-started.md#web-console) |
-| **Annotated YAML Examples** | Inspecting canonical calculation decks (`N2`, `CO`, `H2O`, and more) | [YAML Examples](../yaml/examples.md) |
+| **Annotated YAML Examples** | Inspecting canonical calculation decks (`N2`, `CO`, `NO`, `H2O`, and `*_localized_vb.yaml`) | [YAML Examples](../yaml/examples.md) |
 | **Dynamic Correlation (MC-PDFT / OO-MC-PDFT)** | Adding opt-in on-top pair-density functional correlation to a localized VB reference | [MC-PDFT & OO-MC-PDFT](../mc_pdft.md) |
 | **Dynamic Correlation (Pair-Domain PT2 / OO-PT2)** | Adding opt-in second-order perturbation correlation (mutually exclusive with MC-PDFT) | [Local Pair-Domain PT2](../pair_domain_pt2.md) |
-| **Jupyter Notebook Catalog (13 notebooks)** | Read-first walkthroughs covering diatomics, $\text{EO} \to \text{AA}$, $\text{Ni}(100)$ slabs, $\text{NO}/\text{Ni}(100)$, dynamic correlation, and $\text{LiF}$ | [`notebooks/README.md` on GitHub](https://github.com/JackS9/phatpsy2/blob/master/notebooks/README.md) |
+| **Jupyter Notebook Catalog (14 notebooks)** | Read-first walkthroughs covering diatomics (LVB-first $\text{N}_2$/$\text{CO}$), standalone $\text{NO}$, $\text{EO} \to \text{AA}$, $\text{Ni}(100)$ slabs, $\text{NO}/\text{Ni}(100)$, dynamic correlation, and $\text{LiF}$ | [`notebooks/README.md` on GitHub](https://github.com/JackS9/phatpsy2/blob/master/notebooks/README.md) |
 
 ---
 

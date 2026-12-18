@@ -1,18 +1,86 @@
 {
   "artifact_role": "notebook_demonstration_stash",
-  "demonstration_notice": "Demonstration cache for interactive notebook playback verified under origin/master commit d36cd5e (2026-12-10); NOT a frozen validation dataset.",
+  "demonstration_notice": "Demonstration cache for interactive notebook playback verified under origin/master commit adff5ec (2026-12-17); NOT a frozen validation dataset.",
   "provenance": {
-    "phatpsy_commit": "d36cd5e",
-    "date": "2026-12-10",
-    "generated_utc": "2026-12-04T03:16:16Z",
+    "phatpsy_commit": "adff5ec",
+    "date": "2026-12-17",
+    "generated_utc": "2026-12-18T04:27:47Z",
     "threads": 1,
-    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni",
-    "verified_live_against_d36cd5e": true
+    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP (legacy phatpsy_scf); exact STO prolate integrals (LocalizedVB DZ)",
+    "verified_live_against_commit": "adff5ec",
+    "tolerances": {
+      "energy_ha": 1e-05,
+      "bond_length_bohr": 0.0001,
+      "dipole_debye": 0.0001,
+      "virial_ratio": 0.0001,
+      "frequency_cm": 1.0,
+      "note": "Covers cross-BLAS (Accelerate vs OpenBLAS) optimizer stopping precision at THREADS=1."
+    }
   },
   "notebook": "02_CO_carbon_monoxide.ipynb",
   "cells": {
-    "13": {
-      "label": "CO analytical CPHF gradients and harmonic vibrations at R_0 = 2.132 Bohr (DZP)",
+    "3": {
+      "label": "CO primary LocalizedVB (DZ, bond_local, prolate) from examples/CO_localized_vb.yaml",
+      "deck": "examples/CO_localized_vb.yaml",
+      "total_energy_ha": -112.79397120642932,
+      "nuclear_repulsion_ha": -80.21365370103103,
+      "virial_ratio": 1.9928311964386092,
+      "binding_energy_ev": 8.231000172776504,
+      "dipole_moment_debye": 0.1270863517560083,
+      "dipole_vector_au": [
+        -4.5090455900897465e-09,
+        1.8396508704783933e-08,
+        0.049999617627481285
+      ],
+      "vb_active_space": {
+        "n_electrons": 6,
+        "n_orbitals": 6,
+        "n_alpha": 3,
+        "n_beta": 3,
+        "n_inactive": 2,
+        "n_determinants": 400,
+        "source": "auto"
+      },
+      "active_natural_occupations": [
+        1.9814656910755586,
+        1.9573410048632178,
+        1.957340970443795,
+        0.04262355414950236,
+        0.04262351855478195,
+        0.018605260913140385
+      ],
+      "own_atom_character": {
+        "C1": [
+          1.0,
+          0.983058,
+          0.972666,
+          0.972666,
+          0.367282,
+          0.029509,
+          0.029508,
+          0.015823
+        ],
+        "O1": [
+          1.0,
+          0.999819,
+          0.999819,
+          0.99755,
+          0.673887,
+          0.253081,
+          0.25308,
+          0.026641
+        ]
+      },
+      "demonstration_spec": {
+        "method": "localized_vb_cas",
+        "mask_hops": 0,
+        "guard": "none",
+        "basis": "DZ",
+        "integral_backend": "prolate"
+      }
+    },
+    "15": {
+      "label": "CO legacy phatpsy_scf analytical CPHF gradients and harmonic vibrations at R_0 = 2.132 Bohr (DZP)",
       "grad_co_ha_bohr": [
         [
           0.0,
@@ -31,18 +99,18 @@
             "index": 1,
             "frequency_cm": 0.0,
             "is_imaginary": false,
-            "reduced_mass_amu": 13.527761040270263,
-            "force_constant_mdyne_a": 6.712862000888863e-16,
+            "reduced_mass_amu": 12.892806880124654,
+            "force_constant_mdyne_a": 3.1337624804477624e-15,
             "displacements": [
               [
-                0.0014964122518586105,
-                0.31933638709140266,
-                -0.6694865306619252
+                8.584727771849938e-05,
+                0.674170903702544,
+                0.5206788667634675
               ],
               [
-                -0.03997002819989533,
-                -5.089835724608826e-14,
-                -0.6694865306619252
+                0.05727670244490915,
+                -2.238183368298533e-16,
+                0.5206788667634675
               ]
             ],
             "is_tr_mode": true,
@@ -52,18 +120,18 @@
             "index": 2,
             "frequency_cm": 0.0,
             "is_imaginary": false,
-            "reduced_mass_amu": 15.999,
-            "force_constant_mdyne_a": 1.2860248572802258e-29,
+            "reduced_mass_amu": 15.951848600167526,
+            "force_constant_mdyne_a": 6.277640543827607e-17,
             "displacements": [
               [
-                1.321126540905839e-15,
-                -2.664924999395974e-14,
-                4.6868296734878974e-14
+                -0.00345923669881574,
+                0.09369985031856734,
+                0.010525287234449331
               ],
               [
-                -2.598019998800351e-13,
-                -1.0,
-                4.686829673487888e-14
+                -0.9954832034690512,
+                6.714117082441586e-14,
+                0.010525287234449293
               ]
             ],
             "is_tr_mode": true,
@@ -73,18 +141,18 @@
             "index": 3,
             "frequency_cm": 0.0,
             "is_imaginary": false,
-            "reduced_mass_amu": 15.871107912438491,
-            "force_constant_mdyne_a": 5.146119677891525e-16,
+            "reduced_mass_amu": 15.999,
+            "force_constant_mdyne_a": 1.2870279878586125e-29,
             "displacements": [
               [
-                0.06022258233972417,
-                -0.14360930098965904,
-                0.004368982908529563
+                5.126893810605059e-17,
+                -1.8012384056609167e-15,
+                -2.9081267099036272e-15
               ],
               [
-                -0.987781065430132,
-                2.599178950006193e-13,
-                0.004368982908529635
+                6.7254282599245e-14,
+                1.0,
+                -2.9081267099035113e-15
               ]
             ],
             "is_tr_mode": true,
@@ -94,18 +162,18 @@
             "index": 4,
             "frequency_cm": 0.0,
             "is_imaginary": false,
-            "reduced_mass_amu": 12.017058192019933,
-            "force_constant_mdyne_a": 1.9627693658275698e-15,
+            "reduced_mass_amu": 12.011020107772088,
+            "force_constant_mdyne_a": 2.1311916998171814e-15,
             "displacements": [
               [
-                0.9989632337411171,
-                0.0070175986990677055,
-                0.0008595053355995668
+                0.9999966049010662,
+                0.00026628424539664293,
+                -5.574931052742824e-05
               ],
               [
-                0.04496369027499023,
-                -1.0760761660130651e-14,
-                0.0008595053355995398
+                -0.0025909579444792735,
+                1.3586560798648202e-16,
+                -5.574931052742476e-05
               ]
             ],
             "is_tr_mode": true,
@@ -115,18 +183,18 @@
             "index": 5,
             "frequency_cm": 0.0,
             "is_imaginary": false,
-            "reduced_mass_amu": 12.16261079751898,
-            "force_constant_mdyne_a": 1.2472896048824077e-14,
+            "reduced_mass_amu": 12.621698224635407,
+            "force_constant_mdyne_a": 5.907768343119246e-15,
             "displacements": [
               [
-                0.000947258319215566,
-                -0.954211968382669,
-                -0.19867170516170088
+                0.00010249225183397898,
+                -0.7835910728744285,
+                0.43803610117525105
               ],
               [
-                0.10265344238374581,
-                -2.3880709918731332e-14,
-                -0.19867170516170124
+                -0.047262756386090315,
+                4.293878538868516e-15,
+                0.43803610117525116
               ]
             ],
             "is_tr_mode": true,
@@ -134,19 +202,19 @@
           },
           {
             "index": 6,
-            "frequency_cm": 2340.5860775521596,
+            "frequency_cm": 2340.5860775522124,
             "is_imaginary": false,
             "reduced_mass_amu": 13.19669768373531,
-            "force_constant_mdyne_a": 42.595600249467225,
+            "force_constant_mdyne_a": 42.59560024946912,
             "displacements": [
               [
-                -7.364593155006816e-18,
-                1.8267539043911862e-16,
+                -1.3720116166915461e-18,
+                -2.1655376719116125e-16,
                 0.7997179934786518
               ],
               [
-                -4.24842518763123e-17,
-                7.126681218966001e-29,
+                -1.5985752126346174e-17,
+                6.989092075709067e-29,
                 -0.60037582471855
               ]
             ],
@@ -154,11 +222,11 @@
             "symmetry_label": null
           }
         ],
-        "zero_point_energy_kcal": 3.346035779628511
+        "zero_point_energy_kcal": 3.3460357796285867
       },
-      "stretch_frequency_cm": 2340.5860775521596,
+      "stretch_frequency_cm": 2340.5860775522124,
       "reduced_mass_amu": 13.19669768373531,
-      "force_constant_mdyne_a": 42.595600249467225,
+      "force_constant_mdyne_a": 42.59560024946912,
       "demonstration_spec": {
         "method": "phatpsy_scf_cphf_freq",
         "mask_hops": null,
@@ -166,8 +234,8 @@
         "basis": "DZP"
       }
     },
-    "19": {
-      "label": "CO BFGS geometry optimization (DZP)",
+    "21": {
+      "label": "CO legacy phatpsy_scf BFGS geometry optimization (DZP)",
       "converged": true,
       "num_steps": 9,
       "r_opt_bohr": 3.2553316363972415,
@@ -266,13 +334,13 @@
         "basis": "DZP"
       }
     },
-    "20": {
-      "label": "CO CPHF gradients, vibrations, EOM, and D_e at R_opt (DZP)",
-      "grad_norm_ha_bohr": 0.0007164022050635265,
+    "22": {
+      "label": "CO legacy phatpsy_scf CPHF gradients, vibrations, EOM, and D_e at R_opt (DZP)",
+      "grad_norm_ha_bohr": 0.0007164022050634087,
       "net_trans_force_ha_bohr": 0.0,
-      "stretch_frequency_cm": 907.4874366030436,
-      "force_constant_mdyne_a": 6.403195333325371,
-      "zpve_kcal_mol": 1.297318420185073,
+      "stretch_frequency_cm": 907.4874366029268,
+      "force_constant_mdyne_a": 6.403195333323722,
+      "zpve_kcal_mol": 1.297318420184906,
       "dipole_debye": 0.35897938831379045,
       "polarizability_ang3": 1.1462600931655516,
       "e_d3_ha": -0.0007554451892555497,
@@ -283,41 +351,6 @@
         "mask_hops": null,
         "guard": "none",
         "basis": "DZP"
-      }
-    },
-    "23": {
-      "label": "CO LocalizedVB (DZ, bond_local)",
-      "localized_vb_energy_ha": -112.79397120862907,
-      "binding_energy_ev": 8.231000232636436,
-      "dipole_moment_debye": 0.12708619295748283,
-      "virial_ratio": 1.9928311990261647,
-      "own_atom_character": {
-        "C1": [
-          1.0,
-          0.983058,
-          0.972666,
-          0.972666,
-          0.367282,
-          0.029509,
-          0.029509,
-          0.015823
-        ],
-        "O2": [
-          1.0,
-          0.999819,
-          0.999819,
-          0.99755,
-          0.673887,
-          0.25308,
-          0.25308,
-          0.026641
-        ]
-      },
-      "demonstration_spec": {
-        "method": "localized_vb_cas",
-        "mask_hops": 0,
-        "guard": "none",
-        "basis": "DZ"
       }
     }
   }
