@@ -124,7 +124,7 @@ jobs:
           GF_VER=$(dpkg-query -W -f='${Version}' gfortran 2>/dev/null || gfortran -dumpfullversion)
           OB_VER=$(dpkg-query -W -f='${Version}' libopenblas-dev 2>/dev/null || echo unknown)
           LP_VER=$(dpkg-query -W -f='${Version}' liblapack-dev 2>/dev/null || echo unknown)
-          PY_ABI=$(.venv/bin/python -c 'import sysconfig, numpy; print(f"{sysconfig.get_config_var(\"EXT_SUFFIX\")}-{numpy.__version__}")')
+          PY_ABI=$(.venv/bin/python -c 'import sysconfig, numpy; print(sysconfig.get_config_var("EXT_SUFFIX"), numpy.__version__, sep="-")')
           FPRINT=$(printf '%s|%s|%s|%s' "$GF_VER" "$OB_VER" "$LP_VER" "$PY_ABI" | sha256sum | awk '{print $1}')
           echo "fingerprint=$FPRINT" >> "$GITHUB_OUTPUT"
           echo "Fortran cache toolchain: gfortran=$GF_VER openblas=$OB_VER lapack=$LP_VER py=$PY_ABI ($FPRINT)"
