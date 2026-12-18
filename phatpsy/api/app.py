@@ -103,14 +103,15 @@ CONSOLE_TUTORIAL_EXAMPLES: tuple[Dict[str, Any], ...] = (
         "default_deck": "H2O_localized_vb.yaml",
         "reference_deck": "examples/H2O_localized_vb.yaml",
         "legacy_deck": "examples/H2O.yaml",
+        "dataset": "data/diagnostics/notebook_03_h2o_prestash.json",
         "recommended_endpoint": "/api/v1/vb",
         "basis": "DZ",
         "bond_length_bohr": 1.810,
         "bond_angle_deg": 104.48,
         "molecular_plane": "yz",
-        "spin_note": "Closed-shell singlet (net_spin=0, physical_net_spin=0, yz-plane, DZ/STO-6G). Enable OO-MC-PDFT (mc_pdft_functional: ftpbe, mc_pdft_optimize_orbitals: true) or OO-PT2 (pt2_method: pair_domain_pt2, pt2_orbital_feedback: true) directly in the YAML Deck Editor — OO options are YAML-configured for now.",
+        "spin_note": "Closed-shell singlet (net_spin=0, physical_net_spin=0, yz-plane, R=1.810 Bohr, theta=104.48 deg, CAS(4e,4o), explicit DZ/STO-6G vs. ADF-TZP API default): bare MaskedVB E=-75.959079 Ha (-V/T=1.9984, mu=2.166 D vs. expt 1.855 D, NOONs [1.977, 1.975, 0.024, 0.024], +0.402 mHa loc. price). Mutually exclusive C1 alternatives (never summed): OO-MC-PDFT (mc_pdft_functional: ftpbe, mc_pdft_optimize_orbitals: true; strict -76.253350 Ha / 1-hop -76.253345 Ha, mean_act=0.0071) OR OO-PT2 (pt2_method: pair_domain_pt2, pt2_orbital_feedback: true; -76.084186 Ha, ref_rise_guard, 6 iters). Caveat: unpolarized DZ/STO-6G sits above exact -76.438 Ha. Enable OO options directly in the YAML Deck Editor — Console OO remains YAML-configured.",
         "oo_yaml_only": True,
-        "docs_path": "docs/user/mc_pdft.md",
+        "docs_path": "docs/user/h2o_orbital_optimized_correlation.md",
     },
 )
 
