@@ -1,7 +1,7 @@
 # Tutorial & Examples
 
-!!! info "Full Staged Tutorial in Progress"
-    A structured, multi-rung PHATPSY 2.0 tutorial series (Rungs 1–4: $\text{N}_2$/$\text{CO}$, standalone $\text{NO}$, $\text{LiF}$ diabatic crossing, $\text{EO} \to \text{AA}$, and $\text{H}_2\text{O}$ orbital-optimized dynamic correlation) is currently under active development and synchronization across notebooks, YAML decks, the Web Console, and this manual. The working guides and examples below are available now.
+!!! info "Staged Tutorial Ladder (Rungs 1–4)"
+    The core PHATPSY 2.0 tutorial ladder — Rung 1 ($\text{N}_2$/$\text{CO}$), Rung 2a (standalone $\text{NO}$), Rung 2b ($\text{LiF}$ diabatic crossing), Rung 3 ($\text{EO} \to \text{AA}$), and Rung 4 ($\text{H}_2\text{O}$ orbital-optimized dynamic correlation) — is synchronized across Jupyter notebooks, canonical YAML decks, the Web Console, and this manual.
 
 This section is written for **chemists and materials scientists familiar with HF, DFT, CI, PT, or CC** who do not necessarily have prior background in valence-bond (VB) theory. PHATPSY 2.0 maps familiar ideas — active spaces, localization, orbital optimization, and embedding — onto explicit atomic-orbital domains (`strict_1c`, `bond_local`, `blyholder`, `delocalized`) and per-orbital spin/occupation declarations (`valence_config`).
 
@@ -18,6 +18,8 @@ This section is written for **chemists and materials scientists familiar with HF
 | **Core Concepts** | Translating MO/CAS intuition into LVB domains, `valence_config`, and exact-integral embedding | [Core Concepts](../getting-started/concepts.md) |
 | **NO Open-Shell Doublet Radical ($X\,{}^2\Pi$)** | Explicit spin framing (`net_spin=1` vs. `physical_net_spin=1`), $2c\text{-}3e$ $\pi$ bond, and `MaskedVB` on an odd-electron radical | [NO Open-Shell Radical](../no_open_shell_radical.md) · also built into the [Web Console](../api/getting-started.md#web-console) |
 | **LiF Diabatic vs. Adiabatic Crossing** | Seeing how strictly one-center VB structures (`Li+ F-` vs. `Li. F.`) give diabatic curves by construction, plus exact 2-state NOCI and interactive scrubber | [LiF Diabatic Crossing](../lif_diabatic_crossing.md) · also built into the [Web Console](../api/getting-started.md#web-console) |
+| **EO → AA Stepwise Isomerization** | Polyatomic ring opening (`EO → TS1 → BIRAD → TS2 → AA`) with localized `CAS(4e,4o)` domains, diradical NOONs, and 5 canonical decks | [EO → AA Isomerization](../eo_to_aa.md) · Notebook 04 |
+| **$\text{H}_2\text{O}$ Orbital-Optimized Dynamic Correlation** | Static vs. dynamic correlation on canonical bent water (`examples/H2O_localized_vb.yaml`, `yz`-plane, `DZ/STO-6G`): `OO-MC-PDFT` (`mask_hops=0` vs. `1`) and `OO-PT2` | Notebook 03 §9 · [YAML Examples §6](../yaml/examples.md#6-exact-integral-localized-vb-mathrmh_2mathrmo-examplesh2o_localized_vbyaml) · also built into the [Web Console](../api/getting-started.md#web-console) (OO options YAML-configured) |
 | **Annotated YAML Examples** | Inspecting canonical calculation decks (`N2`, `CO`, `NO`, `H2O`, and `*_localized_vb.yaml`) | [YAML Examples](../yaml/examples.md) |
 | **Dynamic Correlation (MC-PDFT / OO-MC-PDFT)** | Adding opt-in on-top pair-density functional correlation to a localized VB reference | [MC-PDFT & OO-MC-PDFT](../mc_pdft.md) |
 | **Dynamic Correlation (Pair-Domain PT2 / OO-PT2)** | Adding opt-in second-order perturbation correlation (mutually exclusive with MC-PDFT) | [Local Pair-Domain PT2](../pair_domain_pt2.md) |

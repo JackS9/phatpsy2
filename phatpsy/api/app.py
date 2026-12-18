@@ -50,6 +50,22 @@ CONSOLE_TUTORIAL_EXAMPLES: tuple[Dict[str, Any], ...] = (
         "spin_note": "Open-shell doublet (2S=1, net_spin=1, physical_net_spin=1, CAS(7e,6o), 2S+1=2). Compare examples/NO.yaml which uses heritage atom-label net_spin=0 with physical_net_spin=1.",
         "docs_path": "docs/user/no_open_shell_radical.md",
     },
+    {
+        "id": "h2o_orbital_optimized_correlation",
+        "rung": "4",
+        "title": "H2O Orbital-Optimized Dynamic Correlation (OO-MC-PDFT / OO-PT2)",
+        "default_deck": "H2O_localized_vb.yaml",
+        "reference_deck": "examples/H2O_localized_vb.yaml",
+        "legacy_deck": "examples/H2O.yaml",
+        "recommended_endpoint": "/api/v1/vb",
+        "basis": "DZ",
+        "bond_length_bohr": 1.810,
+        "bond_angle_deg": 104.48,
+        "molecular_plane": "yz",
+        "spin_note": "Closed-shell singlet (net_spin=0, physical_net_spin=0, yz-plane, DZ/STO-6G). Enable OO-MC-PDFT (mc_pdft_functional: ftpbe, mc_pdft_optimize_orbitals: true) or OO-PT2 (pt2_method: pair_domain_pt2, pt2_orbital_feedback: true) directly in the YAML Deck Editor — OO options are YAML-configured for now.",
+        "oo_yaml_only": True,
+        "docs_path": "docs/user/mc_pdft.md",
+    },
 )
 
 
