@@ -12,18 +12,29 @@ This quick-start tutorial runs a localized valence-bond calculation on the nitro
 
 Every PHATPSY 2.0 calculation is defined by a YAML deck.
 
-### 1. Inspect the Canonical Deck (`examples/n2.yaml`)
+### 1. Inspect the Canonical LVB Deck (`examples/N2_localized_vb.yaml`)
+
+This self-contained deck pins `method: localized_vb`, `vb_wavefunction: cas`, `domain_mode: bond_local`, exact two-center `prolate` STO integrals, and an explicit Clementi–Roetti `DZ` basis at $R = 2.0744\text{ Bohr}$ (for the heritage `phatpsy_scf` comparison deck, see `examples/n2.yaml`; for the full Rung 1 $\text{N}_2$/$\text{CO}$ walkthrough including `valence_config`, spin-coupling, and caveats, see [$\text{N}_2$ & $\text{CO}$ Localized VB](../n2_co_diatomics.md)):
 
 ```yaml
-title: 'Dinitrogen (N2), R=2.0744 Bohr, N(4S) + N(4S)'
+title: 'Dinitrogen (N2) Localized VB (DZ, bond_local, R=2.0744 Bohr)'
 net_spin: 0
+physical_net_spin: 0
+control:
+  method: localized_vb
+  vb_wavefunction: cas
+  domain_mode: bond_local
+  core_embedding: unprojected_eri
+  environment_embedding: exact_joint_pk
+  integral_backend: prolate
+  spin_unrestricted: false
+  default_basis: DZ
 geometry:
 - element: N
-  xyz:
-  - 0.0
-  - 0.0
-  - 1.0372
+  xyz: [0.0, 0.0, 1.0372]
   id: N1
+  active: true
+  basis: DZ
   spin: up
   hybridization: sp
   valence_config:
@@ -42,11 +53,10 @@ geometry:
   - orbital_type: lone_pair
     occupation: 2
 - element: N
-  xyz:
-  - 0.0
-  - 0.0
-  - -1.0372
+  xyz: [0.0, 0.0, -1.0372]
   id: N2
+  active: true
+  basis: DZ
   equivalent_to: N1
   symmetry_op: -1
   symmetry_axis: 1
@@ -76,8 +86,10 @@ elements:
 ### 2. Run the Localized VB Calculation
 
 ```bash
-python -m phatpsy vb examples/n2.yaml -o n2_vb_results.json
+python -m phatpsy vb examples/N2_localized_vb.yaml -o n2_vb_results.json
 ```
+
+Expected headline output (`DZ`, `THREADS=1`, $\sim 7\text{ s}$, tolerance $\le 10^{-5}\text{ Ha}$): $E = -109.003840\text{ Ha}$, $-V/T = 1.9923$, `CAS(6e, 6o)` ($400$ determinants), $D_e = 5.658\text{ eV}$ *(bare CAS without dynamic correlation; expt $9.91\text{ eV}$)*.
 
 ---
 
@@ -97,9 +109,9 @@ N  0.0  0.0  -0.54886
 ### 2. Build and Run
 
 ```bash
-# Generate a localized-VB YAML deck with DZP basis and explicit spins
-# (Methods 1 & 3 omit an explicit basis and use the driver default; pass -b DZ/DZP/ADF-TZP to match)
-python -m phatpsy build n2.xyz -b DZP --spins up,down --localized-vb -o n2_built.yaml
+# Generate a localized-VB YAML deck with DZ basis and explicit spins
+# (matches examples/N2_localized_vb.yaml; pass -b DZP or ADF-TZP to change basis)
+python -m phatpsy build n2.xyz -b DZ --spins up,down --localized-vb -o n2_built.yaml
 
 # Execute the localized VB calculation
 python -m phatpsy vb n2_built.yaml -o n2_built_res.json
@@ -114,8 +126,8 @@ The Python API runs the exact same YAML deck directly inside scripts or Jupyter 
 ```python
 from phatpsy import CalculationDeck, LocalizedVBDriver
 
-# 1. Load the canonical N2 YAML deck (with explicit valence_config)
-deck = CalculationDeck.from_yaml("examples/n2.yaml")
+# 1. Load the canonical N2 localized-VB YAML deck (with explicit valence_config)
+deck = CalculationDeck.from_yaml("examples/N2_localized_vb.yaml")
 
 # 2. Preview 3D molecular structure (in Jupyter or browser)
 deck.show()

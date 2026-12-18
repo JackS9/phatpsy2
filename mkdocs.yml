@@ -122,6 +122,7 @@ nav:
           - user/python/volumetric.md
           - user/mc_pdft.md
           - user/pair_domain_pt2.md
+          - user/n2_co_diatomics.md
           - user/no_open_shell_radical.md
           - user/lif_diabatic_crossing.md
           - user/eo_to_aa.md
