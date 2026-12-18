@@ -4,7 +4,7 @@
 
 In one line: **LASSCF's structure with VBSCF's wavefunction, embedded.**
 
-Its nearest relatives in the literature are **VBSCF/BOVB** (XMVB), positioned within the comparison triangle of **BLW** (block-localized wavefunctions), **LASSCF** (localized active-space SCF), and **projection-based embedding**. Current scope and honest limits: PHATPSY 2.0 targets localized multi-reference / spin-coupled electronic structure and surface-catalysis active sites, with **no dynamic correlation yet** and **no BOVB orbital breathing**.
+Its nearest relatives in the literature are **VBSCF/BOVB** (XMVB), positioned within the comparison triangle of **BLW** (block-localized wavefunctions), **LASSCF** (localized active-space SCF), and **projection-based embedding**. Current scope and honest limits: PHATPSY 2.0 targets localized multi-reference / spin-coupled electronic structure and surface-catalysis active sites, with **opt-in post-VB dynamic correlation** ([MC-PDFT / OO-MC-PDFT](user/mc_pdft.md) and [local pair-domain PT2 / OO-PT2](user/pair_domain_pt2.md), defaults-off and mutually exclusive) and **no full BOVB orbital breathing yet** (a breathing-orbital-style two-state NOCI workflow is demonstrated in the [LiF diabatic crossing primer](user/lif_diabatic_crossing.md)).
 
 **Project Dashboard:** view the [PHATPSY 2.0 project dashboard](dashboard/) for architecture, roadmap status, and recent development activity.
 
@@ -162,7 +162,7 @@ The canonical `examples/n2.yaml` deck declares the alternating-spin $sp$-hybridi
 
 ## Installation Summary
 
-PHATPSY 2.0 requires a Fortran compiler (`gfortran` $\ge 9$), a C compiler, CMake ($\ge 3.20$), OpenBLAS/LAPACK, and Python $\ge 3.10$.
+PHATPSY 2.0 requires a Fortran compiler (`gfortran` $\ge 9$), a C compiler, CMake ($\ge 3.18$), OpenBLAS/LAPACK, and Python $\ge 3.10$.
 
 ```bash
 # Clone the repository

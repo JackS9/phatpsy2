@@ -581,9 +581,19 @@
     if (data.coordinate_label) prov.coordinate_label = data.coordinate_label;
     if (data.provenance && data.provenance.basis) prov.basis = data.provenance.basis;
     if (data.provenance && data.provenance.method) prov.method = data.provenance.method;
+    if (data.diabatic_crossing_bohr && data.diabatic_crossing_bohr.r_cross_bohr !== undefined) {
+      const rc = Number(data.diabatic_crossing_bohr.r_cross_bohr).toFixed(4);
+      const lo = data.diabatic_crossing_bohr.bracket_low_bohr;
+      const hi = data.diabatic_crossing_bohr.bracket_high_bohr;
+      prov.diabatic_crossing_bohr =
+        lo !== undefined && hi !== undefined ? `${rc} [${lo}, ${hi}]` : rc;
+    }
     if (data.minimum_adiabatic_gap) {
       prov.min_adiabatic_gap_ha = Number(data.minimum_adiabatic_gap.gap_ha).toFixed(6);
       prov.min_adiabatic_gap_coord = data.minimum_adiabatic_gap.coordinate;
+    }
+    if (data.description) {
+      prov.description = data.description;
     }
     if (data.reference_decks) {
       for (const [role, path] of Object.entries(data.reference_decks)) {

@@ -207,6 +207,8 @@ def create_app(
                 }
                 if "diabatic_crossing_bohr" in raw_payload:
                     resp["diabatic_crossing_bohr"] = raw_payload["diabatic_crossing_bohr"]
+                if "description" in raw_payload:
+                    resp["description"] = raw_payload["description"]
                 return resp
 
             items = [

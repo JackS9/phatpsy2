@@ -9208,6 +9208,16 @@ def generate_diabatic_crossing_data(
         "structure_curves": structure_curves,
         "adiabatic_curves": adiabatic_curves,
         "crossing_marker": crossing_marker,
+        "diabatic_crossing_bohr": (
+            raw_payload.get("diabatic_crossing_bohr")
+            if isinstance(raw_payload, dict)
+            else None
+        ) or series.metadata.get("diabatic_crossing_bohr"),
+        "description": (
+            raw_payload.get("description")
+            if isinstance(raw_payload, dict)
+            else None
+        ) or series.metadata.get("description"),
         "character_legend": character_legend,
         "frames": frames,
     }
@@ -9435,6 +9445,15 @@ def generate_diabatic_crossing_html(
       font-size: 0.82rem;
       margin-bottom: 10px;
     }}
+    .caveat-banner {{
+      padding: 10px 14px;
+      border-radius: 10px;
+      background: rgba(56, 189, 248, 0.10);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      color: #cbd5e1;
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }}
   </style>
 </head>
 <body>
@@ -9442,6 +9461,7 @@ def generate_diabatic_crossing_html(
     <h1>{safe_title}</h1>
     <div class="badges" id="header-badges"></div>
   </div>
+  <div class="caveat-banner" id="caveat-banner" style="display:none;"></div>
 
   <div class="panel">
     <div class="panel-title">
@@ -9495,9 +9515,20 @@ def generate_diabatic_crossing_html(
     const badgesEl = document.getElementById("header-badges");
     if (isDiabatic) {{
       badgesEl.innerHTML += `<span class="badge">diabatic_series v${{DATA.schema_version}}</span>`;
+      if (DATA.diabatic_crossing_bohr && DATA.diabatic_crossing_bohr.r_cross_bohr !== undefined) {{
+        const dc = DATA.diabatic_crossing_bohr;
+        badgesEl.innerHTML += `<span class="badge badge-crossing">Crossing: R_c = ${{Number(dc.r_cross_bohr).toFixed(4)}} Bohr</span>`;
+      }}
       if (DATA.crossing_marker) {{
         const cm = DATA.crossing_marker;
         badgesEl.innerHTML += `<span class="badge badge-crossing">Min Gap: ΔE = ${{cm.gap_ha.toFixed(6)}} Ha @ q = ${{cm.coordinate.toFixed(3)}}</span>`;
+      }}
+      if (DATA.description) {{
+        const bannerEl = document.getElementById("caveat-banner");
+        if (bannerEl) {{
+          bannerEl.textContent = String(DATA.description);
+          bannerEl.style.display = "block";
+        }}
       }}
       if (DATA.n_obstructed_points && DATA.n_obstructed_points > 0) {{
         badgesEl.innerHTML += `<span class="badge badge-fallback">Unconverged/Obstructed: ${{DATA.n_obstructed_points}}/${{frames.length}} pts</span>`;

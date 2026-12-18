@@ -4,70 +4,139 @@ This chapter presents production-ready calculation decks from the `examples/` di
 
 ---
 
-## 1. Diatomic Nitrogen ($N_2$) with Double-Zeta Basis
+## 1. Diatomic Nitrogen ($N_2$) — Canonical Deck (`examples/n2.yaml`)
 
-This calculation computes the closed-shell $N_2$ molecule at its equilibrium experimental bond distance ($R_e = 2.0744\text{ Bohrs} \approx 1.094\text{ \AA}$).
+This calculation computes the closed-shell $N_2$ molecule at its equilibrium experimental bond distance ($R_e = 2.0744\text{ Bohrs} \approx 1.0977\text{ \AA}$) using the canonical `examples/n2.yaml` deck with explicit `valence_config`:
 
 ```yaml
-title: "Nitrogen Molecule (N2) - Double-Zeta Basis"
-control:
-  spin_unrestricted: true
-  max_cycles: 200
-  convergence: 1.0e-6
-  separate_atoms_first_cycle: true
-
+title: '... N-N, R=2.0744, N(4S) + N(4S) ... (Exp: -109.15)'
+net_spin: 0
 geometry:
-  - element: N
-    id: N1
-    xyz: [0.0, 0.0, 1.0372]
+- element: N
+  xyz:
+  - 0.0
+  - 0.0
+  - 1.0372
+  id: N1
+  spin: up
+  hybridization: sp
+  valence_config:
+  - orbital_type: sigma
+    occupation: 1
     spin: up
-  - element: N
-    id: N2
-    xyz: [0.0, 0.0, -1.0372]
+    connect_to: N2
+  - orbital_type: pi
+    occupation: 1
+    spin: up
+    connect_to: N2
+  - orbital_type: pi
+    occupation: 1
+    spin: up
+    connect_to: N2
+  - orbital_type: lone_pair
+    occupation: 2
+- element: N
+  xyz:
+  - 0.0
+  - 0.0
+  - -1.0372
+  id: N2
+  equivalent_to: N1
+  symmetry_op: -1
+  symmetry_axis: 1
+  spin: down
+  hybridization: sp
+  valence_config:
+  - orbital_type: sigma
+    occupation: 1
     spin: down
-
+    connect_to: N1
+  - orbital_type: pi
+    occupation: 1
+    spin: down
+    connect_to: N1
+  - orbital_type: pi
+    occupation: 1
+    spin: down
+    connect_to: N1
+  - orbital_type: lone_pair
+    occupation: 2
 elements:
   N:
     symbol: N
-    basis: DZ
+    atomic_number: 7
 ```
 
 ### Key Features:
-* `separate_atoms_first_cycle: true`: First solves isolated nitrogen atoms to generate atomic projectors, establishing rapid SCF convergence (typically $\le 10$ cycles).
-* `spin: up` and `spin: down`: Seeds the initial density with Local Valence Bond (LVB) character.
-* Converged energy: $-109.8930\text{ Hartree}$, Virial ratio: $2.0441$.
+* `spin: up` and `spin: down` with explicit `valence_config`: Declares the alternating-spin $sp$-hybridized triple bond and outward lone pairs.
+* `equivalent_to: N1`: Declares the symmetry-equivalent partner atom.
+* Reference energies at $R = 2.0744\text{ Bohr}$ (from `data/diagnostics/notebook_01_n2_prestash.json`, `THREADS=1`, tolerance $\le 10^{-5}\text{ Ha}$ for cross-BLAS optimizer rounding): `LocalizedVB` (`DZ`) gives $E = -109.003840\text{ Ha}$ ($-V/T = 1.9923$); the heritage `phatpsy_scf` engine (`DZP`, D3 exponents) gives $E = -108.858649\text{ Ha}$ ($-V/T = 1.9701$).
 
 ---
 
-## 2. Carbon Monoxide (CO)
+## 2. Carbon Monoxide (CO) — Canonical Deck (`examples/CO.yaml`)
 
-A heteronuclear diatomic molecule demonstrating unequal nuclear charges and dipole polarization.
+A heteronuclear diatomic molecule ($R_e = 2.132\text{ Bohr} \approx 1.1282\text{ \AA}$) demonstrating unequal nuclear charges and dative-$\pi$ bonding, synced to `examples/CO.yaml`:
 
 ```yaml
-title: "Carbon Monoxide (CO) - Double-Zeta Basis"
-control:
-  spin_unrestricted: true
-  max_cycles: 200
-  convergence: 1.0e-6
-  separate_atoms_first_cycle: true
-
+title: '... CO, R=2.132 ...'
+net_spin: 0
 geometry:
-  - element: C
-    id: C1
-    xyz: [0.0, 0.0, -1.218]
-    spin: up
-  - element: O
-    id: O1
-    xyz: [0.0, 0.0, 0.914]
-    spin: down
-
+- element: C
+  xyz:
+  - 0.0
+  - 0.0
+  - 0.0
+  id: C1
+  spin: up
+  hybridization: sp
+  valence_config:
+  - spin: up
+    occupation: 1
+    orbital_type: sigma
+    connect_to: O1
+  - spin: up
+    occupation: 1
+    orbital_type: pi
+    connect_to: O1
+  - spin: none
+    occupation: 0
+    orbital_type: pi
+    connect_to: O1
+  - spin: none
+    occupation: 2
+    orbital_type: lone_pair
+- element: O
+  xyz:
+  - 0.0
+  - 0.0
+  - 2.132
+  id: O1
+  spin: down
+  hybridization: sp
+  valence_config:
+  - spin: down
+    occupation: 1
+    orbital_type: sigma
+    connect_to: C1
+  - spin: down
+    occupation: 1
+    orbital_type: pi
+    connect_to: C1
+  - spin: none
+    occupation: 2
+    orbital_type: lone_pair
+    connect_to: C1
+  - spin: none
+    occupation: 2
+    orbital_type: lone_pair
 elements:
   C:
     symbol: C
-    basis: DZ
+    atomic_number: 6
   O:
     symbol: O
-    basis: DZ
+    atomic_number: 8
 ```
 
 ---
@@ -199,7 +268,7 @@ geometry:
     id: N2
     xyz: [0.0, 0.0, -1.0372]
     equivalent_to: N1
-    symmetry_op: -2
+    symmetry_op: -1
     symmetry_axis: 1
     spin: down
 
@@ -213,7 +282,7 @@ The Fortran computational core uses the `equivalent_to` relationship to evaluate
 
 ---
 
-## 5. Exact-Integral Localized VB ($H_2O$ Bond-Local MaskedVB)
+## 6. Exact-Integral Localized VB ($H_2O$ Bond-Local MaskedVB)
 
 Uses `method: localized_vb` and `domain_mode: bond_local` to solve bent $H_2O$ via exact multi-center STO integrals and per-orbital AO masks with zero empirical $\text{H}\text{--}\text{H}$ parameters:
 
@@ -246,5 +315,5 @@ geometry:
 ### Key Features:
 * `method: localized_vb` and `spin_unrestricted: false`: Dispatches directly to the variational multi-center STO `MaskedVB` driver (`phatpsy.vb_driver`).
 * `domain_mode: bond_local`: Restricts each $\text{O}\text{--}\text{H}$ bond pair to $\{O, H_i\}$ while keeping Oxygen lone pairs on `{O}` (>95% own-atom character).
-* Run directly from the CLI via `phatpsy vb h2o_vb.yaml`.
+* Save the snippet above as `h2o_vb.yaml` and run directly from the CLI via `phatpsy vb h2o_vb.yaml`.
 

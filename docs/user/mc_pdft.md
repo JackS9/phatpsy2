@@ -96,7 +96,7 @@ Pass `mc_pdft_functional` (and optional grid/slab fields) in the JSON body of `P
 
 ## Embedded Slab Modes (Option S1 vs Option S2)
 
-For embedded active-site calculations (`core_embedding: exact_integral`, such as `NO/Ni(100)`), two non-double-counting slab treatments are implemented:
+For embedded active-site calculations (`core_embedding: exact_backprojected`, such as `NO/Ni(100)`), two non-double-counting slab treatments are implemented:
 
 - **`s1` (Full-Cluster Bare-Nucleus MC-PDFT):** Evaluates $E_{\text{ot}}[\rho_{\text{tot}}, \Pi_{\text{tot}}]$ on the combined active + frozen-environment density over the full cluster.
 - **`s2` (Frozen-Density Embedding $\Delta E_{\text{ot}}$):** Evaluates $E_{\text{PDFT}} = E_{\text{VB,env}} + T_{\text{act}} + V_{\text{ne,act}} + E_{\text{J,act}} + E_{\text{xc,env}}^{\text{HF}} + (E_{\text{ot}}[\rho_{\text{tot}}, \Pi_{\text{tot}}] - E_{\text{ot}}[\rho_{\text{env}}, \Pi_{\text{env}}])$.
@@ -156,7 +156,7 @@ Enabling `mc_pdft_optimize_orbitals: true` (opt-in; `false` by default) relaxes 
 
 When `mc_pdft_optimize_orbitals: true` (and in direct calls to `optimize_mc_pdft_orbitals` / `build_frozen_slab_pdft_context`), PHATPSY applies the validated PR #80 defaults:
 
-- **Preconditioned L-BFGS optimizer (`lbfgs_pdft_fock`):** Sphere-transported Riemannian L-BFGS (`lbfgs_memory = 8`) with diagonal PDFT-Fock preconditioning (`diag_hess_mode = "pdft_fock"`) and Fletcher trust-region bounds (`trust_radius = 0.10`, `trust_radius_min = 1e-4`, `trust_radius_max = 0.25` rad, `max_iter = 60`). Diagonal preconditioning resolves the ~`53–55 Ha/rad^2` core/polar curvature stiffness and reaches `||g||_2 < 0.05` in `13` iterations on both `EO DZ` and `TS1 DZ`.
+- **Preconditioned L-BFGS optimizer (`lbfgs_pdft_fock`):** Sphere-transported Riemannian L-BFGS (`lbfgs_memory = 8`) with gauge-invariant spectral block-Fock preconditioning (`diag_hess_blocks`, `diag_hess_mode = "pdft_fock"`, updated in PR #107 to replace the legacy 1D diagonal) and Fletcher trust-region bounds (`trust_radius = 0.10`, `trust_radius_min = 1e-4`, `trust_radius_max = 0.25` rad, `max_iter = 60`). Preconditioning resolves the ~`53–55 Ha/rad^2` core/polar curvature stiffness and reaches `||g||_2 < 0.05` in `13` iterations on both `EO DZ` and `TS1 DZ`.
 - **Stability & root safeguards:** Anti-collapse CAS reference energy rise ceiling `0.25 Ha` (`max_ref_rise_ha = 0.25`), active CI root-flip overlap floor `0.70` (`min_ci_overlap = 0.70`), and orbital rotation interpretability ceiling `0.50 rad` (`max_orb_rotation_rad = 0.50`).
 - **Bit-exact caching & guard acceleration:** Fixed-geometry AO/gradient quadrature caching (`cache_ao_grid = true`, capped at `1024 MB`) and skipping trial on-top grid evaluations once a CAS reference-rise or root-flip guard rejects a step (`skip_trial_grid_on_guard = true`) are enabled by default. Both options can be disabled via YAML, CLI (`--no-mc-pdft-cache-ao-grid`, `--no-mc-pdft-skip-trial-grid-on-guard`), or REST API.
 - **Track A symmetric FCI / Davidson acceleration:** Active CASCI and CI Z-vector solves execute the symmetric $p \ge q$-packed Fortran 2018 kernel (`fci_apply_h_act_sym` + persistent workspace) with warm-start Ritz recycling (`k = 6`) across orbital iterations and adaptive CI/Z-vector tolerances that tighten to `1e-12` at convergence. Deterministic serial execution (`fci_n_threads = 1`) is the default; OpenMP parallelism over orbital-pair and determinant panels is opt-in via `fci_n_threads > 1` (YAML, CLI `--fci-n-threads`, or REST API) while remaining thread-count invariant (`<= 1e-12 Ha`).
@@ -217,7 +217,8 @@ Following the 1-hop SD-VB diagnostic (`data/diagnostics/sd_vb_1hop_diagnostic.js
 For the full schema and CLI/REST field specifications, see the [YAML Reference](yaml/reference.md), [CLI Reference](cli/reference.md), [REST API Reference](api/reference.md), and [Python API Reference](python/reference.md).
 
 ```bash
-phatpsy vb h2o_vb.yaml --mc-pdft ftpbe --mc-pdft-optimize-orbitals --mask-hops 1 -o h2o_1hop.json
+# Run on a bundled localized-VB deck (or save the H2O snippet from YAML Examples as h2o_vb.yaml)
+phatpsy vb examples/EO_localized_vb.yaml --mc-pdft ftpbe --mc-pdft-optimize-orbitals --mask-hops 1 -o eo_1hop.json
 ```
 
 ---

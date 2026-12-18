@@ -12,7 +12,7 @@ Before building PHATPSY 2.0, ensure your environment has the following tools ins
 | :--- | :--- | :--- |
 | **Fortran Compiler** | `gfortran` $\ge 9.0$ | Supports Fortran 2018 standard (OpenMP optional) |
 | **C/C++ Compiler** | `gcc` or `clang` | Required for building Python C-API extensions |
-| **CMake** | $\ge 3.20$ | Generates native build systems and targets |
+| **CMake** | $\ge 3.18$ | Generates native build systems and targets |
 | **Linear Algebra** | OpenBLAS / LAPACK | macOS: Apple Accelerate framework or Homebrew `openblas` |
 | **Python** | $\ge 3.10$ | Tested against Python 3.10, 3.11, and 3.12 |
 

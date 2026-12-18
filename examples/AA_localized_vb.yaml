@@ -79,7 +79,7 @@ control:
   correlation_kernel: null
   use_dispersion: false
   dispersion_model: d3bj
-  default_basis: ADF-TZP
+  default_basis: SZ
   separate_atoms_first_cycle: true
   debug: false
   trace: false

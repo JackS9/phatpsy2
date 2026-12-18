@@ -1,6 +1,6 @@
 # PHATPSY 2.0 Interactive Notebooks
 
-This directory contains the 12 refreshed Jupyter notebooks for **PHATPSY 2.0**, covering single-molecule benchmarks, polyatomic reaction pathways, transition-metal clusters and clean surfaces, localized valence-bond (VB) active-site embedding, post-VB dynamic correlation (`OO-PT2` and strict vs. 1-hop `OO-MC-PDFT`), and a capstone end-to-end showcase walkthrough.
+This directory contains the 13 refreshed Jupyter notebooks for **PHATPSY 2.0**, covering single-molecule benchmarks, polyatomic reaction pathways, transition-metal clusters and clean surfaces, localized valence-bond (VB) active-site embedding, post-VB dynamic correlation (`OO-PT2` and strict vs. 1-hop `OO-MC-PDFT`), a LiF diabatic-crossing primer, and a capstone end-to-end showcase walkthrough.
 
 ## Usage Conventions
 
@@ -29,7 +29,7 @@ This directory contains the 12 refreshed Jupyter notebooks for **PHATPSY 2.0**, 
 
 ## Manual Notebook CI
 
-Notebooks are never executed automatically on every push. To verify that all 12 notebooks execute cleanly end-to-end without error, trigger the manual-dispatch workflow **Notebooks** (`.github/workflows/notebooks.yml`) from the GitHub Actions tab or via:
+Notebooks are never executed automatically on every push. To verify that all 13 notebooks execute cleanly end-to-end without error, trigger the manual-dispatch workflow **Notebooks** (`.github/workflows/notebooks.yml`) from the GitHub Actions tab or via:
 
 ```bash
 gh workflow run notebooks.yml --ref master
