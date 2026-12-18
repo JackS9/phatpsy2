@@ -15,7 +15,7 @@ Every PHATPSY 2.0 calculation is defined by a YAML deck.
 ### 1. Inspect the Canonical Deck (`examples/n2.yaml`)
 
 ```yaml
-title: '... N-N, R=2.0744, N(4S) + N(4S) ... (Exp: -109.15)'
+title: 'Dinitrogen (N2), R=2.0744 Bohr, N(4S) + N(4S)'
 net_spin: 0
 geometry:
 - element: N

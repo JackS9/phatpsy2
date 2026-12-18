@@ -36,6 +36,22 @@ CONSOLE_DIABATIC_EXAMPLES: tuple[Dict[str, Any], ...] = (
     },
 )
 
+CONSOLE_TUTORIAL_EXAMPLES: tuple[Dict[str, Any], ...] = (
+    {
+        "id": "no_open_shell_radical",
+        "rung": "2a",
+        "title": "NO Open-Shell Doublet Radical (X²Π)",
+        "default_deck": "NO_localized_vb.yaml",
+        "reference_deck": "examples/NO_localized_vb.yaml",
+        "legacy_deck": "examples/NO.yaml",
+        "recommended_endpoint": "/api/v1/vb",
+        "basis": "DZP",
+        "bond_length_bohr": 2.1747,
+        "spin_note": "Open-shell doublet (2S=1, net_spin=1, physical_net_spin=1, CAS(7e,6o), 2S+1=2). Compare examples/NO.yaml which uses heritage atom-label net_spin=0 with physical_net_spin=1.",
+        "docs_path": "docs/user/no_open_shell_radical.md",
+    },
+)
+
 
 def _load_console_diabatic_example(
     example_id: str, repo_root: Path
@@ -180,6 +196,40 @@ def create_app(
         @app.get("/", include_in_schema=False)
         async def _serve_console_index():
             return FileResponse(str(console_dir / "index.html"), media_type="text/html")
+
+        @app.get("/console/tutorial-examples", include_in_schema=False)
+        async def _list_or_get_console_tutorial_examples(
+            id: Optional[str] = Query(
+                default=None, description="Optional registered tutorial example ID."
+            ),
+            principal: Principal = Depends(require_principal),
+        ):
+            if id is not None:
+                entry = next(
+                    (item for item in CONSOLE_TUTORIAL_EXAMPLES if item["id"] == id), None
+                )
+                if entry is None:
+                    raise APIError(
+                        status_code=404,
+                        code="TUTORIAL_EXAMPLE_NOT_FOUND",
+                        message=f"Tutorial example '{id}' is not registered.",
+                        field="id",
+                    )
+                if not (repo_root / entry["reference_deck"]).is_file():
+                    raise APIError(
+                        status_code=404,
+                        code="TUTORIAL_EXAMPLE_NOT_FOUND",
+                        message=f"Reference deck '{entry['reference_deck']}' not found.",
+                        field="id",
+                    )
+                return dict(entry)
+
+            items = [
+                dict(item)
+                for item in CONSOLE_TUTORIAL_EXAMPLES
+                if (repo_root / item["reference_deck"]).is_file()
+            ]
+            return {"count": len(items), "examples": items}
 
         @app.get("/console/diabatic-examples", include_in_schema=False)
         async def _list_or_get_console_diabatic_examples(
