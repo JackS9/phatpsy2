@@ -124,6 +124,7 @@ nav:
           - user/pair_domain_pt2.md
           - user/no_open_shell_radical.md
           - user/lif_diabatic_crossing.md
+          - user/eo_to_aa.md
           - user/python/reference.md
       - Practical Guidance:
           - user/guide/troubleshooting.md

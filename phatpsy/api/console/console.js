@@ -15,7 +15,7 @@
       path: "/api/v1/vb",
       label: "POST /api/v1/vb (Localized VB / MaskedVB)",
       cliBase: "phatpsy vb deck.yaml --json-stdout",
-      note: "Exact-integral Localized VB / MaskedVB (only 'cas' supported on masked_vb).",
+      note: "Exact-integral Localized VB / MaskedVB (MaskedVB via POST /api/v1/vb supports 'cas' only; 'pp'/'hl' are only on the 1c diatomic LocalizedVBModel path). OO-MC-PDFT, OO-PT2, and mask_hops options are YAML-configured in the Deck Editor for now.",
       fields: [
         { name: "basis", label: "--basis", type: "text", default: "" },
         { name: "method", label: "--method", type: "select", options: ["", "localized_vb", "masked_vb"], default: "" },

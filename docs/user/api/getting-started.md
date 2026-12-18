@@ -39,11 +39,13 @@ the Fortran engine never executes inside the browser.
 Current Console capabilities include:
 
 - **Deck Editor & Built-In Examples:** Load top-level YAML decks from `examples/`
-  (via `GET /api/v1/examples`; `examples/backup_yaml/` is excluded) or curated
-  diabatic examples under **Diabatic Crossing Examples**, including
-  **LiF Diabatic vs Adiabatic Crossing** (loads
-  `examples/LiF_ionic_localized_vb.yaml` alongside its interactive diabatic
-  scrubber and framing caveat banner).
+  (via `GET /api/v1/examples`; `examples/backup_yaml/` is excluded), curated
+  tutorial entries under **Tutorial Examples** (via `/console/tutorial-examples`,
+  including **NO Open-Shell Doublet Radical (X²Π)** and **H2O Orbital-Optimized
+  Dynamic Correlation (OO-MC-PDFT / OO-PT2)**), or curated diabatic examples
+  under **Diabatic Crossing Examples**, including **LiF Diabatic vs Adiabatic
+  Crossing** (loads `examples/LiF_ionic_localized_vb.yaml` alongside its
+  interactive diabatic scrubber and framing caveat banner).
 - **Run Panel:** Submit async compute jobs to `/api/v1` endpoints, inspect
   status and key results, view the exact JSON request sent, and copy the
   equivalent CLI command.

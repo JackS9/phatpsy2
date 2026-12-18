@@ -1,13 +1,24 @@
 {
   "artifact_role": "notebook_demonstration_stash",
-  "demonstration_notice": "Demonstration cache for interactive notebook playback verified under origin/master commit d36cd5e (2026-12-10); NOT a frozen validation dataset.",
+  "demonstration_notice": "Demonstration cache for interactive notebook playback verified under origin/master commit 5b16f3d (2026-12-18, post-PR #107); NOT a frozen validation dataset.",
   "provenance": {
-    "phatpsy_commit": "d36cd5e",
-    "date": "2026-12-10",
-    "generated_utc": "2026-12-04T03:16:16Z",
+    "phatpsy_commit": "5b16f3d",
+    "date": "2026-12-18",
+    "generated_utc": "2026-12-18T15:27:31Z",
     "threads": 1,
-    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP; D4 et_beta_2.0 fallback for Ni",
-    "verified_live_against_d36cd5e": true
+    "exponents_in_force": "D3 free_2exp on {C,N,O,F} with H on TFEXP (legacy phatpsy_scf); DZ/STO-6G all_electron (MaskedVB, OO-MC-PDFT, OO-PT2)",
+    "verified_live_against_commit": "5b16f3d",
+    "wall_time_s": 270.58,
+    "tolerances": {
+      "energy_ha": 1e-05,
+      "bond_length_bohr": 0.0001,
+      "bond_angle_deg": 0.01,
+      "dipole_debye": 0.0001,
+      "virial_ratio": 0.0001,
+      "frequency_cm": 1.0,
+      "orbital_rotation_rad": 0.0001,
+      "note": "Covers cross-BLAS (Accelerate vs OpenBLAS) optimizer stopping precision at THREADS=1 (post-PR #107 gauge-invariant spectral block-Fock preconditioner)."
+    }
   },
   "notebook": "03_H2O_water.ipynb",
   "cells": {
@@ -37,23 +48,23 @@
             "index": 1,
             "frequency_cm": 0.0,
             "is_imaginary": false,
-            "reduced_mass_amu": 1.0600805398858195,
-            "force_constant_mdyne_a": 1.841266648622815e-15,
+            "reduced_mass_amu": 1.3077394696464701,
+            "force_constant_mdyne_a": 3.3922099512550856e-15,
             "displacements": [
               [
-                -9.202378763398216e-19,
-                -0.2285264207970189,
-                -0.014421090454481138
+                -3.6438326400853183e-20,
+                -0.49308059172990637,
+                -0.03856907282883802
               ],
               [
-                -0.8866818598542856,
-                -0.2767594503575145,
-                0.04785027543811314
+                -0.05243320711284708,
+                -0.5972728022276946,
+                0.09594852480471446
               ],
               [
-                0.00013456862322119755,
-                -0.2767594503575142,
-                -0.0766924563470747
+                -2.543229370250801e-06,
+                -0.5972728022276944,
+                -0.17308667046239068
               ]
             ],
             "is_tr_mode": true,
@@ -63,23 +74,23 @@
             "index": 2,
             "frequency_cm": 0.0,
             "is_imaginary": false,
-            "reduced_mass_amu": 1.1182870958380742,
-            "force_constant_mdyne_a": 1.019272512416411e-15,
+            "reduced_mass_amu": 1.0080000003190885,
+            "force_constant_mdyne_a": 2.613489838112367e-15,
             "displacements": [
               [
-                1.0235260830660678e-18,
-                -0.04500757821385197,
-                -0.32128975868402987
+                -2.7038029923998025e-20,
+                1.2302237887238176e-05,
+                -1.3656359240603373e-05
               ],
               [
-                0.5175137258985575,
-                -0.3080582122608386,
-                0.018322379103703115
+                4.4740718628963914e-05,
+                -5.343839476884158e-05,
+                7.121823867373322e-05
               ],
               [
-                4.1904592454018405e-05,
-                -0.3080582122608384,
-                -0.6609018964717625
+                -0.9999999885843578,
+                -5.343839476884161e-05,
+                -9.853095715494002e-05
               ]
             ],
             "is_tr_mode": true,
@@ -89,23 +100,23 @@
             "index": 3,
             "frequency_cm": 0.0,
             "is_imaginary": false,
-            "reduced_mass_amu": 1.0555896832654807,
-            "force_constant_mdyne_a": 2.6477706764077713e-16,
+            "reduced_mass_amu": 1.0088372349668517,
+            "force_constant_mdyne_a": 1.870262231985851e-15,
             "displacements": [
               [
-                -5.373232775316996e-18,
-                0.21705658609205516,
-                -0.03164449929882468
+                9.51856488440622e-19,
+                0.00720661091932315,
+                0.028875050147255894
               ],
               [
-                -0.7476664287976337,
-                -0.11382129969793481,
-                0.3955361708673308
+                0.978901650311457,
+                -0.08115258917878634,
+                0.14295140258506434
               ],
               [
-                -1.4777343557429898e-05,
-                -0.11382129969793511,
-                -0.45882516946498014
+                6.619419393015374e-05,
+                -0.0811525891787875,
+                -0.08520130229055413
               ]
             ],
             "is_tr_mode": true,
@@ -116,22 +127,22 @@
             "frequency_cm": 0.0,
             "is_imaginary": false,
             "reduced_mass_amu": 15.999,
-            "force_constant_mdyne_a": 4.5341864542509305e-33,
+            "force_constant_mdyne_a": 4.534186454273352e-33,
             "displacements": [
               [
                 1.0,
-                8.249837386815051e-18,
-                4.4361912107503585e-18
+                -5.06638989878072e-19,
+                -6.941558709135163e-19
               ],
               [
-                -3.577012853941335e-17,
-                -1.7680857643244128e-17,
-                3.7914075821692355e-17
+                -1.3524561599556695e-17,
+                2.852581695432107e-18,
+                -5.0310856118351414e-18
               ],
               [
-                1.2905964960791083e-18,
-                -1.7680857643329224e-17,
-                -2.9041693400292386e-17
+                -4.3072657568930216e-19,
+                2.852581695539396e-18,
+                3.642773870894254e-18
               ]
             ],
             "is_tr_mode": true,
@@ -141,23 +152,23 @@
             "index": 5,
             "frequency_cm": 0.0,
             "is_imaginary": false,
-            "reduced_mass_amu": 1.0279289558470306,
-            "force_constant_mdyne_a": 3.1501519163523634e-16,
+            "reduced_mass_amu": 1.0293961537072698,
+            "force_constant_mdyne_a": 9.507047049658875e-16,
             "displacements": [
               [
-                -2.4067336128744576e-18,
-                -0.03252412745859844,
-                0.14011882771424553
+                2.747792100883771e-19,
+                0.08658853389392257,
+                -0.12118241081304451
               ],
               [
-                0.4091511443650153,
-                -0.4006091077864371,
-                0.6153358045125759
+                -0.14078472658081143,
+                -0.36103153392993226,
+                0.4567185271607287
               ],
               [
-                -4.821949896319037e-07,
-                -0.40060910778643694,
-                -0.3350981490840843
+                0.0001768693028825236,
+                -0.36103153392993176,
+                -0.6990833487868172
               ]
             ],
             "is_tr_mode": true,
@@ -167,23 +178,23 @@
             "index": 6,
             "frequency_cm": 0.0,
             "is_imaginary": false,
-            "reduced_mass_amu": 1.0080000004083154,
-            "force_constant_mdyne_a": 8.711632794479029e-16,
+            "reduced_mass_amu": 1.1451447425295975,
+            "force_constant_mdyne_a": 2.055365330399508e-15,
             "displacements": [
               [
-                8.130698437563393e-20,
-                -1.9871731968827618e-05,
-                -6.1177435421090365e-06
+                3.365718121601761e-19,
+                0.0291797961502524,
+                0.3563191000511384
               ],
               [
-                -5.229906733704914e-05,
-                -2.4829765577661774e-05,
-                2.833373722933096e-07
+                -0.33511505560186283,
+                -0.2894338783309799,
+                0.7676660314546502
               ],
               [
-                -0.9999999977213297,
-                -2.4829765577661767e-05,
-                -1.2518824456511341e-05
+                4.498319858563428e-06,
+                -0.28943387833097955,
+                -0.0550278313523731
               ]
             ],
             "is_tr_mode": true,
@@ -191,25 +202,25 @@
           },
           {
             "index": 7,
-            "frequency_cm": 1334.8476207326792,
+            "frequency_cm": 1334.8476207327394,
             "is_imaginary": false,
-            "reduced_mass_amu": 1.0126758098913562,
-            "force_constant_mdyne_a": 1.063124335413533,
+            "reduced_mass_amu": 1.0126758098913564,
+            "force_constant_mdyne_a": 1.0631243354136295,
             "displacements": [
               [
-                -5.8642008983556664e-30,
-                -8.388740538015623e-15,
-                0.0701979325835993
+                3.376587262179089e-30,
+                2.241653001617682e-14,
+                -0.0701979325835996
               ],
               [
-                -6.08678727108055e-17,
-                0.432648867319543,
-                -0.5570916286730673
+                1.6755244414344586e-15,
+                -0.43264886731965235,
+                0.5570916286729825
               ],
               [
-                2.3192051950660026e-21,
-                -0.43264886731941216,
-                -0.557091628673169
+                -5.1342208581999626e-21,
+                0.4326488673192961,
+                0.5570916286732589
               ]
             ],
             "is_tr_mode": false,
@@ -217,25 +228,25 @@
           },
           {
             "index": 8,
-            "frequency_cm": 3328.734582740086,
+            "frequency_cm": 3328.7345827392714,
             "is_imaginary": false,
-            "reduced_mass_amu": 1.012685139790127,
-            "force_constant_mdyne_a": 6.611241370779121,
+            "reduced_mass_amu": 1.0126851397901273,
+            "force_constant_mdyne_a": 6.611241370775887,
             "displacements": [
               [
-                4.404546460039031e-30,
-                -0.07026760887507688,
-                3.098396154760347e-15
+                4.566977904232996e-30,
+                -0.07026760887507698,
+                1.7275892120159446e-14
               ],
               [
-                -3.7769383474137586e-17,
-                0.557644580551583,
-                0.4319302644556354
+                -9.855600321933936e-17,
+                0.5576445805511694,
+                0.43193026445552296
               ],
               [
-                2.7049595815749094e-21,
-                0.5576445805519458,
-                -0.4319302644556846
+                -7.942448291510651e-21,
+                0.5576445805523594,
+                -0.4319302644557969
               ]
             ],
             "is_tr_mode": false,
@@ -243,37 +254,37 @@
           },
           {
             "index": 9,
-            "frequency_cm": 3807.270979861297,
+            "frequency_cm": 3807.2709798612896,
             "is_imaginary": false,
             "reduced_mass_amu": 1.01041674040289,
-            "force_constant_mdyne_a": 8.629355285245394,
+            "force_constant_mdyne_a": 8.629355285245358,
             "displacements": [
               [
-                -4.83026481258758e-31,
-                -1.5256150484971125e-14,
-                -0.050523781930732876
+                4.258308883257707e-31,
+                5.338590466848002e-14,
+                0.05052378193073245
               ],
               [
-                -7.946714157991812e-17,
-                0.5813405966720986,
-                0.40095733487598456
+                5.26363122937028e-16,
+                -0.5813405966724032,
+                -0.4009573348762157
               ],
               [
-                -2.6608482117208184e-21,
-                -0.5813405966718562,
-                0.4009573348757968
+                -7.518884966751668e-21,
+                0.5813405966715559,
+                -0.4009573348755594
               ]
             ],
             "is_tr_mode": false,
             "symmetry_label": null
           }
         ],
-        "zero_point_energy_kcal": 12.109692571126647
+        "zero_point_energy_kcal": 12.109692571125558
       },
       "real_mode_frequencies_cm": [
-        1334.8476207326792,
-        3328.734582740086,
-        3807.270979861297
+        1334.8476207327394,
+        3328.7345827392714,
+        3807.2709798612896
       ],
       "demonstration_spec": {
         "method": "phatpsy_scf_cphf_freq",
@@ -368,21 +379,21 @@
     },
     "14": {
       "label": "H2O CPHF gradients, vibrations, RRHO, and EOM at (R_opt, theta_opt) (DZP)",
-      "grad_norm_ha_bohr": 0.0005145936543817642,
+      "grad_norm_ha_bohr": 0.0005145936543817432,
       "net_trans_force_ha_bohr": 2.710505431213761e-20,
       "real_mode_frequencies_cm": [
-        1215.0644548745502,
-        3518.259147513761,
-        3977.7895889801907
+        1215.0644548745192,
+        3518.259147513625,
+        3977.7895889801584
       ],
       "real_mode_force_constants_mdyne_a": [
-        0.8809825515295848,
-        7.387036034500088,
-        9.418673521223896
+        0.8809825515295401,
+        7.387036034499515,
+        9.418673521223743
       ],
-      "zpve_kcal_mol": 12.453161495857596,
+      "zpve_kcal_mol": 12.45316149585731,
       "total_enthalpy_h_t_ha": -76.17893740036816,
-      "total_entropy_cal_mol_k": 41.94703320020971,
+      "total_entropy_cal_mol_k": 41.94703320020972,
       "total_gibbs_g_t_ha": -76.19886778941698,
       "dipole_debye": 0.8335573080972093,
       "polarizability_ang3": 1.691664480369704,
@@ -395,10 +406,10 @@
       }
     },
     "17": {
-      "label": "H2O MaskedVB benchmark (DZ, bond_local) and regime comparison",
-      "theta_e_deg": 105.39477510596755,
+      "label": "H2O MaskedVB benchmark (DZ, bond_local) and regime comparison on canonical yz-plane deck",
+      "theta_e_deg": 105.39477248534219,
       "empirical_w_hh": null,
-      "dipole_moment_debye": 2.1536128779367263,
+      "dipole_moment_debye": 2.153612864272756,
       "own_atom_character": {
         "O1": [
           1.0,
@@ -415,16 +426,102 @@
           0.97061
         ]
       },
+      "canonical_deck_energy_ha": -75.95907886748597,
+      "canonical_deck_virial_ratio": 1.9983915185643513,
+      "canonical_deck_dipole_debye": 2.165979470192861,
       "regime_comparison_ha": {
-        "strict_1c": -75.96878249529628,
-        "bond_local": -75.97735683244814,
-        "delocalized": -75.97774863783764
+        "strict_1c": -75.95046797148089,
+        "bond_local": -75.95907886748597,
+        "delocalized": -75.95948047103361
       },
       "demonstration_spec": {
         "method": "masked_vb_cas",
         "mask_hops": 0,
         "guard": "none",
         "basis": "DZ"
+      }
+    },
+    "19": {
+      "label": "H2O (examples/H2O_localized_vb.yaml, DZ/STO-6G, yz-plane) bare vs OO-MC-PDFT vs OO-PT2",
+      "demonstration_spec": {
+        "method": "oo_mc_pdft_and_oo_pt2_comparison",
+        "mask_hops": "0 (strict) vs 1 (auto OO-MC-PDFT)",
+        "guard": "OO-MC-PDFT: ref_rise<=0.25, rot<=0.50; OO-PT2: ref_rise<=0.05, rot<=0.50",
+        "basis": "DZ"
+      },
+      "deck": "examples/H2O_localized_vb.yaml",
+      "basis": "DZ (STO-6G, all_electron)",
+      "active_space": "CAS(4e,4o)",
+      "bare_masked_vb": {
+        "energy_ha": -75.95907886748596,
+        "virial_ratio": 1.998391518552931,
+        "dipole_debye": 2.1659794703627333,
+        "active_noons": [
+          1.977054,
+          1.97512,
+          0.024213,
+          0.023613
+        ],
+        "mask_hops": 0
+      },
+      "bare_cas_delocalized": {
+        "energy_ha": -75.95948047103357,
+        "delta_e_loc_mha": 0.4016035476155366
+      },
+      "unrelaxed_mc_pdft_ftpbe": {
+        "energy_ha": -76.24036319875817,
+        "e_ot_ha": -9.255020232274452,
+        "delta_e_vs_bare_mha": -281.28433127221797,
+        "mask_hops": 0
+      },
+      "oo_mc_pdft_strict": {
+        "energy_ha": -76.25334999086282,
+        "delta_e_oo_mha": -12.98679211738829,
+        "mask_hops": 0,
+        "stop_category": "max_iter",
+        "stop_reason": "max_iter",
+        "n_iter": 60,
+        "grad_final_norm_l2": 0.0007776814059708286,
+        "max_orb_rotation_rad": 0.46138875559204545,
+        "mask_leakage": 0.0
+      },
+      "oo_mc_pdft_one_hop": {
+        "energy_ha": -76.25334529890654,
+        "delta_e_oo_mha": -12.712138214638458,
+        "mask_hops": 1,
+        "stop_category": "max_iter",
+        "stop_reason": "max_iter",
+        "n_iter": 60,
+        "grad_final_norm_l2": 0.0032188828508471043,
+        "max_orb_rotation_rad": 0.4665574794355951,
+        "mask_leakage": 0.0,
+        "tail_weights": {
+          "mask_hops": 1.0,
+          "mean_tail_weight_valence": 0.019101851815045683,
+          "max_tail_weight_valence": 0.08638558035955235,
+          "mean_tail_weight_active": 0.007056382632662284,
+          "max_tail_weight_active": 0.013842354675501878,
+          "locality_budget_threshold": 0.15,
+          "conjugated_pi_delocalization_warning": false,
+          "warning_message": null
+        }
+      },
+      "unrelaxed_pt2_tier1": {
+        "e_tot_ha": -76.05171748611151,
+        "e_corr_mha": -92.638618625557,
+        "mask_hops": 0,
+        "source": "oo_pt2 iter-0 (orthonormalized reference orbitals)"
+      },
+      "oo_pt2_tier1": {
+        "e_tot_ha": -76.08418586458892,
+        "delta_e_feedback_mha": -32.468378577846124,
+        "delta_e_ref_mha": 49.96430478963987,
+        "mask_hops": 0,
+        "stop_reason": "ref_rise_guard",
+        "n_iter": 6,
+        "grad_norm_l2": 0.33078018620404653,
+        "max_orb_rotation_rad": 0.07656778849654083,
+        "mask_leakage": 0.0
       }
     }
   }

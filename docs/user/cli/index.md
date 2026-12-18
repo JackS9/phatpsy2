@@ -356,13 +356,13 @@ Runs the variational exact-integral Localized VB / MaskedVB engine with optional
 
 ```bash
 # Run bond-local MaskedVB on a YAML deck and export JSON
-phatpsy vb h2o_vb.yaml --domain bond_local -o h2o_vb.json
+phatpsy vb examples/H2O_localized_vb.yaml --domain bond_local -o h2o_vb.json
 
 # Run CO/Ni(100) slab embedding with Blyholder sigma/pi regime decomposition
 phatpsy vb co_ni100.yaml --domain blyholder --compare-regimes
 
 # Export localized VB orbital Gaussian Cube and assemble/build VB-ready YAML decks
-phatpsy cube h2o_vb.yaml --vb-orbital 1 -o h2o_vb1.cube
+phatpsy cube examples/H2O_localized_vb.yaml --vb-orbital 1 -o h2o_vb1.cube
 phatpsy assemble -r O --hybridization sp3 --localized-vb -o h2o_assembled_vb.yaml
 phatpsy build h2.xyz --basis ADF-TZP --localized-vb -o h2_vb.yaml
 ```

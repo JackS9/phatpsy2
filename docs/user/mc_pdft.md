@@ -217,7 +217,7 @@ Following the 1-hop SD-VB diagnostic (`data/diagnostics/sd_vb_1hop_diagnostic.js
 For the full schema and CLI/REST field specifications, see the [YAML Reference](yaml/reference.md), [CLI Reference](cli/reference.md), [REST API Reference](api/reference.md), and [Python API Reference](python/reference.md).
 
 ```bash
-# Run on a bundled localized-VB deck (or save the H2O snippet from YAML Examples as h2o_vb.yaml)
+# Run on a bundled localized-VB deck (or use examples/H2O_localized_vb.yaml for water)
 phatpsy vb examples/EO_localized_vb.yaml --mc-pdft ftpbe --mc-pdft-optimize-orbitals --mask-hops 1 -o eo_1hop.json
 ```
 
