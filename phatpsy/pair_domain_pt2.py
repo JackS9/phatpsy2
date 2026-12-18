@@ -1,11 +1,11 @@
 """
-PHATPSY 2.0: Local Pair-Domain Second-Order Perturbation Theory (Stage 3b).
+PHATPSY 2.0: Local Pair-Domain Second-Order Perturbation Theory.
 
 Implements unrelaxed local pair-domain multireference PT2 (SC-NEVPT2 with
 Dyall-type intruder-free zeroth-order Hamiltonian H_0, per-pair Hylleraas
 functionals, chemically-defined PAO virtual domain tiers, and smooth-PES
 tapered / fixed-path modes) on top of converged localized VB (``MaskedVB``)
-wavefunctions, per the approved Stage 3a design note
+wavefunctions, per the design note
 (``docs/development/pair-domain-pt2-design-note.md``).
 
 Design invariants:
@@ -1796,7 +1796,7 @@ def compute_pt2_masked_orbital_gradient(
     """Compute the masked tangent-space PT2 orbital gradient ||g_PT2^M|| and 1-step
     trust-region energy shift Delta E_{1-step} at a converged ``MaskedVB`` point.
 
-    Diagnostic only — does NOT perform iterative orbital feedback (Stage 3c) and
+    Diagnostic only — does NOT perform iterative orbital feedback (OO-PT2) and
     does NOT modify ``MaskedVB``.
     """
     t0 = time.perf_counter()

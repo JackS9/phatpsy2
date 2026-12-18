@@ -1,5 +1,5 @@
 """
-PHATPSY 2.0: Coupled-Perturbed (CPHF / Z-Vector) Orbital Response Solver (Phases 12, 15, 16).
+PHATPSY 2.0: Coupled-Perturbed (CPHF / Z-Vector) Orbital Response Solver.
 
 Provides the full coupled intra-atomic and inter-atomic orbital and model-potential
 relaxation response for analytical nuclear gradients in Projected Hamiltonian / EWMO

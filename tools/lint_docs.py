@@ -8,18 +8,21 @@ Checks for:
 3. Out-of-tree relative links (../../) escaping docs directory.
 4. Local file:/// machine links.
 5. Internal provenance tokens (`PR #<n>`, `ROADMAP`, `Stage <n>`, `Phase <n>`)
-   in user-facing pages (`docs/index.md`, `docs/user/**`, `docs/science/**`).
-   Exemptions: fenced code blocks, inline code spans, auto-generated reference
-   pages (`<!-- Auto-generated from ... -->`), `docs/development/**`, root
-   `README.md`, and explicit inline allowlist comments
-   (`<!-- lint-docs: allow-provenance -->` on the same or preceding line).
+   in user-facing pages (`docs/index.md`, `docs/user/**`, `docs/science/**`)
+   and notebook markdown cells (`notebooks/**/*.ipynb`).
+   Exemptions: fenced code blocks, inline code spans, notebook code cells and
+   outputs, auto-generated reference pages (`<!-- Auto-generated from ... -->`),
+   `docs/development/**`, root `README.md`, and explicit inline allowlist
+   comments (`<!-- lint-docs: allow-provenance -->` on the same or preceding line).
 """
+import json
 import sys
 import re
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DOCS_DIR = REPO_ROOT / "docs"
+NOTEBOOKS_DIR = REPO_ROOT / "notebooks"
 
 PROVENANCE_ALLOW_COMMENT = "<!-- lint-docs: allow-provenance -->"
 AUTO_GENERATED_MARKER = "<!-- Auto-generated from"
@@ -46,11 +49,22 @@ def _is_auto_generated(lines: list[str]) -> bool:
     return any(AUTO_GENERATED_MARKER in line for line in lines[:5])
 
 
-def lint_docs(docs_dir: Path | None = None, repo_root: Path | None = None):
+def lint_docs(
+    docs_dir: Path | None = None,
+    repo_root: Path | None = None,
+    notebooks_dir: Path | None = None,
+):
     docs_path = Path(docs_dir) if docs_dir is not None else DOCS_DIR
     root_path = Path(repo_root) if repo_root is not None else (
         docs_path.parent if docs_dir is not None else REPO_ROOT
     )
+    if notebooks_dir is not None:
+        nb_path: Path | None = Path(notebooks_dir)
+    elif docs_dir is None:
+        nb_path = NOTEBOOKS_DIR
+    else:
+        candidate = root_path / "notebooks"
+        nb_path = candidate if candidate.is_dir() else None
     errors = []
     checked_files = 0
 
@@ -121,6 +135,47 @@ def lint_docs(docs_dir: Path | None = None, repo_root: Path | None = None):
                 allow_next_provenance = stripped == PROVENANCE_ALLOW_COMMENT
             else:
                 allow_next_provenance = False
+
+    if nb_path is not None and nb_path.is_dir():
+        for nb_file in sorted(nb_path.rglob("*.ipynb")):
+            if any(part.startswith(".") for part in nb_file.relative_to(nb_path).parts):
+                continue
+            checked_files += 1
+            try:
+                rel_path = nb_file.relative_to(root_path)
+            except ValueError:
+                rel_path = nb_file.relative_to(nb_path)
+            data = json.loads(nb_file.read_text(encoding="utf-8"))
+            for cell_idx, cell in enumerate(data.get("cells", [])):
+                if cell.get("cell_type") != "markdown":
+                    continue
+                raw_source = cell.get("source", [])
+                cell_lines = raw_source.splitlines() if isinstance(raw_source, str) else [
+                    line.rstrip("\r\n") for line in raw_source
+                ]
+                in_code_block = False
+                allow_next_provenance = False
+                for line_num, line in enumerate(cell_lines, start=1):
+                    stripped = line.strip()
+                    if stripped.startswith("```"):
+                        in_code_block = not in_code_block
+                        allow_next_provenance = False
+                        continue
+                    if not in_code_block:
+                        has_inline_allow = PROVENANCE_ALLOW_COMMENT in line
+                        if not (has_inline_allow or allow_next_provenance):
+                            prose = HTML_COMMENT_PATTERN.sub("", INLINE_CODE_PATTERN.sub("", line))
+                            match = PROVENANCE_PATTERN.search(prose)
+                            if match:
+                                errors.append(
+                                    f"{rel_path}:cell[{cell_idx}]:{line_num}: Internal provenance token "
+                                    f"{match.group(1)!r} found in notebook markdown. Replace with the "
+                                    f"method/behavior name, link to docs/development/provenance.md if needed, "
+                                    f"or add '{PROVENANCE_ALLOW_COMMENT}'."
+                                )
+                        allow_next_provenance = stripped == PROVENANCE_ALLOW_COMMENT
+                    else:
+                        allow_next_provenance = False
 
     if errors:
         sys.stderr.write(f"Documentation lint failed with {len(errors)} issue(s):\n")

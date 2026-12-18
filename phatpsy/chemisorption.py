@@ -1,6 +1,6 @@
 # phatpsy/chemisorption.py
 """
-Transition-Metal Chemisorption, d-Band Coupling, and Multi-Site Surface Energetics (Phase 9 / Phase 18).
+Transition-Metal Chemisorption, d-Band Coupling, and Multi-Site Surface Energetics.
 
 Modern implementation of Chapter IX of Jack A. Smith's 1978 PhD dissertation:
 - C4v crystal field d-band manifold projection on transition-metal surface centers:

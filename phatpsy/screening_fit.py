@@ -1,9 +1,9 @@
 """
-PHATPSY 2.0: Internal-Reference Element Screening Exponent Fitter (Stage 3.2).
+PHATPSY 2.0: Internal-Reference Element Screening Exponent Fitter.
 
 Derives compact per-element (Z = 1..36, including Ni) screening exponent sets
 {zeta_k^Z}_{k=1}^K (K = 5..6) strictly by minimizing the weighted two-center
-electrostatic integral residual against Stage 2B's exact analytical L=0 Poisson
+electrostatic integral residual against the exact analytical L=0 Poisson
 potential (``exact_l0_poisson_expansion`` / ``compute_genvab``), subject to exact
 simplex NNLS constraints (w_k >= 0, sum_k w_k = 1, exact nuclear cusp and Poisson
 charge conservation).
@@ -185,7 +185,7 @@ def fit_element_screening_exponents(
     r_grid: Sequence[float] = DEFAULT_FIT_R_GRID,
 ) -> Dict[str, Any]:
     """Fit compact screening exponents ``{zeta_k^Z}`` and exact simplex NNLS weights
-    for neutral atom ``element`` strictly against Stage 2B's exact analytical L=0
+    for neutral atom ``element`` strictly against the exact analytical L=0
     two-center electrostatic integral curve (zero experimental constants).
 
     Uses an exact 1s STO probe density (zeta_probe = 1.0) evaluated via Fortran

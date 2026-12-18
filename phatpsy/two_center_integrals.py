@@ -1,8 +1,7 @@
 """
 PHATPSY 2.0: Two-Center STO Integral Engine (prolate spheroidal quadrature).
 
-Exploratory prototype (branch ``two-center-wip``, Stage 1 of the two-center
-resonance plan).  Provides one- and two-electron integrals between real Slater-type
+Provides one- and two-electron integrals between real Slater-type
 orbitals (STOs) located on two centers A and B, which the single-center PHATPSY
 energy functional does not currently evaluate:
 

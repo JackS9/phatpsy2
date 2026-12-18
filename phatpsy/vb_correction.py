@@ -1,6 +1,6 @@
 """
 PHATPSY 2.0: Two-center spin-coupled (Heitler-London / Weinbaum / Coulson-Fischer)
-pair energies -- exploratory prototype (branch ``two-center-wip``, Stage 0/2).
+pair energies and exact determinant diagnostics.
 
 Given two localized one-center orbitals a (on A) and b (on B) -- e.g. the occupied
 alpha orbital of H_1 and beta orbital of H_2 from a PHATPSY SCF -- this module evaluates
@@ -17,7 +17,7 @@ functional of PHATPSY omits (Thesis Ch. II p. 305, Ch. VIII p. 936):
 Integrals come from :mod:`phatpsy.two_center_integrals` with the bare nuclear
 Hamiltonian h = T - Z_A/r_A - Z_B/r_B.  For a 2-electron molecule such as H2 these
 are exact expectation values (variational upper bounds); for heavier atoms the core
-and other valence electrons must enter h through an effective operator (Stage 3).
+and other valence electrons must enter h through an effective operator.
 """
 from __future__ import annotations
 

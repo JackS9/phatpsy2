@@ -1,6 +1,5 @@
 """
-PHATPSY 2.0: Localized-VB Active-Site Embedding in a PHATPSY Environment
-(branch ``two-center-wip``, Stage 9).
+PHATPSY 2.0: Localized-VB Active-Site Embedding in a PHATPSY Environment.
 
 Formulates the Phillips-Kleinman / Huzinaga / frozen-density embedding of an
 exact-integral localized-VB active region A inside a frozen localized-orbital
@@ -1194,14 +1193,14 @@ def embed_polyatomic_in_environment(
     include_internal_env_energy: bool = True,
     ovlp_cutoff: float = 12.0,
 ) -> EmbeddedAOIntegrals:
-    """General 3D ERI-free Joint-PK embedding (Stage 2A, Level E3) of an arbitrary
+    """General 3D ERI-free Joint-PK embedding (Level E3) of an arbitrary
     active region A (N_A >= 1 atoms in 3D) inside a collection of frozen closed-shell
     or spin-weighted/ROHF environment atoms B = B_core(A) U B_spec.
 
     Uses only one- and two-center integrals (zero 3-/4-center environment ERIs):
       1. Exact analytical all-multipole electrostatics via ``one_center_coulomb_potential``
          (exact through L = 2*l_max, zero fitting).
-      2. Exact analytical two-center overlaps S_{AE} and S_{E_i E_j} via Stage 2B
+      2. Exact analytical two-center overlaps S_{AE} and S_{E_i E_j} via
          ``analytical_two_center_overlap`` (Fortran ``compute_gensab`` + ``compute_rotsab``).
       3. True joint (S_{BB}^orb)^{-1} across ALL overlapping environment pairs (E_i, E_j)
          with unit scaling (pk_scale = 1.0), guaranteeing S_eff > 0.
@@ -1719,18 +1718,18 @@ def embed_model_potential_spectators(
     ovlp_cutoff: float = 12.0,
 ) -> EmbeddedAOIntegrals:
     """Quadrature-free, closed-form analytical spectator embedding for
-    ``environment_embedding="model_potential"`` (Stage 3.1).
+    ``environment_embedding="model_potential"``.
 
     Replaces the legacy unprojected-metric / hardcoded-PK / clamped heuristic with
     first-principles closed-form analytical two-center constructions (zero fitted
     parameters, zero empirical constants, zero numerical grid quadrature):
-      1. Exact analytical two-center overlaps S_{AE} and S_{E_i E_j} via Stage 2B
+      1. Exact analytical two-center overlaps S_{AE} and S_{E_i E_j} via
          ``analytical_two_center_overlap`` (Fortran ``compute_gensab`` + ``compute_rotsab``).
       2. Exact joint (S_{BB}^orb)^{-1} projector across all spectators with unified
          ``occ_weights`` convention (w_k in [0, 1], 2*w_k electrons per orbital),
          producing pseudometric tilde_S = S_AA - S_AB (S_BB^orb)^{-1} S_BA > 0 at
          unit scaling paired with charge-conserving active ERI renormalization.
-      3. Exact analytical L=0 electrostatic potential via Stage 2B ``compute_genvab``
+      3. Exact analytical L=0 electrostatic potential via ``compute_genvab``
          (exact Poisson sum ``analytical_l0_electrostatic_matrix`` or supplied
          screening potential ``analytical_model_potential_matrix``) plus exact
          L=1, 2 multipole asymptotics (``analytical_multipole_moments``).

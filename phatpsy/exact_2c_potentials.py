@@ -1,7 +1,7 @@
 """
 PHATPSY 2.0: Exact Closed-Form Two-Center Analytical Overlap & Electrostatic Kernels.
 
-Implements Stage 2B of ``docs/development/env-model-exact-integrals-plan.md``:
+Implements the analytical two-center kernels of ``docs/development/env-model-exact-integrals-plan.md``:
 eliminates numerical 3D grid integration for two-center overlaps S_{AE} / S_{E_i E_j}
 and one-center active electrostatic potential blocks <chi_mu^A | V_es^E | chi_nu^A>
 by coupling the exact analytical one-center STO Poisson expansion to the compiled

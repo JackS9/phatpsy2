@@ -2,7 +2,7 @@
 
 Reusable manifold optimization engine over the ``MaskedVB`` horizontal tangent
 space ``T_x M`` (unit-sphere retraction per orbital domain mask). Designed for
-both Stage 3c orbital-optimized pair-domain PT2 (``phatpsy.pair_domain_pt2``)
+both orbital-optimized pair-domain PT2 (``phatpsy.pair_domain_pt2``)
 and parallel orbital-optimized MC-PDFT (``phatpsy.mc_pdft``) without coupling
 their energy or gradient implementations.
 

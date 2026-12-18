@@ -3,7 +3,7 @@
 Decomposes an embedded UHF or CAS total energy on :class:`EmbeddedAOIntegrals` into
 its additive electronic and scalar-offset components with full routine/parameter
 provenance, dual ASCII/TeX labels, per-spectator attribution, exact sum-rule
-verification (< 1e-10 Ha), Stage 5 virial lookup, and cross-method offset analysis.
+verification (< 1e-10 Ha), embedded virial lookup, and cross-method offset analysis.
 
 Reuses existing PHATPSY machinery rather than reinventing it:
 - ``EmbeddedAOIntegrals`` (``phatpsy/embedding.py:287``)
@@ -11,7 +11,7 @@ Reuses existing PHATPSY machinery rather than reinventing it:
 - ``decompose_subsystem_energies`` partition helper (``phatpsy/subsystem.py:149``)
 - ``cas_energy_and_gradient`` CAS energy form (``phatpsy/localized_vb.py:451``)
 - ``_solve_scf`` UHF energy form (``tools/validate_env_boundary_curves.py:43``)
-- ``virial_ratio`` convention (``phatpsy/driver.py:289``) & committed Stage 5 report
+- ``virial_ratio`` convention (``phatpsy/driver.py:289``) & committed embedded virial report
 """
 
 from __future__ import annotations
@@ -368,7 +368,7 @@ def load_stage5_virial(
     method: str,
     virial_report_path: Optional[Path] = None,
 ) -> Tuple[Optional[Dict[str, Any]], str]:
-    """Read the committed Stage 5 virial ratio for ``(system_name, method)``.
+    """Read the committed embedded virial ratio for ``(system_name, method)``.
 
     Never recomputes the virial. Returns ``(entry_dict, status_note)``; ``entry_dict``
     is ``None`` if the report file is absent or does not contain the system/method.
@@ -459,7 +459,7 @@ def decompose_total_energy(
     method : str
         Embedding method label (e.g. ``"exact_joint_pk"`` or ``"model_potential"``).
     system_name : str, optional
-        System identifier (used for Stage 5 virial lookup and report headings).
+        System identifier (used for embedded virial lookup and report headings).
     z_bohr : float, optional
         Characteristic geometry coordinate (e.g. adsorbate height z in Bohr).
     act_Z, act_xyz : sequence, optional

@@ -1,4 +1,4 @@
-"""Stage 1 synchronous REST API routes (exactly 9 routes under /api/v1)."""
+"""Core synchronous REST API routes (9 routes under /api/v1)."""
 
 from __future__ import annotations
 

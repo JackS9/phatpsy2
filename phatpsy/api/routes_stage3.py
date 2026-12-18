@@ -1,4 +1,4 @@
-"""Stage 3 REST API routes: remaining 9 compute endpoints under /api/v1.
+"""Extended REST API routes: 9 compute endpoints under /api/v1.
 
 All 9 routes wrap existing PHATPSY Python functions behind the CLI handlers
 (or tools/decompose_total_energy.py for /decompose):

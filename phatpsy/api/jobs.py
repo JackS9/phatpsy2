@@ -1,4 +1,4 @@
-"""Background job manager for Stage 2 asynchronous compute endpoints.
+"""Background job manager for asynchronous compute endpoints.
 
 Uses FastAPI ``BackgroundTasks`` (in-process worker inheriting ``THREADS=1``).
 Cancellation semantics:

@@ -424,7 +424,7 @@ def compute_hessian(
     By default, compute_hessian and compute_vibrations use gradient_method="relaxed", which
     evaluates the coupled-perturbed Hartree-Fock (CPHF) / Handy-Schaefer Z-vector analytical
     gradient incorporating both intra-atomic and inter-atomic orbital and model-potential
-    response (Phases 12, 15, and 16). Central finite differences of the relaxed analytical
+    response. Central finite differences of the relaxed analytical
     gradient require only 2 * (3N) SCF evaluations (O(N) scaling) while reproducing the full
     electronic SCF energy second-difference Hessian to < 1e-4 Ha/Bohr^2 and harmonic
     vibrational frequencies to < 0.2 cm^-1 across benchmark molecules (H2, HF, LiH, H2O).
@@ -896,7 +896,7 @@ def compute_vibrations(
         Set False to compute Hessian directly from the electronic SCF total energy surface.
     gradient_method : str
         Gradient evaluation method: "relaxed" (default, coupled CPHF / Z-vector analytical
-        gradient from Phases 12, 15, and 16), "analytical" (unrelaxed Hellmann-Feynman /
+        gradient), "analytical" (unrelaxed Hellmann-Feynman /
         Pulay gradient), or "empirical" (legacy pairwise harmonic model).
     temperature_k : float
         Thermochemistry reference temperature (default: 298.15 K).

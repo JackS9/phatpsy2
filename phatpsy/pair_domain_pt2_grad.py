@@ -1,4 +1,4 @@
-"""Analytic OO-PT2 Orbital Gradient, Active CI Z-Vector, and Stage 3c Feedback Driver.
+"""Analytic OO-PT2 Orbital Gradient, Active CI Z-Vector, and Iterative Feedback Driver.
 
 Implements exact reverse-mode analytic orbital gradients for local pair-domain
 SC-NEVPT2 (Dyall H_0, all 8 FOIS excitation classes) including:
@@ -1950,7 +1950,7 @@ def optimize_pair_domain_pt2_orbitals(
     trust_config: Optional[MaskedTrustRegionConfig] = None,
     x_anchor: Optional[np.ndarray] = None,
 ) -> Dict[str, Any]:
-    """Execute Stage 3c Level (iii) iterative masked orbital feedback for pair-domain PT2.
+    """Execute iterative masked orbital feedback (OO-PT2) for pair-domain PT2.
 
     Enforces the §4.2 entry consistency assertion when ``e_vb_expected_ha`` is supplied,
     runs safeguarded Riemannian trust-region optimization via ``phatpsy.masked_trust_region``,

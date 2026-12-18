@@ -5,7 +5,7 @@
 In one line: **LASSCF's structure with VBSCF's wavefunction, embedded.**
 
 * **Literature positioning:** Nearest relatives are **VBSCF/BOVB** (XMVB); the comparison triangle is **BLW** (block-localized wavefunctions), **LASSCF** (localized active-space SCF), and **projection-based embedding**.
-* **Honest limits:** PHATPSY 2.0 currently has **no dynamic correlation yet** and **no BOVB orbital breathing**.
+* **Dynamic correlation & honest limits:** PHATPSY 2.0 provides **opt-in post-VB dynamic correlation** ([MC-PDFT / OO-MC-PDFT](../user/mc_pdft.md) and [local pair-domain PT2 / OO-PT2](../user/pair_domain_pt2.md), defaults-off and mutually exclusive), and has **no full BOVB orbital breathing yet** (a breathing-orbital-style two-state NOCI workflow is demonstrated in the [LiF diabatic crossing primer](../user/lif_diabatic_crossing.md)).
 * **Heritage:** For the 1978 PHATPSY dissertation origins, the three concepts retained by PHATPSY 2.0, the non-variational finding on bonded molecules that motivated the turn to exact-integral LVB, and the legacy `method: phatpsy_scf` engine, see [Heritage (1978 PHATPSY)](heritage/index.md).
 
 ---

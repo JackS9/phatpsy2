@@ -1,4 +1,4 @@
-"""Job storage interface, Stage 1 in-memory store, and Stage 2 SQLite store.
+"""Job storage interface, in-memory store, and SQLite store.
 
 Both ``InMemoryJobStore`` and ``SQLiteJobStore`` implement the exact same
 five-method ``JobStore`` ABC (``create``, ``get``, ``list``, ``update``,

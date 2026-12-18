@@ -1,6 +1,6 @@
 """Authentication seam for the PHATPSY 2.0 REST API.
 
-Phase 1 runs single-user local first: ``LocalAllowAllAuthProvider`` allows all
+Runs single-user local first by default: ``LocalAllowAllAuthProvider`` allows all
 local requests and returns a ``Principal`` with ``auth_scheme="local"``.
 
 The seam (``Principal`` + ``AuthProvider`` + ``require_principal``) is shaped so
@@ -37,7 +37,7 @@ class AuthProvider(Protocol):
 
 
 class LocalAllowAllAuthProvider:
-    """Default Stage 1 single-user local provider (allows all local requests)."""
+    """Default single-user local provider (allows all local requests)."""
 
     scheme_name: str = "local"
 
