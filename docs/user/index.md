@@ -64,4 +64,5 @@ To ensure physical consistency across all calculations, PHATPSY 2.0 strictly adh
 | **Run an open-shell doublet radical (NO)** | [NO Open-Shell Radical](no_open_shell_radical.md) | `MaskedVB`, `net_spin=1`, `physical_net_spin=1` |
 | **Explore a textbook diabatic crossing (LiF)** | [LiF Diabatic Crossing](lif_diabatic_crossing.md) | `LocalizedVBModel`, `diabatic_series`, `visualize_diabatic_crossing()` |
 | **Trace a polyatomic diradical pathway (EO → AA)** | [EO → AA Isomerization](eo_to_aa.md) | `MaskedVB`, `CAS(4e,4o)`, CI-NEB, P-RFO, `summary.json` |
+| **Compare orbital-optimized dynamic correlation ($\mathrm{H}_2\mathrm{O}$)** | [$\mathrm{H}_2\mathrm{O}$ Orbital-Optimized Correlation](h2o_orbital_optimized_correlation.md) | `MaskedVB`, `OO-MC-PDFT`, `OO-PT2` (C1 alternatives), `mask_hops` |
 | **Diagnose convergence issues** | [Troubleshooting Guide](guide/troubleshooting.md) | Diagnostics, basis & domain checks |

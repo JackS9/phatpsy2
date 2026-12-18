@@ -126,6 +126,7 @@ nav:
           - user/no_open_shell_radical.md
           - user/lif_diabatic_crossing.md
           - user/eo_to_aa.md
+          - user/h2o_orbital_optimized_correlation.md
           - user/python/reference.md
       - Practical Guidance:
           - user/guide/troubleshooting.md

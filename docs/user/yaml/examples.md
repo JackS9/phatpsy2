@@ -391,5 +391,5 @@ elements:
 * `domain_mode: bond_local`: Restricts each $\mathrm{O}\text{--}\mathrm{H}$ bond pair to `{"O", "H_i"}` while keeping oxygen core/lone pairs on `{"O"}`.
 * `net_spin: 0` and `physical_net_spin: 0`: Explicit closed-shell singlet spin framing (compare heritage `examples/H2O.yaml`, which records atom-label `net_spin: -1`).
 * Reference energies (`data/diagnostics/notebook_03_h2o_prestash.json`, `THREADS=1`, tolerance $\le 10^{-5}\text{ Ha}$): bare `MaskedVB` gives $E = -75.959079\text{ Ha}$ ($-V/T = 1.9984$, $\mu = 2.166\text{ D}$, `+0.402 mHa` vs. delocalized `CAS(4e, 4o)`); `OO-MC-PDFT` (`ftPBE`, `grid_level=4`) gives $-76.253350\text{ Ha}$ (strict) / $-76.253345\text{ Ha}$ (1-hop); `OO-PT2` (`tier_1`) gives $-76.084186\text{ Ha}$.
-* Run directly from the CLI via `phatpsy vb examples/H2O_localized_vb.yaml` (or add `--mc-pdft ftpbe --mc-pdft-optimize-orbitals` for OO-MC-PDFT, or `--pt2 pair_domain_pt2 --pt2-orbital-feedback` for OO-PT2; see Notebook 03 §9).
+* Run directly from the CLI via `phatpsy vb examples/H2O_localized_vb.yaml` (or add `--mc-pdft ftpbe --mc-pdft-optimize-orbitals` for `OO-MC-PDFT`, **or** `--pt2 pair_domain_pt2 --pt2-orbital-feedback` for `OO-PT2` — mutually exclusive C1 alternatives, never summed; see [$\mathrm{H}_2\mathrm{O}$ Orbital-Optimized Correlation](../h2o_orbital_optimized_correlation.md) and Notebook 03 §8–§11).
 
