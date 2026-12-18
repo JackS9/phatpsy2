@@ -38,4 +38,4 @@ If you want an interactive entry point before writing a YAML deck:
 2. Open `http://127.0.0.1:8000/`.
 3. In **1. Deck Editor**, pick **LiF Diabatic vs Adiabatic Crossing** under **Diabatic Crossing Examples** and click **Load Example**.
 
-See [LiF Diabatic vs. Adiabatic Crossing](../lif_diabatic_crossing.md) for the physics, basis-set choice (`ADF-DZ`), and why the uncorrelated crossing appears at $R_c = 6.764\text{ Bohr}$ rather than the experimental $\sim 13.7\text{ Bohr}$.
+See [LiF Diabatic vs. Adiabatic Crossing](../lif_diabatic_crossing.md) for the physics, basis-set choice (`ADF-DZ`), and why the uncorrelated crossing appears at $R_c = 6.764\text{ Bohr}$ rather than the experimental $\sim 13.7\text{ Bohr}$ (omitting $\sim 2.1\text{ eV}$ of differential dynamic correlation in $\text{F}^-$).

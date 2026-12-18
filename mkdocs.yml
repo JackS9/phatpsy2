@@ -140,6 +140,7 @@ nav:
       - Overview: development/index.md
       - System Architecture: development/architecture.md
       - Extending PHATPSY: development/extending.md
+      - Tutorial Rung Template: development/tutorial_rung_template.md
       - Contributing & Workflow: development/contributing.md
       - Validation Standards: development/validation_standards.md
       - Developer Notes & Provenance: development/provenance.md

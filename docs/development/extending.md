@@ -24,7 +24,7 @@ Every calculation must remain **YAML-first**: any new option must round-trip cle
 
 ## 2. Adding a Tutorial / Example Rung (LiF Template)
 
-Use the [LiF Diabatic vs. Adiabatic Crossing](../user/lif_diabatic_crossing.md) example as the template for adding a new worked example or tutorial rung. Keep all six artifacts synchronized:
+Use the [LiF Diabatic vs. Adiabatic Crossing](../user/lif_diabatic_crossing.md) example as the template for adding a new worked example or tutorial rung. For the full six-artifact contract, Console/test patterns, and copy-paste hardening checklist (for Stages 2–5), see the dedicated **[Tutorial Rung Template](tutorial_rung_template.md)**. Keep all six artifacts synchronized:
 
 1. **Reference YAML deck(s) in `examples/`** — e.g. `examples/LiF_ionic_localized_vb.yaml` and `examples/LiF_covalent_localized_vb.yaml`.
 2. **Generator script in `tools/`** — e.g. `tools/generate_lif_diabatic_series.py` so the dataset can be reproduced from scratch.

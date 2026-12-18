@@ -14,7 +14,7 @@ This section is for contributors extending **PHATPSY 2.0** — whether working i
 
     ---
 
-    Adding a method or post-VB option, authoring a tutorial/example rung (LiF template), registering Console built-ins, and dataset provenance rules.
+    Adding a method or post-VB option, authoring a tutorial/example rung (see the [Tutorial Rung Template](tutorial_rung_template.md)), registering Console built-ins, and dataset provenance rules.
 
 -   :material-source-pull:{ .lg .middle } **[Contributing & Workflow](contributing.md)**
 
