@@ -31,7 +31,7 @@ Key structural properties:
 - **Chemical PAO domain tiers:** `tier_0` (on-site / 1c–2c), `tier_1` (default 1-hop chemical neighbors), `tier_2` (2-hop), and `tier_full` (all virtuals, matching canonical SC-NEVPT2).
 - **Smooth-PES domain modes:** `fixed_path` (default for reaction-path scans with fixed domain union) and `tapered` ($C^2$-quintic distance tapering for general geometries).
 - **Per-pair interpretability:** Each pair contribution $\Delta\varepsilon_{IJ}^{\text{PT2}}$ is reported under the same pair-label keys used by the Nesbet decomposition, with singles, doubles, and inter-pair dispersion subtotals reported separately.
-- **Embedded slab treatment:** For `core_embedding: exact_integral` (`exact_backprojected`), PT2 operates strictly on the active region with frozen environment spectators (zero excitations out of or into frozen spectators), preserving exact `0.0000 mHa` nulls on `Ni_bulk` and `Ni_slab`.
+- **Embedded slab treatment:** For `core_embedding: exact_backprojected`, PT2 operates strictly on the active region with frozen environment spectators (zero excitations out of or into frozen spectators), preserving exact `0.0000 mHa` nulls on `Ni_bulk` and `Ni_slab`.
 
 ---
 
@@ -163,14 +163,14 @@ On `EO -> TS1`, a single masked trust-region step shifts the barrier by `+3.98 m
 
 ## Stage 3c Iterative Masked Orbital Feedback (OO-PT2)
 
-Stage 3c adds an opt-in **Level (iii) iterative masked orbital feedback (`pt2_orbital_feedback: true`)** mode that relaxes the localized VB reference orbitals strictly inside their domain masks $\mathcal{M}$ using the exact reverse-mode analytic OO-PT2 orbital gradient + active CI Z-vector (`phatpsy.pair_domain_pt2_grad`) and the shared zero-PySCF masked Riemannian trust-region optimizer (`phatpsy.masked_trust_region`).
+Stage 3c adds an opt-in **Level (iii) iterative masked orbital feedback (`pt2_orbital_feedback: true`)** mode that relaxes the localized VB reference orbitals strictly inside their domain masks $\mathcal{M}$ using the exact reverse-mode analytic OO-PT2 orbital gradient + active CI Z-vector (`phatpsy.pair_domain_pt2_grad`) and the shared zero-PySCF masked Riemannian trust-region optimizer (`phatpsy.masked_trust_region`, using the gauge-invariant spectral block-Fock preconditioner `diag_hess_blocks` as of PR #107).
 
 - **Opt-in & defaults-off guarantee:** `pt2_orbital_feedback` defaults to `false` (bit-identical to unrelaxed Stage 3b); `pt2_method: null` remains bit-identical to baseline `MaskedVB`. Combination contract C1 (`mc_pdft_functional` + `pt2_method` mutually exclusive) is unchanged.
 - **Explicit recorded safeguards:** Zero silent level shifts (`pt2_level_shift: 0.0`), denominator floor guard (`pt2_denom_min: 0.05 Ha`), amplitude ceiling (`pt2_t_max: 0.25`), anti-collapse reference rise ceiling (`pt2_max_ref_rise_ha: 0.05 Ha`), CI root-overlap tracking (`>= 0.70`), and interpretability max orbital rotation guard (`pt2_max_orb_rotation_rad: 0.50 rad`). Zero mask leakage is guaranteed by construction.
 - **CLI example:**
 
 ```bash
-phatpsy vb eo_vb.yaml --pt2 pair_domain_pt2 --pt2-orbital-feedback --pt2-opt-max-iter 25 --pt2-trust-radius 0.10 --pt2-denom-min 0.05 --pt2-max-ref-rise 0.05 --pt2-max-orb-rotation 0.50 -o eo_oo_pt2.json
+phatpsy vb examples/EO_localized_vb.yaml --pt2 pair_domain_pt2 --pt2-orbital-feedback --pt2-opt-max-iter 25 --pt2-trust-radius 0.10 --pt2-denom-min 0.05 --pt2-max-ref-rise 0.05 --pt2-max-orb-rotation 0.50 -o eo_oo_pt2.json
 ```
 
 ### Stage 3c Four-Way Reassessment Comparison (`THREADS=1`)
@@ -181,7 +181,7 @@ All Stage 3c values are recomputed directly from `data/diagnostics/pair_domain_p
 | :--- | :---: | :---: | :---: | :---: |
 | Analytic vs FD gradient max error | — | — | — | `1.80e-10 – 1.19e-08 Ha` (4/4 `<= 1e-7`) |
 | Tight-CASCI NEVPT2 oracle parity (`6-31G`) | — | — | `2.2e-14 – 1.38e-07 Ha` | `3.5e-17 – 1.37e-14 Ha` (`H2,LiH,HF,H2O`); `2.16e-08` (`CO`), `1.62e-07` (`N2`, deg. $\pi$) |
-| `EO -> TS1` `DZ` barrier (Col. B / Col. A gap, kcal/mol) | `17.26` (`-6.67`) | `46.2` (`-6.1`) | `42.71` (`-1.96`) | **`43.50` (`-1.17`)** (`rot <= 0.127 rad`) |
+| `EO -> TS1` `DZ` barrier (Col. B / Col. A gap, kcal/mol) | `17.26` (`-6.67`) | `46.20` (`-5.99`) | `42.71` (`-1.96`) | **`43.50` (`-1.17`)** (`rot <= 0.127 rad`) |
 | `EO -> TS1` `DZP` barrier (Col. B / Col. A gap, kcal/mol) | `33.16` (`-7.13`) | `59.4` (`-7.07`) | `60.74` (`-3.01`) | **`62.10` (`-1.64`)** (`rot <= 0.107 rad`, crosses `< 2.0` both bases) |
 | 5-point `EO -> TS1` smooth-PES (`DZ`, `max|d2|`) | — | — | `5.36 mHa` | `25.64 mHa` (continuous, `fixed_path` = `tapered`) |
 | Block (d) `Ni_bulk` / `Ni_slab` nulls (mHa) | `0.00 / 0.00` | `0.00 / 0.00` | `0.00 / 0.00` | `0.000000 / 0.000009` |

@@ -20,7 +20,7 @@ Originally developed by **Jack A. Smith** at the Quantum Theory Project (Univers
 
 ### 2. High-Level Python Driver (`phatpsy`)
 - **Direct Orchestration**: `PhatpsyDriver` runs calculations in-memory without scratch files or subprocess pipes.
-- **Dual Deck Formats**: Full support for both human-readable **YAML** (`.yaml`) decks and legacy 80-column punch-card **Namelist** (`.stdin`) decks.
+- **YAML-First Deck Format**: Schema-validated, human-readable **YAML** (`.yaml`) `CalculationDeck` definitions are the single reference representation (legacy punch-card `.stdin` namelist input decks are retired).
 - **Built-in STO Basis Library**: Automated retrieval of Clementi-Roetti and Thakkar Slater-Type Orbital (STO) basis sets across the periodic table.
 - **Localized Valence-Bond (LVB) Alternating-Spin Engine**: Automated bipartite graph solver assigning decoupled electron pairs with alternating spin vectors ($\uparrow$ / $\downarrow$).
 - **Structured JSON Export**: Complete extraction of quantum observables (eigenvalues, MO coefficients, density matrices, virial ratios).
@@ -32,14 +32,14 @@ Originally developed by **Jack A. Smith** at the Quantum Theory Project (Univers
   - **Virtual Atoms**: Translucent wireframe spheres representing coordination/neighborhood completion centers.
   - **Fixed Atoms**: Metallic cage bounding representations for frozen matrix environments.
   - **Symmetry Elements**: Reflection mirror planes, rotation axes, and generator linkage lines.
-- **CLI & Standalone Viewer**: Run `phatpsy view deck.stdin` to launch a full-screen 3D viewer in your browser.
+- **CLI & Standalone Viewer**: Run `phatpsy view examples/n2.yaml` to launch a full-screen 3D viewer in your browser.
 
 ---
 
 ## Installation & Setup
 
 ### Prerequisites
-- **Fortran Compiler**: `gfortran` (GCC 10+)
+- **Fortran Compiler**: `gfortran` (GCC 9+)
 - **Build Tools**: `cmake` (3.18+) and `ninja` or `make`
 - **Libraries**: BLAS and LAPACK (e.g., OpenBLAS or Apple Accelerate)
 - **Python**: Python 3.10+ with `numpy`, `scipy`, `matplotlib`, `pyyaml`, `ipython`
@@ -105,7 +105,7 @@ phatpsy view examples/CO_ni_100.yaml
 # View with automatic alternating-spin assignment
 phatpsy view -s examples/n2.yaml
 
-# Convert between formats (YAML to JSON or legacy .stdin to YAML)
+# Convert between YAML and JSON deck formats
 phatpsy convert examples/CO.yaml -o CO.json
 
 # Inspect available basis sets for an element

@@ -57,5 +57,8 @@ To ensure physical consistency across all calculations, PHATPSY 2.0 strictly adh
 | **Calculate EOM properties (dipole, polarizability, UV-Vis, susceptibility)** | [EOM Properties](python/restarts-scans-optimization.md#electronic-optical-magnetic-eom-properties) | `phatpsy eom`, `compute_eom()` |
 | **Run Born-Oppenheimer Molecular Dynamics (BOMD)** | [Molecular Dynamics](python/restarts-scans-optimization.md#born-oppenheimer-molecular-dynamics-bomd) | `phatpsy md`, `run_md()` |
 | **Interactive work in Jupyter Notebooks** | [Python Notebook Setup](python/setup-and-run.md) | `LocalizedVBDriver`, `CalculationDeck` |
+| **Add dynamic correlation (MC-PDFT / OO-MC-PDFT)** | [MC-PDFT & OO-MC-PDFT](mc_pdft.md) | `mc_pdft_functional`, `mc_pdft_optimize_orbitals`, `mask_hops` |
+| **Add dynamic correlation (pair-domain PT2 / OO-PT2)** | [Local Pair-Domain PT2](pair_domain_pt2.md) | `pt2_method`, `pt2_orbital_feedback` |
+| **Launch the local REST API & browser Console** | [REST API Getting Started](api/getting-started.md) | `phatpsy serve`, `/api/v1`, Test Console |
 | **Explore a textbook diabatic crossing (LiF)** | [LiF Diabatic Crossing](lif_diabatic_crossing.md) | `LocalizedVBModel`, `diabatic_series`, `visualize_diabatic_crossing()` |
 | **Diagnose convergence issues** | [Troubleshooting Guide](guide/troubleshooting.md) | Diagnostics, basis & domain checks |

@@ -89,16 +89,17 @@ If you start from Cartesian coordinates in an XYZ file, generate a YAML deck wit
 
 ```text
 2
-Nitrogen molecule in Angstroms
-N  0.0  0.0   0.5472
-N  0.0  0.0  -0.5472
+Nitrogen molecule in Angstroms (R = 1.09772 A = 2.0744 Bohr)
+N  0.0  0.0   0.54886
+N  0.0  0.0  -0.54886
 ```
 
 ### 2. Build and Run
 
 ```bash
-# Generate a localized-VB YAML deck with Double-Zeta basis and explicit spins
-python -m phatpsy build n2.xyz -b DZ --spins up,down --localized-vb -o n2_built.yaml
+# Generate a localized-VB YAML deck with DZP basis and explicit spins
+# (Methods 1 & 3 omit an explicit basis and use the driver default; pass -b DZ/DZP/ADF-TZP to match)
+python -m phatpsy build n2.xyz -b DZP --spins up,down --localized-vb -o n2_built.yaml
 
 # Execute the localized VB calculation
 python -m phatpsy vb n2_built.yaml -o n2_built_res.json

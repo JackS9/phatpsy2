@@ -72,7 +72,10 @@ def test_lif_console_registration_lists_and_validates_dataset(tmp_path: Path) ->
                 expected_gap[key], rel=1.0e-12, abs=1.0e-12
             )
 
-        # Unknown IDs and traversal attempts return 404
+        assert detail["diabatic_crossing_bohr"]["r_cross_bohr"] == pytest.approx(
+            raw["diabatic_crossing_bohr"]["r_cross_bohr"], rel=1.0e-12, abs=1.0e-12
+        )
+        assert detail["description"] == raw["description"]
         for bad_id in ("does_not_exist", "../lif_diabatic_series.json", "ts_diss"):
             bad_resp = client.get("/console/diabatic-examples", params={"id": bad_id})
             assert bad_resp.status_code == 404
@@ -91,6 +94,9 @@ def test_lif_console_diabatic_viewer_renders_scrubber(tmp_path: Path) -> None:
         assert "ionic_li_plus_f_minus" in html
         assert "covalent_li_f_hl" in html
         assert "diabatic_crossing" in html
+        assert "caveat-banner" in html
+        assert "diabatic_crossing_bohr" in html
+        assert "6.764" in html
 
         bad_resp = client.get("/console/diabatic-viewer", params={"id": "../secret"})
         assert bad_resp.status_code == 404
@@ -145,6 +151,7 @@ def test_console_js_and_docs_wiring_for_lif() -> None:
         "/console/diabatic-viewer",
         "Diabatic Crossing Examples",
         "loadDiabaticExample",
+        "diabatic_crossing_bohr",
         "onDeckLoadedInEditor",
         "syncPaneContextBadges",
     ):
