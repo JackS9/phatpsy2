@@ -29,6 +29,38 @@ Once running:
 For the complete list of all 25 `/api/v1` endpoints, request schemas, and
 defaults, see the [REST API Reference](reference.md).
 
+## Web Console
+
+Opening `http://127.0.0.1:8000/` after running `phatpsy serve` launches the
+bundled **PHATPSY 2.0 Test Console** (`phatpsy/api/console/index.html`). All
+calculations run locally against the same Python API and Fortran 2018 core —
+the Fortran engine never executes inside the browser.
+
+Current Console capabilities include:
+
+- **Deck Editor & Built-In Examples:** Load top-level YAML decks from `examples/`
+  (via `GET /api/v1/examples`; `examples/backup_yaml/` is excluded) or curated
+  diabatic examples under **Diabatic Crossing Examples**, including
+  **LiF Diabatic vs Adiabatic Crossing** (loads
+  `examples/LiF_ionic_localized_vb.yaml` alongside its interactive diabatic
+  scrubber and framing caveat banner).
+- **Run Panel:** Submit async compute jobs to `/api/v1` endpoints, inspect
+  status and key results, view the exact JSON request sent, and copy the
+  equivalent CLI command.
+- **3D Structure Viewer & Job Output Viewer:** Inspect the active deck in an
+  embedded Three.js `visualize_deck` viewer, plot 1D PES curves from
+  `/api/v1/scan`, view completed volumetric grids, pathways, trajectories, and
+  vibrations, and scrub registered diabatic-crossing datasets.
+- **Interactive Builders:** **Hybridized VB Builder** (interactive assembler)
+  and **Chemisorption Model Builder** (slab + adsorbate setup).
+
+!!! note "YAML-Only Options & Unbuilt Console Items"
+    Opt-in orbital-optimized dynamic correlation options (`mc_pdft_functional`,
+    `mc_pdft_optimize_orbitals`, `pt2_method`, `pt2_orbital_feedback`,
+    `mask_hops`) do not yet have dedicated Console form controls; set them
+    directly in the YAML Deck Editor. An embedded AI assistant and interactive
+    browser Python shell are long-term ambitions, not current Console features.
+
 ## First Calls Against a Local Server
 
 Verify server readiness, inspect the element library, and list bundled example

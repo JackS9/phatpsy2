@@ -22,7 +22,27 @@ Its nearest relatives in the literature are **VBSCF/BOVB** (XMVB), positioned wi
 
 ## Quick Navigation
 
+Choose an entry point by workflow — whether you are learning PHATPSY 2.0, exploring molecules in the local browser console, scripting via REST or Python, or extending the codebase.
+
 <div class="grid cards" markdown>
+
+-   :material-school:{ .lg .middle } **[Tutorial & Examples](user/tutorials/index.md)**
+
+    ---
+
+    *Full staged tutorial in progress.* Written for chemists and materials scientists familiar with HF, DFT, CI, PT, or CC — no VB background assumed. Includes the **LiF diabatic crossing** walkthrough now.
+
+-   :material-web:{ .lg .middle } **[Web Console](user/api/getting-started.md#web-console)**
+
+    ---
+
+    Launch the local browser console (`phatpsy serve`), load built-in examples including the **LiF diabatic crossing**, and inspect structures in the Three.js viewer and interactive diabatic scrubber.
+
+-   :material-api:{ .lg .middle } **[REST API](user/api/getting-started.md)**
+
+    ---
+
+    Local-first FastAPI server with 25 `/api/v1` endpoints, async SQLite job tracking, JSON/YAML/HTML output, and [auto-generated endpoint reference](user/api/reference.md).
 
 -   :material-book-open-page-variant:{ .lg .middle } **[User Manual](user/index.md)**
 
@@ -59,6 +79,12 @@ Its nearest relatives in the literature are **VBSCF/BOVB** (XMVB), positioned wi
     ---
 
     1978 dissertation origins, borrowed concepts, the Stage 3 non-variational finding, and the `phatpsy_scf` engine.
+
+-   :material-code-braces:{ .lg .middle } **[Developer Guide](development/index.md)**
+
+    ---
+
+    Codebase map (Fortran 2018 / Python `f2py` boundary), extension points, contribution workflow, and testing conventions.
 
 </div>
 
