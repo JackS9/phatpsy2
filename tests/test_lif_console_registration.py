@@ -161,3 +161,17 @@ def test_console_js_and_docs_wiring_for_lif() -> None:
     assert "Console integration is a follow-up" not in docs
     assert "LiF Diabatic vs Adiabatic Crossing" in docs
     assert "phatpsy serve" in docs
+    for caveat_tok in ("6.764", "13.7", "ADF-DZ", "2.1", "1.0e-6", "1.0e-5"):
+        assert caveat_tok in docs, f"Missing {caveat_tok!r} in {DOCS_PATH}"
+
+    nb_path = REPO_ROOT / "notebooks" / "12_LiF_Diabatic_Crossing.ipynb"
+    nb = json.loads(nb_path.read_text(encoding="utf-8"))
+    nb_md = "\n".join(
+        "".join(c.get("source", []))
+        for c in nb.get("cells", [])
+        if c.get("cell_type") == "markdown"
+    )
+    assert "follow-up" not in nb_md.lower()
+    assert "phatpsy serve" in nb_md
+    for caveat_tok in ("6.764", "13.7", "ADF-DZ", "2.1", "1.0e-6", "1.0e-5"):
+        assert caveat_tok in nb_md, f"Missing {caveat_tok!r} in {nb_path}"
