@@ -232,75 +232,79 @@ def test_block_davidson_and_deflated_zvector_near_degenerate() -> None:
     assert np.linalg.norm(z_defl - z_dense) < 1.0e-9
 
 
-def test_analytic_orbital_gradient_matches_fd_all_tangent_dirs() -> None:
+@pytest.mark.parametrize(
+    "mol_name,basis,r_bohr,spin_ex",
+    [
+        ("H2O", "DZ", 1.8088, 0),
+        ("NO", "DZ", 3.0, 1),
+    ],
+    ids=["H2O_DZ", "NO_DZ"],
+)
+def test_analytic_orbital_gradient_matches_fd_all_tangent_dirs(
+    mol_name: str, basis: str, r_bohr: float, spin_ex: int
+) -> None:
     """Design note §1.4 gate: analytic Variant O1 ftPBE gradient matches 4-pt central FD (<1e-7)."""
     from phatpsy.correlation_remainder import _atomic_num, _build_general_vb_setup, build_block_a_deck, build_sto6g_integrals
     from phatpsy.localized_vb import MaskedVB
 
-    # 1. Closed-shell H2O DZ (bond_local) + open-shell stretched NO DZ (R = 3.0 Bohr)
-    configs = [
-        ("H2O", "DZ", 1.8088, 0),
-        ("NO", "DZ", 3.0, 1),
-    ]
-    for mol_name, basis, r_bohr, spin_ex in configs:
-        deck = build_block_a_deck(mol_name, basis, r_bohr)
-        deck.ensure_atom_ids()
-        atoms = list(deck.geometry)
-        ints = build_sto6g_integrals(atoms, basis)
-        roles, masks, nelec_act, x0 = _build_general_vb_setup(
-            atoms, ints, "bond_local", "all_electron", spin_ex, 0,
-            vb_orbital_specs=deck.control.vb_orbital_specs, sto_ng_primitives=6,
+    deck = build_block_a_deck(mol_name, basis, r_bohr)
+    deck.ensure_atom_ids()
+    atoms = list(deck.geometry)
+    ints = build_sto6g_integrals(atoms, basis)
+    roles, masks, nelec_act, x0 = _build_general_vb_setup(
+        atoms, ints, "bond_local", "all_electron", spin_ex, 0,
+        vb_orbital_specs=deck.control.vb_orbital_specs, sto_ng_primitives=6,
+    )
+    model = MaskedVB(ints, roles, masks, nelec_act)
+    x_use = model.optimize(model.pack(x0), maxiter=200, gtol=1.0e-6).x
+    # Slightly perturb off exact VB minimum so CI & orbital gradients are generic/non-zero
+    ts_0 = model.horizontal_tangent_space(x_use)
+    if ts_0.total_dim > 0:
+        rng = np.random.default_rng(123)
+        x_use = model.retract_xi(x_use, rng.normal(0.0, 0.03, ts_0.total_dim), tangent=ts_0)
+
+    az = [int(_atomic_num(a)) for a in atoms]
+    axyz = [[float(c) for c in a.xyz] for a in atoms]
+    grid = build_molecular_grid(az, axyz, grid_level=2, grid_prune="nwchem_prune", radii_adjust="treutler")
+    ao_eval = STO6GAOEvaluator(ints.basis, n_prim=6)
+
+    grad_res = compute_mc_pdft_orbital_gradient(
+        model, x_use, functional="ftpbe", evaluator=ao_eval, grid=grid
+    )
+
+    # Energy matches existing single-point Stage 2b evaluate_mc_pdft to < 1e-12 Ha
+    orbs = model.orbitals(model.unpack_u(grad_res.tangent.u_parts))
+    Xi, Xa = model.spaces(orbs)
+    Gi = 0.5 * (Xi.T @ ints.S @ Xi + (Xi.T @ ints.S @ Xi).T)
+    wi, vi = np.linalg.eigh(Gi)
+    Ci = Xi @ ((vi * (np.maximum(wi, 1.0e-14) ** -0.5)[None, :]) @ vi.T)
+    if Xa.shape[1] > 0:
+        Y = Xa - Ci @ (Ci.T @ ints.S @ Xa)
+        wy, vy = np.linalg.eigh(0.5 * (Y.T @ ints.S @ Y + (Y.T @ ints.S @ Y).T))
+        Ca = Y @ ((vy * (np.maximum(wy, 1.0e-14) ** -0.5)[None, :]) @ vy.T)
+    else:
+        Ca = np.zeros((ints.nao, 0), dtype=float)
+    sp_ref = evaluate_mc_pdft(
+        ints, az, axyz, Ci, Ca, grad_res.dm1_act, grad_res.dm2_act,
+        functional="ftpbe", evaluator=ao_eval, grid=grid,
+    )
+    assert abs(grad_res.energy_ha - sp_ref.energy_ha) < 1.0e-12
+
+    # Check EVERY horizontal tangent direction against 4-pt central FD (energy-only + warm CI)
+    def _eval_energy(x_vec: np.ndarray, _c0=grad_res.civec) -> float:
+        return evaluate_mc_pdft_at_x(
+            model, x_vec, functional="ftpbe", evaluator=ao_eval, grid=grid, ci_state=[_c0]
         )
-        model = MaskedVB(ints, roles, masks, nelec_act)
-        x_use = model.optimize(model.pack(x0), maxiter=200, gtol=1.0e-6).x
-        # Slightly perturb off exact VB minimum so CI & orbital gradients are generic/non-zero
-        ts_0 = model.horizontal_tangent_space(x_use)
-        if ts_0.total_dim > 0:
-            rng = np.random.default_rng(123)
-            x_use = model.retract_xi(x_use, rng.normal(0.0, 0.03, ts_0.total_dim), tangent=ts_0)
 
-        az = [int(_atomic_num(a)) for a in atoms]
-        axyz = [[float(c) for c in a.xyz] for a in atoms]
-        grid = build_molecular_grid(az, axyz, grid_level=2, grid_prune="nwchem_prune", radii_adjust="treutler")
-        ao_eval = STO6GAOEvaluator(ints.basis, n_prim=6)
-
-        grad_res = compute_mc_pdft_orbital_gradient(
-            model, x_use, functional="ftpbe", evaluator=ao_eval, grid=grid
-        )
-
-        # Energy matches existing single-point Stage 2b evaluate_mc_pdft to < 1e-12 Ha
-        orbs = model.orbitals(model.unpack_u(grad_res.tangent.u_parts))
-        Xi, Xa = model.spaces(orbs)
-        Gi = 0.5 * (Xi.T @ ints.S @ Xi + (Xi.T @ ints.S @ Xi).T)
-        wi, vi = np.linalg.eigh(Gi)
-        Ci = Xi @ ((vi * (np.maximum(wi, 1.0e-14) ** -0.5)[None, :]) @ vi.T)
-        if Xa.shape[1] > 0:
-            Y = Xa - Ci @ (Ci.T @ ints.S @ Xa)
-            wy, vy = np.linalg.eigh(0.5 * (Y.T @ ints.S @ Y + (Y.T @ ints.S @ Y).T))
-            Ca = Y @ ((vy * (np.maximum(wy, 1.0e-14) ** -0.5)[None, :]) @ vy.T)
-        else:
-            Ca = np.zeros((ints.nao, 0), dtype=float)
-        sp_ref = evaluate_mc_pdft(
-            ints, az, axyz, Ci, Ca, grad_res.dm1_act, grad_res.dm2_act,
-            functional="ftpbe", evaluator=ao_eval, grid=grid,
-        )
-        assert abs(grad_res.energy_ha - sp_ref.energy_ha) < 1.0e-12
-
-        # Check EVERY horizontal tangent direction against 4-pt central FD (energy-only + warm CI)
-        def _eval_energy(x_vec: np.ndarray, _c0=grad_res.civec) -> float:
-            return evaluate_mc_pdft_at_x(
-                model, x_vec, functional="ftpbe", evaluator=ao_eval, grid=grid, ci_state=[_c0]
-            )
-
-        ts = grad_res.tangent
-        max_err = 0.0
-        for idx_dir in range(ts.total_dim):
-            q = np.zeros(ts.total_dim, dtype=float)
-            q[idx_dir] = 1.0
-            fd_val = _central_fd_4pt(_eval_energy, x_use, q, model, ts, h=1.0e-5)
-            err = abs(float(grad_res.g_xi[idx_dir]) - fd_val)
-            max_err = max(max_err, err)
-        assert max_err < 1.0e-7, f"{mol_name} {basis} FD mismatch {max_err:.3e}"
+    ts = grad_res.tangent
+    max_err = 0.0
+    for idx_dir in range(ts.total_dim):
+        q = np.zeros(ts.total_dim, dtype=float)
+        q[idx_dir] = 1.0
+        fd_val = _central_fd_4pt(_eval_energy, x_use, q, model, ts, h=1.0e-5)
+        err = abs(float(grad_res.g_xi[idx_dir]) - fd_val)
+        max_err = max(max_err, err)
+    assert max_err < 1.0e-7, f"{mol_name} {basis} FD mismatch {max_err:.3e}"
 
 
 def test_frozen_slab_context_matches_full_cluster_s1_energy_and_fd_gradient() -> None:

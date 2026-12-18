@@ -220,58 +220,44 @@ def test_oo_mc_pdft_approved_defaults_api_yaml_cli_rest_parity(tmp_path: Path) -
         assert sg_api_ovr["min_ci_overlap"] == 0.75
 
 
-def test_eo_ts1_dz_ftpbe_regression_and_rotation_guard() -> None:
-    """EO and TS1 DZ ftPBE reach ||g||_2 < 0.05 in <=15 iters under defaults; rotation guard stops at 0.50 rad."""
-    ctx_eo = _solve_block_b_vb_and_deloc("EO", "DZ")
-    oo_eo = optimize_mc_pdft_orbitals(
-        ctx_eo["vb_model"],
-        ctx_eo["x_vb"],
+@pytest.mark.parametrize("path_point", ["EO", "TS1"])
+def test_eo_ts1_dz_ftpbe_regression_and_rotation_guard(path_point: str) -> None:
+    """EO and TS1 DZ ftPBE reach ||g||_2 < 0.05 in <=15 iters under defaults; EO rotation guard stops at 0.50 rad."""
+    ctx = _solve_block_b_vb_and_deloc(path_point, "DZ", include_deloc=False)
+    opt_kwargs: dict = dict(
         functional="ftpbe",
-        evaluator=ctx_eo["evaluator"],
-        grid=ctx_eo["grid"],
-        atom_z=ctx_eo["atom_z"],
-        atom_xyz=ctx_eo["atom_xyz"],
+        evaluator=ctx["evaluator"],
+        grid=ctx["grid"],
+        atom_z=ctx["atom_z"],
+        atom_xyz=ctx["atom_xyz"],
     )
-    sg = oo_eo.safeguards
-    assert sg["use_lbfgs"] is True
-    assert sg["lbfgs_memory"] == 8
-    assert sg["use_diag_precond"] is True
-    assert sg["diag_hess_mode"] == "pdft_fock"
+    if path_point == "TS1":
+        opt_kwargs["trust_config"] = default_oo_mc_pdft_trust_config(max_iter=15)
+    oo = optimize_mc_pdft_orbitals(ctx["vb_model"], ctx["x_vb"], **opt_kwargs)
+    sg = oo.safeguards
     assert sg["cache_ao_grid"] is True
     assert sg["ao_cache_used"] is True
     assert sg["skip_trial_grid_on_guard"] is True
-    assert sg["max_ref_rise_ha"] == 0.25
-    assert sg["max_orb_rotation_rad"] == 0.50
-    assert sg["min_ci_overlap"] == 0.70
-    assert sg["trust_radius"] == 0.10
-    assert sg["trust_radius_min"] == 1.0e-4
-    assert sg["trust_radius_max"] == 0.25
-    assert sg["max_iter"] == 60
+    assert oo.drift_metrics["mask_leakage"] == 0.0
 
-    eo_it_005 = next((i for i, h in enumerate(oo_eo.history, start=1) if h["grad_norm_l2"] < 0.05), None)
-    assert eo_it_005 is not None and eo_it_005 <= 15, f"EO took {eo_it_005} iters to ||g||<0.05"
-    assert oo_eo.stop_category == "safeguard_stop"
-    assert oo_eo.stop_reason == "interpretability_rotation_guard"
-    assert 0.49 <= oo_eo.drift_metrics["max_orb_rotation_rad"] <= 0.50 + 1.0e-6
-    assert oo_eo.drift_metrics["mask_leakage"] == 0.0
+    it_005 = next((i for i, h in enumerate(oo.history, start=1) if h["grad_norm_l2"] < 0.05), None)
+    assert it_005 is not None and it_005 <= 15, f"{path_point} took {it_005} iters to ||g||<0.05"
 
-    ctx_ts1 = _solve_block_b_vb_and_deloc("TS1", "DZ")
-    oo_ts1 = optimize_mc_pdft_orbitals(
-        ctx_ts1["vb_model"],
-        ctx_ts1["x_vb"],
-        functional="ftpbe",
-        evaluator=ctx_ts1["evaluator"],
-        grid=ctx_ts1["grid"],
-        atom_z=ctx_ts1["atom_z"],
-        atom_xyz=ctx_ts1["atom_xyz"],
-        trust_config=default_oo_mc_pdft_trust_config(max_iter=15),
-    )
-    ts1_it_005 = next((i for i, h in enumerate(oo_ts1.history, start=1) if h["grad_norm_l2"] < 0.05), None)
-    assert ts1_it_005 is not None and ts1_it_005 <= 15, f"TS1 took {ts1_it_005} iters to ||g||<0.05"
-    assert oo_ts1.safeguards["cache_ao_grid"] is True
-    assert oo_ts1.safeguards["ao_cache_used"] is True
-    assert oo_ts1.safeguards["skip_trial_grid_on_guard"] is True
-    assert oo_ts1.drift_metrics["mask_leakage"] == 0.0
+    if path_point == "EO":
+        assert sg["use_lbfgs"] is True
+        assert sg["lbfgs_memory"] == 8
+        assert sg["use_diag_precond"] is True
+        assert sg["diag_hess_mode"] == "pdft_fock"
+        assert sg["max_ref_rise_ha"] == 0.25
+        assert sg["max_orb_rotation_rad"] == 0.50
+        assert sg["min_ci_overlap"] == 0.70
+        assert sg["trust_radius"] == 0.10
+        assert sg["trust_radius_min"] == 1.0e-4
+        assert sg["trust_radius_max"] == 0.25
+        assert sg["max_iter"] == 60
+        assert oo.stop_category == "safeguard_stop"
+        assert oo.stop_reason == "interpretability_rotation_guard"
+        assert 0.49 <= oo.drift_metrics["max_orb_rotation_rad"] <= 0.50 + 1.0e-6
 
 
 def test_oo_mc_pdft_defaults_dataset_gates() -> None:

@@ -3,9 +3,14 @@
 # Jack's Dec 9, 2026 ruling (D1a, D2a, D3a, D4, D6):
 # - Docs-only PRs skip this workflow cleanly while keeping the required `pyscf-parity-benchmarks`
 #   job reporting `success`.
-# - On code PRs, runs ONLY `-m slow` tests (plus parity bridge and Layer B benchmarks) so the
-#   default suite covered by `ci.yml` is not duplicated.
-# - On master push, weekly schedule, and normal workflow_dispatch, runs the full `--runslow` suite.
+# - On code PRs and master pushes, runs `-m slow` tests (plus parity bridge and Layer B
+#   benchmarks) so the default suite covered by `ci.yml` is not duplicated (Dec 18, 2026
+#   ruling: B3 preserves the full `--runslow` union exactly once across the two parallel
+#   jobs on master push; C1 rebalances 6 qualifying Ni(100)/quadrature tests into `-m slow`
+#   with zero PR gate loss).
+# - On weekly schedule and normal workflow_dispatch, runs the full `--runslow` suite.
+# - Uses exact-keyed Fortran build artifact cache (B1) and runs `phatpsy/benchmarks.py` once
+#   with `--json-out` so `tests/test_benchmarks.py` reuses its live output (A4).
 name: Benchmarks & Parity
 
 on:
@@ -51,6 +56,7 @@ jobs:
               - 'CMakeLists.txt'
               - 'make_build_test.sh'
               - 'pyproject.toml'
+              - 'pytest.ini'
               - '.f2py_f2cmap'
               - 'AGENTS.md'
               - '.agents/**'
@@ -111,20 +117,76 @@ jobs:
           .venv/bin/pip install numpy scipy matplotlib pyyaml pytest pytest-xdist meson ninja pypdf setuptools pyscf ase fastapi uvicorn httpx
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
-      - name: Build extension and run slow-marked pytest subset (PR gate, D2a + D4)
-        if: steps.mode.outputs.run_code == 'true' && github.event_name == 'pull_request'
-        env:
-          OPENBLAS_NUM_THREADS: "1"
-          OMP_NUM_THREADS: "1"
-          VECLIB_MAXIMUM_THREADS: "1"
-          MKL_NUM_THREADS: "1"
-          OMP_STACKSIZE: "1G"
-          MPLBACKEND: "Agg"
+      - name: Compute Fortran toolchain & ABI fingerprint (B1)
+        if: steps.mode.outputs.run_code == 'true'
+        id: toolchain
         run: |
-          PHATPSY_BUILD_JOBS=$(nproc) bash make_build_test.sh -m slow -n 4 --dist worksteal
+          GF_VER=$(dpkg-query -W -f='${Version}' gfortran 2>/dev/null || gfortran -dumpfullversion)
+          OB_VER=$(dpkg-query -W -f='${Version}' libopenblas-dev 2>/dev/null || echo unknown)
+          LP_VER=$(dpkg-query -W -f='${Version}' liblapack-dev 2>/dev/null || echo unknown)
+          PY_ABI=$(.venv/bin/python -c 'import sysconfig, numpy; print(sysconfig.get_config_var("EXT_SUFFIX"), numpy.__version__, sep="-")')
+          FPRINT=$(printf '%s|%s|%s|%s' "$GF_VER" "$OB_VER" "$LP_VER" "$PY_ABI" | sha256sum | awk '{print $1}')
+          echo "fingerprint=$FPRINT" >> "$GITHUB_OUTPUT"
+          echo "Fortran cache toolchain: gfortran=$GF_VER openblas=$OB_VER lapack=$LP_VER py=$PY_ABI ($FPRINT)"
 
-      - name: Build extension and run full --runslow pytest suite (master / schedule / dispatch)
-        if: steps.mode.outputs.run_code == 'true' && github.event_name != 'pull_request'
+      - name: Cache compiled Fortran build artifacts (B1, exact key only)
+        if: steps.mode.outputs.run_code == 'true'
+        id: fortran_cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/bin/phatpsy
+            build/bin/phatpsy_legacy
+            build/libphatpsy_core_lib.so
+            build/.build_stamp
+            _phatpsy_core*.so
+          key: ${{ runner.os }}-${{ runner.arch }}-fortran-build-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('src/**', 'legacy/**', 'CMakeLists.txt', '.f2py_f2cmap') }}
+
+      - name: Verify Fortran build cache or guard against stale artifacts (B1)
+        if: steps.mode.outputs.run_code == 'true'
+        id: verify_build
+        env:
+          EXPECTED_KEY: ${{ runner.os }}-${{ runner.arch }}-fortran-build-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('src/**', 'legacy/**', 'CMakeLists.txt', '.f2py_f2cmap') }}
+          CACHE_HIT: ${{ steps.fortran_cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" = "true" ] \
+             && [ -f build/.build_stamp ] \
+             && [ "$(cat build/.build_stamp)" = "$EXPECTED_KEY" ] \
+             && [ -x build/bin/phatpsy ] \
+             && [ -x build/bin/phatpsy_legacy ] \
+             && [ -f build/libphatpsy_core_lib.so ] \
+             && ls _phatpsy_core*.so >/dev/null 2>&1 \
+             && PYTHONPATH=. .venv/bin/python -c "import _phatpsy_core"; then
+            echo "Verified exact Fortran build cache hit ($EXPECTED_KEY)."
+            echo "skip_build=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "Fortran build cache miss or stamp/ABI mismatch — cleaning and rebuilding."
+            rm -rf build _phatpsy_core*.so
+            echo "skip_build=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build Fortran binaries and extension (on cache miss, B1)
+        if: steps.mode.outputs.run_code == 'true' && steps.verify_build.outputs.skip_build != '1'
+        env:
+          EXPECTED_KEY: ${{ runner.os }}-${{ runner.arch }}-fortran-build-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('src/**', 'legacy/**', 'CMakeLists.txt', '.f2py_f2cmap') }}
+          PHATPSY_BUILD_ONLY: "1"
+        run: |
+          PHATPSY_BUILD_JOBS=$(nproc) bash make_build_test.sh
+          printf '%s' "$EXPECTED_KEY" > build/.build_stamp
+
+      - name: Run Layer B Experimental Benchmarks Table and Publish (A4, cached JSON for pytest)
+        if: steps.mode.outputs.run_code == 'true'
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          VECLIB_MAXIMUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+        run: |
+          echo "## Layer B Literature Benchmarks" >> "$GITHUB_STEP_SUMMARY"
+          PYTHONPATH=. .venv/bin/python phatpsy/benchmarks.py --json-out ${{ runner.temp }}/layer_b_benchmarks.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Run slow-marked pytest subset (PR & master push, D2a + D4 + B3 + C1)
+        if: steps.mode.outputs.run_code == 'true' && (github.event_name == 'pull_request' || github.event_name == 'push')
         env:
           OPENBLAS_NUM_THREADS: "1"
           OMP_NUM_THREADS: "1"
@@ -132,8 +194,24 @@ jobs:
           MKL_NUM_THREADS: "1"
           OMP_STACKSIZE: "1G"
           MPLBACKEND: "Agg"
+          PHATPSY_SKIP_BUILD: "1"
+          PHATPSY_BENCHMARKS_JSON: "${{ runner.temp }}/layer_b_benchmarks.json"
         run: |
-          PHATPSY_BUILD_JOBS=$(nproc) bash make_build_test.sh --runslow -n 4 --dist worksteal
+          bash make_build_test.sh -m slow -n 4 --dist worksteal
+
+      - name: Run full --runslow pytest suite (schedule / workflow_dispatch)
+        if: steps.mode.outputs.run_code == 'true' && github.event_name != 'pull_request' && github.event_name != 'push'
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          VECLIB_MAXIMUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          OMP_STACKSIZE: "1G"
+          MPLBACKEND: "Agg"
+          PHATPSY_SKIP_BUILD: "1"
+          PHATPSY_BENCHMARKS_JSON: "${{ runner.temp }}/layer_b_benchmarks.json"
+        run: |
+          bash make_build_test.sh --runslow -n 4 --dist worksteal
 
       - name: Run PySCF Parity Bridge Suite
         if: steps.mode.outputs.run_code == 'true'
@@ -153,13 +231,3 @@ jobs:
             cat data/validation_baselines/pyscf_parity_report.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
-      - name: Run Layer B Experimental Benchmarks Table and Publish
-        if: always() && steps.mode.outputs.run_code == 'true'
-        env:
-          OPENBLAS_NUM_THREADS: "1"
-          OMP_NUM_THREADS: "1"
-          VECLIB_MAXIMUM_THREADS: "1"
-          MKL_NUM_THREADS: "1"
-        run: |
-          echo "## Layer B Literature Benchmarks" >> "$GITHUB_STEP_SUMMARY"
-          PYTHONPATH=. .venv/bin/python phatpsy/benchmarks.py >> "$GITHUB_STEP_SUMMARY"

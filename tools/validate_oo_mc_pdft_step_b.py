@@ -68,8 +68,10 @@ def _git_head() -> str:
         return "unknown"
 
 
-def _solve_block_b_vb_and_deloc(path_point: str, basis: str) -> Dict[str, Any]:
-    """Build converged ``MaskedVB`` and delocalized ``CASSCF``-seeded ``MaskedVB`` models for Block (b)."""
+def _solve_block_b_vb_and_deloc(
+    path_point: str, basis: str, *, include_deloc: bool = True
+) -> Dict[str, Any]:
+    """Build converged ``MaskedVB`` and optionally delocalized ``CASSCF``-seeded models for Block (b)."""
     from pyscf import mcscf
 
     spec = BLOCK_B_SPECS[path_point]
@@ -101,17 +103,20 @@ def _solve_block_b_vb_and_deloc(path_point: str, basis: str) -> Dict[str, Any]:
         )
     vb_orbs = vb_model.orbitals(vb_res.x)
 
-    deloc_model = MaskedVB(ints, roles, m_deloc, nelec_act)
-    deloc_res = deloc_model.optimize(deloc_model.pack(vb_orbs), maxiter=600, gtol=1.0e-6)
-    Xi_d, Xa_d = deloc_model.spaces(deloc_model.orbitals(deloc_res.x))
-    with contextlib.redirect_stdout(io.StringIO()):
-        mc = mcscf.CASSCF(mf, n_a, nelec_act)
-        mc.verbose = 0
-        mc.conv_tol = 1.0e-10
-        mc.conv_tol_grad = 1.0e-7
-        mc.kernel(mo_coeff=orthonormal_mo_guess(Xi_d, Xa_d, ints.S))
-    mo_c = np.asarray(mc.mo_coeff, dtype=float)
-    x_cas = deloc_model.pack([mo_c[:, p] for p in range(n_i + n_a)])
+    deloc_model = None
+    x_cas = None
+    if include_deloc:
+        deloc_model = MaskedVB(ints, roles, m_deloc, nelec_act)
+        deloc_res = deloc_model.optimize(deloc_model.pack(vb_orbs), maxiter=600, gtol=1.0e-6)
+        Xi_d, Xa_d = deloc_model.spaces(deloc_model.orbitals(deloc_res.x))
+        with contextlib.redirect_stdout(io.StringIO()):
+            mc = mcscf.CASSCF(mf, n_a, nelec_act)
+            mc.verbose = 0
+            mc.conv_tol = 1.0e-10
+            mc.conv_tol_grad = 1.0e-7
+            mc.kernel(mo_coeff=orthonormal_mo_guess(Xi_d, Xa_d, ints.S))
+        mo_c = np.asarray(mc.mo_coeff, dtype=float)
+        x_cas = deloc_model.pack([mo_c[:, p] for p in range(n_i + n_a)])
 
     return {
         "vb_model": vb_model,
@@ -125,7 +130,9 @@ def _solve_block_b_vb_and_deloc(path_point: str, basis: str) -> Dict[str, Any]:
     }
 
 
-def _solve_block_e_vb_and_deloc(system: str, basis: str) -> Dict[str, Any]:
+def _solve_block_e_vb_and_deloc(
+    system: str, basis: str, *, include_deloc: bool = True
+) -> Dict[str, Any]:
     """Build converged ``MaskedVB`` and delocalized ``CASSCF``-seeded ``MaskedVB`` models for Block (e)."""
     from pyscf import mcscf
 
@@ -178,17 +185,20 @@ def _solve_block_e_vb_and_deloc(system: str, basis: str) -> Dict[str, Any]:
         )
     vb_orbs = vb_model.orbitals(vb_res.x)
 
-    deloc_model = MaskedVB(ints, roles, m_deloc, nelec_act)
-    deloc_res = deloc_model.optimize(deloc_model.pack(vb_orbs), maxiter=600, gtol=1.0e-6)
-    Xi_d, Xa_d = deloc_model.spaces(deloc_model.orbitals(deloc_res.x))
-    with contextlib.redirect_stdout(io.StringIO()):
-        mc = mcscf.CASSCF(mf, n_a, nelec_act)
-        mc.verbose = 0
-        mc.conv_tol = 1.0e-10
-        mc.conv_tol_grad = 1.0e-7
-        mc.kernel(mo_coeff=orthonormal_mo_guess(Xi_d, Xa_d, ints.S))
-    mo_c = np.asarray(mc.mo_coeff, dtype=float)
-    x_cas = deloc_model.pack([mo_c[:, p] for p in range(n_i + n_a)])
+    deloc_model = None
+    x_cas = None
+    if include_deloc:
+        deloc_model = MaskedVB(ints, roles, m_deloc, nelec_act)
+        deloc_res = deloc_model.optimize(deloc_model.pack(vb_orbs), maxiter=600, gtol=1.0e-6)
+        Xi_d, Xa_d = deloc_model.spaces(deloc_model.orbitals(deloc_res.x))
+        with contextlib.redirect_stdout(io.StringIO()):
+            mc = mcscf.CASSCF(mf, n_a, nelec_act)
+            mc.verbose = 0
+            mc.conv_tol = 1.0e-10
+            mc.conv_tol_grad = 1.0e-7
+            mc.kernel(mo_coeff=orthonormal_mo_guess(Xi_d, Xa_d, ints.S))
+        mo_c = np.asarray(mc.mo_coeff, dtype=float)
+        x_cas = deloc_model.pack([mo_c[:, p] for p in range(n_i + n_a)])
 
     return {
         "vb_model": vb_model,

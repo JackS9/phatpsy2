@@ -8,9 +8,13 @@
 # - Pure documentation PRs skip Fortran compilation and full pytest physics gates and run
 #   tools/lint_docs.py + tests/test_docs_examples.py + mkdocs build --strict instead, while
 #   preserving the required `build-and-test` check name reporting `success`.
-# - Code PRs and master pushes keep 100% of default tests (D3a: no tiering/deselection)
-#   and run pytest via pytest-xdist (`-n 4 --dist worksteal`, D4) with THREADS=1 pinned per
-#   worker and parallel CMake build (`PHATPSY_BUILD_JOBS=$(nproc)` + pip cache, D6).
+# - Code PRs and master pushes keep 100% of test coverage across CI (default tier) and
+#   Benchmarks & Parity (`-m slow` tier) — zero PR gate loss (Dec 18, 2026 ruling: C1
+#   revisits D3a in form only, coverage unchanged; B3 removes master-push duplication so
+#   the full `--runslow` union runs exactly once across the two parallel jobs).
+# - pytest runs via pytest-xdist (`-n 4 --dist worksteal`, D4) with LPT-first collection
+#   ordering (A1), THREADS=1 pinned per worker, pip cache (D6/A8), and exact-keyed Fortran
+#   build artifact cache with stale-artifact guard (B1).
 # - meson and ninja remain installed because numpy's f2py (>= 2.0) builds the _phatpsy_core
 #   extension through the meson backend.
 
@@ -57,6 +61,7 @@ jobs:
               - 'CMakeLists.txt'
               - 'make_build_test.sh'
               - 'pyproject.toml'
+              - 'pytest.ini'
               - '.f2py_f2cmap'
               - 'AGENTS.md'
               - '.agents/**'
@@ -104,14 +109,25 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Cache pip wheels
+      - name: Cache pip wheels (code path)
+        if: steps.mode.outputs.run_code == 'true'
         uses: actions/cache@v4
         with:
           path: ~/.cache/pip
-          key: ${{ runner.os }}-pip-3.12-ci-${{ steps.mode.outputs.run_code }}-${{ hashFiles('.github/workflows/ci.yml', 'docs/requirements.txt') }}
+          key: ${{ runner.os }}-pip-3.12-ci-true-${{ hashFiles('.github/workflows/ci.yml', 'docs/requirements.txt') }}
           restore-keys: |
-            ${{ runner.os }}-pip-3.12-ci-${{ steps.mode.outputs.run_code }}-
+            ${{ runner.os }}-pip-3.12-ci-true-
             ${{ runner.os }}-pip-3.12-
+
+      - name: Cache pip wheels (docs-only path, no pyscf fallback)
+        if: steps.mode.outputs.run_code != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-3.12-ci-false-${{ hashFiles('.github/workflows/ci.yml', 'docs/requirements.txt') }}
+          restore-keys: |
+            ${{ runner.os }}-pip-3.12-ci-false-
+            ${{ runner.os }}-pip-3.12-docs-
 
       - name: Install Fortran toolchain and BLAS/LAPACK
         if: steps.mode.outputs.run_code == 'true'
@@ -130,10 +146,58 @@ jobs:
           fi
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
+      - name: Compute Fortran toolchain & ABI fingerprint (B1)
+        if: steps.mode.outputs.run_code == 'true'
+        id: toolchain
+        run: |
+          GF_VER=$(dpkg-query -W -f='${Version}' gfortran 2>/dev/null || gfortran -dumpfullversion)
+          OB_VER=$(dpkg-query -W -f='${Version}' libopenblas-dev 2>/dev/null || echo unknown)
+          LP_VER=$(dpkg-query -W -f='${Version}' liblapack-dev 2>/dev/null || echo unknown)
+          PY_ABI=$(.venv/bin/python -c 'import sysconfig, numpy; print(sysconfig.get_config_var("EXT_SUFFIX"), numpy.__version__, sep="-")')
+          FPRINT=$(printf '%s|%s|%s|%s' "$GF_VER" "$OB_VER" "$LP_VER" "$PY_ABI" | sha256sum | awk '{print $1}')
+          echo "fingerprint=$FPRINT" >> "$GITHUB_OUTPUT"
+          echo "Fortran cache toolchain: gfortran=$GF_VER openblas=$OB_VER lapack=$LP_VER py=$PY_ABI ($FPRINT)"
+
+      - name: Cache compiled Fortran build artifacts (B1, exact key only)
+        if: steps.mode.outputs.run_code == 'true'
+        id: fortran_cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/bin/phatpsy
+            build/bin/phatpsy_legacy
+            build/libphatpsy_core_lib.so
+            build/.build_stamp
+            _phatpsy_core*.so
+          key: ${{ runner.os }}-${{ runner.arch }}-fortran-build-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('src/**', 'legacy/**', 'CMakeLists.txt', '.f2py_f2cmap') }}
+
+      - name: Verify Fortran build cache or guard against stale artifacts (B1)
+        if: steps.mode.outputs.run_code == 'true'
+        id: verify_build
+        env:
+          EXPECTED_KEY: ${{ runner.os }}-${{ runner.arch }}-fortran-build-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('src/**', 'legacy/**', 'CMakeLists.txt', '.f2py_f2cmap') }}
+          CACHE_HIT: ${{ steps.fortran_cache.outputs.cache-hit }}
+        run: |
+          if [ "$CACHE_HIT" = "true" ] \
+             && [ -f build/.build_stamp ] \
+             && [ "$(cat build/.build_stamp)" = "$EXPECTED_KEY" ] \
+             && [ -x build/bin/phatpsy ] \
+             && [ -x build/bin/phatpsy_legacy ] \
+             && [ -f build/libphatpsy_core_lib.so ] \
+             && ls _phatpsy_core*.so >/dev/null 2>&1 \
+             && PYTHONPATH=. .venv/bin/python -c "import _phatpsy_core"; then
+            echo "Verified exact Fortran build cache hit ($EXPECTED_KEY)."
+            echo "skip_build=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "Fortran build cache miss or stamp/ABI mismatch — cleaning and rebuilding."
+            rm -rf build _phatpsy_core*.so
+            echo "skip_build=0" >> "$GITHUB_OUTPUT"
+          fi
+
       # make_build_test.sh configures CMake against .venv's Python, builds
       # the legacy baseline, the modern CLI and the f2py extension (parallelized via
-      # PHATPSY_BUILD_JOBS), runs the N2 smoke test, and executes the full default
-      # pytest suite under pytest-xdist (-n 4 --dist worksteal, THREADS=1 per worker).
+      # PHATPSY_BUILD_JOBS, or skipped on verified B1 cache hit), runs the N2 smoke test,
+      # and executes the default pytest suite under pytest-xdist (-n 4 --dist worksteal).
       - name: Build, smoke test, and run pytest (canonical loop with xdist -n 4)
         if: steps.mode.outputs.run_code == 'true'
         env:
@@ -143,8 +207,16 @@ jobs:
           MKL_NUM_THREADS: "1"
           OMP_STACKSIZE: "1G"
           MPLBACKEND: "Agg"
+          PHATPSY_SKIP_BUILD: ${{ steps.verify_build.outputs.skip_build }}
         run: |
           PHATPSY_BUILD_JOBS=$(nproc) bash make_build_test.sh -n 4 --dist worksteal
+
+      - name: Stamp compiled Fortran build artifacts for cache (B1)
+        if: steps.mode.outputs.run_code == 'true' && steps.verify_build.outputs.skip_build != '1'
+        env:
+          EXPECTED_KEY: ${{ runner.os }}-${{ runner.arch }}-fortran-build-${{ steps.toolchain.outputs.fingerprint }}-${{ hashFiles('src/**', 'legacy/**', 'CMakeLists.txt', '.f2py_f2cmap') }}
+        run: |
+          printf '%s' "$EXPECTED_KEY" > build/.build_stamp
 
       - name: Run docs lint and strict MkDocs check (docs-affecting code PR / push)
         if: steps.mode.outputs.run_code == 'true' && steps.mode.outputs.run_docs == 'true'

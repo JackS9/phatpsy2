@@ -182,7 +182,7 @@ def atom_basis(center, element: str, basis_name: str) -> List[STO]:
 
 def diatomic_ao_integrals(
     basis_a: Sequence[STO], basis_b: Sequence[STO], z_a: float, z_b: float,
-    n_eta: int = 64, lmax: int = 30,
+    n_eta: int = 64, lmax: int = 30, build_eri: bool = True,
 ) -> AOIntegrals:
     basis = list(basis_a) + list(basis_b)
     A, B = np.array(basis_a[0].center), np.array(basis_b[0].center)
@@ -196,7 +196,7 @@ def diatomic_ao_integrals(
     T = 0.5 * (T + T.T)
     VA = np.einsum("pijk,qijk,ijk->pq", chi, chi, w * (-z_a / g.r_a))
     VB = np.einsum("pijk,qijk,ijk->pq", chi, chi, w * (-z_b / g.r_b))
-    eri = eri_tensor(g, chi, lmax=lmax)
+    eri = eri_tensor(g, chi, lmax=lmax) if build_eri else None
     atom_of = np.array([0] * len(basis_a) + [1] * len(basis_b))
     return AOIntegrals(basis, atom_of, S, T, VA, VB, eri, (z_a, z_b), g.R)
 
