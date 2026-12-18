@@ -17,8 +17,8 @@ Dinitrogen ($\mathrm{N}_2$, $D_{\infty h}$, $R_e = 2.0744\text{ Bohr} = 1.0977\t
 | Heritage $\mathrm{CO}$ comparison deck (`phatpsy_scf`, `DZP` default) | `examples/CO.yaml` |
 | $\mathrm{N}_2$ pre-baked demonstration stash JSON | `data/diagnostics/notebook_01_n2_prestash.json` |
 | $\mathrm{CO}$ pre-baked demonstration stash JSON | `data/diagnostics/notebook_02_co_prestash.json` |
-| Read-first $\mathrm{N}_2$ Jupyter notebook (24 cells) | `notebooks/01_N2_dinitrogen.ipynb` |
-| Read-first $\mathrm{CO}$ Jupyter notebook (24 cells) | `notebooks/02_CO_carbon_monoxide.ipynb` |
+| Read-first $\mathrm{N}_2$ Jupyter notebook (24 cells) | `notebooks/01_N2_dinitrogen.ipynb` · [Open in JupyterLite (Read-First)](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=01_N2_dinitrogen.ipynb) |
+| Read-first $\mathrm{CO}$ Jupyter notebook (24 cells) | `notebooks/02_CO_carbon_monoxide.ipynb` · [Open in JupyterLite (Read-First)](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=02_CO_carbon_monoxide.ipynb) |
 | Automated scientific & schema regression test | `tests/test_n2_co_diatomics.py` |
 | Console registration & surface-parity test | `tests/test_n2_co_console_registration.py` |
 

@@ -14,8 +14,8 @@ Bent gas-phase water ($\mathrm{H}_2\mathrm{O}$, $C_{2v}$ symmetry, canonical `yz
 | Canonical localized-VB deck (`DZ/STO-6G`, `yz`-plane, `bond_local`, `CAS(4e, 4o)`) | `examples/H2O_localized_vb.yaml` |
 | Heritage comparison deck (`phatpsy_scf`, `DZP`, `yz`-plane, non-variational baseline) | `examples/H2O.yaml` |
 | Pre-baked notebook demonstration stash (`artifact_role: "notebook_demonstration_stash"`) | `data/diagnostics/notebook_03_h2o_prestash.json` |
-| Read-first interactive tutorial notebook (23 cells, committed outputs; §8–§11 cover `MaskedVB` & OO) | `notebooks/03_H2O_water.ipynb` |
-| Companion polyatomic OO study (`EO` / `TS1`, `DZ`/`DZP`, 1-hop localization-price reduction) | `notebooks/11_Dynamic_Correlation_OO_PT2_and_OO_MCPDFT.ipynb` |
+| Read-first tutorial notebook (23 cells, committed outputs; §8–§11 cover `MaskedVB` & OO) | `notebooks/03_H2O_water.ipynb` · [Open in JupyterLite (Read-First)](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=03_H2O_water.ipynb) |
+| Companion polyatomic OO study (`EO` / `TS1`, `DZ`/`DZP`, 1-hop localization-price reduction) | `notebooks/11_Dynamic_Correlation_OO_PT2_and_OO_MCPDFT.ipynb` · [Open in JupyterLite (Read-First)](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=11_Dynamic_Correlation_OO_PT2_and_OO_MCPDFT.ipynb) |
 | Method reference: MC-PDFT & OO-MC-PDFT | [MC-PDFT & OO-MC-PDFT](mc_pdft.md) |
 | Method reference: Local Pair-Domain PT2 & OO-PT2 | [Local Pair-Domain PT2](pair_domain_pt2.md) |
 | Automated scientific, C1 guardrail & live regeneration tests | `tests/test_h2o_oo_tutorial.py` |

@@ -15,7 +15,7 @@ Nitric oxide ($\mathrm{NO}$, $15$ electrons, $C_{\infty v}$, experimental $R_e =
 | Heritage comparison YAML deck (`phatpsy_scf`, atom-label spin) | `examples/NO.yaml` |
 | Gas-phase benchmark runner script | `tools/run_no_ni100_dissociation.py` |
 | Gas-phase benchmark dataset (`SZ`/`SZP`/`DZP` + 12-point PECs) | `data/no_ni100_dissociation/stage1_gas_benchmarks.json` |
-| Read-first Jupyter notebook (14 cells) | `notebooks/13_NO_open_shell_radical.ipynb` |
+| Read-first Jupyter notebook (14 cells) | `notebooks/13_NO_open_shell_radical.ipynb` · [Open in JupyterLite (Read-First)](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=13_NO_open_shell_radical.ipynb) |
 | Automated scientific & schema regression test | `tests/test_no_open_shell_radical.py` |
 | Console registration & surface-parity test | `tests/test_no_console_registration.py` |
 

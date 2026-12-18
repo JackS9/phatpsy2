@@ -30,13 +30,19 @@ Choose an entry point by workflow — whether you are learning PHATPSY 2.0, expl
 
     ---
 
-    *Full staged tutorial in progress.* Written for chemists and materials scientists familiar with HF, DFT, CI, PT, or CC — no VB background assumed. Includes the **LiF diabatic crossing** walkthrough now.
+    Staged tutorial ladder (Rungs 1–4 + **LiF** diabatic crossing) written for chemists and materials scientists familiar with HF, DFT, CI, PT, or CC — no VB background assumed.
+
+-   :material-notebook-outline:{ .lg .middle } **[Read-First Notebooks (JupyterLite)](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=00_Start_Here_Read_First.ipynb)**
+
+    ---
+
+    Browse Rungs 1–4 + **LiF** notebooks directly in your browser with precomputed outputs (**read-first** — Pyodide cannot run the Fortran 2018 core; run live locally via the Web Console or Python install).
 
 -   :material-web:{ .lg .middle } **[Web Console](user/api/getting-started.md#web-console)**
 
     ---
 
-    Launch the local browser console (`phatpsy serve`), load built-in examples including the **LiF diabatic crossing**, and inspect structures in the Three.js viewer and interactive diabatic scrubber.
+    Launch the local browser console (`phatpsy serve`), load built-in tutorial examples including **LiF**, and run live calculations locally with the Three.js viewer and interactive diabatic scrubber.
 
 -   :material-api:{ .lg .middle } **[REST API](user/api/getting-started.md)**
 
