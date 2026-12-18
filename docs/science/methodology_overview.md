@@ -6,20 +6,20 @@ In one line: **LASSCF's structure with VBSCF's wavefunction, embedded.**
 
 * **Literature positioning:** Nearest relatives are **VBSCF/BOVB** (XMVB); the comparison triangle is **BLW** (block-localized wavefunctions), **LASSCF** (localized active-space SCF), and **projection-based embedding**.
 * **Honest limits:** PHATPSY 2.0 currently has **no dynamic correlation yet** and **no BOVB orbital breathing**.
-* **Heritage:** For the 1978 PHATPSY dissertation origins, the three concepts retained by PHATPSY 2.0, the Stage 3 non-variational finding that motivated the turn to exact-integral LVB, and the legacy `method: phatpsy_scf` engine, see [Heritage (1978 PHATPSY)](heritage/index.md).
+* **Heritage:** For the 1978 PHATPSY dissertation origins, the three concepts retained by PHATPSY 2.0, the non-variational finding on bonded molecules that motivated the turn to exact-integral LVB, and the legacy `method: phatpsy_scf` engine, see [Heritage (1978 PHATPSY)](heritage/index.md).
 
 ---
 
 ## 1. Exact-Integral Localized Valence Bond (`LocalizedVB` / `MaskedVB`) & Active-Site Embedding
 
-Stage 3 diagnostics (`ROADMAP.md` Open Model Items; `phatpsy/vb_correction.py`) demonstrated that the legacy single-center model-potential/PK functional is non-variational on covalently bonded molecules, underestimating exact expectation values by $-0.68\text{ eV}$ ($\text{H}_2$ `DZP`) to $-75\text{ eV}$ ($\text{N}_2$ `DZP`). Under the **Option B** architecture (`ROADMAP.md` Phase 17), PHATPSY 2.0 separates every chemical system into two regions:
+Exact determinant diagnostics (`phatpsy/vb_correction.py`) demonstrated that the legacy single-center model-potential/PK functional is non-variational on covalently bonded molecules, underestimating exact expectation values by $-0.68\text{ eV}$ ($\text{H}_2$ `DZP`) to $-75\text{ eV}$ ($\text{N}_2$ `DZP`). To restore variational behavior across shared covalent bonds, PHATPSY 2.0 separates every chemical system into two regions:
 
 1. **Active Bonded Region ($\mathcal{A}$):** Evaluated with exact two-center prolate-spheroidal Neumann quadrature (`phatpsy/two_center_integrals.py`) and multi-center pair-density Poisson integration (`phatpsy/multicenter_integrals.py`), with zero empirical pair fitting. Orbitals are optimized in orbital-restricted AO domains (`LocalizedVBModel` and `MaskedVB` in `phatpsy/localized_vb.py`) using `strict_1c`, `bond_local` (Option 1), Blyholder chemisorption (`blyholder_r0`/`r1`/`r2`), or full `delocalized` domains, and quantified via the gauge-invariant principal-angle overlap diagnostic `own_atom_character`.
 2. **Frozen Core & Non-Bonded Spectator Environment ($\mathcal{B}$):** Inner atomic shells ($1s^2$, $[\text{Ne}]$, $[\text{Ar}]$) and fixed-state spectators (`active: false` or clamped/fixed-state substrate atoms) are projected out via analytical Phillips-Kleinman / Huzinaga operators (`phatpsy/embedding.py`) across Levels **E1** (`exact_backprojected`), **E2** (`unprojected_eri` with charge-conserving metric renormalization $W$), and **E3** (`eri_free_2c`). Multi-atom slab/cluster environments use the **exact joint environment overlap inverse** $(S_{\mathcal{B}\mathcal{B}})^{-1}$ with unit projector scaling (`pk_scale = 1.0` identically), ensuring a strictly positive-definite valence pseudometric $\tilde{S}_{\text{eff}}$ on condensed-matter surfaces such as $\text{CO}/\text{Ni}(100)$ and $\text{NO}/\text{Ni}(100)$. Fitted single-center model potentials remain available strictly as an optional fast approximation for distant non-bonded spectators (`environment_embedding="model_potential"`) or via the heritage `method="phatpsy_scf"` option.
 
 ### 1.1 Metric Horizontal Tangent-Space Projection for Domain-Constrained `MaskedVB`
 
-In `MaskedVB` (`phatpsy/localized_vb.py`, tracked in `ROADMAP.md` under *Variational optimization of the VB orbitals within their declared domains* and `docs/development/masked-orbital-optimization-plan.md`), each orbital $p$ is strictly confined to its declared AO domain $M_p \subseteq \{0, \dots, N_{\text{AO}}-1\}$ spanning $\mathcal{S}(M_p) = \{v \in \mathbb{R}^{N_{\text{AO}}} : v_\mu = 0\;\forall\mu \notin M_p\}$, equipped with the $S$-orthonormal domain basis $F_p \in \mathbb{R}^{N_{\text{AO}} \times d_p}$ ($F_p^T S F_p = I_{d_p}$, $\operatorname{supp}(F_p) \subseteq M_p$, with any frozen-core or linear-dependence nullspace modes below $10^{-10}\max(w_{\max}, 1)$ removed once).
+In `MaskedVB` (`phatpsy/localized_vb.py`), each orbital $p$ is strictly confined to its declared AO domain $M_p \subseteq \{0, \dots, N_{\text{AO}}-1\}$ spanning $\mathcal{S}(M_p) = \{v \in \mathbb{R}^{N_{\text{AO}}} : v_\mu = 0\;\forall\mu \notin M_p\}$, equipped with the $S$-orthonormal domain basis $F_p \in \mathbb{R}^{N_{\text{AO}} \times d_p}$ ($F_p^T S F_p = I_{d_p}$, $\operatorname{supp}(F_p) \subseteq M_p$, with any frozen-core or linear-dependence nullspace modes below $10^{-10}\max(w_{\max}, 1)$ removed once).
 
 For `vb_wavefunction == "cas"` (the sole supported wavefunction mode on `MaskedVB`; unsupported modes raise `NotImplementedError`), $E_{\text{CAS}}(X_i, X_a)$ depends solely on the partial flag $(\mathcal{V}_i, \mathcal{V}_i \oplus \mathcal{V}_a)$. The local redundant gauge subspace inside $\mathcal{S}(M_p)$ is
 
@@ -33,7 +33,7 @@ paired with the exact spherical geodesic retraction $\tilde{u}_p(t) = \cos(t\|\D
 
 ### 1.2 Seed Independence & Per-System Variational Lowering Benchmark
 
-Every `MaskedVB` / `LocalizedVB` calculation reports both `seed_casci_energy` ($E_{\text{CASCI}}(\text{seed})$) and `orbital_relaxation_lowering_ha` ($\Delta E_{\text{relax}} = E_{\text{opt}} - E_{\text{CASCI}}(\text{seed}) \le 0$) in `CalculationState` (`phatpsy/vb_driver.py`, `ROADMAP.md` Part II *Masked Orbital Optimization* Criteria 1–2). The table below summarizes the committed Stage 3 seed-independence and variational-lowering benchmark (`tests/test_masked_orbital_optimization.py`, all-electron `STO-6G`, $\|\mathbf{g}_{\text{orb}}^{\text{proj}}\|_\infty \le 10^{-6}\text{ Ha}$) comparing default MO-projected / bond-vector seeds (**Seed A**) against isolated bare-atom one-center hybrids (**Seed B**, zero molecular RHF input) inside identical AO masks $M_p$:
+Every `MaskedVB` / `LocalizedVB` calculation reports both `seed_casci_energy` ($E_{\text{CASCI}}(\text{seed})$) and `orbital_relaxation_lowering_ha` ($\Delta E_{\text{relax}} = E_{\text{opt}} - E_{\text{CASCI}}(\text{seed}) \le 0$) in `CalculationState` (`phatpsy/vb_driver.py`). The table below summarizes the committed seed-independence and variational-lowering benchmark (`tests/test_masked_orbital_optimization.py`, all-electron `STO-6G`, $\|\mathbf{g}_{\text{orb}}^{\text{proj}}\|_\infty \le 10^{-6}\text{ Ha}$) comparing default MO-projected / bond-vector seeds (**Seed A**) against isolated bare-atom one-center hybrids (**Seed B**, zero molecular RHF input) inside identical AO masks $M_p$:
 
 | System (Basis) | Domain Mode | $E_{\text{CASCI}}(\text{Seed A})$ (Ha) | $E_{\text{CASCI}}(\text{Seed B})$ (Ha) | $E_{\text{opt}}$ (Ha) | $\Delta E_{\text{relax}}(\text{A})$ (Ha) | $|E_{\text{opt}}(\text{A}) - E_{\text{opt}}(\text{B})|$ (Ha) | $\|\mathbf{D}_1(\text{A}) - \mathbf{D}_1(\text{B})\|_F$ |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -63,9 +63,9 @@ Every `MaskedVB` / `LocalizedVB` calculation reports both `seed_casci_energy` ($
 
 A third deterministic intra-domain orthogonal rotation check ($\exp(\kappa_{\text{dom}})$, $\|\kappa_{\text{dom}}\|_\infty = 0.30\text{ rad}$, preserving point-group/spin sector) likewise converges to the same $E_{\text{opt}}$ ($< 10^{-6}\text{ Ha}$) and $\mathbf{D}_1$ ($< 10^{-4}$) across all 23 rows (`tests/test_masked_orbital_optimization.py`).
 
-### 1.3 Stage 8 Locality-Cost Re-Measurement at Variationally Optimized Orbitals
+### 1.3 Locality-Cost Benchmark at Variationally Optimized Orbitals
 
-Re-measuring the energetic cost of orbital locality across the strictly nested 5-rung domain ladder $M^{(1)} \subseteq M^{(2)} \subseteq M^{(3)} \subseteq M^{(4)} \subseteq M^{(5)}$ (`tools/locality_analysis.py`, `tests/test_masked_orbital_optimization.py`, `ROADMAP.md` Part II *Masked Orbital Optimization* Criterion 3 and Stage 8) cleanly decomposes the unoptimized apparent cost into **pure domain-restriction cost** ($\Delta E_{\text{domain}} = E_{\text{opt}}(M) - E_{\text{CASSCF}} \ge 0$) and **constructed-seed error removed by orbital optimization** ($\Delta E_{\text{seed}} = E_{\text{CASCI}}(\text{seed}, M) - E_{\text{opt}}(M) \ge 0$):
+Measuring the energetic cost of orbital locality across the strictly nested 5-rung domain ladder $M^{(1)} \subseteq M^{(2)} \subseteq M^{(3)} \subseteq M^{(4)} \subseteq M^{(5)}$ (`tools/locality_analysis.py`, `tests/test_masked_orbital_optimization.py`) cleanly decomposes the unoptimized apparent cost into **pure domain-restriction cost** ($\Delta E_{\text{domain}} = E_{\text{opt}}(M) - E_{\text{CASSCF}} \ge 0$) and **constructed-seed error removed by orbital optimization** ($\Delta E_{\text{seed}} = E_{\text{CASCI}}(\text{seed}, M) - E_{\text{opt}}(M) \ge 0$):
 
 | System (Basis) | `strict_1c` $\Delta E_{\text{domain}}$ (eV) | `bond_local_active` $\Delta E_{\text{domain}}$ (eV) | `bond_local_lp` $\Delta E_{\text{domain}}$ (eV) | `bond_local_h` $\Delta E_{\text{domain}}$ (eV) | `delocalized` $\Delta E_{\text{domain}}$ (eV) | Seed Error Removed $\Delta E_{\text{seed}}$ (eV) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -84,7 +84,7 @@ Across all 10 system/basis combinations (all-electron `STO-6G`), $E_{\text{opt}}
 
 ### 1.4 Exact-Integral Environment Embedding (`exact_joint_pk` & Quadrature-Free `model_potential`)
 
-For non-bonded spectator environments (`AtomConfig.active=False`, `ROADMAP.md` *Environment (non-bonded) model potential and PK terms derived from the exact two-center integrals*), PHATPSY 2.0 provides two parameter-free, closed-form embedding tiers in `phatpsy/embedding.py` and `phatpsy/exact_2c_potentials.py` (detailed with full calibration and held-out $R$-curve tables in [Model Potentials Reference](model_potentials.md)):
+For non-bonded spectator environments (`AtomConfig.active=False`), PHATPSY 2.0 provides two parameter-free, closed-form embedding tiers in `phatpsy/embedding.py` and `phatpsy/exact_2c_potentials.py` (detailed with full calibration and held-out $R$-curve tables in [Model Potentials Reference](model_potentials.md)):
 
 1. **General 3D ERI-Free Joint-PK (`environment_embedding="exact_joint_pk"`, `embed_polyatomic_in_environment`):** Combines exact analytical all-multipole `one_center_coulomb_potential`, exact analytical two-center overlaps (`compute_gensab`/`compute_rotsab`), true joint $(\mathbf{S}_{\mathcal{B}\mathcal{B}}^{\text{orb}})^{-1}$ across all overlapping environment pairs $(E_i, E_j)$ at unit scaling (`pk_scale = 1.0`), unified `occ_weights` ($w_k \in [0, 1]$), and charge-conserving active ERI renormalization (`_renormalize_active_eri`), reproducing full-integral Level E2 (`unprojected_eri`) to $< 0.1\text{ mHa}$ on 3D non-collinear complexes without $O(N^4)$ environment ERIs.
 2. **Quadrature-Free Analytical `model_potential` (`environment_embedding="model_potential"`, `embed_model_potential_spectators`):** Evaluates exact analytical $L = 0$ Poisson electrostatics via Fortran `compute_genvab` (`exact_l0_poisson_expansion`) plus $L = 1, 2$ multipole asymptotics, exact joint $(\mathbf{S}_{\mathcal{B}\mathcal{B}}^{\text{orb}})^{-1}$ back-projection, and zero-parameter symmetric Mulliken 2c-RI short-range exchange. Verified on the locked 7-system Held-Out Validation Set (`tools/validate_env_boundary_curves.py`, `data/diagnostics/env_boundary_validation.json`) to satisfy $|\Delta E_{\text{env}}(R)| \le 1.0\text{ mHa}$ on interaction energies beyond the documented demotion radii ($R_{\text{demote}} = 5.33\text{--}8.67\text{ Bohr}$) with strictly positive $\lambda_{\min}(\tilde{\mathbf{S}}_{\text{eff}}) > 0$ everywhere.
@@ -93,7 +93,7 @@ For non-bonded spectator environments (`AtomConfig.active=False`, `ROADMAP.md` *
 
 ## 2. Embedded Analytical Gradients, Surface Thermochemistry, and Core-Hole Spectroscopy
 
-To support unconstrained 3D catalytic surface optimization and vibrational/XPS analysis on embedded metal plaquettes (`ROADMAP.md` Phase 18), PHATPSY 2.0 layers three exact capabilities atop the localized VB engine:
+To support unconstrained 3D catalytic surface optimization and vibrational/XPS analysis on embedded metal plaquettes, PHATPSY 2.0 layers three exact capabilities atop the localized VB engine:
 
 1. **Exact-Backprojected `STO-KG` Analytical Nuclear Gradients Without CPHF (`phatpsy/vb_driver.py`):**
    Under Level E1 (`exact_backprojected` core and spectator embedding), the embedded valence energy $E_{\text{emb}}(\tilde{X}_i, \tilde{X}_a; \mathbf{R})$ equals the full-system `CASCI` expectation value $E_{\text{full}}([C_{\text{env}}, L\tilde{X}_i], L\tilde{X}_a; \mathbf{R})$, where $L(\mathbf{R}) = I_A - D_{\mathcal{B}}(\mathbf{R}) S(\mathbf{R}) I_A$ and $D_{\mathcal{B}} = C_{\text{env}} (C_{\text{env}}^T S C_{\text{env}})^{-1} C_{\text{env}}^T$ projects against all frozen core and closed-shell spectator orbitals $C_{\text{env}}$. After removing the 1-center active-core nullspace from $(\tilde{X}_i, \tilde{X}_a)$, lifting directly into $(X_i^{\text{full}} = [C_{\text{env}}, \tilde{X}_i], X_a^{\text{full}} = \tilde{X}_a)$ turns every Pulay derivative of $L(\mathbf{R})$ into the closed-form Schur-complement metric response $\Delta(\partial E/\partial S)$ contracted against `int1e_ipovlp`—requiring zero CPHF iterations when orbital parameters $(\tilde{X}_i, \tilde{X}_a)$ are variationally stationary.
@@ -157,7 +157,7 @@ where $S_{lm}$ are real spherical harmonics with exact orthonormalization $\int 
 
 ## 5. Special Atomic Centers, Deck Vocabulary & Spatial Symmetry
 
-PHATPSY 2.0 distinguishes atomic roles along four orthogonal axes (settled deck vocabulary, `ROADMAP.md` Open Model Items):
+PHATPSY 2.0 distinguishes atomic roles along four orthogonal axes (settled deck vocabulary):
 
 1. **Kind — Physical vs. Virtual (`virtual: true`):** Every atom is either physical (carries a nucleus and electrons) or **virtual** (provides local coordination neighborhood / external potentials without contributing nuclear charges or electrons to the molecular system; never used for BSSE counterpoise). The legacy word "real" is retired.
 2. **Electronic state — Variational vs. Fixed State (`fixed_state`):** A **fixed-state** atom has its orbitals and occupations prescribed rather than variationally relaxed (the electronic-state axis). Inner atomic shells held invariant during valence relaxation are **frozen cores**.
@@ -292,3 +292,5 @@ For the 1978 Projected Hamiltonian SCF formulation, EWMO charge equilibration, P
 * [1978 Projected Hamiltonian SCF](heritage/projected_hamiltonian_1978.md)
 * [Dissertation Equation Mapping](equation_mapping.md)
 * [Model Potentials & Screening Fits](model_potentials.md)
+
+*For design notes and archived implementation plans, see [Developer Notes & Provenance](../development/provenance.md).*

@@ -15,7 +15,7 @@ The original 1978 program aimed to make all-electron STO calculations on transit
 
 ## 2. Concepts Retained in PHATPSY 2.0
 
-Following the November 13, 2026 migration decision (`ROADMAP.md`), PHATPSY 2.0 is a new localized valence-bond method rather than an incremental modernization of the 1978 SCF functional. It retains three enduring conceptual ideas from 1978 PHATPSY:
+PHATPSY 2.0 is a new localized valence-bond method rather than an incremental modernization of the 1978 SCF functional. It retains three enduring conceptual ideas from 1978 PHATPSY:
 
 1. **Atom-partitioned structure:** Organizing the molecular wavefunction around atomic centers and local subspaces rather than purely delocalized canonical molecular orbitals.
 2. **Embedded atoms retaining chemical identity:** Representing bulk, surface, subsurface, and adsorbate centers as explicit embedded-atom states that preserve their physical identity inside extended clusters and slabs.
@@ -23,9 +23,9 @@ Following the November 13, 2026 migration decision (`ROADMAP.md`), PHATPSY 2.0 i
 
 ---
 
-## 3. Why PHATPSY 2.0 Turned to Exact-Integral Localized VB (Stage 3 Finding)
+## 3. Why PHATPSY 2.0 Turned to Exact-Integral Localized VB {#3-why-phatpsy-20-turned-to-exact-integral-localized-vb-stage-3-finding}
 
-Stage 3 determinant diagnostics (`ROADMAP.md`, *Open Model Items*; `phatpsy/vb_correction.py::interatomic_decomposition`) evaluated the exact multi-center expectation value $E_{\text{exact}}[\Psi_{\text{PHATPSY}}]$ of the converged 1978-style single-center determinant across covalent molecules. The result was decisive:
+Exact determinant diagnostics (`phatpsy/vb_correction.py::interatomic_decomposition`) evaluated the exact multi-center expectation value $E_{\text{exact}}[\Psi_{\text{PHATPSY}}]$ of the converged 1978-style single-center determinant across covalent molecules. The result was decisive:
 
 * The single-center spherical model-potential / regularized-PK functional is **non-variational** at covalent bond lengths, systematically over-binding relative to the exact expectation value by $-0.68\text{ eV}$ on $\text{H}_2$ (`DZP`), $-1.1\text{ eV}$ on $\text{LiH}$, $-14\text{ eV}$ on $\text{HF}$, $-38\text{ eV}$ on $\text{CO}$, $-44\text{ eV}$ on $\text{N}_2$ (`DZ`), and $-75\text{ eV}$ on $\text{N}_2$ (`DZP`, where energies drop below the Hartree-Fock limit), with the discrepancy vanishing in the $R \to \infty$ dissociation limit (see [Model Potentials §10](../model_potentials.md)).
 
@@ -37,7 +37,7 @@ Because the single-center model potential cannot be variational across shared co
 
 The heritage single-center SCF engine (`src/scf.f90`, `src/analys.f90`, `src/ewmo.f90`, `PhatpsyDriver`) survives in two strictly scoped roles:
 
-1. **Non-bonded / far-field environment treatment:** Optional fast model-potential representation for distant non-bonded spectator atoms (`control.environment_embedding: model_potential`), pending replacement by exact-integral environment terms (`ROADMAP.md`, *Open Model Items*).
+1. **Non-bonded / far-field environment treatment:** Optional fast model-potential representation for distant non-bonded spectator atoms (`control.environment_embedding: model_potential`), alongside exact-integral environment terms (`exact_joint_pk`).
 2. **Heritage `method: phatpsy_scf` option:** Retained as an explicit opt-in/historical engine mode for cross-checks and dissertation provenance, not as the center of PHATPSY 2.0.
 
 Legacy `.stdin` namelist input decks and punch-card scratch units were deliberately retired (YAML-only inputs at v1.1.0; legacy `.stdin` examples removed November 11, 2026).
@@ -48,4 +48,6 @@ Legacy `.stdin` namelist input decks and punch-card scratch units were deliberat
 
 * [1978 Projected Hamiltonian SCF](projected_hamiltonian_1978.md) — Atom-in-molecule subspace partitioning, atom-partitioned PK pseudopotentials, EWMO, and charge equilibration.
 * [Dissertation Equation Mapping](../equation_mapping.md) — Line-of-sight table from 1978 dissertation equations to legacy FORTRAN and modern Fortran 2018 / Python modules.
-* [Model Potentials & Screening Fits](../model_potentials.md) — Spherical model Coulomb/exchange fitting, radial-grid convex simplex fit, and the Stage 3 non-variational diagnostic record.
+* [Model Potentials & Screening Fits](../model_potentials.md) — Spherical model Coulomb/exchange fitting, radial-grid convex simplex fit, and the non-variational determinant diagnostic record.
+
+*For migration history and archived plans, see [Developer Notes & Provenance](https://jacks9.github.io/phatpsy2/development/provenance/).*

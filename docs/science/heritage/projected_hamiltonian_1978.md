@@ -81,7 +81,7 @@ In the heritage engine ([`src/analys.f90`](https://github.com/JackS9/phatpsy2/bl
 2. **LAPACK SVD Constrained Fitting (`DGELSD`, `use_grid_fit: false`):** Legacy orbital-expectation fit enforcing nuclear cusp and slope constraints.
 3. **Spherically Symmetric DFT Exchange Kernels:** Local Slater ($\rho^{1/3}$), Becke88, and PBE GGA exchange in [`src/exchange_dft.f90`](https://github.com/JackS9/phatpsy2/blob/master/src/exchange_dft.f90) and [`phatpsy/exchange_dft.py`](https://github.com/JackS9/phatpsy2/blob/master/phatpsy/exchange_dft.py), alongside PW92/PBE correlation and Grimme DFT-D3(BJ) dispersion (`phatpsy/dispersion.py`).
 
-For full mathematical details and the Stage 3 non-variational finding, see [Model Potentials & Screening Fits](../model_potentials.md).
+For full mathematical details and the non-variational diagnostic finding on bonded molecules, see [Model Potentials & Screening Fits](../model_potentials.md).
 
 ---
 

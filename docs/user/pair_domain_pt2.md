@@ -104,9 +104,9 @@ Pass `pt2_method` (and optional domain/mode controls) in the JSON body of `POST 
 
 ---
 
-## Stage 3b Validation & Reassessment Summary
+## Unrelaxed Pair-Domain PT2 Validation Summary
 
-The full Stage 3b validation matrix (`data/diagnostics/pair_domain_pt2_validation.json`, generated with `THREADS=1` by `tools/validate_pair_domain_pt2.py`) reports Column A (localized VB vs CASSCF in the same basis/active space) and Column B (total correlation / barriers / $D_e$) side by side across all five correlation-remainder blocks, plus the `two_center_only` ERI diagnostic and the masked orbital-gradient diagnostic.
+The full unrelaxed pair-domain PT2 validation matrix (`data/diagnostics/pair_domain_pt2_validation.json`, generated with `THREADS=1` by `tools/validate_pair_domain_pt2.py`) reports Column A (localized VB vs CASSCF in the same basis/active space) and Column B (total correlation / barriers / $D_e$) side by side across all five correlation-remainder blocks, plus the `two_center_only` ERI diagnostic and the masked orbital-gradient diagnostic.
 
 ### (i) Oracle Parity (`tier_full` vs PySCF NEVPT2) & Block (a) Null Gate
 
@@ -140,7 +140,7 @@ The full Stage 3b validation matrix (`data/diagnostics/pair_domain_pt2_validatio
 
 - Exact `0.0000 mHa` nulls are preserved on `Ni_bulk` and `Ni_slab`.
 - Relaxed slab localization penalties drop by `26%–56%` relative to bare VB (`33.5–40.2 mHa`).
-- **Observed gaps against Stage 3a targets:** Spearman rank ordering on the four relaxed minima is `0.786–0.868` (below the `0.90` target; `0.361` on unrelaxed `NO_mol_C4v_S3`), and single-threaded pure-NumPy `CAS(11,11)` wall times are `89.4–104.3 s` (above the `<= 30 s` target).
+- **Observed gaps against design targets:** Spearman rank ordering on the four relaxed minima is `0.786–0.868` (below the `0.90` target; `0.361` on unrelaxed `NO_mol_C4v_S3`), and single-threaded pure-NumPy `CAS(11,11)` wall times are `89.4–104.3 s` (above the `<= 30 s` target).
 
 ### (v) `exact` vs `two_center_only` ERI Diagnostic
 
@@ -157,15 +157,15 @@ Zeroing 3-center and 4-center AO ERIs (`pt2_integral_mode: two_center_only`) bre
 | `butadiene` | `DZ` | `117/117` | `2.13e-01` | `1.05e+05` | `-25.4917` | `False` |
 | `NO_mol_tilted_S3` | `SZ` | `8/115` | `6.11e+02` | `6.11e+14` | `+0.0000` | `True` |
 
-On `EO -> TS1`, a single masked trust-region step shifts the barrier by `+3.98 mHa` (`+2.50 kcal/mol`, `DZ`) and `+3.26 mHa` (`+2.04 kcal/mol`, `DZP`), while on `NO_mol_tilted_S3` the trust-region safeguard rejected steps due to stiff slab curvature (`||g|| = 6.11e+02`). These measurements provide the quantitative input for the post-Stage 3b reassessment between contingent Stage 3c (iterative orbital feedback), orbital-optimized MC-PDFT, and Stage 4 (SD-BOVB).
+On `EO -> TS1`, a single masked trust-region step shifts the barrier by `+3.98 mHa` (`+2.50 kcal/mol`, `DZ`) and `+3.26 mHa` (`+2.04 kcal/mol`, `DZP`), while on `NO_mol_tilted_S3` the trust-region safeguard rejected steps due to stiff slab curvature (`||g|| = 6.11e+02`). These measurements motivate comparing iterative orbital feedback (OO-PT2, below), orbital-optimized MC-PDFT, and semi-delocalized breathing-orbital approaches (SD-BOVB).
 
 ---
 
-## Stage 3c Iterative Masked Orbital Feedback (OO-PT2)
+## OO-PT2: Iterative Masked Orbital Feedback
 
-Stage 3c adds an opt-in **Level (iii) iterative masked orbital feedback (`pt2_orbital_feedback: true`)** mode that relaxes the localized VB reference orbitals strictly inside their domain masks $\mathcal{M}$ using the exact reverse-mode analytic OO-PT2 orbital gradient + active CI Z-vector (`phatpsy.pair_domain_pt2_grad`) and the shared zero-PySCF masked Riemannian trust-region optimizer (`phatpsy.masked_trust_region`, using the gauge-invariant spectral block-Fock preconditioner `diag_hess_blocks` as of PR #107).
+OO-PT2 provides an opt-in **iterative masked orbital feedback (`pt2_orbital_feedback: true`)** mode that relaxes the localized VB reference orbitals strictly inside their domain masks $\mathcal{M}$ using the exact reverse-mode analytic OO-PT2 orbital gradient + active CI Z-vector (`phatpsy.pair_domain_pt2_grad`) and the shared zero-PySCF masked Riemannian trust-region optimizer (`phatpsy.masked_trust_region`, using the gauge-invariant spectral block-Fock preconditioner `diag_hess_blocks`).
 
-- **Opt-in & defaults-off guarantee:** `pt2_orbital_feedback` defaults to `false` (bit-identical to unrelaxed Stage 3b); `pt2_method: null` remains bit-identical to baseline `MaskedVB`. Combination contract C1 (`mc_pdft_functional` + `pt2_method` mutually exclusive) is unchanged.
+- **Opt-in & defaults-off guarantee:** `pt2_orbital_feedback` defaults to `false` (bit-identical to unrelaxed pair-domain PT2); `pt2_method: null` remains bit-identical to baseline `MaskedVB`. Combination contract C1 (`mc_pdft_functional` + `pt2_method` mutually exclusive) is unchanged.
 - **Explicit recorded safeguards:** Zero silent level shifts (`pt2_level_shift: 0.0`), denominator floor guard (`pt2_denom_min: 0.05 Ha`), amplitude ceiling (`pt2_t_max: 0.25`), anti-collapse reference rise ceiling (`pt2_max_ref_rise_ha: 0.05 Ha`), CI root-overlap tracking (`>= 0.70`), and interpretability max orbital rotation guard (`pt2_max_orb_rotation_rad: 0.50 rad`). Zero mask leakage is guaranteed by construction.
 - **CLI example:**
 
@@ -173,11 +173,11 @@ Stage 3c adds an opt-in **Level (iii) iterative masked orbital feedback (`pt2_or
 phatpsy vb examples/EO_localized_vb.yaml --pt2 pair_domain_pt2 --pt2-orbital-feedback --pt2-opt-max-iter 25 --pt2-trust-radius 0.10 --pt2-denom-min 0.05 --pt2-max-ref-rise 0.05 --pt2-max-orb-rotation 0.50 -o eo_oo_pt2.json
 ```
 
-### Stage 3c Four-Way Reassessment Comparison (`THREADS=1`)
+### OO-PT2 Four-Way Comparison (`THREADS=1`)
 
-All Stage 3c values are recomputed directly from `data/diagnostics/pair_domain_pt2_stage3c_validation.json` (generated by `tools/validate_pair_domain_pt2_stage3c.py`, `THREADS=1`).
+All OO-PT2 values are recomputed directly from the OO-PT2 validation dataset (`data/diagnostics/pair_domain_pt2_stage3c_validation.json`, generated by `tools/validate_pair_domain_pt2_stage3c.py`, `THREADS=1`).
 
-| Metric | Bare VB | Stage 2b MC-PDFT (`tPBE`) | Stage 3b Unrelaxed PT2 (`tier_1`) | Stage 3c OO-PT2 (`tier_1`) |
+| Metric | Bare VB | Unrelaxed MC-PDFT (`tPBE`) | Unrelaxed PT2 (`tier_1`) | OO-PT2 (`tier_1`) |
 | :--- | :---: | :---: | :---: | :---: |
 | Analytic vs FD gradient max error | — | — | — | `1.80e-10 – 1.19e-08 Ha` (4/4 `<= 1e-7`) |
 | Tight-CASCI NEVPT2 oracle parity (`6-31G`) | — | — | `2.2e-14 – 1.38e-07 Ha` | `3.5e-17 – 1.37e-14 Ha` (`H2,LiH,HF,H2O`); `2.16e-08` (`CO`), `1.62e-07` (`N2`, deg. $\pi$) |
@@ -198,6 +198,8 @@ All Stage 3c values are recomputed directly from `data/diagnostics/pair_domain_p
 When `pt2_method` (unrelaxed or OO-PT2) is enabled, `run_localized_vb(deck)` attaches `state["energy_decomposition"]` via `decompose_corrected_vb_energy` (`phatpsy.energy_decomposition`), also accessible via `tools/decompose_total_energy.py` and `POST /api/v1/decompose`:
 
 - **Exact sum-rule closure (`<= 1e-8 Ha`):** $E_{\text{total}}^{\text{PT2}} = E_{\text{VB}}^{(0)} + \Delta E_{\text{ref}} + \sum_{I \le J} \Delta\varepsilon_{IJ}^{\text{PT2}}$, with `singles_vs_doubles` (`e_singles_ha + e_doubles_ha == e_pt2_corr_ha`) and per-pair Nesbet labels (`pair_energies_ha`).
+
+*For design notes and validation history, see [Developer Notes & Provenance](../development/provenance.md).*
 - **Localization price & `(A)`/`(B)` attribution:** Reports signed localization price vs. unrelaxed CAS when provided and preserves `(A)`/`(B)` channel attribution with explicit `unattributed_remainder_ha` labeling.
 - **Bare VB unchanged:** When no dynamic correlation is requested, `energy_decomposition` is omitted and bare VB outputs remain bit-identical.
 

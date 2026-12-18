@@ -126,7 +126,7 @@ pes2d = scan_2d(
 
 `PhatpsyDriver.gradient(deck, method="analytical")` returns the Cartesian nuclear gradient matrix $dE/d\mathbf{X}_A$ of shape `(N_atoms, 3)` in Hartree/Bohr.
 
-Starting in PHATPSY 2.0 (Phase 11.6), `method="analytical"` is the default. It evaluates first-principles closed-form matrix derivatives without empirical parameter tables:
+In PHATPSY 2.0, `method="analytical"` is the default. It evaluates first-principles closed-form matrix derivatives without empirical parameter tables:
 
 * **Classical Coulomb repulsion**: $-Z_A \sum_{B \ne A} Z_B \frac{\mathbf{R}_{AB}}{R_{AB}^3}$
 * **Polyatomic Pulay overlap forces**: contracted with the energy-weighted density matrix $\mathbf{W} = 2 \sum_i^{\text{occ}} \varepsilon_i \mathbf{c}_i \mathbf{c}_i^T$
@@ -141,7 +141,7 @@ driver = PhatpsyDriver()
 # Returns first-principles unrelaxed analytical gradient:
 grad = driver.gradient(deck, method="analytical")   # (N_atoms, 3) array in Hartree/Bohr
 
-# Returns relaxed analytical gradient (incorporating coupled CPHF / Z-vector orbital response, Phase 12 & Phase 15):
+# Returns relaxed analytical gradient (incorporating coupled CPHF / Z-vector orbital response):
 grad_rel = driver.gradient(deck, method="relaxed")
 
 # Legacy empirical harmonic bond-stretch fallback:

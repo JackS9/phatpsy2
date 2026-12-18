@@ -106,7 +106,7 @@ The `geometry:` key contains a list of atomic specifications. Each entry defines
 PHATPSY 2.0 separates atomic roles along four independent axes — **kind** (physical vs. virtual), **electronic state** (variational vs. fixed state / frozen core), **position** (free vs. clamped), and **participation** (active region vs. environment):
 
 * **`active`** (`bool`, optional): Declares membership in the **active** embedding region ($\mathcal{A}$) vs. the non-bonded environment ($\mathcal{B}$). Reserved strictly for orbitals/the active space and the active embedding region.
-* **`fixed`** (`bool`, default `false`): Marks a **clamped** center whose nuclear position is held during geometry optimization, MD, and vibrational Hessians (and, in the heritage `phatpsy_scf` engine, also holds its electronic state fixed). *(Schema note: the rename of `fixed` $\to$ `clamped` and addition of a separate `fixed_state` key are tracked in `ROADMAP.md`; existing decks continue to load unchanged.)*
+* **`fixed`** (`bool`, default `false`): Marks a **clamped** center whose nuclear position is held during geometry optimization, MD, and vibrational Hessians (and, in the heritage `phatpsy_scf` engine, also holds its electronic state fixed). *(Schema note: a future rename of `fixed` $\to$ `clamped` and a separate `fixed_state` key are planned; existing decks continue to load unchanged.)*
 * **`virtual`** (`bool`, default `false`): Marks a **virtual** center (coordination-completion / external potential site without nuclear charge or electrons; every non-virtual atom is **physical** — the legacy term *"real"* is retired).
 * **`cutoff`** (`float`, optional): Two-center interaction cutoff radius (in **Bohrs**) for an active atom. Can also be set globally in `control.cutoff`. See the [generated YAML key reference](reference.md) for defaults.
 
@@ -223,7 +223,7 @@ elements:
 * The selection applies to the named element only (all of its basis variants), and it never alters the built-in library.
 
 !!! note "Which set to use"
-    The default set is unchanged. How to choose an exponent set is not settled: in studies on first-row atoms the default fits the atomic screening function noticeably worse than a Z-scaled even-tempered set, but a better fit did not by itself make the SCF converge (see `ROADMAP.md`). Report the exponent set together with any result that uses a non-default one.
+    The default set is unchanged. How to choose an exponent set is not settled: in studies on first-row atoms the default fits the atomic screening function noticeably worse than a Z-scaled even-tempered set, but a better fit did not by itself make the SCF converge (see [Model Potentials & Screening Fits](https://jacks9.github.io/phatpsy2/science/model_potentials/)). Report the exponent set together with any result that uses a non-default one.
 
 ### Localized VB & Active-Site Embedding (`method: localized_vb`)
 

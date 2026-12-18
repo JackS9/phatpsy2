@@ -16,7 +16,7 @@ Nitric oxide ($\mathrm{NO}$, $15$ electrons, $C_{\infty v}$, experimental $R_e =
 | :--- | :--- |
 | Canonical `MaskedVB` YAML deck (`DZP/STO-6G`) | `examples/NO_localized_vb.yaml` |
 | Heritage base YAML deck (atom-label spin convention) | `examples/NO.yaml` |
-| Stage 1 gas-phase benchmark dataset (`SZ`/`SZP`/`DZP` + PEC) | `data/no_ni100_dissociation/stage1_gas_benchmarks.json` |
+| Gas-phase benchmark dataset (`SZ`/`SZP`/`DZP` + PEC) | `data/no_ni100_dissociation/stage1_gas_benchmarks.json` |
 | Interactive tutorial notebook | `notebooks/13_NO_open_shell_radical.ipynb` |
 | Console registration test | `tests/test_no_console_registration.py` |
 
@@ -46,7 +46,7 @@ Always set **`net_spin: 1`** (and `physical_net_spin: 1`) when running open-shel
 
 ## Canonical Settings & Headline Numbers
 
-The canonical deck `examples/NO_localized_vb.yaml` mirrors the Stage 1 gas-phase benchmark protocol (`tools/run_no_ni100_dissociation.py`):
+The canonical deck `examples/NO_localized_vb.yaml` mirrors the gas-phase benchmark protocol (`tools/run_no_ni100_dissociation.py`):
 
 - **Geometry:** `N1` at `[0.0, 0.0, 0.0]`, `O1` at `[0.0, 0.0, 2.1747]` Bohr (experimental $R_e$).
 - **Method:** `masked_vb`, `vb_wavefunction: cas`, `domain_mode: bond_local`, `core_embedding: exact_backprojected`, `environment_embedding: none`, `integral_backend: sto_ng`, `sto_ng_primitives: 6`, `spin_unrestricted: false`.
@@ -56,9 +56,9 @@ The canonical deck `examples/NO_localized_vb.yaml` mirrors the Stage 1 gas-phase
 | Calculation | Basis | $R$ (Bohr) | $E_{\text{total}}$ (Ha) | $-V/T$ | $\mu$ (D) | $D_e$ (eV) | $\omega_e$ ($\text{cm}^{-1}$) |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Canonical `MaskedVB` (single point)** | **`DZP`** | $2.1747$ | $-129.343884$ | $1.9941$ | $0.2710$ | — | — |
-| Stage 1 `MaskedVB` (optimized) | `DZP` | $2.2216$ | $-129.345007$ | $1.9949$ | $0.2329$ | $4.872$ | $1842.88$ |
-| Stage 1 `MaskedVB` (optimized) | `SZP` | $2.2964$ | $-128.947571$ | $2.0085$ | $0.4591$ | $4.915$ | $1769.65$ |
-| Stage 1 `MaskedVB` (optimized) | `SZ` | $2.4078$ | $-128.894749$ | $2.0067$ | $0.4527$ | $3.479$ | $1632.59$ |
+| `MaskedVB` (optimized) | `DZP` | $2.2216$ | $-129.345007$ | $1.9949$ | $0.2329$ | $4.872$ | $1842.88$ |
+| `MaskedVB` (optimized) | `SZP` | $2.2964$ | $-128.947571$ | $2.0085$ | $0.4591$ | $4.915$ | $1769.65$ |
+| `MaskedVB` (optimized) | `SZ` | $2.4078$ | $-128.894749$ | $2.0067$ | $0.4527$ | $3.479$ | $1632.59$ |
 | Legacy `phatpsy_scf` (`examples/NO.yaml`) | `DZP` | $2.1747$ | $-129.034409$ | $1.9804$ | — | — | — |
 | Experiment (NIST / Herzberg) | — | $2.1747$ | — | $2.0000$ | $0.159$ | $6.61$ | $1904.2$ |
 
