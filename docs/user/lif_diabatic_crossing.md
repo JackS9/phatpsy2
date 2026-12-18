@@ -17,7 +17,7 @@ PHATPSY 2.0 ships this example as a built-in PHATPSY Console example and fast tu
 | Covalent reference YAML deck | `examples/LiF_covalent_localized_vb.yaml` |
 | Scan generator script | `tools/generate_lif_diabatic_series.py` |
 | Validated `diabatic_series` JSON (26 points) | `data/diagnostics/lif_diabatic_series.json` |
-| Interactive tutorial notebook | `notebooks/12_LiF_Diabatic_Crossing.ipynb` |
+| Read-first tutorial notebook (13 cells, committed outputs) | `notebooks/12_LiF_Diabatic_Crossing.ipynb` · [Open in JupyterLite (Read-First)](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=12_LiF_Diabatic_Crossing.ipynb) |
 | Automated regression test | `tests/test_lif_diabatic_crossing.py` |
 
 ---

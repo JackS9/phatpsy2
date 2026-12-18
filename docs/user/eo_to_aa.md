@@ -20,8 +20,8 @@ The gas-phase thermal isomerization of **ethylene oxide** (oxirane, $\mathrm{c\t
 | Verified pathway dataset (all 5 points, frequencies, RRHO, NEB, cross-checks) | `data/eo_to_aa_localized_vb/summary.json` |
 | Bidirectional IRC trajectories (Step 1: 50 pts; Step 2: 58 pts) | `data/eo_to_aa_localized_vb/irc_step1_ring_opening.json`, `data/eo_to_aa_localized_vb/irc_trajectory.json` |
 | End-to-end reproduction driver script | `tools/run_eo_to_aa_localized_vb.py` |
-| Read-first interactive tutorial notebook (19 cells, committed outputs) | `notebooks/04_EO_to_AA_isomerization.ipynb` |
-| Post-VB dynamic correlation study (`EO` / `TS1`, `DZ`/`DZP`) | `notebooks/11_Dynamic_Correlation_OO_PT2_and_OO_MCPDFT.ipynb` |
+| Read-first tutorial notebook (19 cells, committed outputs; >5 MB 3D orbital HTML trimmed in browser preview) | `notebooks/04_EO_to_AA_isomerization.ipynb` · [Open in JupyterLite (Read-First)](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=04_EO_to_AA_isomerization.ipynb) |
+| Post-VB dynamic correlation study (`EO` / `TS1`, `DZ`/`DZP`) | `notebooks/11_Dynamic_Correlation_OO_PT2_and_OO_MCPDFT.ipynb` · [Open in JupyterLite (Read-First)](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=11_Dynamic_Correlation_OO_PT2_and_OO_MCPDFT.ipynb) |
 | Automated scientific & live anti-circular regression tests | `tests/test_eo_to_aa_localized_vb.py` |
 | Console registration, deck round-trip & surface-parity tests | `tests/test_eo_to_aa_console_registration.py` |
 
