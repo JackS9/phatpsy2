@@ -372,3 +372,61 @@ def test_docs_provenance_lint_exemptions(tmp_path):
     )
 
     assert lint_docs(docs_dir=docs_dir, repo_root=tmp_path) == 0
+
+
+def test_docs_provenance_lint_notebooks(tmp_path):
+    """Verify lint_docs checks notebook markdown cells while exempting code cells,
+    inline code, fenced code blocks, and allowlist comments."""
+    import json
+    from tools.lint_docs import PROVENANCE_ALLOW_COMMENT, lint_docs
+
+    docs_dir = tmp_path / "docs"
+    docs_dir.mkdir(parents=True)
+    nb_dir = tmp_path / "notebooks"
+    nb_dir.mkdir(parents=True)
+
+    clean_nb = {
+        "nbformat": 4,
+        "nbformat_minor": 5,
+        "metadata": {},
+        "cells": [
+            {
+                "cell_type": "markdown",
+                "metadata": {},
+                "source": [
+                    "# Clean Notebook\n",
+                    "Loads `data/stage1_gas_benchmarks.json` and `PR #42`.\n",
+                    "```text\n",
+                    "Stage 3c and Phase 18 inside a fenced block.\n",
+                    "```\n",
+                    f"Legacy note for Phase 1 {PROVENANCE_ALLOW_COMMENT}\n",
+                    f"{PROVENANCE_ALLOW_COMMENT}\n",
+                    "Legacy note for Stage 2 on next line.\n",
+                ],
+            },
+            {
+                "cell_type": "code",
+                "execution_count": None,
+                "metadata": {},
+                "outputs": [],
+                "source": ["# Phase 18 Stage 3 PR #99 in code cell is exempt\n"],
+            },
+        ],
+    }
+    (nb_dir / "clean.ipynb").write_text(json.dumps(clean_nb), encoding="utf-8")
+    assert lint_docs(docs_dir=docs_dir, repo_root=tmp_path) == 0
+
+    bad_nb = {
+        "nbformat": 4,
+        "nbformat_minor": 5,
+        "metadata": {},
+        "cells": [
+            {
+                "cell_type": "markdown",
+                "metadata": {},
+                "source": ["## Stage 2 Results (PR #107)\n"],
+            },
+        ],
+    }
+    (nb_dir / "bad.ipynb").write_text(json.dumps(bad_nb), encoding="utf-8")
+    assert lint_docs(docs_dir=docs_dir, repo_root=tmp_path) == 1

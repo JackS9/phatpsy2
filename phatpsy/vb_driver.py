@@ -2,7 +2,7 @@
 """Unified driver for Localized Valence Bond (LocalizedVB / MaskedVB) and active-site embedding.
 
 Bridges :class:`~phatpsy.schema.CalculationDeck`, :class:`~phatpsy.state.CalculationState`,
-and :class:`~phatpsy.driver.PhatpsyDriver` with the Stage 0-11 exact-integral engine:
+and :class:`~phatpsy.driver.PhatpsyDriver` with the exact-integral localized VB engine:
 
 - Active bonded region ``A`` (``atom.is_active == True``): exact two-center and
   multi-center STO integrals (``diatomic_ao_integrals``, ``molecular_ao_integrals``)
@@ -521,7 +521,7 @@ def _build_nico_blyholder_setup(
 ) -> Tuple[List[str], List[np.ndarray], Tuple[int, int], List[np.ndarray]]:
     """Construct roles, domain masks, active electron counts, and seed vectors for Ni+CO.
 
-    Matches Stage 11 ``solve_nico_blyholder_regimes`` exactly:
+    Matches ``solve_nico_blyholder_regimes`` exactly:
       - ``blyholder_r0`` (0): Strict fragment domains (Ni1 orbitals on Ni1; CO orbitals on C+O).
       - ``blyholder_r1`` (1): +5sigma donation (CO 5sigma HOMO allowed onto Ni1 m=0 AOs).
       - ``blyholder`` / ``blyholder_r2`` (2): +pi back-donation (Ni1 3d_xz/yz and CO 1pi/2pi*

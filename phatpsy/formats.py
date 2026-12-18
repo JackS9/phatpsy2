@@ -1,5 +1,5 @@
 """
-Native structure parsers, format detection, and ASE bridge for PHATPSY 2.0 (Phase 13, Tiers 1 & 2).
+Native structure parsers, format detection, and ASE bridge for PHATPSY 2.0.
 
 Provides zero-dependency pure-Python parsers for standard molecular and crystal file formats:
 - PDB (.pdb): Protein Data Bank format (ATOM / HETATM records).

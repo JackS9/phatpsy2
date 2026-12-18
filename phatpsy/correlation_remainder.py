@@ -1,4 +1,4 @@
-"""Correlation-remainder measurement and per-pair attribution machinery (ROADMAP:242).
+"""Correlation-remainder measurement and per-pair attribution machinery.
 
 Measures ``Delta E_corr = E_CASSCF - E_VB <= 0`` on the identical all-electron
 STO-6G integral tensor, same basis, and same active space, with the VB side at
@@ -1367,7 +1367,7 @@ def measure_block_b_entry(
 
 
 def _build_block_c_atoms(pair: str, r_bohr: float):
-    """Build Block (c) pair atoms (in Bohr) and ``(frag_a_idx, frag_b_idx)`` per Stage 3 design note §3."""
+    """Build Block (c) pair atoms (in Bohr) and ``(frag_a_idx, frag_b_idx)`` per pair-domain design note §3."""
     from phatpsy.schema import AtomConfig
 
     R = float(r_bohr)
@@ -1951,7 +1951,7 @@ def measure_block_d_cross_check(
     maxiter: int = 600,
     gtol: float = 1.0e-6,
 ) -> Dict[str, Any]:
-    """Part 1 of Stage 4: bound |E_engine_CASSCF - E_PySCF_CASSCF| on N2 and NO."""
+    """Bound |E_engine_CASSCF - E_PySCF_CASSCF| on N2 and NO (CASSCF parity check)."""
     from pyscf import mcscf
 
     pin_single_thread_env()

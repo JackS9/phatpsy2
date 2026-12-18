@@ -1,5 +1,5 @@
 """
-PHATPSY 2.0: Analytical Molecular Gradients and Coordinate Transformations (Phase 11.2).
+PHATPSY 2.0: Analytical Molecular Gradients and Coordinate Transformations.
 Provides diatomic-to-Cartesian rotational transformation derivatives,
 Wigner D-matrix transformations, density-matrix contracted forces,
 and non-circular finite-difference reference gradients.
@@ -184,7 +184,7 @@ def compute_diatomic_overlap_matrix_and_gradient(
     Computes the molecular-frame two-center overlap matrix S(R_AB) and its
     Cartesian derivative tensors (dS/dRA, dS/dRB).
 
-    NOTE (Phase 11.1 Stopgap): Radial derivatives (dS_diat/dR) are evaluated via
+    NOTE (Radial Derivative Stencil): Radial derivatives (dS_diat/dR) are evaluated via
     the Fortran 5-point numerical stencil kernel (twocenter.d_gensab), while
     the coordinate frame transformations and angular derivatives are strictly analytical.
 
@@ -360,7 +360,7 @@ def compute_polyatomic_analytical_gradient(
         calc_state: Converged electronic calculation state dictionary.
         deck: Optional CalculationDeck definition.
         relaxed: When True, incorporates the uncoupled Coupled-Perturbed (CPHF / Z-vector)
-                 orbital relaxation response for model-potential wave functions (Phase 12).
+                 orbital relaxation response for model-potential wave functions.
     """
     if relaxed:
         from phatpsy.cphf import compute_polyatomic_relaxed_gradient

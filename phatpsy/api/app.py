@@ -132,7 +132,7 @@ def create_app(
     auth_provider: Optional[AuthProvider] = None,
     data_dir: Optional[Union[str, Path]] = None,
 ) -> FastAPI:
-    """Construct the PHATPSY 2.0 FastAPI application (Stage 2: 16 routes)."""
+    """Construct the PHATPSY 2.0 FastAPI application."""
     _pin_single_thread_env()
 
     fastapi_kwargs: Dict[str, Any] = {

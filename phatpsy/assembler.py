@@ -1,6 +1,5 @@
 """
 Stepwise Valence-Bond Molecular Assembler ("Tinker Toy" Directed Growth Engine).
-Phase 14 (Milestones M14.1 - M14.3).
 
 Constructs complete 3D molecular structures one atom at a time by replacing open
 valence placeholder slots with real hybridized atoms.

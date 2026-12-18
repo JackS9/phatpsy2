@@ -1,6 +1,6 @@
 # phatpsy/benchmarks.py
 """
-Benchmark Validation Engine & Literature Error Vector Evaluation (Phase 5).
+Benchmark Validation Engine & Literature Error Vector Evaluation.
 
 Compares PHATPSY calculations (legacy baseline vs modern first-principles model)
 against external Layer B experimental benchmarks from:
@@ -385,7 +385,7 @@ def evaluate_dissociation_energies_benchmark(
     Anti-Circularity Note (docs/development/validation_standards.md §9):
     Evaluating true bond dissociation energies (De) requires consistent isolated-atom
     reference baselines from the identical model Hamiltonian. Those are tracked as an
-    open milestone (Milestone 8.1 in ROADMAP.md). This check performs an honest,
+    open milestone (see docs/development/provenance.md). This check performs an honest,
     non-circular stability check on the calculated electronic total energies and virial ratios.
     """
     d = driver or PhatpsyDriver(quiet=True)
@@ -444,7 +444,7 @@ def evaluate_eo_to_aa_benchmark(
 
     Anti-Circularity Note (docs/development/validation_standards.md §9):
     Evaluating the full unimolecular ring-opening isomerization activation barrier (EO -> AA)
-    requires a converged transition-state search (CI-NEB / Dimer), tracked as Milestone 8.2 in ROADMAP.md.
+    requires a converged transition-state search (CI-NEB / Dimer).
     This check performs an honest regression/stability check on the calculated electronic
     total energy and dispersion of the reactant without fabricated barrier values.
     """

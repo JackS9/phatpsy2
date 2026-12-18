@@ -1,8 +1,6 @@
 """Multi-Configuration Pair-Density Functional Theory (MC-PDFT) on localized VB wavefunctions.
 
-Implements Stage 2b of the dynamic-correlation build plan
-(``docs/development/dynamic-correlation-build-plan.md``) per the Stage 2a design note
-(``docs/development/mc-pdft-design-note.md``) and Jack's Dec 8, 2026 rulings:
+Implements post-VB MC-PDFT per ``docs/development/mc-pdft-design-note.md``:
 
 - **Zero PySCF in the production path (Rulings 3 & 5):** The spin-polarized PW92+PBE
   exchange-correlation kernel, Becke-partitioned Treutler-Ahlrichs x Lebedev molecular

@@ -26,4 +26,4 @@ These documents remain on GitHub under `docs/development/` (not in the site navi
 
 ## Automated Documentation Provenance Check
 
-`tools/lint_docs.py` checks `docs/index.md`, `docs/user/**`, and `docs/science/**` for stray provenance tokens (`PR #<n>`, `ROADMAP`, `Stage <n>`, `Phase <n>`) outside fenced code blocks and inline code. Pages under `docs/development/**` and the repository root `README.md` are exempt. See [Contributing & Workflow](contributing.md#4-documentation-build-lint-checks) for the local lint command and allowlist mechanism.
+`tools/lint_docs.py` checks `docs/index.md`, `docs/user/**`, `docs/science/**`, and markdown cells of `notebooks/**/*.ipynb` for stray provenance tokens (`PR #<n>`, `ROADMAP`, `Stage <n>`, `Phase <n>`) outside fenced code blocks and inline code. Pages under `docs/development/**`, notebook code cells/outputs, and the repository root `README.md` are exempt. See [Contributing & Workflow](contributing.md#4-documentation-build-lint-checks) for the local lint command and allowlist mechanism.

@@ -1,7 +1,7 @@
 """
 Channel-resolved model-vs-exact R-curve diagnostics for PHATPSY 2.0 environment terms.
 
-Implements Stage 1 of ``docs/development/env-model-exact-integrals-plan.md``:
+Implements the channel-resolved audit of ``docs/development/env-model-exact-integrals-plan.md``:
 for any diatomic pair (A, B) at separation R with frozen localized spin-orbitals
 {C_A^alpha, C_A^beta} and {C_B^alpha, C_B^beta}, decomposes the exact bare-nucleus
 single-determinant energy E_det(R) into:
@@ -21,7 +21,7 @@ single-determinant energy E_det(R) into:
     4. Legacy _apply_model_potential_spectators (0.50 * P_reg, 0.90 clamp, unprojected S,
        zero exchange) vs E_det(R).
 
-Strict Calibration Set (allowed for Stage 3 internal fitting):
+Strict Calibration Set (allowed for internal screening-exponent fitting):
   He2, Ne2, LiH, HF, N2, CO in DZ and DZP across R in [1.8, 12.0] Bohr.
 """
 

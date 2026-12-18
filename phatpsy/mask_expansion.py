@@ -1,6 +1,6 @@
 """Semi-Delocalized 1-Hop Orbital Domain Mask Expansion & Tail-Weight Diagnostics.
 
-Implements Jack's Dec 10, 2026 rulings following the 1-hop SD-VB diagnostic (PR #81):
+Implements the 1-hop semi-delocalized VB mask-expansion rules:
   1. ``mask_hops`` ∈ {0 (strict), 1 (1-hop bonded neighbors)}; defaults to ``1``
      for OO-MC-PDFT production runs (``mc_pdft_optimize_orbitals=True``) and ``0``
      (strict, bit-identical) everywhere else (bare VB, unrelaxed MC-PDFT/PT2, OO-PT2).

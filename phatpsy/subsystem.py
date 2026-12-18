@@ -1,6 +1,6 @@
 # phatpsy/subsystem.py
 """
-Embedded Subsystem Energy Formalism & Diagnostic Decomposition (Phase 1).
+Embedded Subsystem Energy Formalism & Diagnostic Decomposition.
 
 Implements ONIOM / DFT-in-DFT physical partitioning of total molecular and
 solid-state energy into active subsystem (cluster), frozen environment (bulk),

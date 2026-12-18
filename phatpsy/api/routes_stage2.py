@@ -1,4 +1,4 @@
-"""Stage 2 REST API routes: job management (3 routes) and core compute endpoints (4 routes)."""
+"""Asynchronous REST API routes: job management (3 routes) and core compute endpoints (4 routes)."""
 
 from __future__ import annotations
 
@@ -144,7 +144,7 @@ class VBRequest(BaseModel):
         default=None, ge=0.0, description="Explicit Dyall denominator level shift (Ha; default 0.0)."
     )
     pt2_orbital_feedback: Optional[bool] = Field(
-        default=None, description="Opt-in Stage 3c Level (iii) iterative masked orbital feedback (OO-PT2; default False)."
+        default=None, description="Opt-in iterative masked orbital feedback (OO-PT2; default False)."
     )
     pt2_opt_max_iter: Optional[int] = Field(
         default=None, ge=1, description="Max macro-iterations for OO-PT2 orbital feedback (default 25)."

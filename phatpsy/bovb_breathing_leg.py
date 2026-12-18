@@ -1,4 +1,4 @@
-"""Stage 1 diagnostic helpers: BOVB breathing-leg measurement (Test 3 leg).
+"""Diagnostic helpers for BOVB breathing-leg measurement (Test 3 leg).
 
 Implements the estimators locked in ``docs/development/bovb-breathing-leg-design-note.md``:
 - Within-mask Pipek-Mezey orthogonal localization of the converged ``MaskedVB``
@@ -820,7 +820,7 @@ def measure_bovb_breathing_leg_entry(
     endpoint_maxiter: int = 60,
     endpoint_gtol: float = 1.0e-5,
 ) -> Dict[str, Any]:
-    """Measure Stage 1 variational BOVB breathing energy and ionic weights for one entry."""
+    """Measure variational BOVB breathing energy and ionic weights for one entry."""
     from pyscf import ao2mo
 
     pin_single_thread_env()
@@ -1092,7 +1092,7 @@ def run_bovb_breathing_leg(
     endpoint_maxiter: int = 60,
     endpoint_gtol: float = 1.0e-5,
 ) -> Dict[str, Any]:
-    """Run all 18 Stage 1 BOVB breathing-leg measurement entries."""
+    """Run all 18 BOVB breathing-leg measurement entries."""
     pin_single_thread_env()
     root = repo_root if repo_root is not None else Path(__file__).resolve().parents[1]
     locked_path = locked_dataset_path if locked_dataset_path.is_absolute() else (root / locked_dataset_path)
