@@ -89,7 +89,7 @@ This document provides a line-of-sight mapping connecting key mathematical deriv
 
 ---
 
-## 8. Dispersion & Polarized Basis Sets (Phases 7–8)
+## 8. Dispersion & Polarized Basis Sets
 
 | Operational Concept | Mathematical Expression | Legacy Routine | Modernized Code | Description |
 | :--- | :--- | :--- | :--- | :--- |
@@ -139,7 +139,7 @@ This document provides a line-of-sight mapping connecting key mathematical deriv
 
 ---
 
-## 12. Analytical Cartesian Gradients (Phase 11)
+## 12. Analytical Cartesian Gradients
 
 | Operational Concept | Mathematical Expression | Legacy Routine | Modernized Code | Description |
 | :--- | :--- | :--- | :--- | :--- |

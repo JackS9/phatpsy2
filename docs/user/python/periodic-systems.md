@@ -113,7 +113,7 @@ complex.to_cif("system.cif")
 
 ---
 
-## 6. Chemisorption Analysis (Phase 9)
+## 6. Chemisorption Analysis
 
 The `phatpsy.chemisorption` module provides transition-metal chemisorption energetics and spectroscopy for CO/NO on Ni(100)-type surfaces:
 

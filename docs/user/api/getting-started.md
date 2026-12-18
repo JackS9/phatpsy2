@@ -86,10 +86,10 @@ HTTP `Accept` header:
 curl "http://127.0.0.1:8000/api/v1/version?format=yaml"
 ```
 
-## Authentication in Phase 1
+## Local Execution & Authentication
 
 !!! note "Local Allow-All Seam"
-    In Phase 1 (local execution), every `/api/v1` route and console server
+    Under the default local execution mode, every `/api/v1` route and console server
     endpoint routes through `phatpsy.api.auth.require_principal` backed by
     `LocalAllowAllAuthProvider`, so local requests require no credentials while
     keeping a single auth seam for future OAuth2 providers.

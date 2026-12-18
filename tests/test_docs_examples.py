@@ -311,7 +311,64 @@ def test_docs_cli_flags():
 
 def test_docs_style_lint():
     """Verify that all markdown documentation files satisfy prose lint standards:
-    no GitHub-style alerts, no untagged code blocks, and no out-of-tree links."""
+    no GitHub-style alerts, no untagged code blocks, no out-of-tree links, and
+    no internal provenance tokens in user-facing prose."""
     from tools.lint_docs import lint_docs
     res = lint_docs()
     assert res == 0, "Documentation style lint failed; see stderr for details."
+
+
+def test_docs_provenance_lint_flags_seeded_tokens(tmp_path):
+    """Verify lint_docs flags PR #/ROADMAP/Stage/Phase in scoped pages."""
+    from tools.lint_docs import lint_docs
+
+    docs_dir = tmp_path / "docs"
+    (docs_dir / "user").mkdir(parents=True)
+    (docs_dir / "science").mkdir(parents=True)
+
+    (docs_dir / "index.md").write_text("# Home\n\nSee PR #107 for details.\n", encoding="utf-8")
+    (docs_dir / "user" / "guide.md").write_text("# Guide\n\nTracked in ROADMAP.\n", encoding="utf-8")
+    (docs_dir / "science" / "theory.md").write_text(
+        "# Theory\n\nStage 2b and Phase 17 results.\n", encoding="utf-8"
+    )
+
+    assert lint_docs(docs_dir=docs_dir, repo_root=tmp_path) == 1
+
+
+def test_docs_provenance_lint_exemptions(tmp_path):
+    """Verify code blocks, inline code, allowlist comments, auto-generated
+    reference pages, and docs/development/** are exempt from provenance checks."""
+    from tools.lint_docs import PROVENANCE_ALLOW_COMMENT, lint_docs
+
+    docs_dir = tmp_path / "docs"
+    (docs_dir / "user").mkdir(parents=True)
+    (docs_dir / "development").mkdir(parents=True)
+
+    (docs_dir / "user" / "ok.md").write_text(
+        "\n".join([
+            "# OK",
+            "",
+            "Dataset `pair_domain_pt2_stage3c_validation.json` and `PR #42` in inline code.",
+            "",
+            "```text",
+            "Stage 3c and Phase 18 inside a fenced code block.",
+            "```",
+            "",
+            f"Historical mention of Phase 1 {PROVENANCE_ALLOW_COMMENT}",
+            "",
+            PROVENANCE_ALLOW_COMMENT,
+            "Historical mention of Stage 2 on the next line.",
+            "",
+        ]),
+        encoding="utf-8",
+    )
+    (docs_dir / "user" / "generated.md").write_text(
+        "# Ref\n\n<!-- Auto-generated from OpenAPI -->\n\nOpt-in Stage 3c option.\n",
+        encoding="utf-8",
+    )
+    (docs_dir / "development" / "plan.md").write_text(
+        "# Plan\n\nPhase 18 Stage 3 tracked in ROADMAP (PR #110).\n",
+        encoding="utf-8",
+    )
+
+    assert lint_docs(docs_dir=docs_dir, repo_root=tmp_path) == 0

@@ -92,4 +92,4 @@ Here `N2` is generated from `N1` by inversion through the origin (`symmetry_op: 
 
 ## 7. Heritage `phatpsy_scf` Engine
 
-PHATPSY 2.0 also retains the heritage single-center Projected Hamiltonian SCF engine (`method: phatpsy_scf`, `PhatpsyDriver`) in two scoped roles: optional fast far-field non-bonded spectator environments (`environment_embedding: model_potential`) and historical/dissertation cross-checks. For the 1978 formulation and the Stage 3 non-variational finding that motivated the turn to exact-integral LVB, see [Heritage (1978 PHATPSY)](https://jacks9.github.io/phatpsy2/science/heritage/).
+PHATPSY 2.0 also retains the heritage single-center Projected Hamiltonian SCF engine (`method: phatpsy_scf`, `PhatpsyDriver`) in two scoped roles: optional fast far-field non-bonded spectator environments (`environment_embedding: model_potential`) and historical/dissertation cross-checks. For the 1978 formulation and the non-variational finding on bonded molecules that motivated the turn to exact-integral LVB, see [Heritage (1978 PHATPSY)](https://jacks9.github.io/phatpsy2/science/heritage/).

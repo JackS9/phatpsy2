@@ -118,9 +118,9 @@ MC-PDFT is a **real-space** functional of $\rho(\mathbf{r})$ and $\Pi(\mathbf{r}
 
 ---
 
-## Stage 2b Validation & Reassessment Summary
+## Unrelaxed MC-PDFT Validation Summary
 
-The full Stage 2b validation matrix (`data/diagnostics/mc_pdft_validation.json`, `THREADS=1`, locked `grid_level=4`, `nwchem_prune`, `treutler`) evaluates `tPBE` and `ftPBE` across all five correlation-remainder blocks against the PySCF CASSCF oracle in the identical STO-6G basis.
+The full unrelaxed MC-PDFT validation matrix (`data/diagnostics/mc_pdft_validation.json`, `THREADS=1`, locked `grid_level=4`, `nwchem_prune`, `treutler`) evaluates `tPBE` and `ftPBE` across all five correlation-remainder blocks against the PySCF CASSCF oracle in the identical STO-6G basis.
 
 ### Reassessment Summary Table (Blocks (a)–(e), `grid_level=4`)
 
@@ -154,9 +154,9 @@ Enabling `mc_pdft_optimize_orbitals: true` (opt-in; `false` by default) relaxes 
 
 ### Approved Relaxation Defaults
 
-When `mc_pdft_optimize_orbitals: true` (and in direct calls to `optimize_mc_pdft_orbitals` / `build_frozen_slab_pdft_context`), PHATPSY applies the validated PR #80 defaults:
+When `mc_pdft_optimize_orbitals: true` (and in direct calls to `optimize_mc_pdft_orbitals` / `build_frozen_slab_pdft_context`), PHATPSY applies the validated defaults:
 
-- **Preconditioned L-BFGS optimizer (`lbfgs_pdft_fock`):** Sphere-transported Riemannian L-BFGS (`lbfgs_memory = 8`) with gauge-invariant spectral block-Fock preconditioning (`diag_hess_blocks`, `diag_hess_mode = "pdft_fock"`, updated in PR #107 to replace the legacy 1D diagonal) and Fletcher trust-region bounds (`trust_radius = 0.10`, `trust_radius_min = 1e-4`, `trust_radius_max = 0.25` rad, `max_iter = 60`). Preconditioning resolves the ~`53–55 Ha/rad^2` core/polar curvature stiffness and reaches `||g||_2 < 0.05` in `13` iterations on both `EO DZ` and `TS1 DZ`.
+- **Preconditioned L-BFGS optimizer (`lbfgs_pdft_fock`):** Sphere-transported Riemannian L-BFGS (`lbfgs_memory = 8`) with gauge-invariant spectral block-Fock preconditioning (`diag_hess_blocks`, `diag_hess_mode = "pdft_fock"`) and Fletcher trust-region bounds (`trust_radius = 0.10`, `trust_radius_min = 1e-4`, `trust_radius_max = 0.25` rad, `max_iter = 60`). Preconditioning resolves the ~`53–55 Ha/rad^2` core/polar curvature stiffness and reaches `||g||_2 < 0.05` in `13` iterations on both `EO DZ` and `TS1 DZ`.
 - **Stability & root safeguards:** Anti-collapse CAS reference energy rise ceiling `0.25 Ha` (`max_ref_rise_ha = 0.25`), active CI root-flip overlap floor `0.70` (`min_ci_overlap = 0.70`), and orbital rotation interpretability ceiling `0.50 rad` (`max_orb_rotation_rad = 0.50`).
 - **Bit-exact caching & guard acceleration:** Fixed-geometry AO/gradient quadrature caching (`cache_ao_grid = true`, capped at `1024 MB`) and skipping trial on-top grid evaluations once a CAS reference-rise or root-flip guard rejects a step (`skip_trial_grid_on_guard = true`) are enabled by default. Both options can be disabled via YAML, CLI (`--no-mc-pdft-cache-ao-grid`, `--no-mc-pdft-skip-trial-grid-on-guard`), or REST API.
 - **Track A symmetric FCI / Davidson acceleration:** Active CASCI and CI Z-vector solves execute the symmetric $p \ge q$-packed Fortran 2018 kernel (`fci_apply_h_act_sym` + persistent workspace) with warm-start Ritz recycling (`k = 6`) across orbital iterations and adaptive CI/Z-vector tolerances that tighten to `1e-12` at convergence. Deterministic serial execution (`fci_n_threads = 1`) is the default; OpenMP parallelism over orbital-pair and determinant panels is opt-in via `fci_n_threads > 1` (YAML, CLI `--fci-n-threads`, or REST API) while remaining thread-count invariant (`<= 1e-12 Ha`).
@@ -165,7 +165,7 @@ When `mc_pdft_optimize_orbitals: true` (and in direct calls to `optimize_mc_pdft
     The `0.50 rad` (`~28.6°`) orbital rotation guard is an intentional **chemical-interpretability boundary**, not a convergence failure. Functional-driven GGA relaxation would otherwise keep rotating localized VB orbitals past chemically meaningful atomic/bond domains toward delocalized Kohn–Sham-like orbitals. When a localized domain hits the `0.50 rad` sphere around the variational VB reference ($x_{\text{VB}}$), the optimizer halts cleanly with `stop_category: "safeguard_stop"` and `stop_reason: "interpretability_rotation_guard"` and reports exact final gradient norms, zero mask leakage (`mask_leakage = 0.0`), and orbital/population drift metrics alongside `EO → TS1` energetics.
 
 !!! note "Contract & Defaults-Off Guarantee"
-    - **`mc_pdft_optimize_orbitals: false` (default):** Bit-identical (`0.0` Ha diff) to post-VB Stage 2b MC-PDFT.
+    - **`mc_pdft_optimize_orbitals: false` (default):** Bit-identical (`0.0` Ha diff) to unrelaxed post-VB MC-PDFT.
     - **Primary OO functional:** `ftpbe` ($C^2$-smooth across $R = 1$); `tpbe` uses explicit $\tilde{\zeta}$-floor clamping and is diagnostic only.
     - **Option C1 unchanged:** OO-MC-PDFT cannot be enabled together with `pt2_method`.
 
@@ -191,7 +191,7 @@ print(oo["stop_reason"], oo["delta_e_oo_mha"], oo["drift_metrics"]["mask_leakage
 
 Measured in `data/diagnostics/oo_mc_pdft_step_b.json` (Step B) and `data/diagnostics/oo_mc_pdft_defaults.json` (Block (b) `DZ` under live approved defaults):
 
-| Benchmark / Metric | Unrelaxed Stage 2b | OO-`ftPBE` (`VB` vs Unrel. / vs `OO-CAS`) | Key Observation |
+| Benchmark / Metric | Unrelaxed MC-PDFT | OO-`ftPBE` (`VB` vs Unrel. / vs `OO-CAS`) | Key Observation |
 | :--- | :---: | :---: | :--- |
 | **Block (b) `\|ΔE_loc\|` (`EO→AA` `DZ`, mHa)** | `16.93–32.32` | `+2.91` to `+17.04` / **`+22.55` to `+42.98`** *(headline)* | `EO`/`TS1` reach `\|\|g\|\|_2 < 0.05` in `13`/`13` iters; all 5 VB runs halt cleanly at `interpretability_rotation_guard` (`0.500 rad`, `mask_leakage = 0.0`) |
 | **Block (b) `\|ΔE_loc\|` (`EO→AA` `DZP`, mHa)** *(Step B)* | `23.56–36.94` | `2.90–13.43` / `30.25–45.72` | Same-level localization gap widens slightly under GGA relaxation |
@@ -231,3 +231,5 @@ When MC-PDFT or OO-MC-PDFT is enabled, `run_localized_vb(deck)` attaches a sum-r
 - **Localization price & tail weights:** Reports signed localization prices vs. unrelaxed CAS and vs. OO-CAS when supplied, alongside 1-hop Löwdin valence/active tail weights (`mask_hops: 1`).
 - **`(A)`/`(B)` channel attribution:** Preserved where supplied from the remainder machinery; any unattributed residual is labeled explicitly as `unattributed_remainder_ha`.
 - **Defaults-off invariant:** Bare VB runs without dynamic correlation omit `energy_decomposition` and remain bit-identical.
+
+*For design notes and validation history, see [Developer Notes & Provenance](../development/provenance.md).*
