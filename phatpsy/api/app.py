@@ -73,7 +73,7 @@ CONSOLE_TUTORIAL_EXAMPLES: tuple[Dict[str, Any], ...] = (
         "recommended_endpoint": "/api/v1/vb",
         "basis": "DZP",
         "bond_length_bohr": 2.1747,
-        "spin_note": "Open-shell doublet (2S=1, net_spin=1, physical_net_spin=1, CAS(7e,6o), 2S+1=2). Compare examples/NO.yaml which uses heritage atom-label net_spin=0 with physical_net_spin=1.",
+        "spin_note": "Open-shell doublet (2S=1, net_spin=1, physical_net_spin=1, CAS(7e,6o), 300 dets, 2S+1=2, bond_local, DZP/STO-6G, R=2.1747 Bohr): E=-129.343884 Ha, -V/T=1.9941, μ=0.2710 D (N^δ−O^δ+, expt 0.159 D), opt D_e=4.872 eV vs. expt 6.61 eV (bare CAS omits dynamic correlation; explicit DZP vs. ADF-TZP API default). Compare examples/NO.yaml (heritage phatpsy_scf, atom-label net_spin=0 with physical_net_spin=1).",
         "docs_path": "docs/user/no_open_shell_radical.md",
     },
     {
