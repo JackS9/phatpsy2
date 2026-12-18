@@ -1,0 +1,38 @@
+# Tutorial & Examples
+
+!!! info "Full Staged Tutorial in Progress"
+    A structured, multi-rung PHATPSY 2.0 tutorial series (Rungs 1–4: $\text{N}_2$/$\text{CO}$, standalone $\text{NO}$, $\text{LiF}$ diabatic crossing, $\text{EO} \to \text{AA}$, and $\text{H}_2\text{O}$ orbital-optimized dynamic correlation) is currently under active development and synchronization across notebooks, YAML decks, the Web Console, and this manual. The working guides and examples below are available now.
+
+This section is written for **chemists and materials scientists familiar with HF, DFT, CI, PT, or CC** who do not necessarily have prior background in valence-bond (VB) theory. PHATPSY 2.0 maps familiar ideas — active spaces, localization, orbital optimization, and embedding — onto explicit atomic-orbital domains (`strict_1c`, `bond_local`, `blyholder`, `delocalized`) and per-orbital spin/occupation declarations (`valence_config`).
+
+!!! note "How Examples Execute"
+    Committed Jupyter notebooks are **read-first** with precomputed outputs and prestashed JSON results for long cells. Live execution runs locally through the `phatpsy` CLI, Python API, or local Web Console (`phatpsy serve`) — the Fortran 2018 computational core does not run inside the browser.
+
+---
+
+## Available Now
+
+| Guide / Example | Best For | Where to Open |
+| :--- | :--- | :--- |
+| **Five-Minute Tour ($\text{N}_2$ Three Ways)** | Running your first localized VB calculation via YAML/CLI, XYZ builder, and Python API | [Five-Minute Tour](../getting-started/tour.md) |
+| **Core Concepts** | Translating MO/CAS intuition into LVB domains, `valence_config`, and exact-integral embedding | [Core Concepts](../getting-started/concepts.md) |
+| **LiF Diabatic vs. Adiabatic Crossing** | Seeing how strictly one-center VB structures (`Li+ F-` vs. `Li. F.`) give diabatic curves by construction, plus exact 2-state NOCI and interactive scrubber | [LiF Diabatic Crossing](../lif_diabatic_crossing.md) · also built into the [Web Console](../api/getting-started.md#web-console) |
+| **Annotated YAML Examples** | Inspecting canonical calculation decks (`N2`, `CO`, `H2O`, and more) | [YAML Examples](../yaml/examples.md) |
+| **Dynamic Correlation (MC-PDFT / OO-MC-PDFT)** | Adding opt-in on-top pair-density functional correlation to a localized VB reference | [MC-PDFT & OO-MC-PDFT](../mc_pdft.md) |
+| **Dynamic Correlation (Pair-Domain PT2 / OO-PT2)** | Adding opt-in second-order perturbation correlation (mutually exclusive with MC-PDFT) | [Local Pair-Domain PT2](../pair_domain_pt2.md) |
+| **Jupyter Notebook Catalog (13 notebooks)** | Read-first walkthroughs covering diatomics, $\text{EO} \to \text{AA}$, $\text{Ni}(100)$ slabs, $\text{NO}/\text{Ni}(100)$, dynamic correlation, and $\text{LiF}$ | [`notebooks/README.md` on GitHub](https://github.com/JackS9/phatpsy2/blob/master/notebooks/README.md) |
+
+---
+
+## Try LiF in the Web Console Right Away
+
+If you want an interactive entry point before writing a YAML deck:
+
+1. Start the local server:
+   ```bash
+   phatpsy serve --host 127.0.0.1 --port 8000
+   ```
+2. Open `http://127.0.0.1:8000/`.
+3. In **1. Deck Editor**, pick **LiF Diabatic vs Adiabatic Crossing** under **Diabatic Crossing Examples** and click **Load Example**.
+
+See [LiF Diabatic vs. Adiabatic Crossing](../lif_diabatic_crossing.md) for the physics, basis-set choice (`ADF-DZ`), and why the uncorrelated crossing appears at $R_c = 6.764\text{ Bohr}$ rather than the experimental $\sim 13.7\text{ Bohr}$.
