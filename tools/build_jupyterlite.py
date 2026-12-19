@@ -102,6 +102,7 @@ TUTORIAL_NOTEBOOKS: tuple[TutorialNotebookSpec, ...] = (
 LITE_LINK_PATTERN = re.compile(
     r"(?:https://jacks9\.github\.io/phatpsy2|/phatpsy2)/lite(?:/[^\s)\"'>]*)?"
 )
+INTERACTIVE_HTML_PATTERN = re.compile(r"<(?:script|iframe)\b", re.IGNORECASE)
 
 
 def _format_mb(num_bytes: int) -> str:
@@ -129,22 +130,69 @@ def _make_trimmed_html_notice(filename: str, cell_index: int, original_bytes: in
     )
 
 
+def _classify_interactive_viewer(html_str: str) -> str:
+    """Return a concise user-facing label for an interactive HTML viewer output."""
+    lower = html_str[:2000].lower()
+    if "phatpsy_vib_" in lower:
+        return "interactive 3D vibrational-mode viewer"
+    if "phatpsy_eom_" in lower:
+        return "interactive 3D transition / excited-state viewer"
+    if "<iframe" in lower and any(tok in lower for tok in ("pathway", "irc", "trajectory")):
+        return "interactive 3D reaction-pathway viewer"
+    return "interactive HTML/JavaScript viewer"
+
+
+def _make_interactive_viewer_notice(filename: str, cell_index: int, viewer_label: str) -> str:
+    """Build a static fallback notice for interactive HTML viewers blocked by JupyterLab's sanitizer."""
+    return (
+        "<div style=\"border:1px solid #5c6bc0;border-left:4px solid #3949ab;"
+        "border-radius:6px;padding:12px 16px;margin:8px 0;"
+        "background:#f5f7ff;color:#1a237e;font-family:system-ui,-apple-system,sans-serif;"
+        "font-size:14px;line-height:1.5;\">"
+        "<strong>Interactive 3D Viewer Unavailable in Sandboxed Browser Preview</strong><br>"
+        f"Cell {cell_index} of <code>{filename}</code> contains an embedded {viewer_label}. "
+        "JupyterLite's read-first HTML sanitizer strips embedded <code>&lt;script&gt;</code> "
+        "and <code>&lt;iframe&gt;</code> viewers in untrusted browser previews (all numerical "
+        "tables, frequencies, energies, and static plots in this notebook remain intact).<br>"
+        "To interact with the 3D viewer or run live calculations, clone the repository and open "
+        f"<code>notebooks/{filename}</code> in local Jupyter or launch the local Web Console "
+        "(<code>phatpsy serve</code>)."
+        "</div>"
+    )
+
+
 def prepare_notebook_for_lite(
     src_path: Path,
     dst_path: Path,
     max_html_bytes: int = MAX_HTML_OUTPUT_BYTES,
 ) -> dict[str, int]:
-    """Copy a tutorial notebook to staging, trimming oversized embedded HTML blobs.
+    """Copy a tutorial notebook to staging for read-first JupyterLite preview.
+
+    Staging transforms (committed repo notebooks are never modified):
+    - Strip ``metadata.kernelspec`` so staged notebooks do not request a
+      missing Python kernel (``language_info`` is preserved for syntax
+      highlighting).
+    - Replace oversized embedded HTML blobs (> ``max_html_bytes``) with a
+      lightweight read-first notice.
+    - Replace script-bearing and iframe-bearing ``text/html`` outputs with an
+      honest static notice, because JupyterLab's untrusted-output sanitizer
+      strips both ``<script>`` and ``<iframe>`` tags in JupyterLite.
 
     Returns summary statistics: code_cells, populated_code_cells, trimmed_outputs,
-    src_bytes, dst_bytes.
+    replaced_interactive_outputs, src_bytes, dst_bytes.
     """
     raw_text = src_path.read_text(encoding="utf-8")
     nb = json.loads(raw_text)
 
+    # Strip kernelspec so read-first JupyterLite does not request a missing Python kernel.
+    metadata = nb.get("metadata")
+    if isinstance(metadata, dict):
+        metadata.pop("kernelspec", None)
+
     code_cells = 0
     populated_code_cells = 0
     trimmed_outputs = 0
+    replaced_interactive_outputs = 0
 
     for cell_idx, cell in enumerate(nb.get("cells", [])):
         if cell.get("cell_type") != "code":
@@ -164,6 +212,18 @@ def prepare_notebook_for_lite(
                     src_path.name, cell_idx, len(serialized)
                 )
                 trimmed_outputs += 1
+                continue
+            html_str = (
+                html_payload
+                if isinstance(html_payload, str)
+                else "".join(html_payload)
+            )
+            if INTERACTIVE_HTML_PATTERN.search(html_str):
+                viewer_label = _classify_interactive_viewer(html_str)
+                data["text/html"] = _make_interactive_viewer_notice(
+                    src_path.name, cell_idx, viewer_label
+                )
+                replaced_interactive_outputs += 1
 
     if populated_code_cells != code_cells:
         raise ValueError(
@@ -187,6 +247,7 @@ def prepare_notebook_for_lite(
         "code_cells": code_cells,
         "populated_code_cells": populated_code_cells,
         "trimmed_outputs": trimmed_outputs,
+        "replaced_interactive_outputs": replaced_interactive_outputs,
         "src_bytes": src_bytes,
         "dst_bytes": dst_bytes,
     }
@@ -217,9 +278,9 @@ Open any notebook from the file browser on the left (or click a link below):
 | :--- | :--- | :--- |
 {rows}
 
-## Note on Heavy Visualizations (`04_EO_to_AA_isomerization.ipynb`)
+## Note on Interactive 3D Viewers
 
-The committed repository version of `04_EO_to_AA_isomerization.ipynb` (~12 MB) embeds two multi-megabyte WebGL 3D volumetric orbital viewers in Cell 17. For fast browser loading, this JupyterLite preview replaces those two >5 MB HTML blobs with a lightweight notice while preserving all numerical tables, harmonic spectra, 4-panel IRC figures, and pathway viewers (~1 MB total).
+JupyterLite runs notebooks in a sandboxed read-first preview where embedded `<script>` and `<iframe>` viewers (vibrational modes, reaction pathways, and >5 MB volumetric orbitals in `04_EO_to_AA_isomerization.ipynb`) are replaced with lightweight notices while preserving all numerical tables, harmonic spectra, energies, and static plots. To interact with the 3D viewers, open the notebooks in local Jupyter or launch the local Web Console (`phatpsy serve`).
 
 ## Links
 
@@ -271,12 +332,14 @@ def build_site(output_dir: Path, notebooks_dir: Path = NOTEBOOKS_DIR) -> dict[st
         content_dir = tmp_dir / "content"
         content_dir.mkdir(parents=True, exist_ok=True)
 
-        # Configure JupyterLite branding; no kernel plugins are enabled (read-first).
+        # Configure JupyterLite branding; disable automatic kernel startup so opening
+        # read-first notebooks never triggers a dead-end "Select Kernel" dialog.
         lite_config = {
             "jupyter-lite-schema-version": 0,
             "jupyter-config-data": {
                 "appName": "PHATPSY 2.0 Tutorials (Read-First)",
                 "exposeAppInBrowser": False,
+                "notebookStartsKernel": "false",
             },
         }
         (tmp_dir / "jupyter-lite.json").write_text(
@@ -357,6 +420,19 @@ def verify_site(
                 f"Forbidden in-browser execution artifact found in read-first build: {path}"
             )
 
+    # 2b. Verify notebookStartsKernel is disabled in built jupyter-lite.json
+    lite_json_path = output_dir / "jupyter-lite.json"
+    if not lite_json_path.is_file():
+        errors.append(f"Missing built JupyterLite config: {lite_json_path}")
+    else:
+        lite_cfg = json.loads(lite_json_path.read_text(encoding="utf-8"))
+        cfg_data = lite_cfg.get("jupyter-config-data", {})
+        if str(cfg_data.get("notebookStartsKernel", "")).lower() != "false":
+            errors.append(
+                "Built jupyter-lite.json must set jupyter-config-data.notebookStartsKernel='false' "
+                "to prevent dead-end kernel selection dialogs in read-first mode."
+            )
+
     # 3. Verify contents API index and staged notebooks
     contents_index = json.loads(
         (output_dir / "api" / "contents" / "all.json").read_text(encoding="utf-8")
@@ -383,6 +459,11 @@ def verify_site(
                 f"(exceeds {_format_mb(MAX_STAGED_NOTEBOOK_BYTES)} budget)"
             )
         nb = json.loads(fpath.read_text(encoding="utf-8"))
+        if isinstance(nb.get("metadata"), dict) and "kernelspec" in nb["metadata"]:
+            errors.append(
+                f"Staged notebook {fname} still carries metadata.kernelspec "
+                "(read-first JupyterLite must strip kernelspec to avoid kernel dialogs)"
+            )
         if fname != START_HERE_NOTEBOOK:
             code_cells = [c for c in nb.get("cells", []) if c.get("cell_type") == "code"]
             if not code_cells:
@@ -393,6 +474,18 @@ def verify_site(
                     f"Tutorial notebook {fname} has {missing}/{len(code_cells)} "
                     "code cells without precomputed outputs"
                 )
+            for cell_idx, cell in enumerate(nb.get("cells", [])):
+                for out in cell.get("outputs", []):
+                    data = out.get("data")
+                    if not isinstance(data, dict) or "text/html" not in data:
+                        continue
+                    hval = data["text/html"]
+                    hstr = hval if isinstance(hval, str) else "".join(hval)
+                    if INTERACTIVE_HTML_PATTERN.search(hstr):
+                        errors.append(
+                            f"Staged notebook {fname} cell {cell_idx} still contains "
+                            "raw <script>/<iframe> HTML that JupyterLite's sanitizer strips"
+                        )
 
     # 4. Link check across docs/*.md (and built site/*.html if present)
     checked_links: list[tuple[str, str]] = []
@@ -491,11 +584,14 @@ def main(argv: list[str] | None = None) -> int:
         stats = build_site(args.output_dir)
         print(f"Built read-first JupyterLite site at {args.output_dir}:")
         for fname, info in stats.items():
-            note = (
-                f" (trimmed {info['trimmed_outputs']} oversized HTML output(s))"
-                if info["trimmed_outputs"]
-                else ""
-            )
+            notes: list[str] = []
+            if info["trimmed_outputs"]:
+                notes.append(f"trimmed {info['trimmed_outputs']} oversized HTML output(s)")
+            if info.get("replaced_interactive_outputs"):
+                notes.append(
+                    f"replaced {info['replaced_interactive_outputs']} interactive HTML viewer(s) with notice"
+                )
+            note = f" ({'; '.join(notes)})" if notes else ""
             print(
                 f"  - {fname}: {info['populated_code_cells']}/{info['code_cells']} cells, "
                 f"{info['src_bytes'] / 1024:.1f} KB -> {info['dst_bytes'] / 1024:.1f} KB{note}"
