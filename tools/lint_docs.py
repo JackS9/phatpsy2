@@ -21,6 +21,10 @@ Checks for:
    inline code spans) and blank line before table headers.
 8. Unbalanced single `$` delimiters in prose/tables (exempting fenced code
    blocks, inline code spans, escaped `\$`, and `<!-- lint-docs: allow-math -->`).
+9. MathJax 3 `tex-mml-chtml` macro and environment allowlist across `docs/**/*.md`
+   and `notebooks/**/*.ipynb` markdown cells (flags undefined/unloaded macros,
+   unsupported environments, and alphabetic `\macro` calls inside `\text{...}`
+   where `textmacros` is not loaded; exempting `<!-- lint-docs: allow-math -->`).
 """
 import json
 import sys
@@ -45,6 +49,106 @@ FENCE_PATTERN = re.compile(r"^(`{3,}|~{3,})(.*)$")
 TABLE_SEP_PATTERN = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$")
 UNESCAPED_DOUBLE_DOLLAR_PATTERN = re.compile(r"(?<!\\)\$\$")
 ESCAPED_DOLLAR_PATTERN = re.compile(r"\\\$")
+MATH_MACRO_PATTERN = re.compile(r"\\([A-Za-z]+|[^A-Za-z\s])")
+MATH_ENV_PATTERN = re.compile(r"\\(?:begin|end)\{([^}]+)\}")
+MATH_TEXT_BOX_PATTERN = re.compile(r"\\(?:text(?:rm|bf|it|tt|sf)?|mbox|hbox)\{([^{}]*)\}")
+ALPHA_MACRO_PATTERN = re.compile(r"\\[A-Za-z]+")
+
+# Macros that rely on an optional MathJax 3 extension explicitly loaded in
+# docs/javascripts/mathjax.js (verified in tests/test_docs_examples.py).
+MATHJAX_CONFIGURED_MACROS: dict[str, str] = {
+    r"\boldsymbol": "[tex]/boldsymbol",
+}
+
+# Curated allowlist of MathJax 3 tex-mml-chtml (base + ams) macros and symbols,
+# plus MATHJAX_CONFIGURED_MACROS.
+ALLOWED_MATH_MACROS: frozenset[str] = frozenset(
+    {
+        # Control symbols & spacing
+        r"\!", r"\,", r"\:", r"\;", r"\ ", r"\\", r"\{", r"\}", r"\|",
+        r"\%", r"\_", r"\&", r"\#", r"\$",
+        # Greek lowercase
+        r"\alpha", r"\beta", r"\gamma", r"\delta", r"\epsilon", r"\varepsilon",
+        r"\zeta", r"\eta", r"\theta", r"\vartheta", r"\iota", r"\kappa",
+        r"\lambda", r"\mu", r"\nu", r"\xi", r"\pi", r"\varpi", r"\rho",
+        r"\varrho", r"\sigma", r"\varsigma", r"\tau", r"\upsilon", r"\phi",
+        r"\varphi", r"\chi", r"\psi", r"\omega",
+        # Greek uppercase
+        r"\Gamma", r"\Delta", r"\Theta", r"\Lambda", r"\Xi", r"\Pi",
+        r"\Sigma", r"\Upsilon", r"\Phi", r"\Psi", r"\Omega",
+        # Fonts & text boxes (base + ams)
+        r"\mathrm", r"\mathbf", r"\mathit", r"\mathsf", r"\mathtt",
+        r"\mathcal", r"\mathbb", r"\mathfrak", r"\mathscr",
+        r"\rm", r"\bf", r"\it", r"\sf", r"\tt",
+        r"\text", r"\textrm", r"\textbf", r"\textit", r"\textsf", r"\texttt",
+        r"\mbox", r"\hbox", r"\operatorname", r"\displaystyle", r"\textstyle",
+        r"\scriptstyle", r"\scriptscriptstyle",
+        # Structure, fractions, roots, binomials, stacks, accents
+        r"\begin", r"\end", r"\frac", r"\dfrac", r"\tfrac", r"\binom",
+        r"\sqrt", r"\substack", r"\stackrel", r"\overset", r"\underset",
+        r"\underbrace", r"\overbrace", r"\overline", r"\underline",
+        r"\widehat", r"\widetilde", r"\hat", r"\tilde", r"\bar", r"\vec",
+        r"\dot", r"\ddot", r"\check", r"\acute", r"\grave", r"\breve",
+        r"\phantom", r"\hphantom", r"\vphantom", r"\not", r"\limits", r"\nolimits",
+        # Delimiters & sizing
+        r"\left", r"\right", r"\big", r"\Big", r"\bigg", r"\Bigg",
+        r"\bigl", r"\bigr", r"\Bigl", r"\Bigr", r"\biggl", r"\biggr",
+        r"\langle", r"\rangle", r"\lvert", r"\rvert", r"\lVert", r"\rVert",
+        r"\vert", r"\Vert", r"\lfloor", r"\rfloor", r"\lceil", r"\rceil",
+        r"\backslash", r"\middle",
+        # Spacing
+        r"\quad", r"\qquad", r"\enspace", r"\thinspace", r"\medspace",
+        r"\thickspace", r"\negthinspace", r"\hspace", r"\vspace", r"\hfill",
+        # Big operators & calculus
+        r"\sum", r"\prod", r"\coprod", r"\int", r"\iint", r"\iiint", r"\oint",
+        r"\bigoplus", r"\bigotimes", r"\bigodot", r"\bigcup", r"\bigcap",
+        r"\bigvee", r"\bigwedge", r"\partial", r"\nabla", r"\infty",
+        # Named functions & operators
+        r"\sin", r"\cos", r"\tan", r"\cot", r"\sec", r"\csc",
+        r"\arcsin", r"\arccos", r"\arctan", r"\sinh", r"\cosh", r"\tanh",
+        r"\exp", r"\ln", r"\log", r"\det", r"\dim", r"\ker", r"\hom",
+        r"\arg", r"\deg", r"\gcd", r"\min", r"\max", r"\inf", r"\sup",
+        r"\lim", r"\limsup", r"\liminf", r"\Pr", r"\bmod", r"\pmod",
+        # Binary operators & symbols
+        r"\pm", r"\mp", r"\times", r"\div", r"\cdot", r"\ast", r"\star",
+        r"\circ", r"\bullet", r"\oplus", r"\ominus", r"\otimes", r"\oslash",
+        r"\odot", r"\dagger", r"\ddagger", r"\cup", r"\cap", r"\setminus",
+        r"\wedge", r"\vee", r"\forall", r"\exists", r"\neg", r"\lnot",
+        r"\top", r"\bot", r"\perp", r"\parallel", r"\angle", r"\triangle",
+        r"\ell", r"\hbar", r"\Re", r"\Im", r"\wp", r"\emptyset", r"\varnothing",
+        r"\prime", r"\dots", r"\cdots", r"\ldots", r"\vdots", r"\ddots",
+        r"\therefore", r"\because", r"\square", r"\blacksquare",
+        # Relations
+        r"\le", r"\leq", r"\ge", r"\geq", r"\ll", r"\gg", r"\ne", r"\neq",
+        r"\equiv", r"\approx", r"\sim", r"\simeq", r"\cong", r"\propto",
+        r"\asymp", r"\doteq", r"\lesssim", r"\gtrsim", r"\prec", r"\preceq",
+        r"\succ", r"\succeq", r"\subset", r"\subseteq", r"\supset", r"\supseteq",
+        r"\in", r"\ni", r"\notin", r"\mid", r"\nmid", r"\models", r"\vdash",
+        # Arrows
+        r"\to", r"\gets", r"\rightarrow", r"\leftarrow", r"\leftrightarrow",
+        r"\Rightarrow", r"\Leftarrow", r"\Leftrightarrow", r"\mapsto",
+        r"\longmapsto", r"\longrightarrow", r"\longleftarrow",
+        r"\longleftrightarrow", r"\Longrightarrow", r"\Longleftarrow",
+        r"\Longleftrightarrow", r"\implies", r"\impliedby", r"\iff",
+        r"\uparrow", r"\downarrow", r"\updownarrow", r"\Uparrow", r"\Downarrow",
+        r"\nearrow", r"\searrow", r"\swarrow", r"\nwarrow",
+        r"\xrightarrow", r"\xleftarrow", r"\rightleftharpoons",
+        r"\hookrightarrow", r"\hookleftarrow",
+        # Tagging / equation control
+        r"\tag", r"\notag", r"\nonumber", r"\label", r"\ref", r"\eqref",
+    }
+    | set(MATHJAX_CONFIGURED_MACROS)
+)
+
+ALLOWED_MATH_ENVS: frozenset[str] = frozenset(
+    {
+        "cases", "pmatrix", "bmatrix", "Bmatrix", "vmatrix", "Vmatrix",
+        "matrix", "smallmatrix", "align", "align*", "aligned",
+        "equation", "equation*", "gather", "gather*", "gathered",
+        "multline", "multline*", "split", "array", "subarray",
+        "eqnarray", "eqnarray*",
+    }
+)
 
 
 def _mask_inline_code_and_comments(line: str) -> str:
@@ -222,6 +326,146 @@ def _check_math_and_tables(lines: list[str], rel_path: Path, errors: list[str]) 
         )
 
 
+def _extract_math_spans(lines: list[str]) -> list[tuple[int, str]]:
+    """Extract (line_num, math_content) spans from markdown lines, skipping fences,
+    inline code, HTML comments, escaped `\\$`, and lines exempted by MATH_ALLOW_COMMENT."""
+    spans: list[tuple[int, str]] = []
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    in_display = False
+    display_skip = False
+    allow_next_math = False
+
+    for idx, raw_line in enumerate(lines, start=1):
+        stripped = raw_line.strip()
+        fm = FENCE_PATTERN.match(stripped)
+        if fm:
+            marker = fm.group(1)
+            if not in_fence:
+                in_fence = True
+                fence_char = marker[0]
+                fence_len = len(marker)
+            elif marker[0] == fence_char and len(marker) >= fence_len and not fm.group(2).strip():
+                in_fence = False
+                fence_char = ""
+                fence_len = 0
+            allow_next_math = False
+            continue
+
+        if in_fence:
+            continue
+
+        has_inline_allow = MATH_ALLOW_COMMENT in raw_line
+        skip_math = has_inline_allow or allow_next_math
+        allow_next_math = stripped == MATH_ALLOW_COMMENT
+
+        line = _mask_inline_code_and_comments(raw_line)
+
+        if in_display:
+            m = UNESCAPED_DOUBLE_DOLLAR_PATTERN.search(line)
+            if m:
+                before = line[: m.start()]
+                if not (display_skip or skip_math) and before.strip():
+                    spans.append((idx, before))
+                in_display = False
+                display_skip = False
+                line = line[m.end() :]
+            else:
+                if not (display_skip or skip_math) and line.strip():
+                    spans.append((idx, line))
+                continue
+
+        pos = 0
+        n = len(line)
+        while pos < n:
+            if line[pos] == "\\" and pos + 1 < n and line[pos + 1] == "$":
+                pos += 2
+                continue
+            if line.startswith("$$", pos):
+                end = line.find("$$", pos + 2)
+                while end != -1 and end > 0 and line[end - 1] == "\\":
+                    end = line.find("$$", end + 2)
+                if end != -1:
+                    if not skip_math:
+                        spans.append((idx, line[pos + 2 : end]))
+                    pos = end + 2
+                    continue
+                in_display = True
+                display_skip = skip_math
+                rest = line[pos + 2 :]
+                if not skip_math and rest.strip():
+                    spans.append((idx, rest))
+                break
+            if line.startswith(r"\[", pos):
+                end = line.find(r"\]", pos + 2)
+                if end != -1:
+                    if not skip_math:
+                        spans.append((idx, line[pos + 2 : end]))
+                    pos = end + 2
+                    continue
+            if line.startswith(r"\(", pos):
+                end = line.find(r"\)", pos + 2)
+                if end != -1:
+                    if not skip_math:
+                        spans.append((idx, line[pos + 2 : end]))
+                    pos = end + 2
+                    continue
+            if line[pos] == "$":
+                end = pos + 1
+                found = -1
+                while end < n:
+                    if line[end] == "\\" and end + 1 < n:
+                        end += 2
+                        continue
+                    if line[end] == "$":
+                        found = end
+                        break
+                    end += 1
+                if found != -1:
+                    if not skip_math:
+                        spans.append((idx, line[pos + 1 : found]))
+                    pos = found + 1
+                    continue
+            pos += 1
+
+    return spans
+
+
+def _check_math_macros(lines: list[str], location_prefix: str, errors: list[str]) -> None:
+    """Check 9: Validate LaTeX macros and environments against MathJax 3 tex-mml-chtml allowlist."""
+    for line_num, content in _extract_math_spans(lines):
+        # 9a. Flag alphabetic macros nested inside \text{...} (textmacros is not loaded)
+        for tm in MATH_TEXT_BOX_PATTERN.finditer(content):
+            for nested in ALPHA_MACRO_PATTERN.finditer(tm.group(1)):
+                tok = nested.group(0)
+                errors.append(
+                    f"{location_prefix}:{line_num}: LaTeX macro '{tok}' inside '\\text{{...}}' is not "
+                    f"expanded by MathJax 3 without 'textmacros' (renders literally as '{tok}'). "
+                    f"Use a Unicode character (e.g. 'Å') or math-mode macro outside '\\text{{...}}', "
+                    f"or add '{MATH_ALLOW_COMMENT}'."
+                )
+
+        # 9b. Flag unsupported \begin{env} / \end{env}
+        for em in MATH_ENV_PATTERN.finditer(content):
+            env = em.group(1)
+            if env not in ALLOWED_MATH_ENVS:
+                errors.append(
+                    f"{location_prefix}:{line_num}: Unsupported MathJax 3 environment '{env}'. "
+                    f"Use a supported base/ams environment or add '{MATH_ALLOW_COMMENT}'."
+                )
+
+        # 9c. Flag macros outside ALLOWED_MATH_MACROS
+        for mm in MATH_MACRO_PATTERN.finditer(content):
+            macro = "\\" + mm.group(1)
+            if macro not in ALLOWED_MATH_MACROS:
+                errors.append(
+                    f"{location_prefix}:{line_num}: LaTeX macro '{macro}' is not in the MathJax 3 "
+                    f"tex-mml-chtml allowlist. Replace with a supported macro, configure its package "
+                    f"in docs/javascripts/mathjax.js + MATHJAX_CONFIGURED_MACROS, or add '{MATH_ALLOW_COMMENT}'."
+                )
+
+
 def _is_provenance_scoped(rel_to_docs: Path) -> bool:
     """Return True for docs/index.md, docs/user/**, and docs/science/**."""
     parts = rel_to_docs.parts
@@ -272,6 +516,7 @@ def lint_docs(
 
         check_provenance = _is_provenance_scoped(rel_to_docs) and not _is_auto_generated(lines)
         _check_math_and_tables(lines, rel_path, errors)
+        _check_math_macros(lines, str(rel_path), errors)
 
         in_code_block = False
         allow_next_provenance = False
@@ -342,6 +587,7 @@ def lint_docs(
                 cell_lines = raw_source.splitlines() if isinstance(raw_source, str) else [
                     line.rstrip("\r\n") for line in raw_source
                 ]
+                _check_math_macros(cell_lines, f"{rel_path}:cell[{cell_idx}]", errors)
                 in_code_block = False
                 allow_next_provenance = False
                 for line_num, line in enumerate(cell_lines, start=1):

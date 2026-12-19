@@ -151,8 +151,8 @@ visualize_hybrid_orbitals(element="Ni", basis="ADF-DZ", geometry="dsp2", auto_op
 ## 6. Choosing Grid Parameters
 
 * **`spacing` (Grid Resolution):**
-  * `0.25` Bohrs ($\approx 0.13\text{ \AA}$): Fast previews and interactive visualization.
-  * `0.15`–`0.20` Bohrs ($\approx 0.08$–$0.10\text{ \AA}$): Standard publication quality.
+  * `0.25` Bohrs ($\approx 0.13\text{ Å}$): Fast previews and interactive visualization.
+  * `0.15`–`0.20` Bohrs ($\approx 0.08$–$0.10\text{ Å}$): Standard publication quality.
   * `0.10` Bohrs: High-precision integrals and fine orbital nodal planes.
 * **`padding` (Boundary Buffer):**
   * `3.0`–`4.0` Bohrs: Standard molecular density and valence orbitals.

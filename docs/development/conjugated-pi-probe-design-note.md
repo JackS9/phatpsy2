@@ -27,10 +27,10 @@ Both molecules lie strictly in the $z = 0$ plane so $\sigma$ (even under $\sigma
 
 1. **s-trans-1,3-Butadiene (`C4H6`, $C_{2h}$):**
    - **Source:** NIST CCCBDB experimental geometry (Herzberg 1966):
-     - $r(\text{C}_1=\text{C}_2) = r(\text{C}_3=\text{C}_4) = 1.337\text{ \AA} = 2.526564\text{ Bohr}$
-     - $r(\text{C}_2-\text{C}_3) = 1.476\text{ \AA} = 2.789236\text{ Bohr}$
+     - $r(\text{C}_1=\text{C}_2) = r(\text{C}_3=\text{C}_4) = 1.337\text{ Å} = 2.526564\text{ Bohr}$
+     - $r(\text{C}_2-\text{C}_3) = 1.476\text{ Å} = 2.789236\text{ Bohr}$
      - $\angle(\text{C}_1\text{C}_2\text{C}_3) = \angle(\text{C}_2\text{C}_3\text{C}_4) = 122.9^\circ$
-     - $r(\text{C}-\text{H}) = 1.090\text{ \AA} = 2.059801\text{ Bohr}$ ($\angle(\text{C}=\text{C}-\text{H}) = 120.0^\circ$ on terminal `C1`/`C4`; interior `H` on `C2`/`C3` bisecting the exterior angle $118.55^\circ$ from both C–C bonds).
+     - $r(\text{C}-\text{H}) = 1.090\text{ Å} = 2.059801\text{ Bohr}$ ($\angle(\text{C}=\text{C}-\text{H}) = 120.0^\circ$ on terminal `C1`/`C4`; interior `H` on `C2`/`C3` bisecting the exterior angle $118.55^\circ$ from both C–C bonds).
    - **Placement ($z = 0$, inversion center at origin):**
      - `C2` at `(-r_CC/2, 0, 0) = (-1.394618, 0.0, 0.0)`, `C3` at `(+1.394618, 0.0, 0.0)`.
      - `C1` at `C2 + r_C=C * (cos(122.9°), sin(122.9°), 0)` = `(-2.766957, +2.121417, 0.0)`, `C4 = -C1` = `(+2.766957, -2.121417, 0.0)`.
@@ -39,8 +39,8 @@ Both molecules lie strictly in the $z = 0$ plane so $\sigma$ (even under $\sigma
 
 2. **Benzene (`C6H6`, $D_{6h}$):**
    - **Source:** NIST CCCBDB experimental equilibrium geometry ($D_{6h}$, planar):
-     - $r(\text{C}-\text{C}) = 1.397\text{ \AA} = 2.639947\text{ Bohr}$
-     - $r(\text{C}-\text{H}) = 1.084\text{ \AA} = 2.048463\text{ Bohr}$
+     - $r(\text{C}-\text{C}) = 1.397\text{ Å} = 2.639947\text{ Bohr}$
+     - $r(\text{C}-\text{H}) = 1.084\text{ Å} = 2.048463\text{ Bohr}$
    - **Placement ($z = 0$, $D_{6h}$ center at origin):**
      - `C_k` ($k = 1\dots 6$) at `(R_C * cos((k-1)*60°), R_C * sin((k-1)*60°), 0.0)` with `R_C = 2.639947` Bohr.
      - `H_k` ($k = 1\dots 6$) at `((R_C + R_H) * cos((k-1)*60°), (R_C + R_H) * sin((k-1)*60°), 0.0)` with `R_H = 2.048463` Bohr.

@@ -6,7 +6,7 @@ This chapter presents production-ready calculation decks from the `examples/` di
 
 ## 1. Diatomic Nitrogen ($\mathrm{N}_2$) — Canonical LVB Deck (`examples/N2_localized_vb.yaml`)
 
-This self-contained deck computes closed-shell $\mathrm{N}_2$ at its experimental equilibrium bond distance ($R_e = 2.0744\text{ Bohr} \approx 1.0977\text{ \AA}$) using exact-integral localized valence bond (`method: localized_vb`, `vb_wavefunction: cas`, `domain_mode: bond_local`, `integral_backend: prolate`, explicit `DZ` basis) and explicit `valence_config`. See [$\mathrm{N}_2$ & $\mathrm{CO}$ Localized VB](../n2_co_diatomics.md) for the full pedagogical walkthrough.
+This self-contained deck computes closed-shell $\mathrm{N}_2$ at its experimental equilibrium bond distance ($R_e = 2.0744\text{ Bohr} \approx 1.0977\text{ Å}$) using exact-integral localized valence bond (`method: localized_vb`, `vb_wavefunction: cas`, `domain_mode: bond_local`, `integral_backend: prolate`, explicit `DZ` basis) and explicit `valence_config`. See [$\mathrm{N}_2$ & $\mathrm{CO}$ Localized VB](../n2_co_diatomics.md) for the full pedagogical walkthrough.
 
 ```yaml
 title: 'Dinitrogen (N2) Localized VB (DZ, bond_local, R=2.0744 Bohr)'
@@ -86,7 +86,7 @@ elements:
 
 ## 2. Carbon Monoxide ($\mathrm{CO}$) — Canonical LVB Deck (`examples/CO_localized_vb.yaml`)
 
-A polar heteronuclear diatomic ($R_e = 2.132\text{ Bohr} \approx 1.1282\text{ \AA}$) demonstrating a neutral **dative-$\pi$ triple bond** with **zero formal charges** (an `O1` `lone_pair` with `occupation: 2` donates into a vacant `C1` `pi` orbital with `occupation: 0`), synced to `examples/CO_localized_vb.yaml`:
+A polar heteronuclear diatomic ($R_e = 2.132\text{ Bohr} \approx 1.1282\text{ Å}$) demonstrating a neutral **dative-$\pi$ triple bond** with **zero formal charges** (an `O1` `lone_pair` with `occupation: 2` donates into a vacant `C1` `pi` orbital with `occupation: 0`), synced to `examples/CO_localized_vb.yaml`:
 
 ```yaml
 title: 'Carbon Monoxide (CO) Localized VB (DZ, bond_local, R=2.132 Bohr)'
@@ -313,7 +313,7 @@ The Fortran computational core uses the `equivalent_to` relationship to evaluate
 
 Uses `method: masked_vb` and `domain_mode: bond_local` on the canonical bent water deck (`examples/H2O_localized_vb.yaml`). To eliminate earlier plane and basis drift across docs and notebooks, all canonical $\mathrm{H}_2\mathrm{O}$ localized-VB and orbital-optimized dynamic-correlation tutorials standardize on:
 
-- **Geometry (`yz`-plane, Mulliken $C_{2v}$ convention):** $R_{\mathrm{OH}} = 1.810\text{ Bohr}$ ($0.9578\text{ \AA}$), $\theta_{\mathrm{HOH}} = 104.48^\circ$ — matching `examples/H2O.yaml` and Notebook 03's SCF section (`O1` at origin, `H1`/`H2` at $[0, \pm 1.430955, 1.108363]\text{ Bohr}$, replacing the earlier rounded `xz`-plane $[ \pm 1.430, 0, 1.107]$ snippet).
+- **Geometry (`yz`-plane, Mulliken $C_{2v}$ convention):** $R_{\mathrm{OH}} = 1.810\text{ Bohr}$ ($0.9578\text{ Å}$), $\theta_{\mathrm{HOH}} = 104.48^\circ$ — matching `examples/H2O.yaml` and Notebook 03's SCF section (`O1` at origin, `H1`/`H2` at $[0, \pm 1.430955, 1.108363]\text{ Bohr}$, replacing the earlier rounded `xz`-plane $[ \pm 1.430, 0, 1.107]$ snippet).
 - **Basis (`DZ`, `STO-6G`):** `DZ` matches `examples/N2_localized_vb.yaml`, `examples/CO_localized_vb.yaml`, and the `EO` dynamic-correlation tutorial (Notebook 11). Note that `ControlConfig.localized_vb()` defaults to `ADF-TZP` when omitted, while the heritage `phatpsy_scf` comparison in Notebook 03 uses `DZP`.
 
 ```yaml

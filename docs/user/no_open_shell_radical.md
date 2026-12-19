@@ -1,6 +1,6 @@
 # Nitric Oxide ($\mathrm{NO}$): Open-Shell Doublet Radical ($X\,{}^2\Pi$)
 
-Nitric oxide ($\mathrm{NO}$, $15$ electrons, $C_{\infty v}$, experimental $R_e = 2.1747\text{ Bohr} = 1.1508\text{ \AA}$) is the **Rung 2a open-shell radical** tutorial in PHATPSY 2.0. Its single unpaired electron occupies a $\pi^*$ orbital — giving a formal bond order of $2.5$ and an $X\,{}^2\Pi$ doublet ground state ($2S = 1$, $2S + 1 = 2$) — and serves as the gas-phase **diabatic precursor** to the flagship $\mathrm{NO}/\mathrm{Ni}(100)$ chemisorption study (Notebooks 07 and 10).
+Nitric oxide ($\mathrm{NO}$, $15$ electrons, $C_{\infty v}$, experimental $R_e = 2.1747\text{ Bohr} = 1.1508\text{ Å}$) is the **Rung 2a open-shell radical** tutorial in PHATPSY 2.0. Its single unpaired electron occupies a $\pi^*$ orbital — giving a formal bond order of $2.5$ and an $X\,{}^2\Pi$ doublet ground state ($2S = 1$, $2S + 1 = 2$) — and serves as the gas-phase **diabatic precursor** to the flagship $\mathrm{NO}/\mathrm{Ni}(100)$ chemisorption study (Notebooks 07 and 10).
 
 !!! tip "Open in the PHATPSY Console"
     Launch the local server with `phatpsy serve --host 127.0.0.1 --port 8000`, open `http://127.0.0.1:8000/`, choose **NO Open-Shell Doublet Radical (X²Π)** under **Tutorial Examples** in the **1. Deck Editor** dropdown, and click **Load Example**. The Console loads `examples/NO_localized_vb.yaml` and selects `POST /api/v1/vb` so you can run the `MaskedVB` calculation locally (the Fortran 2018 computational core does not run inside the browser).
