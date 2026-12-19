@@ -587,17 +587,207 @@ def test_docs_math_macro_allowlist_flags_and_accepts(tmp_path):
     assert lint_docs(docs_dir=nb_case / "docs", repo_root=nb_case) == 0
 
 
+def test_docs_math_autoload_rejection_and_actionable_errors(tmp_path, capsys):
+    """Verify Check 9 deterministically rejects MathJax autoload macros/envs
+    (\\ket, \\ce, CD) and documents how to configure them in error messages."""
+    from tools.lint_docs import lint_docs
+
+    docs_dir = tmp_path / "docs"
+    target = docs_dir / "science" / "autoload.md"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(
+        "\n".join([
+            "# Autoload Test",
+            "",
+            "State $\\ket{0}$ and molecule $\\ce{H2O}$.",
+            "",
+            "$$",
+            "\\begin{CD} A @>>> B \\end{CD}",
+            "$$",
+            "",
+        ]),
+        encoding="utf-8",
+    )
+
+    assert lint_docs(docs_dir=docs_dir, repo_root=tmp_path) == 1
+    err = capsys.readouterr().err
+    assert "\\ket" in err
+    assert "\\ce" in err
+    assert "'CD'" in err
+    assert "autoload" in err
+    assert "docs/javascripts/mathjax.js" in err
+    assert "loader.load" in err
+    assert "tex.packages" in err
+    assert "MATHJAX_CONFIGURED_MACROS" in err
+    assert "MATHJAX_CONFIGURED_ENVS" in err
+
+
+def test_docs_math_multiline_inline_spans_and_paragraph_parity(tmp_path, capsys):
+    """Verify Check 8 uses paragraph-block parity and Check 9 inspects
+    multi-line inline `$...$` spans within a paragraph without bleeding across
+    paragraph boundaries."""
+    from tools.lint_docs import lint_docs
+
+    def _run(name: str, content: str) -> tuple[int, str]:
+        case_dir = tmp_path / name
+        docs_dir = case_dir / "docs"
+        target = docs_dir / "science" / "page.md"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        rc = lint_docs(docs_dir=docs_dir, repo_root=case_dir)
+        return rc, capsys.readouterr().err
+
+    # 1. Valid multi-line inline math within a paragraph passes Check 8 and Check 9
+    rc, err = _run(
+        "valid_multiline",
+        "The total energy $E = T + V\n+ \\boldsymbol{\\mu} \\cdot \\mathbf{F}$ is variational.\n",
+    )
+    assert rc == 0, err
+
+    # 2. Invalid macro on continuation line of multi-line inline math is caught with exact line number
+    rc, err = _run(
+        "bad_multiline_macro",
+        "The vector $a +\n\\bm{x}$ is invalid.\n",
+    )
+    assert rc == 1
+    assert "page.md:2:" in err
+    assert "\\bm" in err
+
+    # 3. Alphabetic macro inside \text{...} split across lines is caught by Check 9a
+    rc, err = _run(
+        "bad_multiline_text_macro",
+        "Distance $1.594\\text{\n\\AA}$ in prose.\n",
+    )
+    assert rc == 1
+    assert "\\AA" in err
+
+    # 4. Unbalanced `$` in paragraph 1 is caught by Check 8 and does not swallow paragraph 2
+    rc, err = _run(
+        "unbalanced_para_boundary",
+        "Unclosed $a + b\non next line.\n\nSecond paragraph $\\bm{y}$ here.\n",
+    )
+    assert rc == 1
+    assert "page.md:1:" in err
+    assert "Unbalanced '$'" in err
+    assert "page.md:4:" in err
+    assert "\\bm" in err
+
+
+def test_docs_math_docstring_scanning(tmp_path, capsys):
+    """Verify Check 9 scans Python docstrings (Markdown `$...$` and RST `:math:` /
+    `.. math::`) under phatpsy/."""
+    from tools.lint_docs import lint_docs
+
+    case_dir = tmp_path / "docstrings"
+    docs_dir = case_dir / "docs"
+    docs_dir.mkdir(parents=True)
+    py_dir = case_dir / "phatpsy"
+    py_dir.mkdir(parents=True)
+
+    (py_dir / "good_mod.py").write_text(
+        'def stewart_fit():\n'
+        '    """Minimizes\n\n'
+        '    .. math::\n'
+        '        1 - \\\\mathbf{b}(\\\\boldsymbol{\\\\alpha})^T \\\\mathbf{G}(\\\\boldsymbol{\\\\alpha})^{-1}\n\n'
+        '    in :math:`L^2(\\\\mathbb{R}^3)` and inline $E = mc^2$.\n'
+        '    """\n'
+        '    return 0\n',
+        encoding="utf-8",
+    )
+    assert lint_docs(docs_dir=docs_dir, repo_root=case_dir) == 0
+
+    (py_dir / "bad_mod.py").write_text(
+        'def broken_math():\n'
+        '    """Uses bad macros.\n\n'
+        '    .. math::\n'
+        '        \\\\bm{x} = 0\n\n'
+        '    and :math:`\\\\ket{0}` plus $\\\\ce{H2O}$.\n'
+        '    """\n'
+        '    return 1\n',
+        encoding="utf-8",
+    )
+    assert lint_docs(docs_dir=docs_dir, repo_root=case_dir) == 1
+    err = capsys.readouterr().err
+    assert "bad_mod.py:broken_math:" in err
+    assert "\\bm" in err
+    assert "\\ket" in err
+    assert "\\ce" in err
+
+
 def test_mathjax_configured_macros_match_mathjax_js():
-    """Every optional extension declared in MATHJAX_CONFIGURED_MACROS must be
-    explicitly loaded in docs/javascripts/mathjax.js (loader.load and tex.packages)."""
-    from tools.lint_docs import MATHJAX_CONFIGURED_MACROS
+    """Verify bidirectional consistency between docs/javascripts/mathjax.js and
+    MATHJAX_CONFIGURED_MACROS / MATHJAX_CONFIGURED_ENVS, and ensure unused
+    non-loaded macros (e.g. \\mathscr, \\vspace) are excluded from the allowlist."""
+    from tools.lint_docs import (
+        ALLOWED_MATH_MACROS,
+        BASE_MATH_MACROS,
+        validate_mathjax_config,
+    )
 
     mathjax_js = (REPO_ROOT / "docs" / "javascripts" / "mathjax.js").read_text(encoding="utf-8")
-    for macro, ext in MATHJAX_CONFIGURED_MACROS.items():
-        pkg_name = ext.split("/", 1)[-1]
-        assert f'"{ext}"' in mathjax_js or f"'{ext}'" in mathjax_js, (
-            f"Macro {macro} requires {ext} in docs/javascripts/mathjax.js loader.load"
-        )
-        assert f'"{pkg_name}"' in mathjax_js or f"'{pkg_name}'" in mathjax_js, (
-            f"Macro {macro} requires {pkg_name!r} in docs/javascripts/mathjax.js tex.packages"
-        )
+    issues = validate_mathjax_config(mathjax_js)
+    assert issues == [], f"MathJax config inconsistency: {issues}"
+    assert r"\mathscr" not in BASE_MATH_MACROS
+    assert r"\mathscr" not in ALLOWED_MATH_MACROS
+    assert r"\vspace" not in BASE_MATH_MACROS
+    assert r"\vspace" not in ALLOWED_MATH_MACROS
+
+
+def test_mathjax_config_consistency_catches_drift_both_directions():
+    """Verify validate_mathjax_config catches drift in both directions:
+    allowlist -> mathjax.js, mathjax.js -> allowlist, loader.load <-> tex.packages,
+    and BASE_MATH_MACROS overlap."""
+    from tools.lint_docs import validate_mathjax_config
+
+    base_js = (
+        'window.MathJax = {\n'
+        '  loader: { load: ["[tex]/boldsymbol"] },\n'
+        '  tex: { packages: {"[+]": ["boldsymbol"]} }\n'
+        '};\n'
+    )
+    assert validate_mathjax_config(base_js, {r"\boldsymbol": "[tex]/boldsymbol"}, {}) == []
+
+    # Forward drift: macro configured in lint_docs but missing in mathjax.js
+    fwd_issues = validate_mathjax_config(
+        base_js,
+        {r"\boldsymbol": "[tex]/boldsymbol", r"\ket": "[tex]/braket"},
+        {},
+    )
+    assert any("[tex]/braket" in msg for msg in fwd_issues)
+    assert any("'braket'" in msg for msg in fwd_issues)
+
+    # Forward drift (env): env configured in lint_docs but missing in mathjax.js
+    env_issues = validate_mathjax_config(
+        base_js,
+        {r"\boldsymbol": "[tex]/boldsymbol"},
+        {"CD": "[tex]/amscd"},
+    )
+    assert any("[tex]/amscd" in msg for msg in env_issues)
+
+    # Reverse drift: package loaded in mathjax.js with no macro/env in MATHJAX_CONFIGURED_*
+    extra_pkg_js = (
+        'window.MathJax = {\n'
+        '  loader: { load: ["[tex]/boldsymbol", "[tex]/braket"] },\n'
+        '  tex: { packages: {"[+]": ["boldsymbol", "braket"]} }\n'
+        '};\n'
+    )
+    rev_issues = validate_mathjax_config(extra_pkg_js, {r"\boldsymbol": "[tex]/boldsymbol"}, {})
+    assert any("[tex]/braket" in msg and "no entry" in msg for msg in rev_issues)
+
+    # Internal mathjax.js mismatch: loader.load without tex.packages["[+]"]
+    half_js = (
+        'window.MathJax = {\n'
+        '  loader: { load: ["[tex]/boldsymbol", "[tex]/braket"] },\n'
+        '  tex: { packages: {"[+]": ["boldsymbol"]} }\n'
+        '};\n'
+    )
+    half_issues = validate_mathjax_config(half_js, {r"\boldsymbol": "[tex]/boldsymbol"}, {})
+    assert any("missing from tex.packages" in msg for msg in half_issues)
+
+    # Overlap drift: macro already in BASE_MATH_MACROS listed in MATHJAX_CONFIGURED_MACROS
+    overlap_issues = validate_mathjax_config(
+        base_js,
+        {r"\boldsymbol": "[tex]/boldsymbol", r"\alpha": "[tex]/boldsymbol"},
+        {},
+    )
+    assert any("BASE_MATH_MACROS" in msg for msg in overlap_issues)
