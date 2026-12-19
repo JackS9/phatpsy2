@@ -1,0 +1,646 @@
+{
+  "schema_version": 1,
+  "description": "Audited synchronization manifest for PHATPSY 2.0 tutorial rungs 1-4 + LiF across YAML decks, committed datasets, read-first notebooks, Web Console registrations, MkDocs pages, and JupyterLite. Read-only reference: tools/check_tutorial_sync.py never rewrites this file.",
+  "rungs": [
+    {
+      "id": "rung_1a_n2",
+      "label": "Rung 1a (N2)",
+      "decks": [
+        {
+          "path": "examples/N2_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "6d51d24729a6dbfd53f26a495b2e7e2be116c504d1baeac4db6e2d1a6c8ce97e",
+          "expected_method": "localized_vb",
+          "expected_basis": "DZ",
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": 0,
+          "check_atom_basis_matches_default": true
+        },
+        {
+          "path": "examples/n2.yaml",
+          "role": "heritage_comparison",
+          "sha256": "4a946e41b7ab61a05a8e87bcf28baef50956b777a4768c435f07d9335c4d8996",
+          "expected_method": "phatpsy_scf",
+          "expected_basis": null,
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": false
+        }
+      ],
+      "dataset": {
+        "path": "data/diagnostics/notebook_01_n2_prestash.json",
+        "synthetic_must_be_false": false,
+        "require_provenance": true,
+        "metrics": [
+          {
+            "name": "N2 LVB total_energy_ha",
+            "json_path": ["cells", "3", "total_energy_ha"],
+            "expected": -109.00384003314471,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": ["-109.003840"],
+            "surfaces": ["docs", "console", "notebook", "notebooks_readme"]
+          },
+          {
+            "name": "N2 LVB virial_ratio",
+            "json_path": ["cells", "3", "virial_ratio"],
+            "expected": 1.9922678190565857,
+            "tol": 1e-4,
+            "unit": "-V/T",
+            "display_tokens": ["1.9923"],
+            "surfaces": ["docs", "console", "notebook", "notebooks_readme"]
+          },
+          {
+            "name": "N2 LVB binding_energy_ev",
+            "json_path": ["cells", "3", "binding_energy_ev"],
+            "expected": 5.658305780616274,
+            "tol": 1e-3,
+            "unit": "eV",
+            "display_tokens": ["5.658"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          }
+        ]
+      },
+      "console": {
+        "registry": "CONSOLE_TUTORIAL_EXAMPLES",
+        "id": "n2_dinitrogen_lvb",
+        "expected_default_deck": "N2_localized_vb.yaml",
+        "expected_reference_decks": ["examples/N2_localized_vb.yaml"],
+        "expected_legacy_deck": "examples/n2.yaml",
+        "expected_dataset": null,
+        "expected_basis": "DZ",
+        "expected_docs_path": "docs/user/n2_co_diatomics.md",
+        "oo_yaml_only": null,
+        "required_caveat_tokens": ["ADF-TZP", "dynamic correlation", "9.91"]
+      },
+      "notebook": {
+        "path": "notebooks/01_N2_dinitrogen.ipynb",
+        "required_loaded_decks": ["N2_localized_vb.yaml", "n2.yaml"],
+        "required_in_jupyterlite": true,
+        "required_in_notebooks_workflow": true,
+        "required_in_notebooks_readme": true
+      },
+      "docs": {
+        "path": "docs/user/n2_co_diatomics.md",
+        "required_in_mkdocs_nav": true,
+        "required_in_tutorials_index": true,
+        "required_in_user_index": true,
+        "required_caveat_tokens": ["ADF-TZP", "dynamic correlation", "phatpsy serve"]
+      }
+    },
+    {
+      "id": "rung_1b_co",
+      "label": "Rung 1b (CO)",
+      "decks": [
+        {
+          "path": "examples/CO_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "601e628e81e40c3f06c7bad0f99a04ee45f5dade25e64b13994482597f5f581e",
+          "expected_method": "localized_vb",
+          "expected_basis": "DZ",
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": 0,
+          "check_atom_basis_matches_default": true
+        },
+        {
+          "path": "examples/CO.yaml",
+          "role": "heritage_comparison",
+          "sha256": "594ff3b1944261d6bf30d9b0c465b3e53aff37b56b03479c843e5f572db5a968",
+          "expected_method": "phatpsy_scf",
+          "expected_basis": null,
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": false
+        }
+      ],
+      "dataset": {
+        "path": "data/diagnostics/notebook_02_co_prestash.json",
+        "synthetic_must_be_false": false,
+        "require_provenance": true,
+        "metrics": [
+          {
+            "name": "CO LVB total_energy_ha",
+            "json_path": ["cells", "3", "total_energy_ha"],
+            "expected": -112.79397120642932,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": ["-112.793971"],
+            "surfaces": ["docs", "console", "notebook", "notebooks_readme"]
+          },
+          {
+            "name": "CO LVB virial_ratio",
+            "json_path": ["cells", "3", "virial_ratio"],
+            "expected": 1.9928311964386092,
+            "tol": 1e-4,
+            "unit": "-V/T",
+            "display_tokens": ["1.9928"],
+            "surfaces": ["docs", "console", "notebook", "notebooks_readme"]
+          },
+          {
+            "name": "CO LVB dipole_moment_debye",
+            "json_path": ["cells", "3", "dipole_moment_debye"],
+            "expected": 0.1270863517560083,
+            "tol": 1e-4,
+            "unit": "D",
+            "display_tokens": ["0.1271"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          },
+          {
+            "name": "CO LVB binding_energy_ev",
+            "json_path": ["cells", "3", "binding_energy_ev"],
+            "expected": 8.231000172776504,
+            "tol": 1e-3,
+            "unit": "eV",
+            "display_tokens": ["8.231"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          }
+        ]
+      },
+      "console": {
+        "registry": "CONSOLE_TUTORIAL_EXAMPLES",
+        "id": "co_carbon_monoxide_lvb",
+        "expected_default_deck": "CO_localized_vb.yaml",
+        "expected_reference_decks": ["examples/CO_localized_vb.yaml"],
+        "expected_legacy_deck": "examples/CO.yaml",
+        "expected_dataset": null,
+        "expected_basis": "DZ",
+        "expected_docs_path": "docs/user/n2_co_diatomics.md",
+        "oo_yaml_only": null,
+        "required_caveat_tokens": ["ADF-TZP", "dynamic correlation", "11.23", "0.112"]
+      },
+      "notebook": {
+        "path": "notebooks/02_CO_carbon_monoxide.ipynb",
+        "required_loaded_decks": ["CO_localized_vb.yaml", "CO.yaml"],
+        "required_in_jupyterlite": true,
+        "required_in_notebooks_workflow": true,
+        "required_in_notebooks_readme": true
+      },
+      "docs": {
+        "path": "docs/user/n2_co_diatomics.md",
+        "required_in_mkdocs_nav": true,
+        "required_in_tutorials_index": true,
+        "required_in_user_index": true,
+        "required_caveat_tokens": ["ADF-TZP", "dynamic correlation", "0.112"]
+      }
+    },
+    {
+      "id": "rung_2a_no",
+      "label": "Rung 2a (NO)",
+      "decks": [
+        {
+          "path": "examples/NO_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "f75cf05fdd139986bf4e9d32ef8de02786866ae0a46df351aa1064b1b4e495cd",
+          "expected_method": "masked_vb",
+          "expected_basis": "DZP",
+          "expected_net_spin": 1,
+          "expected_physical_net_spin": 1,
+          "check_atom_basis_matches_default": true
+        },
+        {
+          "path": "examples/NO.yaml",
+          "role": "heritage_comparison",
+          "sha256": "e146a78aaea21b4862f91dcad69698d7a64131daa7509ad0dcbc7e39395027be",
+          "expected_method": "phatpsy_scf",
+          "expected_basis": null,
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": 1,
+          "check_atom_basis_matches_default": false
+        }
+      ],
+      "dataset": {
+        "path": "data/no_ni100_dissociation/stage1_gas_benchmarks.json",
+        "synthetic_must_be_false": false,
+        "require_provenance": false,
+        "metrics": [
+          {
+            "name": "NO DZP R=2.1747 energy_ha",
+            "json_path": ["no_pec", "DZP", 3, "energy_ha"],
+            "expected": -129.34388382,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": ["-129.343884"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          },
+          {
+            "name": "NO DZP opt binding_energy_ev",
+            "json_path": ["species", "NO", "DZP", "de_ev"],
+            "expected": 4.8723,
+            "tol": 1e-3,
+            "unit": "eV",
+            "display_tokens": ["4.872"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          }
+        ]
+      },
+      "console": {
+        "registry": "CONSOLE_TUTORIAL_EXAMPLES",
+        "id": "no_open_shell_radical",
+        "expected_default_deck": "NO_localized_vb.yaml",
+        "expected_reference_decks": ["examples/NO_localized_vb.yaml"],
+        "expected_legacy_deck": "examples/NO.yaml",
+        "expected_dataset": null,
+        "expected_basis": "DZP",
+        "expected_docs_path": "docs/user/no_open_shell_radical.md",
+        "oo_yaml_only": null,
+        "required_caveat_tokens": ["net_spin=1", "physical_net_spin=1", "ADF-TZP", "dynamic correlation", "6.61"]
+      },
+      "notebook": {
+        "path": "notebooks/13_NO_open_shell_radical.ipynb",
+        "required_loaded_decks": ["NO_localized_vb.yaml", "NO.yaml"],
+        "required_in_jupyterlite": true,
+        "required_in_notebooks_workflow": true,
+        "required_in_notebooks_readme": true
+      },
+      "docs": {
+        "path": "docs/user/no_open_shell_radical.md",
+        "required_in_mkdocs_nav": true,
+        "required_in_tutorials_index": true,
+        "required_in_user_index": true,
+        "required_caveat_tokens": ["net_spin", "physical_net_spin", "ADF-TZP", "dynamic correlation", "phatpsy serve"]
+      }
+    },
+    {
+      "id": "rung_2b_lif",
+      "label": "Rung 2b (LiF)",
+      "decks": [
+        {
+          "path": "examples/LiF_ionic_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "acdac019a3e2df38d3e609e001cf5ffad47632d391b2810e39084e12527d44c0",
+          "expected_method": "masked_vb",
+          "expected_basis": "ADF-DZ",
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": true
+        },
+        {
+          "path": "examples/LiF_covalent_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "75c50dc91b54d8468d7b5bcff91dd3a65cba5438588a1c5fc03f55edb2e0ebf9",
+          "expected_method": "masked_vb",
+          "expected_basis": "ADF-DZ",
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": true
+        }
+      ],
+      "dataset": {
+        "path": "data/diagnostics/lif_diabatic_series.json",
+        "synthetic_must_be_false": true,
+        "require_provenance": true,
+        "metrics": [
+          {
+            "name": "LiF diabatic_crossing_bohr",
+            "json_path": ["diabatic_crossing_bohr", "r_cross_bohr"],
+            "expected": 6.764080749818954,
+            "tol": 1e-4,
+            "unit": "Bohr",
+            "display_tokens": ["6.764"],
+            "surfaces": ["docs", "notebook", "tutorials_index", "notebooks_readme"]
+          },
+          {
+            "name": "LiF minimum_adiabatic_gap_ha",
+            "json_path": ["minimum_adiabatic_gap", "gap_ha"],
+            "expected": 0.036783345851958416,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": ["0.036783"],
+            "surfaces": ["docs", "notebook"]
+          }
+        ]
+      },
+      "console": {
+        "registry": "CONSOLE_DIABATIC_EXAMPLES",
+        "id": "lif_diabatic_crossing",
+        "expected_default_deck": "LiF_ionic_localized_vb.yaml",
+        "expected_reference_decks": [
+          "examples/LiF_ionic_localized_vb.yaml",
+          "examples/LiF_covalent_localized_vb.yaml"
+        ],
+        "expected_legacy_deck": null,
+        "expected_dataset": "data/diagnostics/lif_diabatic_series.json",
+        "expected_basis": null,
+        "expected_docs_path": null,
+        "oo_yaml_only": null,
+        "required_caveat_tokens": ["13.7", "ADF-DZ", "2.1 eV"]
+      },
+      "notebook": {
+        "path": "notebooks/12_LiF_Diabatic_Crossing.ipynb",
+        "required_loaded_decks": ["LiF_ionic_localized_vb.yaml", "LiF_covalent_localized_vb.yaml"],
+        "required_in_jupyterlite": true,
+        "required_in_notebooks_workflow": true,
+        "required_in_notebooks_readme": true
+      },
+      "docs": {
+        "path": "docs/user/lif_diabatic_crossing.md",
+        "required_in_mkdocs_nav": true,
+        "required_in_tutorials_index": true,
+        "required_in_user_index": true,
+        "required_caveat_tokens": ["13.7", "ADF-DZ", "2.1", "phatpsy serve"]
+      }
+    },
+    {
+      "id": "rung_3_eo_to_aa",
+      "label": "Rung 3 (EO -> AA)",
+      "decks": [
+        {
+          "path": "examples/EO_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "70b4a334643188bcab11a99ee1933219631a0a14599816d725bda90f86da1028",
+          "expected_method": "masked_vb",
+          "expected_basis": "SZ",
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": true
+        },
+        {
+          "path": "examples/EO_to_Biradical_TS1_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "00cb72085cc21e1616128bab9de856da34a7e9685a90e1c62b321269589bba92",
+          "expected_method": "masked_vb",
+          "expected_basis": "SZ",
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": true
+        },
+        {
+          "path": "examples/EO_Biradical_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "e0f069e212a9b6739f8b8c79b317981b40bc0a696d521bf43f6cc58268802bb3",
+          "expected_method": "masked_vb",
+          "expected_basis": "SZ",
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": true
+        },
+        {
+          "path": "examples/EO_to_AA_TS_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "399163848e1e21a110610f3515ca8381d541702cff959bd90b4c32faa52ead28",
+          "expected_method": "masked_vb",
+          "expected_basis": "SZ",
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": true
+        },
+        {
+          "path": "examples/AA_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "77b7366c6843d7796cc1f82f0c64661ab12f6332db35631da338cdc9bb73ee5d",
+          "expected_method": "masked_vb",
+          "expected_basis": "SZ",
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": true
+        },
+        {
+          "path": "examples/EO.yaml",
+          "role": "heritage_comparison",
+          "sha256": "4be7eee4521b0148606e2d7f291b46d3f438443efc434757f49067e2f161ff6a",
+          "expected_method": "phatpsy_scf",
+          "expected_basis": null,
+          "expected_net_spin": 1,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": false
+        }
+      ],
+      "dataset": {
+        "path": "data/eo_to_aa_localized_vb/summary.json",
+        "synthetic_must_be_false": false,
+        "require_provenance": false,
+        "metrics": [
+          {
+            "name": "EO SZ total_energy_ha",
+            "json_path": ["stationary_points", "EO", "energy_ha"],
+            "expected": -152.29519282,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": ["-152.295193", "-152.29519282"],
+            "surfaces": ["docs", "console", "notebook", "notebooks_readme"]
+          },
+          {
+            "name": "EO -> TS1 barrier_kcal_mol",
+            "json_path": ["energetics", "delta_E_dagger_step1_TS1_minus_EO", "kcal_mol"],
+            "expected": 25.64,
+            "tol": 0.02,
+            "unit": "kcal/mol",
+            "display_tokens": ["25.64"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          },
+          {
+            "name": "EO -> BIRAD energy_kcal_mol",
+            "json_path": ["energetics", "delta_E_birad_minus_EO", "kcal_mol"],
+            "expected": 22.43,
+            "tol": 0.02,
+            "unit": "kcal/mol",
+            "display_tokens": ["22.43"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          },
+          {
+            "name": "EO -> TS2 barrier_kcal_mol",
+            "json_path": ["energetics", "delta_E_dagger_fwd", "kcal_mol"],
+            "expected": 55.884,
+            "tol": 0.02,
+            "unit": "kcal/mol",
+            "display_tokens": ["55.88"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          },
+          {
+            "name": "EO -> AA reaction_energy_kcal_mol",
+            "json_path": ["energetics", "delta_E_rxn_AA_minus_EO", "kcal_mol"],
+            "expected": -26.892,
+            "tol": 0.02,
+            "unit": "kcal/mol",
+            "display_tokens": ["-26.89"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          }
+        ]
+      },
+      "console": {
+        "registry": "CONSOLE_TUTORIAL_EXAMPLES",
+        "id": "eo_to_aa_isomerization",
+        "expected_default_deck": "EO_localized_vb.yaml",
+        "expected_reference_decks": [
+          "examples/EO_localized_vb.yaml",
+          "examples/EO_to_Biradical_TS1_localized_vb.yaml",
+          "examples/EO_Biradical_localized_vb.yaml",
+          "examples/EO_to_AA_TS_localized_vb.yaml",
+          "examples/AA_localized_vb.yaml"
+        ],
+        "expected_legacy_deck": "examples/EO.yaml",
+        "expected_dataset": "data/eo_to_aa_localized_vb/summary.json",
+        "expected_basis": "SZ",
+        "expected_docs_path": "docs/user/eo_to_aa.md",
+        "oo_yaml_only": null,
+        "required_caveat_tokens": ["SZ/STO-6G", "ADF-TZP", "dynamic correlation", "49.50"]
+      },
+      "notebook": {
+        "path": "notebooks/04_EO_to_AA_isomerization.ipynb",
+        "required_loaded_decks": ["EO_localized_vb.yaml"],
+        "required_in_jupyterlite": true,
+        "required_in_notebooks_workflow": true,
+        "required_in_notebooks_readme": true
+      },
+      "docs": {
+        "path": "docs/user/eo_to_aa.md",
+        "required_in_mkdocs_nav": true,
+        "required_in_tutorials_index": true,
+        "required_in_user_index": true,
+        "required_caveat_tokens": ["SZ/STO-6G", "ADF-TZP", "dynamic correlation", "phatpsy serve"]
+      }
+    },
+    {
+      "id": "rung_4_h2o_oo",
+      "label": "Rung 4 (H2O OO)",
+      "decks": [
+        {
+          "path": "examples/H2O_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "824b3908cd3577550ec26190e6d91f64fc10c8b6104240116b992a12f14dc63a",
+          "expected_method": "masked_vb",
+          "expected_basis": "DZ",
+          "expected_net_spin": 0,
+          "expected_physical_net_spin": 0,
+          "check_atom_basis_matches_default": true
+        },
+        {
+          "path": "examples/H2O.yaml",
+          "role": "heritage_comparison",
+          "sha256": "0a7b731da82ea40e1476225646f4a9796381855ddddcf8a562e0a973f14745c4",
+          "expected_method": "phatpsy_scf",
+          "expected_basis": null,
+          "expected_net_spin": -1,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": false
+        }
+      ],
+      "dataset": {
+        "path": "data/diagnostics/notebook_03_h2o_prestash.json",
+        "synthetic_must_be_false": false,
+        "require_provenance": true,
+        "metrics": [
+          {
+            "name": "H2O bare MaskedVB energy_ha",
+            "json_path": ["cells", "19", "bare_masked_vb", "energy_ha"],
+            "expected": -75.95907886748596,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": ["-75.959079"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          },
+          {
+            "name": "H2O OO-MC-PDFT strict energy_ha",
+            "json_path": ["cells", "19", "oo_mc_pdft_strict", "energy_ha"],
+            "expected": -76.25334999086282,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": ["-76.253350"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          },
+          {
+            "name": "H2O OO-MC-PDFT 1-hop energy_ha",
+            "json_path": ["cells", "19", "oo_mc_pdft_one_hop", "energy_ha"],
+            "expected": -76.25334529890654,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": ["-76.253345"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          },
+          {
+            "name": "H2O OO-PT2 energy_ha",
+            "json_path": ["cells", "19", "oo_pt2_tier1", "e_tot_ha"],
+            "expected": -76.08418586458892,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": ["-76.084186"],
+            "surfaces": ["docs", "console", "notebook", "tutorials_index", "notebooks_readme"]
+          }
+        ]
+      },
+      "console": {
+        "registry": "CONSOLE_TUTORIAL_EXAMPLES",
+        "id": "h2o_orbital_optimized_correlation",
+        "expected_default_deck": "H2O_localized_vb.yaml",
+        "expected_reference_decks": ["examples/H2O_localized_vb.yaml"],
+        "expected_legacy_deck": "examples/H2O.yaml",
+        "expected_dataset": "data/diagnostics/notebook_03_h2o_prestash.json",
+        "expected_basis": "DZ",
+        "expected_docs_path": "docs/user/h2o_orbital_optimized_correlation.md",
+        "oo_yaml_only": true,
+        "required_caveat_tokens": ["YAML", "DZ/STO-6G", "ADF-TZP", "never summed", "-76.438"]
+      },
+      "notebook": {
+        "path": "notebooks/03_H2O_water.ipynb",
+        "required_loaded_decks": ["H2O_localized_vb.yaml"],
+        "required_in_jupyterlite": true,
+        "required_in_notebooks_workflow": true,
+        "required_in_notebooks_readme": true
+      },
+      "docs": {
+        "path": "docs/user/h2o_orbital_optimized_correlation.md",
+        "required_in_mkdocs_nav": true,
+        "required_in_tutorials_index": true,
+        "required_in_user_index": true,
+        "required_caveat_tokens": ["DZ/STO-6G", "ADF-TZP", "never summed", "-76.438", "phatpsy serve"]
+      }
+    },
+    {
+      "id": "rung_3_4_companion_nb11",
+      "label": "Rung 3/4 Companion (Notebook 11 OO on EO)",
+      "decks": [],
+      "dataset": {
+        "path": "data/diagnostics/notebook_11_dynamic_correlation_prestash.json",
+        "synthetic_must_be_false": false,
+        "require_provenance": true,
+        "metrics": [
+          {
+            "name": "EO DZ MaskedVB e_vb_ha",
+            "json_path": ["cells", "5", "e_vb_ha"],
+            "expected": -152.68136150892747,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": ["24.91"],
+            "surfaces": ["notebooks_readme"]
+          },
+          {
+            "name": "EO DZ OO-PT2 e_tot_ha",
+            "json_path": ["cells", "7", "e_tot_ha"],
+            "expected": -153.03244341270033,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": [],
+            "surfaces": []
+          },
+          {
+            "name": "EO DZ OO-MC-PDFT strict e_pdft_final_ha",
+            "json_path": ["cells", "9", "strict", "e_pdft_final_ha"],
+            "expected": -153.4687452157774,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": ["9.48"],
+            "surfaces": ["notebooks_readme"]
+          },
+          {
+            "name": "EO DZ OO-MC-PDFT 1-hop e_pdft_final_ha",
+            "json_path": ["cells", "9", "one_hop", "e_pdft_final_ha"],
+            "expected": -153.50401374347746,
+            "tol": 1e-5,
+            "unit": "Ha",
+            "display_tokens": ["-1.11"],
+            "surfaces": ["notebooks_readme"]
+          }
+        ]
+      },
+      "console": null,
+      "notebook": {
+        "path": "notebooks/11_Dynamic_Correlation_OO_PT2_and_OO_MCPDFT.ipynb",
+        "required_loaded_decks": ["EO_localized_vb.yaml"],
+        "required_in_jupyterlite": true,
+        "required_in_notebooks_workflow": true,
+        "required_in_notebooks_readme": true
+      },
+      "docs": null
+    }
+  ]
+}

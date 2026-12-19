@@ -75,6 +75,8 @@ jobs:
               - 'tools/generate_portal.py'
               - 'tools/lint_docs.py'
               - 'tools/build_jupyterlite.py'
+              - 'tools/check_tutorial_sync.py'
+              - 'data/tutorial_sync_manifest.json'
               - 'phatpsy/schema.py'
               - 'phatpsy/cli.py'
               - 'phatpsy/__init__.py'
@@ -221,10 +223,11 @@ jobs:
         run: |
           printf '%s' "$EXPECTED_KEY" > build/.build_stamp
 
-      - name: Run docs lint, strict MkDocs, and JupyterLite build/link check (docs-affecting code PR / push)
+      - name: Run docs lint, tutorial sync, strict MkDocs, and JupyterLite build/link check (docs-affecting code PR / push)
         if: steps.mode.outputs.run_code == 'true' && steps.mode.outputs.run_docs == 'true'
         run: |
           .venv/bin/python tools/lint_docs.py
+          .venv/bin/python tools/check_tutorial_sync.py
           .venv/bin/mkdocs build --strict
           .venv/bin/python tools/build_jupyterlite.py --output-dir site/lite --site-dir site --verify
 
@@ -236,19 +239,20 @@ jobs:
           .venv/bin/pip install numpy scipy matplotlib pyyaml ase pytest -r docs/requirements.txt
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
-      - name: Run docs-only gate (lint_docs, executable docs tests, mkdocs --strict, JupyterLite)
+      - name: Run docs-only gate (lint_docs, tutorial sync, executable docs tests, mkdocs --strict, JupyterLite)
         if: steps.mode.outputs.run_code != 'true'
         run: |
           .venv/bin/python tools/lint_docs.py
+          .venv/bin/python tools/check_tutorial_sync.py
           STUB_DIR="$(mktemp -d)"
           trap 'rm -rf "$STUB_DIR"' EXIT
           : > "$STUB_DIR/_phatpsy_core.py"
-          PYTHONPATH=".:$STUB_DIR" .venv/bin/pytest tests/test_docs_examples.py tests/test_jupyterlite_tutorial.py -v --tb=short
+          PYTHONPATH=".:$STUB_DIR" .venv/bin/pytest tests/test_docs_examples.py tests/test_jupyterlite_tutorial.py tests/test_tutorial_sync.py -v --tb=short
           rm -rf "$STUB_DIR"
           .venv/bin/mkdocs build --strict
           .venv/bin/python tools/build_jupyterlite.py --output-dir site/lite --site-dir site --verify
           {
             echo "## Docs-Only Fast Path (D1a)"
             echo "- \`run_code=false\`, \`run_docs=true\` — Fortran build and physics tests skipped with \`success\`."
-            echo "- Executed: \`tools/lint_docs.py\`, \`tests/test_docs_examples.py\`, \`tests/test_jupyterlite_tutorial.py\`, \`mkdocs build --strict\`, and \`tools/build_jupyterlite.py --verify\`."
+            echo "- Executed: \`tools/lint_docs.py\`, \`tools/check_tutorial_sync.py\`, \`tests/test_docs_examples.py\`, \`tests/test_jupyterlite_tutorial.py\`, \`tests/test_tutorial_sync.py\`, \`mkdocs build --strict\`, and \`tools/build_jupyterlite.py --verify\`."
           } >> "$GITHUB_STEP_SUMMARY"

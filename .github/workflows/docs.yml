@@ -52,6 +52,9 @@ jobs:
       - name: Lint documentation
         run: .venv/bin/python tools/lint_docs.py
 
+      - name: Check tutorial surface synchronization
+        run: .venv/bin/python tools/check_tutorial_sync.py
+
       - name: Refresh dashboard portal telemetry
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
