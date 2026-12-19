@@ -65,11 +65,11 @@ For surface and solid-state calculations, PHATPSY supports embedding active subs
 
 Documented in [`data/validation_baselines/experimental_benchmarks.json`](https://github.com/JackS9/phatpsy2/blob/master/data/validation_baselines/experimental_benchmarks.json), compiled from NIST CCCBDB, CRC Handbook, and Herzberg:
 
-- **$N_2$:** $R_e = 1.0977\text{ \AA}$, $\omega_e = 2358.57\text{ cm}^{-1}$, $D_0 = 9.759\text{ eV}$ ($225.06\text{ kcal/mol}$), $I_p = 15.58\text{ eV}$.
-- **$CO$:** $R_e = 1.1283\text{ \AA}$, $\omega_e = 2169.81\text{ cm}^{-1}$, $\mu = 0.112\text{ D}$ ($C^-O^+$), $D_0 = 11.087\text{ eV}$, $I_p = 14.01\text{ eV}$.
-- **$H_2O$:** $R_{OH} = 0.9578\text{ \AA}$, $\theta = 104.48^\circ$, $\mu = 1.8546\text{ D}$, $\nu = [3657, 1595, 3756]\text{ cm}^{-1}$.
+- **$N_2$:** $R_e = 1.0977\text{ Å}$, $\omega_e = 2358.57\text{ cm}^{-1}$, $D_0 = 9.759\text{ eV}$ ($225.06\text{ kcal/mol}$), $I_p = 15.58\text{ eV}$.
+- **$CO$:** $R_e = 1.1283\text{ Å}$, $\omega_e = 2169.81\text{ cm}^{-1}$, $\mu = 0.112\text{ D}$ ($C^-O^+$), $D_0 = 11.087\text{ eV}$, $I_p = 14.01\text{ eV}$.
+- **$H_2O$:** $R_{OH} = 0.9578\text{ Å}$, $\theta = 104.48^\circ$, $\mu = 1.8546\text{ D}$, $\nu = [3657, 1595, 3756]\text{ cm}^{-1}$.
 - **$EO \to AA$:** $\Delta H_{\text{rxn}} = -27.2\text{ kcal/mol}$, $E_a^{\text{fwd}} = 57.2\text{ kcal/mol}$.
-- **Bulk $Ni$:** FCC $a = 3.524\text{ \AA}$, $d_{\text{NN}} = 2.492\text{ \AA}$, $E_{\text{coh}} = 4.44\text{ eV/atom}$ ($102.4\text{ kcal/mol}$), $\mu = 0.616\ \mu_B$.
+- **Bulk $Ni$:** FCC $a = 3.524\text{ Å}$, $d_{\text{NN}} = 2.492\text{ Å}$, $E_{\text{coh}} = 4.44\text{ eV/atom}$ ($102.4\text{ kcal/mol}$), $\mu = 0.616\ \mu_B$.
 - **$CO / Ni(100)$:** Top site $E_{\text{ads}} = -30.0\text{ kcal/mol}$ ($-1.30\text{ eV}$), $\Delta\nu_{CO} = -78\text{ cm}^{-1}$.
 
 ---

@@ -12,7 +12,7 @@ To ensure physical consistency across all calculations, PHATPSY 2.0 strictly adh
 
 * **Energy:** All energies (total energy, kinetic energy, potential energy, orbital eigenvalues) are reported in **atomic units** (Hartrees, $E_h$). $1\text{ Hartree} \approx 27.211386\text{ eV} \approx 627.509\text{ kcal/mol}$.
 * **Lengths & Coordinates:**
-  * The internal computational core and Cartesian matrices operate strictly in **Bohrs** ($a_0$). $1\text{ Bohr} = 0.529177210903\text{ \AA}$.
+  * The internal computational core and Cartesian matrices operate strictly in **Bohrs** ($a_0$). $1\text{ Bohr} = 0.529177210903\text{ Å}$.
   * In YAML calculation decks, coordinates are in **Bohrs**.
   * When using Python builders such as `build_molecule()`, `build_diatomic()`, or `build_slab()`, you can specify `units="angstrom"` or `units="bohr"`.
 * **Virial Ratio:** For stable, bound molecular systems at equilibrium, the virial ratio satisfies:

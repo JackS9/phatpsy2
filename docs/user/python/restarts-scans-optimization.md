@@ -612,7 +612,7 @@ Evaluates dynamic and static polarizabilities using second-order Sum-Over-States
 
 $$\alpha_{jk}(\omega) = \sum_{i \in \text{occ}} \sum_{a \in \text{vir}} \frac{2 \Delta E_{ia}}{\Delta E_{ia}^2 - \omega^2} \langle \psi_i | r_j | \psi_a \rangle \langle \psi_a | r_k | \psi_i \rangle$$
 
-reporting the full $3 \times 3$ tensor, mean polarizability $\bar{\alpha} = \frac{1}{3}\text{Tr}(\boldsymbol{\alpha})$ in atomic units ($a_0^3$) and $\text{\AA}^3$ ($1\text{ a.u.} = 0.148185\text{ \AA}^3$), and optical anisotropy $\gamma^2$.
+reporting the full $3 \times 3$ tensor, mean polarizability $\bar{\alpha} = \frac{1}{3}\text{Tr}(\boldsymbol{\alpha})$ in atomic units ($a_0^3$) and $\text{Å}^3$ ($1\text{ a.u.} = 0.148185\text{ Å}^3$), and optical anisotropy $\gamma^2$.
 
 ### 3. Magnetic Susceptibility Tensors ($\boldsymbol{\chi}$)
 Evaluates the three fundamental contributions to magnetic susceptibility:

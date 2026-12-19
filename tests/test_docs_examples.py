@@ -514,3 +514,90 @@ def test_docs_math_and_table_lint_accepts_valid_constructs(tmp_path):
     )
 
     assert lint_docs(docs_dir=docs_dir, repo_root=tmp_path) == 0
+
+
+def test_docs_math_macro_allowlist_flags_and_accepts(tmp_path):
+    """Verify Check 9 flags unloaded/undefined LaTeX macros, unsupported
+    environments, and alphabetic macros inside \\text{...} in both docs and
+    notebooks, while accepting allowlisted macros and allow-math exemptions."""
+    import json
+    from tools.lint_docs import MATH_ALLOW_COMMENT, lint_docs
+
+    def _run_doc(name: str, content: str) -> int:
+        case_dir = tmp_path / name
+        docs_dir = case_dir / "docs"
+        target = docs_dir / "science" / "page.md"
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        return lint_docs(docs_dir=docs_dir, repo_root=case_dir)
+
+    # 1. \AA inside \text{...} (textmacros not loaded -> renders literal \AA)
+    assert _run_doc("aa_in_text", "Bond length $1.594\\text{ \\AA}$.\n") == 1
+    # 2. Unloaded / undefined macro (\bm)
+    assert _run_doc("bm_macro", "Vector $\\bm{r}$.\n") == 1
+    # 3. Unloaded autoload macro (\ket from braket)
+    assert _run_doc("ket_macro", "State $\\ket{0}$.\n") == 1
+    # 4. Unsupported environment (CD from amscd)
+    assert _run_doc("cd_env", "\n$$\\begin{CD} A @>>> B \\end{CD}$$\n") == 1
+
+    # 5. Valid: \boldsymbol (configured in mathjax.js), Unicode Å in \text{}, allow-math
+    assert _run_doc(
+        "valid_macros",
+        "\n".join([
+            "Tangent $\\hat{\\boldsymbol{\\tau}}_i$ and length $1.594\\text{ Å}$.",
+            "",
+            f"Intentional exemption $\\bm{{x}}$ {MATH_ALLOW_COMMENT}",
+            "",
+        ]),
+    ) == 0
+
+    # 6. Notebook markdown cell check: flags \AA inside \text{}, accepts Unicode Å
+    nb_case = tmp_path / "nb_case"
+    (nb_case / "docs").mkdir(parents=True)
+    nb_dir = nb_case / "notebooks"
+    nb_dir.mkdir(parents=True)
+    bad_nb = {
+        "nbformat": 4,
+        "nbformat_minor": 5,
+        "metadata": {},
+        "cells": [
+            {
+                "cell_type": "markdown",
+                "metadata": {},
+                "source": ["Distance $R = 1.15\\text{ \\AA}$ and $\\bm{v}$.\n"],
+            },
+        ],
+    }
+    (nb_dir / "bad.ipynb").write_text(json.dumps(bad_nb), encoding="utf-8")
+    assert lint_docs(docs_dir=nb_case / "docs", repo_root=nb_case) == 1
+
+    good_nb = {
+        "nbformat": 4,
+        "nbformat_minor": 5,
+        "metadata": {},
+        "cells": [
+            {
+                "cell_type": "markdown",
+                "metadata": {},
+                "source": ["Distance $R = 1.15\\text{ Å}$ and $\\boldsymbol{\\mu}$.\n"],
+            },
+        ],
+    }
+    (nb_dir / "bad.ipynb").write_text(json.dumps(good_nb), encoding="utf-8")
+    assert lint_docs(docs_dir=nb_case / "docs", repo_root=nb_case) == 0
+
+
+def test_mathjax_configured_macros_match_mathjax_js():
+    """Every optional extension declared in MATHJAX_CONFIGURED_MACROS must be
+    explicitly loaded in docs/javascripts/mathjax.js (loader.load and tex.packages)."""
+    from tools.lint_docs import MATHJAX_CONFIGURED_MACROS
+
+    mathjax_js = (REPO_ROOT / "docs" / "javascripts" / "mathjax.js").read_text(encoding="utf-8")
+    for macro, ext in MATHJAX_CONFIGURED_MACROS.items():
+        pkg_name = ext.split("/", 1)[-1]
+        assert f'"{ext}"' in mathjax_js or f"'{ext}'" in mathjax_js, (
+            f"Macro {macro} requires {ext} in docs/javascripts/mathjax.js loader.load"
+        )
+        assert f'"{pkg_name}"' in mathjax_js or f"'{pkg_name}'" in mathjax_js, (
+            f"Macro {macro} requires {pkg_name!r} in docs/javascripts/mathjax.js tex.packages"
+        )

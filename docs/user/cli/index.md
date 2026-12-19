@@ -167,7 +167,7 @@ python -m phatpsy cube deck.yaml --density --view --isovalue 0.05
   * `--mo <int>`: Molecular orbital index (1-based).
   * `--ao <int>`: Atomic orbital index (1-based).
 * **Grid Parameters:**
-  * `--spacing <float>`: Grid resolution in Bohrs (default: `0.2` Bohrs $\approx 0.1\text{ \AA}$).
+  * `--spacing <float>`: Grid resolution in Bohrs (default: `0.2` Bohrs $\approx 0.1\text{ Å}$).
   * `--padding <float>`: Grid boundary padding beyond atomic coordinates in Bohrs (default: `3.0`).
   * `--isovalue <float>`: Default isosurface threshold value for rendering.
 
