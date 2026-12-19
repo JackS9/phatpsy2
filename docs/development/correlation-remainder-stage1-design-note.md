@@ -22,7 +22,9 @@ are evaluated on the **identical all-electron STO-6G AO integral tensor**
   (`phatpsy/localized_vb.py:334`) from the converged delocalized `MaskedVB`
   subspace, verifying oracle parity $|E_{\text{deloc}} - E_{\text{CASSCF}}| \le 10^{-8}\text{ Ha}$.
 - **Correlation remainder:**
-  $$\Delta E_{\text{corr}} = E_{\text{CASSCF}} - E_{\text{VB}} \le 0$$
+
+    $$\Delta E_{\text{corr}} = E_{\text{CASSCF}} - E_{\text{VB}} \le 0$$
+
   reported as signed Hartrees (`delta_e_corr_ha`) and as non-negative magnitudes
   in mHa (`delta_e_corr_mha`) and eV (`delta_e_corr_ev`).
 - **Domain-restriction cost and seed error (recorded side by side, never conflated):**
@@ -47,7 +49,9 @@ are evaluated on the **identical all-electron STO-6G AO integral tensor**
    compute the active-space overlap $M = (C_{\text{act}}^{\text{VB}})^T S C_{\text{act}}^{\text{CASSCF}}$,
    take its SVD $M = U \Sigma V^T$, and apply the orthogonal active-space
    Procrustes rotation $R = V U^T$:
-   $$\tilde{C}_{\text{act}}^{\text{CASSCF}} = C_{\text{act}}^{\text{CASSCF}} R$$
+
+    $$\tilde{C}_{\text{act}}^{\text{CASSCF}} = C_{\text{act}}^{\text{CASSCF}} R$$
+
    transforming the CASSCF active 1-RDM and 2-RDM by $R$.
 3. Partition the $n_{\text{act}}$ active orbitals into chemical bond pairs
    $I \in \{0, \dots, N_{\text{pair}}-1\}$ (two active orbitals per bond pair:
@@ -79,11 +83,16 @@ $$E_{\text{cumulant}} = \frac{1}{2}\sum_{p,q,r,s \in \text{act}} \lambda^{(2)}_{
 Partitioning $(p, q, r, s)$ by the pair index $g(p) \in \{0, \dots, N_{\text{pair}}-1\}$:
 
 - **Intra-pair correlation ($I = J$):**
-  $$\varepsilon_{II} = \frac{1}{2}\sum_{\substack{p,q,r,s \\ g(p)=g(q)=g(r)=g(s)=I}} \lambda^{(2)}_{pqrs}(pq|rs)$$
+
+    $$\varepsilon_{II} = \frac{1}{2}\sum_{\substack{p,q,r,s \\ g(p)=g(q)=g(r)=g(s)=I}} \lambda^{(2)}_{pqrs}(pq|rs)$$
+
 - **Inter-pair correlation ($I < J$):**
-  $$\varepsilon_{IJ} = \frac{1}{2}\sum_{\substack{p,q,r,s \\ \{g(p),g(q),g(r),g(s)\} = \{I, J\}}} \lambda^{(2)}_{pqrs}(pq|rs)$$
+
+    $$\varepsilon_{IJ} = \frac{1}{2}\sum_{\substack{p,q,r,s \\ \{g(p),g(q),g(r),g(s)\} = \{I, J\}}} \lambda^{(2)}_{pqrs}(pq|rs)$$
+
 - **Non-additive 3-/4-pair correlation ($|\{g(p), g(q), g(r), g(s)\}| \ge 3$):**
-  $$E_{\text{nonadd}} = E_{\text{cumulant}} - \sum_{I \le J} \varepsilon_{IJ}$$
+
+    $$E_{\text{nonadd}} = E_{\text{cumulant}} - \sum_{I \le J} \varepsilon_{IJ}$$
 
 The per-pair cumulant remainder between CASSCF and VB is
 $\Delta\varepsilon_{IJ} = \varepsilon^{\text{CASSCF}}_{IJ} - \varepsilon^{\text{VB}}_{IJ}$

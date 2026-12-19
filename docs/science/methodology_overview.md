@@ -35,7 +35,7 @@ paired with the exact spherical geodesic retraction $\tilde{u}_p(t) = \cos(t\|\D
 
 Every `MaskedVB` / `LocalizedVB` calculation reports both `seed_casci_energy` ($E_{\text{CASCI}}(\text{seed})$) and `orbital_relaxation_lowering_ha` ($\Delta E_{\text{relax}} = E_{\text{opt}} - E_{\text{CASCI}}(\text{seed}) \le 0$) in `CalculationState` (`phatpsy/vb_driver.py`). The table below summarizes the committed seed-independence and variational-lowering benchmark (`tests/test_masked_orbital_optimization.py`, all-electron `STO-6G`, $\|\mathbf{g}_{\text{orb}}^{\text{proj}}\|_\infty \le 10^{-6}\text{ Ha}$) comparing default MO-projected / bond-vector seeds (**Seed A**) against isolated bare-atom one-center hybrids (**Seed B**, zero molecular RHF input) inside identical AO masks $M_p$:
 
-| System (Basis) | Domain Mode | $E_{\text{CASCI}}(\text{Seed A})$ (Ha) | $E_{\text{CASCI}}(\text{Seed B})$ (Ha) | $E_{\text{opt}}$ (Ha) | $\Delta E_{\text{relax}}(\text{A})$ (Ha) | $|E_{\text{opt}}(\text{A}) - E_{\text{opt}}(\text{B})|$ (Ha) | $\|\mathbf{D}_1(\text{A}) - \mathbf{D}_1(\text{B})\|_F$ |
+| System (Basis) | Domain Mode | $E_{\text{CASCI}}(\text{Seed A})$ (Ha) | $E_{\text{CASCI}}(\text{Seed B})$ (Ha) | $E_{\text{opt}}$ (Ha) | $\Delta E_{\text{relax}}(\text{A})$ (Ha) | $\lvert E_{\text{opt}}(\text{A}) - E_{\text{opt}}(\text{B})\rvert$ (Ha) | $\|\mathbf{D}_1(\text{A}) - \mathbf{D}_1(\text{B})\|_F$ |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | $\text{H}_2$ $R_e$ (`DZP`) | `strict_1c` | $-0.7117151$ | $-0.6947111$ | $-0.7455227$ | $-0.033808$ | $2.66 \times 10^{-15}$ | $3.73 \times 10^{-7}$ |
 | $\text{H}_2$ $R_e$ (`DZP`) | `bond_local` | $-0.7117151$ | $-0.6947111$ | $-0.7501033$ | $-0.038388$ | $1.03 \times 10^{-11}$ | $4.29 \times 10^{-6}$ |
@@ -121,9 +121,13 @@ To construct chemically faithful localized valence-bond starting orbitals ([`pha
 
 * **Hybrid Registry:** Predefined standard hybridizations for both main-group ($sp, sp^2, sp^3$, bent, pyramidal, pure $p$) and transition-metal systems ($dsp^2$ square planar, $d^2sp^3 / sp^3d^2$ octahedral, $dsp^3$ trigonal bipyramidal, $sd^3$ tetrahedral, $sd, \delta$).
 * **$SO(3)$ Kabsch Alignment:** Canonical hybrid geometry templates (e.g. ideal tetrahedral angles $\arccos(-1/3) \approx 109.47^\circ$, trigonal planar $120^\circ$) are dynamically rotated into molecular alignment by solving the Kabsch problem (SVD of the cross-covariance matrix $\mathbf{H} = \sum_k \mathbf{p}_k \mathbf{q}_k^T = \mathbf{U} \mathbf{\Sigma} \mathbf{V}^T$) targeting actual neighbor bond vectors:
-  $$\mathbf{R} = \mathbf{V} \begin{pmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & \det(\mathbf{V}\mathbf{U}^T) \end{pmatrix} \mathbf{U}^T$$
+
+    $$\mathbf{R} = \mathbf{V} \begin{pmatrix} 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 0 & \det(\mathbf{V}\mathbf{U}^T) \end{pmatrix} \mathbf{U}^T$$
+
 * **Quadrupolar $d$-Orbital Rotation:** Cartesian $d$-orbital basis functions ($d_{z^2}, d_{xz}, d_{yz}, d_{x^2-y^2}, d_{xy}$) transform under 3D spatial rotation $\mathbf{R}$ according to rank-2 spherical tensor contraction:
-  $$D^{(2)}_{ba}(\mathbf{R}) = 2\,\operatorname{Tr}\left(\mathbf{Q}_b\, \mathbf{R} \mathbf{Q}_a \mathbf{R}^T\right)$$
+
+    $$D^{(2)}_{ba}(\mathbf{R}) = 2\,\operatorname{Tr}\left(\mathbf{Q}_b\, \mathbf{R} \mathbf{Q}_a \mathbf{R}^T\right)$$
+
   where $\mathbf{Q}_a$ are the symmetric traceless representation matrices of the $d$-orbitals.
 * **$\delta$-Bonding Channels:** In addition to $\sigma$ and $\pi$ channels, unhybridized face-to-face or side-by-side transition metal orbitals ($d_{x^2-y^2}, d_{xy}$) form $\delta$-bonding pairs with four nodal planes intersecting along the internuclear axis.
 * **Skeletal & Named Assignment:** Hybrid configurations can be inferred automatically from bonded neighbors or specified directly in YAML decks (`hybridization: "sp3"` or `"dsp2"`) and Python decks (`AtomConfig(..., hybridization="dsp2")`).
@@ -146,8 +150,11 @@ To describe molecular polarization, quadrupole moments, chemical bond anisotropy
 ### High Angular Momentum Slater Normalization
 
 Real Slater-Type Orbitals are evaluated on 3D coordinate grids with exact analytical normalization:
+
 $$\chi_{nlm}(\mathbf{r}) = N_n(\zeta) r^{n-1} e^{-\zeta r} S_{lm}(\theta, \phi)$$
+
 $$N_n(\zeta) = \frac{(2\zeta)^{n + 1/2}}{\sqrt{(2n)!}}$$
+
 where $S_{lm}$ are real spherical harmonics with exact orthonormalization $\int S_{lm} S_{l'm'} d\Omega = \delta_{ll'} \delta_{mm'}$.
 
 !!! note "Phase convention"
@@ -187,15 +194,21 @@ PHATPSY 2.0 provides a unified suite for mapping chemical reaction mechanisms, f
 The CI-NEB method ([`phatpsy/neb.py`](https://github.com/JackS9/phatpsy2/blob/master/phatpsy/neb.py)) discretizes the transition path between a reactant and product into an elastic band of $N$ images $\{\mathbf{R}_0, \mathbf{R}_1, \dots, \mathbf{R}_{N-1}\}$ (seeded via IDPP interpolation):
 
 1. **Henkelman-Jónsson Improved Tangents:** Tangents $\hat{\boldsymbol{\tau}}_i$ are evaluated using the energy ordering of neighboring images to prevent kinking and corner-cutting:
-   $$\boldsymbol{\tau}_i = \begin{cases} 
-   \boldsymbol{\tau}_i^+ & \text{if } V_{i+1} > V_i > V_{i-1} \\
-   \boldsymbol{\tau}_i^- & \text{if } V_{i+1} < V_i < V_{i-1} \\
-   \Delta V_{\max} \boldsymbol{\tau}_i^+ + \Delta V_{\min} \boldsymbol{\tau}_i^- & \text{otherwise}
-   \end{cases}$$
+
+    $$\boldsymbol{\tau}_i = \begin{cases} 
+    \boldsymbol{\tau}_i^+ & \text{if } V_{i+1} > V_i > V_{i-1} \\
+    \boldsymbol{\tau}_i^- & \text{if } V_{i+1} < V_i < V_{i-1} \\
+    \Delta V_{\max} \boldsymbol{\tau}_i^+ + \Delta V_{\min} \boldsymbol{\tau}_i^- & \text{otherwise}
+    \end{cases}$$
+
 2. **Force Decomposition:** True potential forces and spring forces are decoupled:
-   $$\mathbf{F}_i = (\mathbf{F}_i^{\text{spring}} \cdot \hat{\boldsymbol{\tau}}_i) \hat{\boldsymbol{\tau}}_i + [\mathbf{F}_i^{\text{true}} - (\mathbf{F}_i^{\text{true}} \cdot \hat{\boldsymbol{\tau}}_i) \hat{\boldsymbol{\tau}}_i]$$
+
+    $$\mathbf{F}_i = (\mathbf{F}_i^{\text{spring}} \cdot \hat{\boldsymbol{\tau}}_i) \hat{\boldsymbol{\tau}}_i + [\mathbf{F}_i^{\text{true}} - (\mathbf{F}_i^{\text{true}} \cdot \hat{\boldsymbol{\tau}}_i) \hat{\boldsymbol{\tau}}_i]$$
+
 3. **Climbing-Image Saddle Point Location:** The highest-energy image inverts the parallel component of the true gradient:
-   $$\mathbf{F}_{i_{\max}} = \mathbf{F}_{i_{\max}}^{\text{true}} - 2 (\mathbf{F}_{i_{\max}}^{\text{true}} \cdot \hat{\boldsymbol{\tau}}_{i_{\max}}) \hat{\boldsymbol{\tau}}_{i_{\max}}$$
+
+    $$\mathbf{F}_{i_{\max}} = \mathbf{F}_{i_{\max}}^{\text{true}} - 2 (\mathbf{F}_{i_{\max}}^{\text{true}} \cdot \hat{\boldsymbol{\tau}}_{i_{\max}}) \hat{\boldsymbol{\tau}}_{i_{\max}}$$
+
    driving the climbing image precisely to the saddle point without extra spring forces.
 4. **Optimizers:** Supports L-BFGS and QuickMin band relaxation with delayed climbing-image activation.
 
@@ -204,18 +217,24 @@ The CI-NEB method ([`phatpsy/neb.py`](https://github.com/JackS9/phatpsy2/blob/ma
 The Heyden/Bell/Henkelman Dimer method ([`phatpsy/dimer.py`](https://github.com/JackS9/phatpsy2/blob/master/phatpsy/dimer.py)) refines saddle points using only first derivatives (gradients):
 
 1. Two images separated by $2\Delta R$ define a dimer with orientation vector $\hat{\mathbf{N}}$:
-   $$\mathbf{R}_1 = \mathbf{R}_0 + \Delta R \hat{\mathbf{N}}, \quad \mathbf{R}_2 = \mathbf{R}_0 - \Delta R \hat{\mathbf{N}}$$
+
+    $$\mathbf{R}_1 = \mathbf{R}_0 + \Delta R \hat{\mathbf{N}}, \quad \mathbf{R}_2 = \mathbf{R}_0 - \Delta R \hat{\mathbf{N}}$$
+
 2. **Rotational Search:** The dimer rotates to align $\hat{\mathbf{N}}$ with the lowest curvature eigenmode:
-   $$C = \frac{(\mathbf{F}_1 - \mathbf{F}_2) \cdot \hat{\mathbf{N}}}{2 \Delta R}$$
+
+    $$C = \frac{(\mathbf{F}_1 - \mathbf{F}_2) \cdot \hat{\mathbf{N}}}{2 \Delta R}$$
+
 3. **Translational Step:** The midpoint moves under an effective inverted force:
-   $$\mathbf{F}^\dagger = \begin{cases}
-   -\mathbf{F}_0 + 2(\mathbf{F}_0 \cdot \hat{\mathbf{N}}) \hat{\mathbf{N}} & \text{if } C < 0 \\
-   -(\mathbf{F}_0 \cdot \hat{\mathbf{N}}) \hat{\mathbf{N}} & \text{if } C > 0
-   \end{cases}$$
+
+    $$\mathbf{F}^\dagger = \begin{cases}
+    -\mathbf{F}_0 + 2(\mathbf{F}_0 \cdot \hat{\mathbf{N}}) \hat{\mathbf{N}} & \text{if } C < 0 \\
+    -(\mathbf{F}_0 \cdot \hat{\mathbf{N}}) \hat{\mathbf{N}} & \text{if } C > 0
+    \end{cases}$$
 
 ### C. Intrinsic Reaction Coordinate (IRC)
 
 The IRC path ([`phatpsy/irc.py`](https://github.com/JackS9/phatpsy2/blob/master/phatpsy/irc.py)) traces the steepest-descent path in mass-weighted coordinates from a verified first-order transition state to reactants and products (Euler, Gonzalez-Schlegel, and Page-McIver LQA integrators):
+
 $$\frac{d\mathbf{x}}{ds} = -\frac{\mathbf{g}_x}{\|\mathbf{g}_x\|}, \quad \mathbf{x}_A = \sqrt{M_A} \mathbf{R}_A$$
 
 ---
@@ -223,19 +242,25 @@ $$\frac{d\mathbf{x}}{ds} = -\frac{\mathbf{g}_x}{\|\mathbf{g}_x\|}, \quad \mathbf
 ## 8. Harmonic Vibrational Frequencies & Statistical Thermochemistry
 
 Second derivatives of the electronic energy define the Cartesian Hessian matrix ([`phatpsy/vibrations.py`](https://github.com/JackS9/phatpsy2/blob/master/phatpsy/vibrations.py)):
+
 $$H_{Ai, Bj} = \frac{\partial^2 E}{\partial R_{Ai} \partial R_{Bj}} \approx \frac{g_{Ai}(R_{Bj} + h) - g_{Ai}(R_{Bj} - h)}{2h}$$
 
 ### Eckart-Sayvetz Translation/Rotation Projection
 
 For unconstrained gas-phase molecules, the mass-weighted Hessian $\mathbf{H}_M = \mathbf{M}^{-1/2} \mathbf{H} \mathbf{M}^{-1/2}$ is projected using the Eckart projector $\mathbf{P}$ to remove the 6 (5 for linear) rigid-body modes:
+
 $$\mathbf{P} = \mathbf{I} - \mathbf{D} (\mathbf{D}^T \mathbf{D})^{-1} \mathbf{D}^T, \quad \mathbf{H}_M^{\text{proj}} = \mathbf{P} \mathbf{H}_M \mathbf{P}$$
+
 Diagonalization yields eigenvalues $\lambda_k = \omega_k^2$, converted to harmonic vibrational wavenumbers $\tilde{\nu}_k = \sqrt{\lambda_k} / (2 \pi c)\ [\text{cm}^{-1}]$. For adsorbates on clamped substrates, see §2.2 above.
 
 ### Statistical Thermochemistry (Ideal Gas / RRHO)
 
 From the normal mode spectrum $\{\nu_k\}$ and moments of inertia:
+
 $$E_{\text{ZPVE}} = \frac{1}{2} \sum_k h \nu_k$$
+
 $$H(T) = E_{\text{electronic}} + E_{\text{ZPVE}} + E_{\text{trans}}(T) + E_{\text{rot}}(T) + E_{\text{vib}}(T) + k_B T$$
+
 $$G(T) = H(T) - T [S_{\text{trans}}(T) + S_{\text{rot}}(T) + S_{\text{vib}}(T) + S_{\text{elec}}(T)]$$
 
 ---
@@ -243,7 +268,9 @@ $$G(T) = H(T) - T [S_{\text{trans}}(T) + S_{\text{rot}}(T) + S_{\text{vib}}(T) +
 ## 9. Born-Oppenheimer Molecular Dynamics (BOMD)
 
 Time-dependent nuclear dynamics on the Born-Oppenheimer ground-state potential energy surface are integrated via the **Velocity Verlet algorithm** ([`phatpsy/md.py`](https://github.com/JackS9/phatpsy2/blob/master/phatpsy/md.py)):
+
 $$\mathbf{R}(t + \Delta t) = \mathbf{R}(t) + \mathbf{v}(t) \Delta t + \frac{1}{2} \mathbf{a}(t) \Delta t^2, \quad \mathbf{v}(t + \Delta t) = \mathbf{v}(t) + \frac{1}{2} [\mathbf{a}(t) + \mathbf{a}(t + \Delta t)] \Delta t$$
+
 where $\mathbf{a}_A = -\mathbf{g}_A / M_A$.
 
 * **Ensembles & Thermostats:** NVE microcanonical, Berendsen weak-coupling ($\lambda = \sqrt{1 + (\Delta t/\tau)(T_0/T(t) - 1)}$), and Andersen stochastic collision thermostat.
@@ -268,18 +295,25 @@ All unconstrained molecular gradients satisfy:
 The response property engine in [`phatpsy/eom.py`](https://github.com/JackS9/phatpsy2/blob/master/phatpsy/eom.py) computes:
 
 * **Origin-Invariant Dipole & Traceless Quadrupole Tensors** referenced to the center of nuclear charge $\mathbf{R}_0 = \sum_A Z_A \mathbf{R}_A / \sum_A Z_A$:
-  $$\boldsymbol{\mu} = \sum_A Z_A (\mathbf{R}_A - \mathbf{R}_0) - \int (\mathbf{r} - \mathbf{R}_0) \rho(\mathbf{r}) d^3r, \quad \mathbf{\Theta}_{\alpha\beta} = \frac{1}{2} \left[ 3 Q_{\alpha\beta} - \operatorname{Tr}(\mathbf{Q}) \delta_{\alpha\beta} \right]$$
+
+    $$\boldsymbol{\mu} = \sum_A Z_A (\mathbf{R}_A - \mathbf{R}_0) - \int (\mathbf{r} - \mathbf{R}_0) \rho(\mathbf{r}) d^3r, \quad \mathbf{\Theta}_{\alpha\beta} = \frac{1}{2} \left[ 3 Q_{\alpha\beta} - \operatorname{Tr}(\mathbf{Q}) \delta_{\alpha\beta} \right]$$
+
 * **Sum-Over-States (SOS) Static & Dynamic Polarizability:**
-  $$\boldsymbol{\alpha}(0) = 2 \sum_{i \in \text{occ}} \sum_{a \in \text{vir}} \frac{\boldsymbol{\mu}_{ia} \otimes \boldsymbol{\mu}_{ia}}{\Delta \varepsilon_{ia}}, \quad \boldsymbol{\alpha}(\omega) = 2 \sum_{i \in \text{occ}} \sum_{a \in \text{vir}} \frac{\Delta \varepsilon_{ia}}{\Delta \varepsilon_{ia}^2 - \omega^2} \boldsymbol{\mu}_{ia} \otimes \boldsymbol{\mu}_{ia}$$
+
+    $$\boldsymbol{\alpha}(0) = 2 \sum_{i \in \text{occ}} \sum_{a \in \text{vir}} \frac{\boldsymbol{\mu}_{ia} \otimes \boldsymbol{\mu}_{ia}}{\Delta \varepsilon_{ia}}, \quad \boldsymbol{\alpha}(\omega) = 2 \sum_{i \in \text{occ}} \sum_{a \in \text{vir}} \frac{\Delta \varepsilon_{ia}}{\Delta \varepsilon_{ia}^2 - \omega^2} \boldsymbol{\mu}_{ia} \otimes \boldsymbol{\mu}_{ia}$$
+
 * **Magnetic Susceptibility Tensors:**
-  $$\boldsymbol{\chi}_{\text{dia}} = -\frac{e^2}{4 m_e c^2} \langle \mathbf{r}^2 \mathbf{I} - \mathbf{r} \otimes \mathbf{r} \rangle, \quad \boldsymbol{\chi}_{\text{para}} = \frac{e^2}{2 m_e^2 c^2} \sum_{i \in \text{occ}} \sum_{a \in \text{vir}} \frac{\langle \psi_i | \hat{\mathbf{L}} | \psi_a \rangle \otimes \langle \psi_a | \hat{\mathbf{L}} | \psi_i \rangle}{\Delta \varepsilon_{ia}}$$
+
+    $$\boldsymbol{\chi}_{\text{dia}} = -\frac{e^2}{4 m_e c^2} \langle \mathbf{r}^2 \mathbf{I} - \mathbf{r} \otimes \mathbf{r} \rangle, \quad \boldsymbol{\chi}_{\text{para}} = \frac{e^2}{2 m_e^2 c^2} \sum_{i \in \text{occ}} \sum_{a \in \text{vir}} \frac{\langle \psi_i | \hat{\mathbf{L}} | \psi_a \rangle \otimes \langle \psi_a | \hat{\mathbf{L}} | \psi_i \rangle}{\Delta \varepsilon_{ia}}$$
 
 ---
 
 ## 12. Semi-Classical Dispersion Corrections: DFT-D3(BJ)
 
 Long-range London dispersion forces can be added via Grimme's **DFT-D3(BJ)** energy and analytical gradient ([`phatpsy/dispersion.py`](https://github.com/JackS9/phatpsy2/blob/master/phatpsy/dispersion.py)):
+
 $$E_{\text{disp}} = -\frac{1}{2} \sum_{A \neq B} \left[ s_6 \frac{C_6^{AB}}{R_{AB}^6 + [R_0^{AB}(a_1, a_2)]^6} + s_8 \frac{C_8^{AB}}{R_{AB}^8 + [R_0^{AB}(a_1, a_2)]^8} \right]$$
+
 with $R_0^{AB}(a_1, a_2) = a_1 \sqrt{3 R_{0,A} R_{0,B}} + a_2$, $C_6^{AB} = \sqrt{C_6^A C_6^B}$, and $C_8^{AB} = 3 C_6^{AB} (R_{0,A} R_{0,B})$.
 
 ---

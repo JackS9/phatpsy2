@@ -430,3 +430,87 @@ def test_docs_provenance_lint_notebooks(tmp_path):
     }
     (nb_dir / "bad.ipynb").write_text(json.dumps(bad_nb), encoding="utf-8")
     assert lint_docs(docs_dir=docs_dir, repo_root=tmp_path) == 1
+
+
+def test_docs_math_and_table_lint_flags_broken_constructs(tmp_path):
+    """Verify lint_docs catches display math without blank lines, table pipe
+    splits in math, and unbalanced `$` delimiters across all doc scopes."""
+    from tools.lint_docs import lint_docs
+
+    def _run(rel: str, content: str) -> int:
+        case_dir = tmp_path / rel.replace("/", "_")
+        docs_dir = case_dir / "docs"
+        target = docs_dir / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+        return lint_docs(docs_dir=docs_dir, repo_root=case_dir)
+
+    # 1. Display math missing blank line before
+    assert _run("science/a.md", "Energy:\n$$E = mc^2$$\n") == 1
+    # 2. Display math missing blank line after
+    assert _run("science/b.md", "Energy:\n\n$$E = mc^2$$\nwhere $m$ is mass.\n") == 1
+    # 3. Consecutive $$ lines without blank line between them
+    assert _run("development/c.md", "\n$$a = 1$$\n$$b = 2$$\n") == 1
+    # 4. Trailing punctuation after closing $$
+    assert _run("development/d.md", "\n$$a = 1$$)\n") == 1
+    # 5. Unclosed multi-line $$
+    assert _run("science/e.md", "\n$$\na = 1\n") == 1
+    # 6. Table header split by unescaped `|` inside math
+    assert _run(
+        "science/f.md",
+        "| System | $|E_1 - E_2|$ |\n| :--- | :---: |\n| H2 | 0.0 |\n",
+    ) == 1
+    # 7. Table body row split by unescaped `|` inside math
+    assert _run(
+        "user/g.md",
+        "| Metric | Formula |\n| :--- | :--- |\n| Err | $|a - b|$ |\n",
+    ) == 1
+    # 8. Unbalanced single `$`
+    assert _run("user/h.md", "Total cost is $50 in prose.\n") == 1
+    # 9. Display math indented by non-multiple of 4 spaces (breaks arithmatex in lists)
+    assert _run("science/i.md", "- Item:\n\n  $$E = mc^2$$\n") == 1
+
+
+def test_docs_math_and_table_lint_accepts_valid_constructs(tmp_path):
+    """Verify lint_docs accepts blank-line-delimited display math, backtick
+    pipes in tables, LaTeX \\lvert/\\rvert/\\mid in tables, escaped \\$, and
+    allow-math comments."""
+    from tools.lint_docs import MATH_ALLOW_COMMENT, lint_docs
+
+    docs_dir = tmp_path / "docs"
+    (docs_dir / "science").mkdir(parents=True)
+    (docs_dir / "user").mkdir(parents=True)
+
+    (docs_dir / "science" / "valid.md").write_text(
+        "\n".join([
+            "# Valid Science Page",
+            "",
+            "Inline math $E = mc^2$ and escaped currency \\$100.",
+            "",
+            "$$E_{\\text{tot}} = T + V$$",
+            "",
+            "Multi-line display math:",
+            "",
+            "$$",
+            "f(x) = \\begin{cases}",
+            "1 & x > 0 \\\\",
+            "0 & x \\le 0",
+            "\\end{cases}",
+            "$$",
+            "",
+            "| Field | Type | Formula |",
+            "| :--- | :--- | :---: |",
+            "| `opt` | `integer | null` | $\\lvert E_1 - E_2 \\rvert < 10^{-6}$ |",
+            "| `ket` | `string | null` | $\\langle \\phi_i \\mid \\phi_j \\rangle = 0$ |",
+            "",
+            "```bash",
+            "echo $HOME $$not_math$$",
+            "```",
+            "",
+            f"Raw dollar $50 {MATH_ALLOW_COMMENT}",
+            "",
+        ]),
+        encoding="utf-8",
+    )
+
+    assert lint_docs(docs_dir=docs_dir, repo_root=tmp_path) == 0

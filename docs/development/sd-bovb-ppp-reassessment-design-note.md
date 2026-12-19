@@ -85,14 +85,18 @@ Per `ROADMAP:243` and Jack's Dec 8 Ruling #6, PPP cannot proceed without a concr
    - The conjugated $\pi$ centers $\{\mu = 1, \dots, N_\pi\}$ carry symmetrically orthogonalized (Löwdin $S_\pi^{-1/2}$) atomic $p_\pi$ site orbitals $\{\chi_\mu^\pi\}$, **removed** from the bond-local VB active space so every electron belongs to either the $\sigma$-core or the $\pi$-PPP space — never both.
 
 2. **Integral-Derived $\pi$-Space PPP Hamiltonian (Zero Empirical Fitting):**
-   $$\hat{H}_{\text{PPP}}[\mathbf{D}_\sigma] = \sum_{\mu=1}^{N_\pi} \varepsilon_\mu^{\text{eff}}[\mathbf{D}_\sigma]\,\hat{n}_\mu + \sum_{\mu < \nu, \sigma} t_{\mu\nu}[\mathbf{D}_\sigma]\left(c_{\mu\sigma}^\dagger c_{\nu\sigma} + c_{\nu\sigma}^\dagger c_{\mu\sigma}\right) + \sum_{\mu=1}^{N_\pi} U_\mu \hat{n}_{\mu\uparrow}\hat{n}_{\mu\downarrow} + \sum_{\mu < \nu} V_{\mu\nu}(\hat{n}_\mu - Z_\mu^\pi)(\hat{n}_\nu - Z_\nu^\pi) - \frac{1}{2}\sum_{\mu < \nu} K_{\mu\nu}^{\text{scr}}(R_{\mu\nu})\,\hat{n}_\mu \hat{n}_\nu$$
+
+    $$\hat{H}_{\text{PPP}}[\mathbf{D}_\sigma] = \sum_{\mu=1}^{N_\pi} \varepsilon_\mu^{\text{eff}}[\mathbf{D}_\sigma]\,\hat{n}_\mu + \sum_{\mu < \nu, \sigma} t_{\mu\nu}[\mathbf{D}_\sigma]\left(c_{\mu\sigma}^\dagger c_{\nu\sigma} + c_{\nu\sigma}^\dagger c_{\mu\sigma}\right) + \sum_{\mu=1}^{N_\pi} U_\mu \hat{n}_{\mu\uparrow}\hat{n}_{\mu\downarrow} + \sum_{\mu < \nu} V_{\mu\nu}(\hat{n}_\mu - Z_\mu^\pi)(\hat{n}_\nu - Z_\nu^\pi) - \frac{1}{2}\sum_{\mu < \nu} K_{\mu\nu}^{\text{scr}}(R_{\mu\nu})\,\hat{n}_\mu \hat{n}_\nu$$
+
    - **Parameterization source (Anti-Circularity compliant, per `ROADMAP:243`):**
      - $\varepsilon_\mu^{\text{eff}} = \langle \chi_\mu^\pi | \hat{h} + \hat{J}[\mathbf{D}_\sigma] - \frac{1}{2}\hat{K}[\mathbf{D}_\sigma] | \chi_\mu^\pi \rangle$: exact $\sigma$-embedded on-site energy.
      - $t_{\mu\nu} = \langle \chi_\mu^\pi | \hat{F}_\sigma[\mathbf{D}_\sigma] | \chi_\nu^\pi \rangle$: exact 1c/2c $\sigma$-embedded hopping integral (no empirical $\beta_0$).
      - $U_\mu = (\chi_\mu^\pi \chi_\mu^\pi | \chi_\mu^\pi \chi_\mu^\pi)$ and $V_{\mu\nu} = (\chi_\mu^\pi \chi_\mu^\pi | \chi_\nu^\pi \chi_\nu^\pi)$: extracted directly from exact 1c/2c STO integrals (`phatpsy/two_center_integrals.py`), never empirical Ohno or Mataga–Nishimoto formulas.
      - $K_{\mu\nu}^{\text{scr}}(R_{\mu\nu})$: screened long-range exchange calibrated strictly against exact 2c exchange vs. $R$ (internal integral targets only).
    - **Coupling to the $\sigma$-core (no double counting):**
-     $$E_{\text{total}} = E_\sigma[\mathbf{D}_\sigma] + E_{\text{PPP}}[\Psi_\pi; \mathbf{D}_\sigma]$$
+
+    $$E_{\text{total}} = E_\sigma[\mathbf{D}_\sigma] + E_{\text{PPP}}[\Psi_\pi; \mathbf{D}_\sigma]$$
+
      Optionally macro-iterated to $\sigma$–$\pi$ self-consistency by feeding the $\pi$ 1-RDM $\mathbf{D}_\pi$ back into the $\sigma$-core Fock operator (standard $\sigma$–$\pi$ separation with zero double counting because $\hat{H}_{\text{PPP}}$ acts strictly in the orthogonal $\pi$ complement).
 
 3. **Composition with PT2 and MC-PDFT under C1 (Never Summed):**

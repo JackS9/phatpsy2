@@ -80,7 +80,9 @@ Internal fragment geometries use the ruled `BLOCK_A_SPECS` bond lengths from `ph
 Because the dispersion tail is an **interaction-energy** property, every Block (c) pair entry records both the total remainder $\Delta E_{\text{corr}}(R) = E_{\text{CASSCF}}(R) - E_{\text{VB}}(R)$ and the interaction-energy remainder:
 
 $$\Delta E_{\text{int,VB}}(R) = E_{\text{VB}}(R) - E_{\text{VB}}(A) - E_{\text{VB}}(B)$$
+
 $$\Delta E_{\text{int,CASSCF}}(R) = E_{\text{CASSCF}}(R) - E_{\text{CASSCF}}(A) - E_{\text{CASSCF}}(B)$$
+
 $$\Delta E_{\text{corr,int}}(R) = \Delta E_{\text{int,CASSCF}}(R) - \Delta E_{\text{int,VB}}(R) = \Delta E_{\text{corr}}(R) - \Delta E_{\text{corr}}(A) - \Delta E_{\text{corr}}(B)$$
 
 Fragment reference sources:

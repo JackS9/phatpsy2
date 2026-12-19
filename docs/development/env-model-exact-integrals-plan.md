@@ -80,11 +80,17 @@ Note the dependency change from the original draft: **Stage 3 depends on Stage 2
    - Extend `interatomic_decomposition` (`phatpsy/vb_correction.py`) so that for any pair $(A, B)$ at separation $R$ with frozen localized spin-orbitals $\{\phi_i^A, \phi_j^B\}$ (from isolated atomic RHF/ROHF or converged `phatpsy_scf` / `LocalizedVB` states), we compute:
      - **Exact Reference Channels (`ProlateGrid` + `one_center_coulomb_potential`):**
        - Exact classical electrostatic interaction:
-         $$E_{\text{elst}}^{\text{exact}}(R) = \langle \rho_A | -Z_B r_B^{-1} \rangle + \langle \rho_B | -Z_A r_A^{-1} \rangle + (\rho_A | \rho_B) + \frac{Z_A Z_B}{R}$$
+
+        $$E_{\text{elst}}^{\text{exact}}(R) = \langle \rho_A | -Z_B r_B^{-1} \rangle + \langle \rho_B | -Z_A r_A^{-1} \rangle + (\rho_A | \rho_B) + \frac{Z_A Z_B}{R}$$
+
        - Exact spherical ($L=0$) vs multipolar ($L \ge 1$) Coulomb split:
-         $$(\rho_A | \rho_B) = (\rho_A | V_{\text{Coul}, L=0}^B) + \sum_{L=1}^{2 l_{\max}} (\rho_A | V_{\text{Coul}, L}^B)$$
+
+        $$(\rho_A | \rho_B) = (\rho_A | V_{\text{Coul}, L=0}^B) + \sum_{L=1}^{2 l_{\max}} (\rho_A | V_{\text{Coul}, L}^B)$$
+
        - Exact Pauli decomposition ($E_{\text{pauli}}^{\text{exact}} = E_{\text{det}} - E_{\text{HP}}$):
-         $$E_{\text{pauli}}^{\text{exact}}(R) = \Delta E_{\text{orth}, 1e}(R) + \Delta E_{\text{orth}, J}(R) + E_{K, \text{inter}}^{\text{exact}}(R) + \Delta E_{K, \text{intra}}(R)$$
+
+        $$E_{\text{pauli}}^{\text{exact}}(R) = \Delta E_{\text{orth}, 1e}(R) + \Delta E_{\text{orth}, J}(R) + E_{K, \text{inter}}^{\text{exact}}(R) + \Delta E_{K, \text{intra}}(R)$$
+
          isolating pure two-center exchange $E_{K, \text{inter}}^{\text{exact}}(R) = -\sum_\sigma \sum_{i \in A, j \in B} (i_\sigma j_\sigma | j_\sigma i_\sigma)$ from Löwdin metric orthogonalization kinetic/Coulomb repulsion.
      - **Model Comparison Channels (evaluated on the identical orbitals):**
        1. Legacy `TFEXP` grid-fitted screening (`fit_screening_simplex`) vs exact $L=0$ Poisson potential $V_{\text{Coul}, L=0}^B$,
@@ -111,7 +117,9 @@ Note the dependency change from the original draft: **Stage 3 depends on Stage 2
   1. **Exact Analytic All-Multipole Environment Electrostatics:** Evaluate $V_{\text{es}}^E(\mathbf{r}) = -Z_E r_E^{-1} + V_{\text{Coul}}^E(\mathbf{r})$ for every $E \in \mathcal{B}$ using exact Gaunt + Laplace incomplete-gamma `one_center_coulomb_potential` on each active one-center spherical grid and active pair `ProlateGrid` — **exact through $L = 2 l_{\max}$ with zero fitting and zero 3-/4-center ERIs**.
   2. **True Joint $(\mathbf{S}_{\mathcal{B}\mathcal{B}}^{\text{orb}})^{-1}$ Across All Environment Pairs:** Populate off-diagonal $\mathbf{S}_{E_i E_j}$ and $\mathbf{F}_{E_i E_j}$ blocks for *all* overlapping environment pairs $(E_i, E_j)$ (both active-core–spectator and spectator–spectator pairs with $R_{ij} \le R_{\text{ovlp\_cut}}$, fixing the $E_i \neq E_j$ omission in `embed_diatomic_in_environment`), guaranteeing $\tilde{\mathbf{S}}_{\text{eff}} = \mathbf{S}_{\mathcal{A}\mathcal{A}} - \mathbf{S}_{\mathcal{A}\mathcal{B}} \mathbf{D}_{\mathcal{B}} \mathbf{S}_{\mathcal{B}\mathcal{A}} \succ 0$ at unit scaling (`pk_scale = 1.0`).
   3. **Exact Rayleigh-Ritz Back-Projected One-Electron Operator:**
-     $$\tilde{\mathbf{h}} = \mathbf{F}_{\mathcal{A}\mathcal{A}}^{\mathcal{B}} - \mathbf{F}_{\mathcal{A}\mathcal{B}}^{\mathcal{B}} \mathbf{P}_{\mathcal{B}\mathcal{A}} - \mathbf{P}_{\mathcal{B}\mathcal{A}}^T \mathbf{F}_{\mathcal{B}\mathcal{A}}^{\mathcal{B}} + \mathbf{P}_{\mathcal{B}\mathcal{A}}^T \mathbf{F}_{\mathcal{B}\mathcal{B}}^{\mathcal{B}} \mathbf{P}_{\mathcal{B}\mathcal{A}}, \qquad \mathbf{P}_{\mathcal{B}\mathcal{A}} = (\mathbf{S}_{\mathcal{B}\mathcal{B}}^{\text{orb}})^{-1} \mathbf{S}_{\mathcal{B}\mathcal{A}}$$
+
+    $$\tilde{\mathbf{h}} = \mathbf{F}_{\mathcal{A}\mathcal{A}}^{\mathcal{B}} - \mathbf{F}_{\mathcal{A}\mathcal{B}}^{\mathcal{B}} \mathbf{P}_{\mathcal{B}\mathcal{A}} - \mathbf{P}_{\mathcal{B}\mathcal{A}}^T \mathbf{F}_{\mathcal{B}\mathcal{A}}^{\mathcal{B}} + \mathbf{P}_{\mathcal{B}\mathcal{A}}^T \mathbf{F}_{\mathcal{B}\mathcal{B}}^{\mathcal{B}} \mathbf{P}_{\mathcal{B}\mathcal{A}}, \qquad \mathbf{P}_{\mathcal{B}\mathcal{A}} = (\mathbf{S}_{\mathcal{B}\mathcal{B}}^{\text{orb}})^{-1} \mathbf{S}_{\mathcal{B}\mathcal{A}}$$
+
      paired with charge-conserving active ERI renormalization $\tilde{\mathbf{V}}_{\mathcal{A}} = \mathbf{W}^{\otimes 4} \mathbf{V}_{\mathcal{A}\mathcal{A}\mathcal{A}\mathcal{A}}$ (`_renormalize_active_eri`).
   4. **Spin-Weighted / Open-Shell Spectator Support:** Handle fractional/spin-polarized `occ_weights` (e.g., ferromagnetic $\text{Ni}(100)$ slab spectators from `EmbeddedAtomState`) uniformly in 3D without requiring collinear $z$-axis symmetry, and preserve neutral-slab asymptotic monopole cancellation options where appropriate. The `occ_weights` convention must be **one** convention, applied identically in every channel (Coulomb, PK, exchange) — the current full-vs-half inconsistency (§1, Surface A.1) must not survive in any form.
 - **Driver Integration (`phatpsy/vb_driver.py`):** Route `environment_embedding="exact_joint_pk"` for all 3D geometries through `embed_polyatomic_in_environment`, eliminating the full $(\mathcal{A}+\mathcal{B})$ `ab_ints` ERI build.
@@ -138,7 +146,9 @@ Note the dependency change from the original draft: **Stage 3 depends on Stage 2
      2. *Range-Attenuated Overlap Exchange (fallback — only if 2c-RI misses the Stage 3 Gate):* $\mathbf{K}_{AA}^{(E)}(R) = \mathbf{S}_{AE} \, \mathbf{G}_E \, \mathbf{K}_{EE} \, \mathbf{G}_E^T \mathbf{S}_{EA}$, fitted **solely** to minimize $\sum_{R \in \text{Cal}} \|\mathbf{K}^{\text{model}}(R) - \mathbf{K}^{\text{exact}}(R)\|_F^2$ across the Calibration Set, with exact smooth $C^2$ cutoff when $\|\mathbf{S}_{AE}\| < 10^{-5}$. **Constraint on the fit:** the attenuation $\mathbf{G}_E$ must be a function of dimensionless overlap invariants (eigenvalues of the overlap metric), **not of $R$ directly** — an $R$-parameterized attenuation does not transfer off the calibration pairs and reproduces the Mulliken projection's medium-$R$ over-binding failure in fitted form. Whichever candidate is not adopted is documented with its measured error in the Stage 3 report, not silently dropped.
 2. **Internal-Reference Element Screening Exponents (`phatpsy/screening_fit.py`):**
    - Resolve the `TFEXP` core-cusp exponent gap documented in `ROADMAP.md`: generate per-element ($Z = 1 \dots 36$, including $\text{Ni}$) compact screening exponent sets $\{\zeta_k^Z\}_{k=1}^K$ ($K = 5\text{--}6$) by minimizing the weighted two-center electrostatic integral residual
-     $$\mathcal{L}(\{\zeta_k^Z\}) = \int_{R_{\min}}^{\infty} w(R) \left| (\rho_A^{\text{RHF}} | V_{\text{fit}}^Z)(R) - (\rho_A^{\text{RHF}} | V_{\text{exact}, L=0}^Z)(R) \right|^2 dR$$
+
+    $$\mathcal{L}(\{\zeta_k^Z\}) = \int_{R_{\min}}^{\infty} w(R) \left| (\rho_A^{\text{RHF}} | V_{\text{fit}}^Z)(R) - (\rho_A^{\text{RHF}} | V_{\text{exact}, L=0}^Z)(R) \right|^2 dR$$
+
      under exact simplex NNLS constraints ($w_k \ge 0, \sum_k w_k = 1$, exact nuclear cusp and Poisson charge conservation).
    - Expose as an opt-in element preset (`potential_exponents` / internal table) with full provenance script `tools/fit_internal_screening_exponents.py` so every number is reproducible from exact integrals from scratch. **Opt-in means opt-in:** the preset must not change any default behavior anywhere — in particular not the defaults of the legacy `phatpsy_scf` engine (see §5, Decision 1).
 3. **Stage 3 Gate:** Zero experimental constants appear anywhere in code or fitting scripts (verified by code audit); on the Calibration Set, `environment_embedding="model_potential"` removes the `0.50 Ha` artifact and matches `exact_joint_pk` within $< 1\text{ mHa}$ across the non-bonded regime ($R \ge R_{\text{vdW}} - 0.5\text{ Bohr}$). **Additionally, a unit test must pin the removal:** a test in `tests/test_env_diagnostics.py` (or a dedicated test module) asserting that the spectator code path contains no numeric PK/screening literals and that the `0.90` clamp and `0.50 Ha` constant do not reappear — the removal is pinned by a test, not only by a one-time audit.

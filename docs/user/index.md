@@ -16,7 +16,9 @@ To ensure physical consistency across all calculations, PHATPSY 2.0 strictly adh
   * In YAML calculation decks, coordinates are in **Bohrs**.
   * When using Python builders such as `build_molecule()`, `build_diatomic()`, or `build_slab()`, you can specify `units="angstrom"` or `units="bohr"`.
 * **Virial Ratio:** For stable, bound molecular systems at equilibrium, the virial ratio satisfies:
-  $$\eta = -\frac{V}{T} \approx 2.0$$
+
+    $$\eta = -\frac{V}{T} \approx 2.0$$
+
   PHATPSY 2.0 reports this invariant in calculation summaries.
 
 ### Indexing Conventions

@@ -81,7 +81,7 @@ Cross-platform verification in `tests/test_h2o_oo_tutorial.py` and `tests/test_h
 | :--- | :--- | :--- |
 | **Live single-point energy** (bare `MaskedVB`, unrelaxed `MC-PDFT`, `OO-PT2` vs. stash) | `1e-5 Ha` | Iterative orbital-optimization stopping precision (`convergence = 1e-8`, gauge-invariant spectral block-Fock preconditioner) and cross-BLAS (Accelerate vs. OpenBLAS) floating-point rounding at `THREADS=1`. |
 | **Virial ratio `-V/T` & dipole moment $\mu$** | `1e-4` / `1e-4 D` | Propagated orbital-rotation convergence tolerance (`1e-8` energy $\implies \mathcal{O}(10^{-4})$ orbital-coefficient/expectation-value sensitivity) across BLAS eigensolvers. |
-| **Active NOON trace conservation** ($\sum n_i = 4.0$) & individual NOONs | `1e-10` (trace) / `1e-4` (per-NOON) | Exact 1-RDM trace conservation (magnitude-scaled ULP floor $\max(10^{-12}, 128\,\varepsilon\,|4|)$) and cross-BLAS eigensolver rounding on active 1-RDM eigenvalues. |
+| **Active NOON trace conservation** ($\sum n_i = 4.0$) & individual NOONs | `1e-10` (trace) / `1e-4` (per-NOON) | Exact 1-RDM trace conservation (magnitude-scaled ULP floor $\max(10^{-12}, 128\,\varepsilon\,\lvert 4\rvert)$) and cross-BLAS eigensolver rounding on active 1-RDM eigenvalues. |
 | **Orbital rotation norm (`max_orb_rotation_rad`)** | `1e-4 rad` | Optimizer step stopping precision across BLAS backends at `THREADS=1`. |
 | **Mask integrity (`mask_leakage`)** | `0.0` (exact) | Structural zero enforced by AO-mask projection on every Riemannian / L-BFGS orbital step. |
 | **Deck-to-heritage geometry parity** (`examples/H2O_localized_vb.yaml` vs. `examples/H2O.yaml`) | `< 1e-6 Bohr` | 6-decimal YAML coordinate serialization on the canonical `yz`-plane geometry. |

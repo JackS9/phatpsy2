@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""
+r"""
 tools/lint_docs.py
 Linter for PHATPSY 2.0 user manual and documentation pages.
 Checks for:
@@ -14,6 +14,13 @@ Checks for:
    outputs, auto-generated reference pages (`<!-- Auto-generated from ... -->`),
    `docs/development/**`, root `README.md`, and explicit inline allowlist
    comments (`<!-- lint-docs: allow-provenance -->` on the same or preceding line).
+6. Display math (`$$...$$`) block isolation (blank line before and after, no
+   trailing/leading prose on `$$` lines, no unclosed `$$` blocks).
+7. Markdown table column-count integrity (catching unescaped `|` in table math
+   that breaks table headers or corrupts rows, while exempting `|` inside
+   inline code spans) and blank line before table headers.
+8. Unbalanced single `$` delimiters in prose/tables (exempting fenced code
+   blocks, inline code spans, escaped `\$`, and `<!-- lint-docs: allow-math -->`).
 """
 import json
 import sys
@@ -25,13 +32,194 @@ DOCS_DIR = REPO_ROOT / "docs"
 NOTEBOOKS_DIR = REPO_ROOT / "notebooks"
 
 PROVENANCE_ALLOW_COMMENT = "<!-- lint-docs: allow-provenance -->"
+MATH_ALLOW_COMMENT = "<!-- lint-docs: allow-math -->"
 AUTO_GENERATED_MARKER = "<!-- Auto-generated from"
 PROVENANCE_PATTERN = re.compile(
     r"\b(PR\s+#\d+|ROADMAP|Stages?\s+\d|Phases?\s+\d)",
     re.IGNORECASE,
 )
+DOUBLE_INLINE_CODE_PATTERN = re.compile(r"``.*?``")
 INLINE_CODE_PATTERN = re.compile(r"`[^`]*`")
 HTML_COMMENT_PATTERN = re.compile(r"<!--.*?-->")
+FENCE_PATTERN = re.compile(r"^(`{3,}|~{3,})(.*)$")
+TABLE_SEP_PATTERN = re.compile(r"^\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$")
+UNESCAPED_DOUBLE_DOLLAR_PATTERN = re.compile(r"(?<!\\)\$\$")
+ESCAPED_DOLLAR_PATTERN = re.compile(r"\\\$")
+
+
+def _mask_inline_code_and_comments(line: str) -> str:
+    """Remove HTML comments and mask inline code spans (preserving spacing)."""
+    out = HTML_COMMENT_PATTERN.sub("", line)
+    out = DOUBLE_INLINE_CODE_PATTERN.sub(lambda m: " " * len(m.group(0)), out)
+    out = INLINE_CODE_PATTERN.sub(lambda m: " " * len(m.group(0)), out)
+    return out
+
+
+def _split_md_table_cells(line: str) -> list[str]:
+    """Split a Markdown table row on unescaped `|` outside inline code spans."""
+    masked = _mask_inline_code_and_comments(line).strip()
+    if masked.startswith("|"):
+        masked = masked[1:]
+    if masked.endswith("|") and not masked.endswith(r"\|"):
+        masked = masked[:-1]
+    return re.split(r"(?<!\\)(?:\\\\)*\|", masked)
+
+
+def _check_math_and_tables(lines: list[str], rel_path: Path, errors: list[str]) -> None:
+    """Check display math isolation, table column integrity, and `$` balance."""
+    in_fence = False
+    fence_char = ""
+    fence_len = 0
+    in_display_math = False
+    display_math_start = 0
+    allow_next_math = False
+
+    n = len(lines)
+    for idx, line in enumerate(lines):
+        line_num = idx + 1
+        stripped = line.strip()
+
+        fence_match = FENCE_PATTERN.match(stripped)
+        if fence_match:
+            marker = fence_match.group(1)
+            if not in_fence:
+                in_fence = True
+                fence_char = marker[0]
+                fence_len = len(marker)
+            elif marker[0] == fence_char and len(marker) >= fence_len and not fence_match.group(2).strip():
+                in_fence = False
+                fence_char = ""
+                fence_len = 0
+            allow_next_math = False
+            continue
+
+        if in_fence:
+            continue
+
+        has_inline_allow = MATH_ALLOW_COMMENT in line
+        skip_math = has_inline_allow or allow_next_math
+        allow_next_math = stripped == MATH_ALLOW_COMMENT
+
+        masked = _mask_inline_code_and_comments(line)
+        masked_stripped = masked.strip()
+        prev_blank = (idx == 0) or (lines[idx - 1].strip() == "")
+        next_blank = (idx + 1 == n) or (lines[idx + 1].strip() == "")
+
+        if in_display_math:
+            if UNESCAPED_DOUBLE_DOLLAR_PATTERN.search(masked):
+                in_display_math = False
+                if not skip_math:
+                    if not masked_stripped.endswith("$$"):
+                        errors.append(
+                            f"{rel_path}:{line_num}: Display math closing '$$' has trailing text on the same line. "
+                            f"Place '$$' on its own blank-line-delimited block."
+                        )
+                    if not next_blank:
+                        errors.append(
+                            f"{rel_path}:{line_num}: Display math closing '$$' must be followed by a blank line "
+                            f"for pymdownx.arithmatex block rendering."
+                        )
+            continue
+
+        # Check 6: Display math `$$` block isolation
+        dd_matches = list(UNESCAPED_DOUBLE_DOLLAR_PATTERN.finditer(masked))
+        if dd_matches:
+            if not skip_math:
+                if masked_stripped.startswith("$$"):
+                    leading_spaces = len(line) - len(line.lstrip(" "))
+                    if "\t" in line[:leading_spaces + 1] or leading_spaces % 4 != 0:
+                        errors.append(
+                            f"{rel_path}:{line_num}: Display math '$$' indentation ({leading_spaces} spaces) "
+                            f"must be a multiple of 4 spaces (0 top-level, 4 in list/admonition, 8 in nested list) "
+                            f"for Python-Markdown + pymdownx.arithmatex block recognition."
+                        )
+                    if len(dd_matches) >= 2:
+                        if not masked_stripped.endswith("$$"):
+                            errors.append(
+                                f"{rel_path}:{line_num}: Single-line display math '$$...$$' has trailing text "
+                                f"after closing '$$'."
+                            )
+                        if not prev_blank:
+                            errors.append(
+                                f"{rel_path}:{line_num}: Display math '$$...$$' must be preceded by a blank line "
+                                f"(otherwise pymdownx.arithmatex falls back to inline math with stray '$')."
+                            )
+                        if not next_blank:
+                            errors.append(
+                                f"{rel_path}:{line_num}: Display math '$$...$$' must be followed by a blank line "
+                                f"(otherwise pymdownx.arithmatex falls back to inline math or merges adjacent blocks)."
+                            )
+                    else:
+                        in_display_math = True
+                        display_math_start = line_num
+                        if not prev_blank:
+                            errors.append(
+                                f"{rel_path}:{line_num}: Multi-line display math opening '$$' must be preceded by "
+                                f"a blank line for pymdownx.arithmatex block rendering."
+                            )
+                else:
+                    if len(dd_matches) == 1:
+                        in_display_math = True
+                        display_math_start = line_num
+                    errors.append(
+                        f"{rel_path}:{line_num}: Display math '$$' must appear on its own blank-line-delimited "
+                        f"block, not inline with prose."
+                    )
+            else:
+                if len(dd_matches) == 1:
+                    in_display_math = True
+                    display_math_start = line_num
+            continue
+
+        # Check 7: Markdown table column integrity (detects unescaped `|` in table math)
+        if TABLE_SEP_PATTERN.match(stripped):
+            sep_cols = len(_split_md_table_cells(line))
+            if idx > 0:
+                hdr_line = lines[idx - 1]
+                hdr_cols = len(_split_md_table_cells(hdr_line))
+                if hdr_cols != sep_cols:
+                    hint = (
+                        " Use \\lvert...\\rvert, \\vert, or \\mid instead of '|' inside table math."
+                        if "$" in _mask_inline_code_and_comments(hdr_line)
+                        else ""
+                    )
+                    errors.append(
+                        f"{rel_path}:{line_num - 1}: Table header has {hdr_cols} columns but separator has "
+                        f"{sep_cols} columns (table will fail to render).{hint}"
+                    )
+                if idx >= 2 and lines[idx - 2].strip() != "":
+                    errors.append(
+                        f"{rel_path}:{line_num - 1}: Markdown table header must be preceded by a blank line."
+                    )
+            j = idx + 1
+            while j < n and lines[j].strip().startswith("|"):
+                row_cols = len(_split_md_table_cells(lines[j]))
+                if row_cols != sep_cols:
+                    hint = (
+                        " Use \\lvert...\\rvert, \\vert, or \\mid instead of '|' inside table math."
+                        if "$" in _mask_inline_code_and_comments(lines[j])
+                        else ""
+                    )
+                    errors.append(
+                        f"{rel_path}:{j + 1}: Table row has {row_cols} columns but separator has "
+                        f"{sep_cols} columns.{hint}"
+                    )
+                j += 1
+
+        # Check 8: Unbalanced single `$` delimiters
+        if not skip_math and "$" in masked:
+            cleaned = ESCAPED_DOLLAR_PATTERN.sub("", masked).replace("$$", "")
+            if cleaned.count("$") % 2 != 0:
+                errors.append(
+                    f"{rel_path}:{line_num}: Unbalanced '$' math delimiter on line. "
+                    f"Escape literal currency as '\\$', wrap shell variables in backticks, "
+                    f"or add '{MATH_ALLOW_COMMENT}'."
+                )
+
+    if in_display_math:
+        errors.append(
+            f"{rel_path}:{display_math_start}: Unclosed multi-line display math '$$' block."
+        )
 
 
 def _is_provenance_scoped(rel_to_docs: Path) -> bool:
@@ -83,6 +271,7 @@ def lint_docs(
             rel_path = rel_to_docs
 
         check_provenance = _is_provenance_scoped(rel_to_docs) and not _is_auto_generated(lines)
+        _check_math_and_tables(lines, rel_path, errors)
 
         in_code_block = False
         allow_next_provenance = False

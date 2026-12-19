@@ -118,17 +118,17 @@ The full unrelaxed pair-domain PT2 validation matrix (`data/diagnostics/pair_dom
 
 | Quantity | DZ | DZP | Notes |
 | :--- | :---: | :---: | :--- |
-| Block (b) $|\Delta E_{\text{PT2}}^{\text{loc}}|$ (`tier_1`, mHa) | `5.00 – 12.21` | `7.71 – 14.99` | Cut ~50–67% vs bare VB (`14.3–31.0 mHa`) via non-Brillouin singles (`-10.75` to `-25.27 mHa`) |
+| Block (b) $\lvert\Delta E_{\text{PT2}}^{\text{loc}}\rvert$ (`tier_1`, mHa) | `5.00 – 12.21` | `7.71 – 14.99` | Cut ~50–67% vs bare VB (`14.3–31.0 mHa`) via non-Brillouin singles (`-10.75` to `-25.27 mHa`) |
 | `EO -> TS1` barrier: bare VB / CASSCF (kcal/mol) | `17.258 / 23.926` (`-6.668`) | `33.160 / 40.290` (`-7.130`) | Standing baseline |
 | `EO -> TS1` barrier: PT2_VB / PT2_CAS (kcal/mol) | `42.712 / 44.670` (`-1.958`) | `60.735 / 63.741` (`-3.006`) | DZ gap crosses `< 2.0 kcal/mol`; DZP gap reduced by `4.12 kcal/mol` |
 | `EO DZP` tier convergence (`e_pt2` / `loc`, mHa) | — | `t0`: `-461.96` (`40.29`) $\to$ `t1/t2/full`: `-489.75` (`12.50`) | Monotonic; converged at `tier_1` |
 | 5-point `EO -> TS1` smooth-PES (`DZ`, `max|d2|`) | `5.3629 mHa` (`fixed_path` & `tapered`) | — | Continuous; zero domain-switching kinks |
 | Block (c) long-range (`R=10` Bohr) | Nonpolar `|e_int| <= 0.0062 mHa` | All 7 dimers `|disp_inter| <= 0.0234 mHa` | `Ar...HF DZ` `+0.3285 mHa` electrostatic (`disp = -0.0012 mHa`) |
-| Block (e) conjugated $\pi$ $|\Delta E_{\text{PT2}}^{\text{loc}}|$ (`tier_1`) | `46.95` (but.), `33.87` (benz.) mHa | `79.03` (but.), `52.14` (benz.) mHa | Confirms `(B)` $\pi$ delocalization persists under unrelaxed `(A)` PT2 |
+| Block (e) conjugated $\pi$ $\lvert\Delta E_{\text{PT2}}^{\text{loc}}\rvert$ (`tier_1`) | `46.95` (but.), `33.87` (benz.) mHa | `79.03` (but.), `52.14` (benz.) mHa | Confirms `(B)` $\pi$ delocalization persists under unrelaxed `(A)` PT2 |
 
 ### (iv) Block (d) `NO/Ni(100)` Embedded Slab (`SZ`, `CAS(11,11)`/`CAS(8,6)`)
 
-| Slab System | $\Delta E_{\text{VB}}^{\text{PT2}}$ (mHa) | $|\Delta E_{\text{PT2}}^{\text{loc}}|$ (mHa) | Nesbet Spearman $\rho$ | Single-Thread Wall Time |
+| Slab System | $\Delta E_{\text{VB}}^{\text{PT2}}$ (mHa) | $\lvert\Delta E_{\text{PT2}}^{\text{loc}}\rvert$ (mHa) | Nesbet Spearman $\rho$ | Single-Thread Wall Time |
 | :--- | :---: | :---: | :---: | :---: |
 | `Ni_bulk` | `-0.00` | `0.00` | — | `0.31 s` |
 | `Ni_slab` | `-0.00` | `0.00` | — | `0.38 s` |
@@ -185,10 +185,10 @@ All OO-PT2 values are recomputed directly from the OO-PT2 validation dataset (`d
 | `EO -> TS1` `DZP` barrier (Col. B / Col. A gap, kcal/mol) | `33.16` (`-7.13`) | `59.4` (`-7.07`) | `60.74` (`-3.01`) | **`62.10` (`-1.64`)** (`rot <= 0.107 rad`, crosses `< 2.0` both bases) |
 | 5-point `EO -> TS1` smooth-PES (`DZ`, `max|d2|`) | — | — | `5.36 mHa` | `25.64 mHa` (continuous, `fixed_path` = `tapered`) |
 | Block (d) `Ni_bulk` / `Ni_slab` nulls (mHa) | `0.00 / 0.00` | `0.00 / 0.00` | `0.00 / 0.00` | `0.000000 / 0.000009` |
-| `NO_mol_tilted_S3` (`SZ`) $|\Delta E_{\text{loc}}|$ / Spearman $\rho$ | `36.5 mHa` | `55.9 mHa` | `27.32 mHa` / `0.868` | **`16.08 mHa` / `0.875`** (proof-of-fix: `81/81` dirs, `||g||=0.146 Ha`, `ΔE_1step=-6.37 mHa`) |
+| `NO_mol_tilted_S3` (`SZ`) $\lvert\Delta E_{\text{loc}}\rvert$ / Spearman $\rho$ | `36.5 mHa` | `55.9 mHa` | `27.32 mHa` / `0.868` | **`16.08 mHa` / `0.875`** (proof-of-fix: `81/81` dirs, `||g||=0.146 Ha`, `ΔE_1step=-6.37 mHa`) |
 | `NO/Ni(100)` `CAS(11,11)` single-eval wall time | — | `~6 s` | `89.4 – 104.3 s` | `53.8 – 66.6 s` (Fortran `fci_kernel`; `large_cas_fast_koopmans` explicit opt-in) |
-| Block (e) `butadiene` `DZ/DZP` $|\Delta E_{\text{loc}}|$ (mHa) | `62.7 / 78.6` | `38.2 / 48.0` | `46.95 / 79.03` | **`18.64 / 21.64`** (`rot <= 0.087 rad`, `mask_leakage = 0.0`) |
-| Block (e) `benzene` `DZ/DZP` $|\Delta E_{\text{loc}}|$ (mHa) | `81.9 / 97.6` | `46.6 / 54.4` | `33.87 / 52.14` | `48.20 / 81.32` (`rot <= 0.067 rad`, `stop = ref_rise_guard`) |
+| Block (e) `butadiene` `DZ/DZP` $\lvert\Delta E_{\text{loc}}\rvert$ (mHa) | `62.7 / 78.6` | `38.2 / 48.0` | `46.95 / 79.03` | **`18.64 / 21.64`** (`rot <= 0.087 rad`, `mask_leakage = 0.0`) |
+| Block (e) `benzene` `DZ/DZP` $\lvert\Delta E_{\text{loc}}\rvert$ (mHa) | `81.9 / 97.6` | `46.6 / 54.4` | `33.87 / 52.14` | `48.20 / 81.32` (`rot <= 0.067 rad`, `stop = ref_rise_guard`) |
 | Interpretability drift (Block (b) `top3_jaccard` / `mask_leakage`) | — | Spatial $R(\mathbf{r})$ | Exact pairs | `1.00` / `0.0` (zero leakage) |
 
 ---
