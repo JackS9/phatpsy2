@@ -147,6 +147,7 @@ Copy this checklist into each stage PR description and verify every box before r
 - [ ] Provenance-clean: tools/lint_docs.py passes (no PR #, ROADMAP, Stage, Phase, or stale follow-up notes in user-facing prose/notebook markdown).
 - [ ] Local verification green:
       - .venv/bin/python tools/lint_docs.py
-      - PYTHONPATH=. .venv/bin/pytest tests/test_<slug>*.py tests/test_docs_examples.py -v
+      - .venv/bin/python tools/check_tutorial_sync.py --verbose
+      - PYTHONPATH=. .venv/bin/pytest tests/test_<slug>*.py tests/test_docs_examples.py tests/test_tutorial_sync.py -v
       - .venv/bin/mkdocs build --strict
 ```
