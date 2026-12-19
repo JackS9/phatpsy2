@@ -25,8 +25,11 @@ MC-PDFT (Li Manni et al., *J. Chem. Theory Comput.* **2014**, *10*, 3669–3680)
 ### 1.1 All-Electron Molecular Systems (Blocks (a), (b), (c), (e))
 
 Given the converged `MaskedVB` orthonormal orbitals $(\mathbf{C}_i, \mathbf{C}_a)$ and active-space 1-RDM $\mathbf{D}_1^{\text{act}}$ and 2-RDM $\mathbf{\Gamma}^{\text{act}}$ (`solve_active_rdm12` in `phatpsy/correlation_remainder.py`), form the total spin-summed AO 1-RDM:
+
 $$\mathbf{D} = \mathbf{D}^{\text{inact}} + \mathbf{D}^{\text{act}} = 2\,\mathbf{C}_i \mathbf{C}_i^T + \mathbf{C}_a \mathbf{D}_1^{\text{act}} \mathbf{C}_a^T.$$
+
 The exact MC-PDFT total energy is:
+
 $$E_{\text{MC-PDFT}} = V_{nn} + \underbrace{\mathrm{Tr}(\mathbf{h}\,\mathbf{D})}_{T[\mathbf{D}] + V_{ne}[\mathbf{D}]} + \underbrace{\frac{1}{2}\,\mathrm{Tr}\!\left(\mathbf{D}\,\mathbf{J}(\mathbf{D})\right)}_{J[\rho]} + E_{\text{ot}}\!\left[\rho, \Pi, \nabla\rho, \nabla\Pi\right].$$
 
 **No-double-counting rule (stated plainly):**
@@ -52,22 +55,31 @@ Two clean embedded formulations are available; **Option S1 is proposed as primar
 `solve_active_rdm12` (`phatpsy/correlation_remainder.py:459–512`) already computes and returns `Ci`, `Ca`, `dm1a_act`, `dm1b_act`, `dm1_act`, `dm2_act`, `Da`, and `Db` from any converged `MaskedVB` state. Stage 2b reuses `solve_active_rdm12` directly without modifying `MaskedVB` or any SCF/VB solver.
 
 At each quadrature point $\mathbf{r}_g$ ($g = 1, \dots, N_g$), let $\chi_\mu(\mathbf{r}_g)$ and $\nabla\chi_\mu(\mathbf{r}_g)$ be the STO-6G AO values and Cartesian gradients (evaluated deterministically via `pyscf.dft.numint.eval_ao(mol, coords, deriv=1)` on the same STO-6G `pyscf_ctx` already constructed by `sto_ng_ao_integrals`), and transform to the occupied MO values:
+
 $$\phi_k^{\text{inact}}(\mathbf{r}_g) = \sum_\mu \chi_\mu(\mathbf{r}_g) C_{\mu k}^{\text{inact}}, \qquad \phi_p^{\text{act}}(\mathbf{r}_g) = \sum_\mu \chi_\mu(\mathbf{r}_g) C_{\mu p}^{\text{act}},$$
+
 with identical transforms for $\nabla\phi_k^{\text{inact}}(\mathbf{r}_g)$ and $\nabla\phi_p^{\text{act}}(\mathbf{r}_g)$.
 
 ### 2.2 Total Density $\rho(\mathbf{r})$ and Gradient $\nabla\rho(\mathbf{r})$
 
 $$\rho_{\text{inact}}(\mathbf{r}) = 2 \sum_{k=1}^{n_i} \left[\phi_k^{\text{inact}}(\mathbf{r})\right]^2, \qquad \rho_{\text{act}}(\mathbf{r}) = \sum_{p,q=1}^{n_a} D_{pq}^{\text{act}}\,\phi_p^{\text{act}}(\mathbf{r})\,\phi_q^{\text{act}}(\mathbf{r}), \qquad \rho(\mathbf{r}) = \rho_{\text{inact}}(\mathbf{r}) + \rho_{\text{act}}(\mathbf{r}),$$
+
 with analytic gradient:
+
 $$\nabla\rho(\mathbf{r}) = 4 \sum_{k=1}^{n_i} \phi_k^{\text{inact}}(\mathbf{r})\,\nabla\phi_k^{\text{inact}}(\mathbf{r}) + 2 \sum_{p,q=1}^{n_a} D_{pq}^{\text{act}}\,\phi_p^{\text{act}}(\mathbf{r})\,\nabla\phi_q^{\text{act}}(\mathbf{r}).$$
+
 (On embedded slabs under Option S1, the frozen environment orbitals $\mathbf{C}_{\text{env}}$ are included identically in the doubly-occupied inactive sum.)
 
 ### 2.3 Exact On-Top Pair Density $\Pi(\mathbf{r})$ and Gradient $\nabla\Pi(\mathbf{r})$
 
 Following Li Manni et al. (*J. Chem. Theory Comput.* **2014**, *10*, 3669) and Carlson et al. (*J. Chem. Theory Comput.* **2015**, *11*, 4077), for a wavefunction with doubly-occupied inactive orbitals and a correlated active space with spin-summed 2-RDM $\Gamma_{pqrs}^{\text{act}} = \langle \hat{e}_{pqrs} \rangle$ (PySCF's `make_rdm12` convention, where $\frac{1}{2}\sum_{pqrs}\Gamma_{pqrs}(pq|rs)$ is the active two-electron energy):
+
 $$\Pi(\mathbf{r}) = \underbrace{\frac{1}{4}\rho_{\text{inact}}(\mathbf{r})^2}_{\text{inact–inact}} + \underbrace{\frac{1}{2}\rho_{\text{inact}}(\mathbf{r})\,\rho_{\text{act}}(\mathbf{r})}_{\text{inact–act}} + \underbrace{\frac{1}{2}\sum_{p,q,r,s=1}^{n_a} \Gamma_{pqrs}^{\text{act}}\,\phi_p^{\text{act}}(\mathbf{r})\,\phi_q^{\text{act}}(\mathbf{r})\,\phi_r^{\text{act}}(\mathbf{r})\,\phi_s^{\text{act}}(\mathbf{r})}_{\Pi_{\text{act}}(\mathbf{r})}.$$
+
 Its analytic gradient (required for `ftPBE`) is obtained by applying the product rule term-by-term:
+
 $$\nabla\Pi(\mathbf{r}) = \frac{1}{2}\rho_{\text{inact}}\nabla\rho_{\text{inact}} + \frac{1}{2}\left(\rho_{\text{inact}}\nabla\rho_{\text{act}} + \rho_{\text{act}}\nabla\rho_{\text{inact}}\right) + 2 \sum_{p,q,r,s=1}^{n_a} \Gamma_{pqrs}^{\text{act}}\,\left(\nabla\phi_p^{\text{act}}\right)\phi_q^{\text{act}}\phi_r^{\text{act}}\phi_s^{\text{act}},$$
+
 using the symmetry $\Gamma_{pqrs}^{\text{act}} = \Gamma_{qprs}^{\text{act}} = \Gamma_{rspq}^{\text{act}}$ for real orbitals.
 
 **Verification check (exact closed-shell identity):** For any single closed-shell determinant ($\mathbf{D}_1^{\text{act}} = 2\mathbf{I}$ or $n_a = 0$), $\Pi(\mathbf{r}) = \frac{1}{4}\rho(\mathbf{r})^2$ identically ($R(\mathbf{r}) \equiv 1$ everywhere). For a single high-spin open-shell determinant with $n_\alpha > n_\beta$ ($\mathbf{D}_1^{\text{act},\alpha} = \mathbf{I}, \mathbf{D}_1^{\text{act},\beta} = \mathbf{0}$), $\Pi(\mathbf{r}) = \rho_\alpha(\mathbf{r})\rho_\beta(\mathbf{r})$ identically ($R(\mathbf{r}) = 4\rho_\alpha\rho_\beta / \rho^2 \in [0, 1]$). Both identities will be unit-tested to $< 10^{-13}$ in Stage 2b.
@@ -78,7 +90,9 @@ For $n_a = 11$, $n_a^2 = 121$ and $n_a^4 = 14{,}641$. Forming the active pair-pr
 ### 2.4 On-Top Ratio $R(\mathbf{r})$ and Numerical Handling
 
 Define the dimensionless on-top ratio:
+
 $$R(\mathbf{r}) = \frac{4\,\Pi(\mathbf{r})}{\rho(\mathbf{r})^2}.$$
+
 - **Low-density cutoff:** Where $\rho(\mathbf{r}) \le \rho_{\min} = 10^{-12}\text{ Bohr}^{-3}$, set $\varepsilon_{\text{ot}}(\mathbf{r}) = 0$ and $R(\mathbf{r}) = 1$ (explicit recorded parameter, matching PySCF/OpenMolcas conventions).
 - **Negative $\Pi(\mathbf{r})$ from tiny numerical noise:** Clamp $\Pi(\mathbf{r}) \ge 0$ (any $\Pi < -10^{-10}$ triggers a diagnostic warning).
 - **Regime $R(\mathbf{r}) > 1$:** Exact correlated wavefunctions can locally exhibit $R(\mathbf{r}) > 1$ (typically in low-density nodal/tail regions or near bond midpoints with strong ionic character). Under `tPBE`, $R > 1$ is clamped to $R = 1$ ($\tilde{\zeta} = 0$, closed-shell limit). Under `ftPBE`, the $C^2$-smooth fifth-order polynomial transition in $R \in [R_0, R_1] = [0.90, 1.15]$ (Carlson et al., *J. Chem. Theory Comput.* **2015**, *11*, 4077) maps $R \ge 1.15$ smoothly to $\tilde{\zeta} = 0$ and $\nabla\tilde{\zeta} = 0$.
@@ -92,12 +106,17 @@ $$R(\mathbf{r}) = \frac{4\,\Pi(\mathbf{r})}{\rho(\mathbf{r})^2}.$$
 This design proposes implementing **both** standard published Gagliardi/Truhlar-school on-top functionals side by side in Stage 2b, with **`tPBE` as the primary reference** and **`ftPBE` as the smooth-translation companion**:
 
 1. **`tPBE` (Translated PBE — Li Manni et al., *J. Chem. Theory Comput.* **2014**, *10*, 3669–3680):**
-   $$\tilde{\zeta}(\mathbf{r}) = \begin{cases} \sqrt{1 - R(\mathbf{r})}, & R(\mathbf{r}) \le 1, \\ 0, & R(\mathbf{r}) > 1, \end{cases}$$
-   $$\tilde{\rho}_\alpha = \frac{\rho}{2}(1 + \tilde{\zeta}), \qquad \tilde{\rho}_\beta = \frac{\rho}{2}(1 - \tilde{\zeta}), \qquad \nabla\tilde{\rho}_\alpha = \frac{\nabla\rho}{2}(1 + \tilde{\zeta}), \qquad \nabla\tilde{\rho}_\beta = \frac{\nabla\rho}{2}(1 - \tilde{\zeta}).$$
+
+    $$\tilde{\zeta}(\mathbf{r}) = \begin{cases} \sqrt{1 - R(\mathbf{r})}, & R(\mathbf{r}) \le 1, \\ 0, & R(\mathbf{r}) > 1, \end{cases}$$
+
+    $$\tilde{\rho}_\alpha = \frac{\rho}{2}(1 + \tilde{\zeta}), \qquad \tilde{\rho}_\beta = \frac{\rho}{2}(1 - \tilde{\zeta}), \qquad \nabla\tilde{\rho}_\alpha = \frac{\nabla\rho}{2}(1 + \tilde{\zeta}), \qquad \nabla\tilde{\rho}_\beta = \frac{\nabla\rho}{2}(1 - \tilde{\zeta}).$$
+
    *(Note: `tPBE` translates $\rho$ and scales $\nabla\rho$ by $(1 \pm \tilde{\zeta})/2$, omitting $\nabla\tilde{\zeta}$ / $\nabla\Pi$ terms.)*
 2. **`ftPBE` (Fully-Translated PBE — Carlson, Truhlar, Gagliardi, *J. Chem. Theory Comput.* **2015**, *11*, 4077–4085):**
    Includes the $\nabla\Pi(\mathbf{r})$ contribution via $\nabla\tilde{\rho}_{\alpha/\beta} = \frac{1}{2}(1 \pm \tilde{\zeta})\nabla\rho \pm \frac{1}{2}\rho\nabla\tilde{\zeta}$, using the published piecewise $C^2$-continuous quintic polynomial switching on $R \in [R_0, R_1] = [0.90, 1.15]$ ($A = -475.60656009$, $B = -379.47331922$, $C = -85.38149682$ for $P(\Delta R) = A\Delta R^5 + B\Delta R^4 + C\Delta R^3$ with $\Delta R = R - R_1$):
-   $$\tilde{\zeta}_{\text{ft}}(R) = \begin{cases} \sqrt{1 - R}, & R < R_0, \\ P(R - R_1), & R_0 \le R \le R_1, \\ 0, & R > R_1, \end{cases}$$
+
+    $$\tilde{\zeta}_{\text{ft}}(R) = \begin{cases} \sqrt{1 - R}, & R < R_0, \\ P(R - R_1), & R_0 \le R \le R_1, \\ 0, & R > R_1, \end{cases}$$
+
    eliminating the derivative singularity of $\sqrt{1 - R}$ at $R = 1$ (important for numerical stability and any future analytical gradients).
 
 **Comparison protocol:** Stage 2b evaluates both `tPBE` and `ftPBE` on the full validation matrix (§5) with **zero fitted or tuned parameters** (strictly the published Perdew–Burke–Ernzerhof 1996 + Perdew–Wang 1992 spin-polarized PBE constants and the published Carlson 2015 switching constants). Reporting both exposes functional sensitivity honestly without silent choice.

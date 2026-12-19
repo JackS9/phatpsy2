@@ -89,7 +89,7 @@ Cross-platform checks in `tests/test_n2_co_diatomics.py` match the `provenance.t
 
 | Check | Tolerance | Numerical Mechanism |
 | :--- | :--- | :--- |
-| **Algebraic invariants** (NOON sum $= 6$, dipole norm conversion) | $\max(10^{-12},\; 128\,\varepsilon\,|\text{scale}|)$ | Covers 1–2 ULP rounding differences in summation and Euclidean norm between macOS Accelerate and Linux OpenBLAS. |
+| **Algebraic invariants** (NOON sum $= 6$, dipole norm conversion) | $\max(10^{-12},\; 128\,\varepsilon\,\lvert\text{scale}\rvert)$ | Covers 1–2 ULP rounding differences in summation and Euclidean norm between macOS Accelerate and Linux OpenBLAS. |
 | **Live single-point energy** (`run_localized_vb`) | `1e-5 Ha` | Orbital-optimization gradient stopping threshold (`control.convergence = 1e-6`, `max_cycles = 200`): 1-ULP SIMD/BLAS differences across Accelerate and OpenBLAS shift the stopping point by $\sim 10^{-14}$–$10^{-9}\text{ Ha}$ (observed `5.68e-14 Ha` on $\mathrm{N}_2$, `2.33e-9 Ha` on $\mathrm{CO}$). |
 | **Virial ratio (`-V/T`)** | `1e-4` | Propagated from the same orbital-optimization stopping precision onto kinetic and potential energy expectation values ($-V/T$ is sensitive to small $O(10^{-6})$ orbital rotations). |
 | **Dipole moment ($\mu$)** | `1e-4 D` | One-electron expectation values are first-order sensitive to orbital-rotation stopping precision (unlike the variational energy, which is second-order). |

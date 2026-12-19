@@ -15,9 +15,9 @@ This document provides a line-of-sight mapping connecting key mathematical deriv
 | Dissertation Eq. | Mathematical Expression | Legacy Routine | Modernized Code | Description |
 | :--- | :--- | :--- | :--- | :--- |
 | **Eq. (2.5)** | $F \phi = \varepsilon \phi$ | `src/oneint.f` | `src/state.f90`, `src/scf.f90` | Localized atomic spin-orbital secular equation |
-| **Eq. (2.12)** | $\langle \phi_i^A \| \phi_j^B \rangle = 0$ | `src/scf.f` | `src/scf.f90` | Interatomic orbital orthogonality condition |
-| **Eq. (2.25)** | $P = \sum_{j \in B} \|\phi_j^B\rangle \langle \phi_j^B\|$ | `src/oneint.f` | `src/scf.f90` | Projection operator onto neighboring atom ($B$) subspace |
-| **Eq. (2.34)** | $T_{\mu\nu} = -\frac{1}{2} \langle \chi_\mu \| \nabla^2 \| \chi_\nu \rangle$ | `src/oneint.f` | `src/twocenter.f90`, `src/scf.f90` | Kinetic energy matrix in STO basis |
+| **Eq. (2.12)** | $\langle \phi_i^A \mid \phi_j^B \rangle = 0$ | `src/scf.f` | `src/scf.f90` | Interatomic orbital orthogonality condition |
+| **Eq. (2.25)** | $P = \sum_{j \in B} \vert\phi_j^B\rangle \langle \phi_j^B\vert$ | `src/oneint.f` | `src/scf.f90` | Projection operator onto neighboring atom ($B$) subspace |
+| **Eq. (2.34)** | $T_{\mu\nu} = -\frac{1}{2} \langle \chi_\mu \mid \nabla^2 \mid \chi_\nu \rangle$ | `src/oneint.f` | `src/twocenter.f90`, `src/scf.f90` | Kinetic energy matrix in STO basis |
 
 ---
 
@@ -25,10 +25,10 @@ This document provides a line-of-sight mapping connecting key mathematical deriv
 
 | Dissertation Eq. | Mathematical Expression | Legacy Routine | Modernized Code | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| **Eq. (3.12)** | $V_{\text{PK}} = \sum_{j \in B} (\varepsilon - \varepsilon_j^B) \|\phi_j^B\rangle \langle \phi_j^B\|$ | `src/scf.f`, `fokmat.f` | `src/scf.f90` | Interatomic Phillips-Kleinman Pauli exclusion pseudopotential |
-| **Eq. (3.30)** | $M = 1 - \sum_k (1 - \lambda_k) \|\phi_k^B\rangle \langle \phi_k^B\|$ | `src/scf.f` | `src/scf.f90` | Approximate pseudometric operator for energy dependence |
+| **Eq. (3.12)** | $V_{\text{PK}} = \sum_{j \in B} (\varepsilon - \varepsilon_j^B) \vert\phi_j^B\rangle \langle \phi_j^B\vert$ | `src/scf.f`, `fokmat.f` | `src/scf.f90` | Interatomic Phillips-Kleinman Pauli exclusion pseudopotential |
+| **Eq. (3.30)** | $M = 1 - \sum_k (1 - \lambda_k) \vert\phi_k^B\rangle \langle \phi_k^B\vert$ | `src/scf.f` | `src/scf.f90` | Approximate pseudometric operator for energy dependence |
 | **Eq. (3.45)** | $F C = \varepsilon M C$ | `src/scf.f`, `eispak.f` | `src/scf.f90`, `src/linalg.f90` | Generalized secular equation (solved via LAPACK `DSPEVD`/`DSPEV`) |
-| **Modern §1.2** | $V_{\text{PK}}(E) = \sum_{j} (E_{\text{ref}} - \varepsilon_j) \|\phi_j\rangle\langle\phi_j\|$ | — | `src/scf.f90` | Energy-dependent PK operator with unit scale `PKSCAL=1.0` |
+| **Modern §1.2** | $V_{\text{PK}}(E) = \sum_{j} (E_{\text{ref}} - \varepsilon_j) \vert\phi_j\rangle\langle\phi_j\vert$ | — | `src/scf.f90` | Energy-dependent PK operator with unit scale `PKSCAL=1.0` |
 | **Modern §1.2b** | $V_{\text{PK}} = 0,\ M = \mathbf{S}$ for $Z = 1$ | — | `src/scf.f90` | Hydrogen core-exemption invariant: H $1s$ is valence-like, so the energy-weighted projector (thesis Eq. III-24) is negligible while the unweighted pseudometric would over-project the bonding orbital; enables universal `PKSCAL=1.0` |
 
 ---
@@ -48,8 +48,8 @@ This document provides a line-of-sight mapping connecting key mathematical deriv
 
 | Dissertation Eq. | Mathematical Expression | Legacy Routine | Modernized Code | Description |
 | :--- | :--- | :--- | :--- | :--- |
-| **Eq. (5.10)** | $K_{\mu\nu} = \langle \chi_\mu \| V_X \| \chi_\nu \rangle$ | `src/twoint.f`, `fokmat.f` | `src/scf.f90` | Interatomic exchange potential integrals |
-| **Eq. (5.24)** | $P_{X} = \sum_{k} \alpha_k \|\phi_k\rangle \langle \phi_k\|$ | `src/fokmat.f` | `src/scf.f90` | Projected local density exchange approximation |
+| **Eq. (5.10)** | $K_{\mu\nu} = \langle \chi_\mu \mid V_X \mid \chi_\nu \rangle$ | `src/twoint.f`, `fokmat.f` | `src/scf.f90` | Interatomic exchange potential integrals |
+| **Eq. (5.24)** | $P_{X} = \sum_{k} \alpha_k \vert\phi_k\rangle \langle \phi_k\vert$ | `src/fokmat.f` | `src/scf.f90` | Projected local density exchange approximation |
 | **Modern §1.3** | $V_X^{\text{LDA}}(\rho) = -\frac{3\alpha}{2} (3\rho/\pi)^{1/3}$ | — | `src/exchange_dft.f90`, `phatpsy/exchange_dft.py` | Local Slater exchange kernel ($N=64$ radial quadrature) |
 | **Modern §1.3** | $F_x^{\text{B88}}(s), F_x^{\text{PBE}}(s)$ | — | `src/exchange_dft.f90`, `phatpsy/exchange_dft.py` | Becke88 and PBE GGA gradient-corrected exchange |
 
@@ -175,6 +175,6 @@ This document provides a line-of-sight mapping connecting key mathematical deriv
 | **Exact $L = 0$ Poisson Expansion in `genvab` Basis** | $V_{\text{es}, L=0}^E(r) = -\frac{Z_E - N_{\text{el}}^E}{r} - \sum_k c_k r^{p_k - 1} e^{-\zeta_k r}$ | `GENVAB` | `phatpsy/exact_2c_potentials.py` (`exact_l0_poisson_expansion`, `analytical_l0_electrostatic_matrix`) | Zero-quadrature, zero-fit analytical two-center electrostatic penetration via `compute_genvab` (`lv >= 0`) |
 | **3D ERI-Free Joint-PK Embedding** | $\tilde{\mathbf{S}}_{\text{eff}} = \mathbf{S}_{\mathcal{A}\mathcal{A}} - \mathbf{S}_{\mathcal{A}\mathcal{B}}(\mathbf{S}_{\mathcal{B}\mathcal{B}}^{\text{orb}})^{-1}\mathbf{S}_{\mathcal{B}\mathcal{A}}$, $\tilde{\mathbf{h}} = \mathbf{L}^T \mathbf{F}^{\mathcal{B}} \mathbf{L}$, $\tilde{\mathbf{V}}_{\mathcal{A}} = \mathbf{W}^{\otimes 4}\mathbf{V}_{\mathcal{A}\mathcal{A}\mathcal{A}\mathcal{A}}$ | — | `phatpsy/embedding.py` (`embed_polyatomic_in_environment`) | General 3D Level E3 embedding with full $(E_i, E_j)$ joint $(\mathbf{S}_{\mathcal{B}\mathcal{B}}^{\text{orb}})^{-1}$ and `pk_scale = 1.0` |
 | **Symmetric Mulliken 2c-RI Short-Range Exchange** | $\mathbf{K}_{AA}^{(E,\text{2c-RI})} = \frac{1}{4}\mathbf{M}_{AE}\mathbf{K}_{EE}\mathbf{M}_{AE}^T + \frac{1}{4}\mathbf{K}_{AA}(\mathbf{M}_{EA}^T \mathbf{D}_{\text{half},E}\mathbf{M}_{EA}) + \frac{1}{2 R_{AE}}\mathbf{S}_{AE}\mathbf{D}_{\text{half},E}\mathbf{S}_{EA}$ | `XPOT2` (retired on spectator path) | `phatpsy/embedding.py` (`embed_model_potential_spectators`) | Zero-parameter, quadrature-free short-range spectator exchange ($< 0.53\text{ mHa}$ across non-bonded Calibration Set) |
-| **Internal-Reference Screening Fit ($Z = 1\dots 36$)** | $\min_{\{\zeta_k^Z\}} \sum_R w(R)\left|(\rho_{\text{probe}}\mid V_{\text{fit}}^Z)(R) - (\rho_{\text{probe}}\mid V_{\text{exact}, L=0}^Z)(R)\right|^2$, $w_k \ge 0, \sum_k w_k = 1$ | `ANALYS` (`TFEXP`) | `phatpsy/screening_fit.py` (`fit_element_screening_exponents`, `get_internal_screening_exponents`) | Opt-in compact $K = 5\text{--}6$ element screening exponents fitted strictly to exact two-center STO integrals |
+| **Internal-Reference Screening Fit ($Z = 1\dots 36$)** | $\min_{\{\zeta_k^Z\}} \sum_R w(R)\left\lvert(\rho_{\text{probe}}\mid V_{\text{fit}}^Z)(R) - (\rho_{\text{probe}}\mid V_{\text{exact}, L=0}^Z)(R)\right\rvert^2$, $w_k \ge 0, \sum_k w_k = 1$ | `ANALYS` (`TFEXP`) | `phatpsy/screening_fit.py` (`fit_element_screening_exponents`, `get_internal_screening_exponents`) | Opt-in compact $K = 5\text{--}6$ element screening exponents fitted strictly to exact two-center STO integrals |
 
 

@@ -20,14 +20,14 @@ Every figure below is recomputed directly from the locked `data/diagnostics/mc_p
 
 | System / Subset | Observable | Stage 2b Unrelaxed `tPBE` (`ftPBE`) | Stage 3b Unrelaxed `tier_1` PT2 | Physical Meaning for OO-MC-PDFT |
 | :--- | :--- | ---: | ---: | :--- |
-| **Block (a) (`56` diatomics)** | $\max \|\Delta E^{\text{loc}}\|$ | `0.1526 mHa` (`0.1675 mHa`) | `0.1861 mHa` | Null gate holds; minimal domain localization error on small diatomics. |
+| **Block (a) (`56` diatomics)** | $\max \lvert\Delta E^{\text{loc}}\rvert$ | `0.1526 mHa` (`0.1675 mHa`) | `0.1861 mHa` | Null gate holds; minimal domain localization error on small diatomics. |
 | **Block (a) $D_e$ (`DZP`)** | $\text{N}_2$ ($2.074 \to 5.0$), $\text{CO}$ ($2.132 \to 5.0$), $\text{NO}$ ($2.175 \to 5.0\text{ Bohr}$) | `218.7` (`223.3`), `248.8` (`247.9`), `151.7` (`151.6`) kcal/mol | — | Unrelaxed MC-PDFT strongly improves Column B $D_e$ over bare VB (`193.4`, `235.2`, `115.7 kcal/mol`). |
-| **Block (b) (`EO -> AA`, `DZ`)** | $\|\Delta E^{\text{loc}}\|$ range | `17.00–32.54 mHa` (`16.93–32.32 mHa`) | `5.00–8.12 mHa` (`EO/TS1`) | `(B)` orbital-relaxation penalty persists unrelaxed in MC-PDFT (~`25 mHa` baseline matches bare VB). |
-| **Block (b) (`EO -> AA`, `DZP`)** | $\|\Delta E^{\text{loc}}\|$ range | `23.83–37.21 mHa` (`23.56–36.94 mHa`) | `7.71–12.50 mHa` (`EO/TS1`) | `EO` (`35.09 mHa`) > `TS1` (`23.83 mHa`) creates differential barrier bias. |
+| **Block (b) (`EO -> AA`, `DZ`)** | $\lvert\Delta E^{\text{loc}}\rvert$ range | `17.00–32.54 mHa` (`16.93–32.32 mHa`) | `5.00–8.12 mHa` (`EO/TS1`) | `(B)` orbital-relaxation penalty persists unrelaxed in MC-PDFT (~`25 mHa` baseline matches bare VB). |
+| **Block (b) (`EO -> AA`, `DZP`)** | $\lvert\Delta E^{\text{loc}}\rvert$ range | `23.83–37.21 mHa` (`23.56–36.94 mHa`) | `7.71–12.50 mHa` (`EO/TS1`) | `EO` (`35.09 mHa`) > `TS1` (`23.83 mHa`) creates differential barrier bias. |
 | **Block (b) `EO -> TS1` barrier (`DZ`)** | Column B (VB ref) / Column A gap vs CAS | `46.20` (`44.57`) / **`-5.99`** (`-5.96`) kcal/mol | `42.71` / **`-1.96`** kcal/mol | MC-PDFT retains nearly the full `-6 kcal/mol` Column A gap even though its absolute `DZP` barrier lands near expt. |
 | **Block (b) `EO -> TS1` barrier (`DZP`)** | Column B (VB ref) / Column A gap vs CAS | **`59.40` (`57.85`)** / **`-7.07`** (`-7.20`) kcal/mol | **`60.73`** / **`-3.01`** kcal/mol | Stage 2b Column B is strong (`~58–59` vs expt/CCSD(T) `~55–57 kcal/mol`), whereas unrelaxed `tier_1` PT2 overshoots (`60.73`). |
-| **Block (e) (`butadiene` / `benzene`, `DZP`)** | $\|\Delta E^{\text{loc}}\|$ | `39.18 / 61.22 mHa` (`39.21 / 61.32`) | `79.03 / 52.14 mHa` | Conjugated $\pi$ delocalization error survives unrelaxed in both channels. |
-| **Block (d) (`NO/Ni(100)`, `SZ` S1)** | Non-null $\|\Delta E^{\text{loc}}\|$ range | `55.86–72.55 mHa` (`53.99–71.69 mHa`) | `16.39–38.25 mHa` | Both `Ni_bulk`/`Ni_slab` nulls equal `0.0000 mHa`; active NO+Ni4 states carry `54–73 mHa` Column A gap. |
+| **Block (e) (`butadiene` / `benzene`, `DZP`)** | $\lvert\Delta E^{\text{loc}}\rvert$ | `39.18 / 61.22 mHa` (`39.21 / 61.32`) | `79.03 / 52.14 mHa` | Conjugated $\pi$ delocalization error survives unrelaxed in both channels. |
+| **Block (d) (`NO/Ni(100)`, `SZ` S1)** | Non-null $\lvert\Delta E^{\text{loc}}\rvert$ range | `55.86–72.55 mHa` (`53.99–71.69 mHa`) | `16.39–38.25 mHa` | Both `Ni_bulk`/`Ni_slab` nulls equal `0.0000 mHa`; active NO+Ni4 states carry `54–73 mHa` Column A gap. |
 
 **Exact mechanism established by Stage 2b energy decomposition (`mc_pdft_validation.json` Block (b)):** Splitting $E_{\text{MC-PDFT}}^{\text{VB}} - E_{\text{MC-PDFT}}^{\text{CAS}}$ into one-electron (`e_1e_ha`), classical Coulomb (`e_coulomb_ha`), and quadrature on-top (`e_ot_ha`) pieces across Block (b) proves why the localization penalty persists:
 - In `EO` (`DZ`), $\Delta(T + V_{ne}) = +6.72\text{ mHa}$ and $\Delta J = +23.07\text{ mHa}$ total **`+29.79 mHa`**, while $\Delta E_{\text{ot}} = -3.25\text{ mHa}$, leaving $\Delta E_{\text{tot}} = +26.54\text{ mHa}$.
@@ -47,13 +47,21 @@ Stage 3b proved directly that bare `MaskedVB` orbitals (`\|\mathbf{g}_{\text{VB}
 ### 1.1 Exact Energy Functional Revisited
 
 For all-electron systems (or full-cluster AO representation in embedded Option S1, see §4), let orthonormal MOs be partitioned into frozen core/spectator orbitals $\mathbf{C}_f$ ($n_f$ orbitals, fixed during relaxation), variational inactive orbitals $\mathbf{C}_i$ ($n_i$ orbitals, doubly occupied), active orbitals $\mathbf{C}_a$ ($n_a$ orbitals), and masked virtuals. With total spatial spin-summed density matrices:
+
 $$\mathbf{D}^{\text{inact}} = 2\,\mathbf{C}_f \mathbf{C}_f^T + 2\,\mathbf{C}_i \mathbf{C}_i^T, \qquad \mathbf{D}^{\text{act}} = \mathbf{C}_a \mathbf{D}_1^{\text{act}} \mathbf{C}_a^T, \qquad \mathbf{D} = \mathbf{D}^{\text{inact}} + \mathbf{D}^{\text{act}},$$
+
 the spin-summed electron density, on-top pair density, and Cartesian gradients at quadrature point $\mathbf{r}_g$ (with weight $w_g$, AO values $\chi_\mu(\mathbf{r}_g)$, and AO gradients $\nabla\chi_\mu(\mathbf{r}_g)$) are:
+
 $$\rho(\mathbf{r}_g) = \sum_{\mu\nu} D_{\mu\nu}\,\chi_\mu(\mathbf{r}_g)\chi_\nu(\mathbf{r}_g), \qquad \nabla\rho(\mathbf{r}_g) = 2\sum_{\mu\nu} D_{\mu\nu}\,\chi_\mu(\mathbf{r}_g)\nabla\chi_\nu(\mathbf{r}_g),$$
+
 $$\Pi(\mathbf{r}_g) = \Pi^{\text{ff}}(\mathbf{r}_g) + \Pi^{\text{act-act}}(\mathbf{r}_g) \qquad \text{(exact formula implemented in }\texttt{phatpsy/mc\_pdft.py:726}\text{)},$$
+
 where expressing $\Pi(\mathbf{r}_g)$ in inactive MOs $\psi_k(\mathbf{r}_g) = (\mathbf{C}_{\text{occ},f/i}^T\boldsymbol{\chi}(\mathbf{r}_g))_k$ and active MOs $\psi_t(\mathbf{r}_g) = (\mathbf{C}_a^T\boldsymbol{\chi}(\mathbf{r}_g))_t$ gives:
+
 $$\Pi(\mathbf{r}_g) = \frac{1}{4}\rho_{\text{inact}}(\mathbf{r}_g)^2 + \frac{1}{2}\rho_{\text{inact}}(\mathbf{r}_g)\rho_{\text{act}}(\mathbf{r}_g) + \frac{1}{2}\sum_{tuvw} \Gamma^{\text{act}}_{tuvw}\,\psi_t(\mathbf{r}_g)\psi_u(\mathbf{r}_g)\psi_v(\mathbf{r}_g)\psi_w(\mathbf{r}_g).$$
+
 The total OO-MC-PDFT functional evaluated with $(\mathbf{C}_i, \mathbf{C}_a, \mathbf{c})$ is:
+
 $$E_{\text{MC-PDFT}}(\mathbf{C}, \mathbf{c}) = V_{nn} + \mathrm{Tr}(\mathbf{h}\,\mathbf{D}) + \frac{1}{2}\mathrm{Tr}(\mathbf{D}\,\mathbf{J}(\mathbf{D})) + \sum_g w_g\,\rho(\mathbf{r}_g)\,\varepsilon_{\text{ot}}\!\left(\rho_g, \nabla\rho_g, \Pi_g, \nabla\Pi_g\right).$$
 
 ### 1.2 Exact Explicit Orbital Derivative ($\partial E_{\text{MC-PDFT}}/\partial \mathbf{C}$ at Fixed CI Vector $\mathbf{c}$)
@@ -62,28 +70,42 @@ Unlike Stage 3b PT2 (which required finite differences across up to `319` horizo
 
 #### (a) Classical Derivative Contribution
 Because HF exchange is absent, the classical derivative with respect to MO coefficients $\mathbf{C}_p$ ($p \in \{i, a\}$) uses only $\mathbf{F}^{\text{cl}} = \mathbf{h} + \mathbf{J}(\mathbf{D})$:
+
 $$\left.\frac{\partial \big[E_{1e} + E_J\big]}{\partial \mathbf{C}_i}\right|_{\text{explicit}} = 4\,\mathbf{F}^{\text{cl}}\,\mathbf{C}_i, \qquad \left.\frac{\partial \big[E_{1e} + E_J\big]}{\partial \mathbf{C}_a}\right|_{\text{explicit}} = 2\,\mathbf{F}^{\text{cl}}\,\mathbf{C}_a\,\mathbf{D}_1^{\text{act}}.$$
 
 #### (b) On-Top Functional Derivative & Grid-Batch Contraction (Zero 4-Index AO Grid Tensor)
 Define the quadrature-weighted functional partial derivatives at each grid point $g$:
+
 $$v_{\rho,g} = w_g\,\frac{\partial (\rho \varepsilon_{\text{ot}})}{\partial \rho_g}, \quad \mathbf{v}_{\nabla\rho,g} = w_g\,\frac{\partial (\rho \varepsilon_{\text{ot}})}{\partial (\nabla\rho_g)}, \quad v_{\Pi,g} = w_g\,\frac{\partial (\rho \varepsilon_{\text{ot}})}{\partial \Pi_g}, \quad \mathbf{v}_{\nabla\Pi,g} = w_g\,\frac{\partial (\rho \varepsilon_{\text{ot}})}{\partial (\nabla\Pi_g)}.$$
+
 Note carefully that $\rho(\mathbf{r}_g)$ and $\Pi(\mathbf{r}_g)$ depend on **both** $\mathbf{C}_i$ (via $\rho_{\text{inact}} = 2\sum_k \psi_k^2$) **and** $\mathbf{C}_a$ (via $\rho_{\text{act}} = \sum_{tu} D_{1,tu}^{\text{act}}\psi_t\psi_u$ and $\Pi^{\text{act-act}}$):
 
 1. **Effective 1-body grid potential $V_{\text{eff}}^{\rho}(\mathbf{r}_g)$:**
    - Inactive density enters via $\frac{\partial \Pi}{\partial \rho_{\text{inact}}} = \frac{1}{2}\rho$:
-     $$w_{\text{inact},g} = v_{\rho,g} + \frac{1}{2}\rho_g\,v_{\Pi,g} + \frac{1}{2}\nabla\rho_g \cdot \mathbf{v}_{\nabla\Pi,g}, \qquad \mathbf{w}^{\nabla}_{\text{inact},g} = \mathbf{v}_{\nabla\rho,g} + \frac{1}{2}\rho_g\,\mathbf{v}_{\nabla\Pi,g}.$$
+
+    $$w_{\text{inact},g} = v_{\rho,g} + \frac{1}{2}\rho_g\,v_{\Pi,g} + \frac{1}{2}\nabla\rho_g \cdot \mathbf{v}_{\nabla\Pi,g}, \qquad \mathbf{w}^{\nabla}_{\text{inact},g} = \mathbf{v}_{\nabla\rho,g} + \frac{1}{2}\rho_g\,\mathbf{v}_{\nabla\Pi,g}.$$
+
    - Active 1-RDM enters via $\frac{\partial \Pi}{\partial \rho_{\text{act}}} = \frac{1}{2}\rho_{\text{inact}}$:
-     $$w_{\text{act},g} = v_{\rho,g} + \frac{1}{2}\rho_{\text{inact},g}\,v_{\Pi,g} + \frac{1}{2}\nabla\rho_{\text{inact},g} \cdot \mathbf{v}_{\nabla\Pi,g}, \qquad \mathbf{w}^{\nabla}_{\text{act},g} = \mathbf{v}_{\nabla\rho,g} + \frac{1}{2}\rho_{\text{inact},g}\,\mathbf{v}_{\nabla\Pi,g}.$$
+
+    $$w_{\text{act},g} = v_{\rho,g} + \frac{1}{2}\rho_{\text{inact},g}\,v_{\Pi,g} + \frac{1}{2}\nabla\rho_{\text{inact},g} \cdot \mathbf{v}_{\nabla\Pi,g}, \qquad \mathbf{w}^{\nabla}_{\text{act},g} = \mathbf{v}_{\nabla\rho,g} + \frac{1}{2}\rho_{\text{inact},g}\,\mathbf{v}_{\nabla\Pi,g}.$$
+
    - Contracting these scalar/3-vector potentials against grid AOs $(\chi_{\mu,g}, \nabla\chi_{\mu,g})$ produces two symmetric $N_{\text{ao}}\times N_{\text{ao}}$ matrices $\mathbf{V}^{\text{ot}}_{\text{inact}}$ and $\mathbf{V}^{\text{ot}}_{\text{act}}$ via standard `einsum`/GEMM:
-     $$V^{\text{ot}}_{(\text{inact/act}),\mu\nu} = \sum_g w_g^{(\text{inact/act})}\,\chi_{\mu,g}\chi_{\nu,g} + \sum_g \big(\chi_{\mu,g}\,\mathbf{w}^{\nabla}_g\cdot\nabla\chi_{\nu,g} + \chi_{\nu,g}\,\mathbf{w}^{\nabla}_g\cdot\nabla\chi_{\mu,g}\big).$$
+
+    $$V^{\text{ot}}_{(\text{inact/act}),\mu\nu} = \sum_g w_g^{(\text{inact/act})}\,\chi_{\mu,g}\chi_{\nu,g} + \sum_g \big(\chi_{\mu,g}\,\mathbf{w}^{\nabla}_g\cdot\nabla\chi_{\nu,g} + \chi_{\nu,g}\,\mathbf{w}^{\nabla}_g\cdot\nabla\chi_{\mu,g}\big).$$
 
 2. **Active 2-RDM on-top pair-potential contraction (exact, linear in batch size $B$):**
-   Using the permutation-symmetrized 2-RDM $\bar{\Gamma}_{tuvw} = \frac{1}{8}(\text{8-fold index symmetrization of }\Gamma^{\text{act}})$ (`Pi^{\text{act-act}} = 0.5 \sum_{tuvw}\bar{\Gamma}_{tuvw}\psi_t\psi_u\psi_v\psi_w$), differentiating with respect to the active orbital value $\psi_{t,g} = \sum_\mu C_{\mu t}\chi_{\mu,g}$ gives:
-   $$\Theta_{t,g} = 2\sum_{uvw} \bar{\Gamma}_{tuvw}\,\psi_{u,g}\psi_{v,g}\psi_{w,g}, \qquad \nabla\Theta_{t,g} = 6\sum_{uvw}\bar{\Gamma}_{tuvw}\,(\nabla\psi_{u,g})\psi_{v,g}\psi_{w,g},$$
-   because $\nabla(\psi_t\psi_u\psi_v\psi_w)$ is symmetric across the 4 indices! (Factor: $\partial\Pi^{\text{act}}/\partial\psi_t = \Theta_t$, and $\partial(\nabla\Pi^{\text{act}})/\partial\psi_t = \frac{1}{3}\nabla\Theta_t + \dots$ — derived directly by differentiating $2\sum_{tuvw}\bar{\Gamma}_{tuvw}(\nabla\psi_t)\psi_u\psi_v\psi_w$ cleanly using product rule:
-   $$\delta(\nabla\Pi^{\text{act}}) = 2\sum_{tuvw}\bar{\Gamma}_{tuvw}\big[(\nabla\delta\psi_t)\psi_u\psi_v\psi_w + 3\,(\delta\psi_t)(\nabla\psi_u)\psi_v\psi_w\big].$$)
+   Using the permutation-symmetrized 2-RDM $\bar{\Gamma}_{tuvw} = \frac{1}{8}(\text{8-fold index symmetrization of }\Gamma^{\text{act}})$ ($\Pi^{\text{act-act}} = 0.5 \sum_{tuvw}\bar{\Gamma}_{tuvw}\psi_t\psi_u\psi_v\psi_w$), differentiating with respect to the active orbital value $\psi_{t,g} = \sum_\mu C_{\mu t}\chi_{\mu,g}$ gives:
+
+    $$\Theta_{t,g} = 2\sum_{uvw} \bar{\Gamma}_{tuvw}\,\psi_{u,g}\psi_{v,g}\psi_{w,g}, \qquad \nabla\Theta_{t,g} = 6\sum_{uvw}\bar{\Gamma}_{tuvw}\,(\nabla\psi_{u,g})\psi_{v,g}\psi_{w,g},$$
+
+   because $\nabla(\psi_t\psi_u\psi_v\psi_w)$ is symmetric across the 4 indices! (Factor: $\partial\Pi^{\text{act}}/\partial\psi_t = \Theta_t$, and $\partial(\nabla\Pi^{\text{act}})/\partial\psi_t = \frac{1}{3}\nabla\Theta_t + \dots$ — derived directly by differentiating $2\sum_{tuvw}\bar{\Gamma}_{tuvw}(\nabla\psi_t)\psi_u\psi_v\psi_w$ cleanly using product rule):
+
+    $$\delta(\nabla\Pi^{\text{act}}) = 2\sum_{tuvw}\bar{\Gamma}_{tuvw}\big[(\nabla\delta\psi_t)\psi_u\psi_v\psi_w + 3\,(\delta\psi_t)(\nabla\psi_u)\psi_v\psi_w\big].$$
+
    Thus the entire 2-RDM orbital derivative collapses in each grid batch of $B = 2048$ points to a tiny `(B, n_a)` intermediate without ever forming an $O(N_{\text{ao}}^4)$ or $O(N_g N_{\text{ao}}^2)$ 4-index array:
-   $$\left.\frac{\partial E_{\text{ot}}^{\text{act2}}}{\partial C_{\mu t}}\right|_{\text{batch}} = \sum_{g\in\text{batch}} \Big[\chi_{\mu,g}\big(v_{\Pi,g}\,\Theta_{t,g} + \mathbf{v}_{\nabla\Pi,g}\cdot\nabla\Theta^{(3)}_{t,g}\big) + \nabla\chi_{\mu,g}\cdot\mathbf{v}_{\nabla\Pi,g}\,\Theta_{t,g}\Big],$$
+
+    $$\left.\frac{\partial E_{\text{ot}}^{\text{act2}}}{\partial C_{\mu t}}\right|_{\text{batch}} = \sum_{g\in\text{batch}} \Big[\chi_{\mu,g}\big(v_{\Pi,g}\,\Theta_{t,g} + \mathbf{v}_{\nabla\Pi,g}\cdot\nabla\Theta^{(3)}_{t,g}\big) + \nabla\chi_{\mu,g}\cdot\mathbf{v}_{\nabla\Pi,g}\,\Theta_{t,g}\Big],$$
+
    where $\nabla\Theta^{(3)}_{t,g} = 6\sum_{uvw}\bar{\Gamma}_{tuvw}(\nabla\psi_{u,g})\psi_{v,g}\psi_{w,g}$. Total active-2-RDM gradient cost is **`O(N_g * N_a^3)`** + **`O(N_g * N_ao * N_a)`** — strictly **< 2×** the cost of evaluating `integrate_ontop_energy` alone!
 
 #### (c) Explicit `ftPBE` Smoothness vs `tPBE` Derivative Singularity at $R = 1$ (Critical Mathematical Fact)
@@ -110,13 +132,16 @@ A subtle, first-order design choice in OO-MC-PDFT is **how the active CI coeffic
 | :--- | :--- | :--- | :--- | :--- |
 | **Variant O1 *(proposed default)*** | **Bare-$\hat{H}_{\text{CAS}}$ CI state $\mathbf{c}^*(\mathbf{C})$ + exact Handy–Schaefer Z-vector:** $\mathbf{c}^*(\mathbf{C})$ remains the ground eigenstate of the active bare CAS Hamiltonian $\hat{H}_{\text{CAS}}(\mathbf{C})$ in the relaxed orbitals; exact total gradient adds Z-vector coupling $\mathbf{z}_{\text{CI}}$. | **Yes — 1 linear solve per step** (`dim = N_det`), zero extra grid passes. | Preserves exact spin-pure VB covalent/ionic eigenstate structure; exact analytic $\mathrm{d}E_{\text{MC-PDFT}}/\mathrm{d}\mathbf{x}$ matches FD to `< 1e-8 Ha`; cleanest interpretation relative to `MaskedVB`. | Requires solving $(\mathbf{H}_{\text{CAS}} - E_0\mathbf{I})\mathbf{z} = -\mathbf{P}_\perp\mathbf{g}_{\text{CI}}^{\text{PDFT}}$ (`dim <= 20` on `EO`/`butadiene`, `~20k–30k` on `CAS(11,11)` `NO/Ni(100)` via 5–15 Davidson/CG matvecs). |
 | **Variant O2** | **Joint variational $(\mathbf{C}, \mathbf{c})$ minimization of $E_{\text{MC-PDFT}}$:** Direct Riemannian/L-BFGS optimization over both orbitals $\mathbf{C}$ and unit sphere $\mathbf{c}$. | **None** ($\partial E_{\text{PDFT}}/\partial \mathbf{c}$ used directly). | Strictly variational lower bound wrt $E_{\text{MC-PDFT}}(\mathbf{C}, \mathbf{c})$; simplest gradient. | High risk of unphysical **CI weight collapse** (e.g. collapsing to a single Slater determinant $R=1$ or unphysical zwitterionic weight to game $E_{\text{ot}}$; Scott et al. 2020 warns against unguarded density-functional CI collapse). |
-| **Named Approximation: Unrelaxed-$\mathbf{c}$ alternation** | Alternate updating $\mathbf{C}$ with $\partial E/\partial\mathbf{C}|_{\mathbf{c}}$, then re-solving $\hat{H}_{\text{CAS}}(\mathbf{C})\mathbf{c} = E_0\mathbf{c}$ without Z-vector. | Omitted. | Saves one Davidson/CG linear solve per step (~`0.1–0.5 s` on `CAS(11,11)`). | **Non-conservative gradient error** $O(\|\mathbf{g}_{\text{CI}}^{\text{PDFT}}\| / \Delta E_{S_1 - S_0})$; line searches can stall or diverge on `TS1`/`BIRAD` ($\Delta E_{S_1 - S_0}$ small) and `NO/Ni(100)`. |
+| **Named Approximation: Unrelaxed-$\mathbf{c}$ alternation** | Alternate updating $\mathbf{C}$ with $\partial E/\partial\mathbf{C}\rvert_{\mathbf{c}}$, then re-solving $\hat{H}_{\text{CAS}}(\mathbf{C})\mathbf{c} = E_0\mathbf{c}$ without Z-vector. | Omitted. | Saves one Davidson/CG linear solve per step (~`0.1–0.5 s` on `CAS(11,11)`). | **Non-conservative gradient error** $O(\|\mathbf{g}_{\text{CI}}^{\text{PDFT}}\| / \Delta E_{S_1 - S_0})$; line searches can stall or diverge on `TS1`/`BIRAD` ($\Delta E_{S_1 - S_0}$ small) and `NO/Ni(100)`. |
 
 **Derivation of the exact Variant O1 CI response ($\mathbf{g}_{\text{CI}}^{\text{PDFT}}$ and Z-vector):**
 At each point, the on-top functional generates effective active 1- and 2-electron PDFT Hamiltonian matrix elements in the orthonormal active MO basis $(\psi_t)$:
+
 $$h^{\text{eff}}_{tu} = \langle \psi_t | \mathbf{F}^{\text{cl}} + \mathbf{V}^{\text{ot}}_{\text{act}} | \psi_u \rangle, \qquad g^{\text{eff}}_{tuvw} = \frac{1}{2}\sum_g \Big[v_{\Pi,g}\,\psi_{t,g}\psi_{u,g}\psi_{v,g}\psi_{w,g} + 2\,\mathbf{v}_{\nabla\Pi,g}\cdot(\nabla\psi_{t,g})\psi_{u,g}\psi_{v,g}\psi_{w,g}\Big]_{\text{sym}}.$$
+
 Then $\partial E_{\text{MC-PDFT}}/\partial D_{1,tu}^{\text{act}} = h^{\text{eff}}_{tu}$ and $\partial E_{\text{MC-PDFT}}/\partial \Gamma^{\text{act}}_{tuvw} = g^{\text{eff}}_{tuvw}$. Contracting $(h^{\text{eff}}, g^{\text{eff}})$ through a single standard 1-/2-electron CI sigma build (`\sigma_I = <I|\hat{H}^{\text{eff}}|\Psi_0>`, reusing `phatpsy/localized_vb.py` CAS CI bitstring engine — zero PySCF) gives the exact CI gradient $g_{\text{CI},I}^{\text{PDFT}} = 2\,\sigma_I$.
 Solving $(\mathbf{H}_{\text{CAS}} - E_{\text{CAS}}\mathbf{I})\mathbf{z} = -\mathbf{P}_\perp \mathbf{g}_{\text{CI}}^{\text{PDFT}}$ (where $\mathbf{P}_\perp = \mathbf{I} - \mathbf{c}\mathbf{c}^T$) yields the Lagrangian multipliers $\mathbf{z}$, whose response density matrices $\mathbf{D}_1^z = \langle \mathbf{z} | \hat{E}_{tu} | \mathbf{c} \rangle + \text{h.c.}$ and $\mathbf{\Gamma}^z = \langle \mathbf{z} | \hat{e}_{tuvw} | \mathbf{c} \rangle + \text{h.c.}$ add cleanly to the bare-CAS MO gradient $\mathbf{G}^{\text{CAS}}[\mathbf{D}_1^z, \mathbf{\Gamma}^z]$ before the reverse-mode orthogonalization pull-back! Thus:
+
 $$\frac{\mathrm{d} E_{\text{MC-PDFT}}}{\mathrm{d}\mathbf{C}} = \left.\frac{\partial E_{\text{MC-PDFT}}}{\partial\mathbf{C}}\right|_{\mathbf{c}} + \left.\frac{\partial E_{\text{CAS}}}{\partial\mathbf{C}}\right|_{\mathbf{D}_1^z, \mathbf{\Gamma}^z} \quad \text{(exact total analytic derivative under Variant O1)}.$$
 
 ### 1.4 Exact vs Approximated Accounting & Finite-Difference Verification Plan
@@ -202,14 +227,18 @@ During **OO-MC-PDFT**, spectator environment orbitals $\mathbf{C}_{\text{env}}$ 
 
 1. **Classical one-electron + Coulomb decomposition (`\mathbf{L}` back-projection):**
    With $\mathbf{D}_{\text{tot}} = \mathbf{D}_{\text{env}} + \mathbf{L}\mathbf{D}_{\text{act}}\mathbf{L}^T$:
-   $$E_{\text{cl}}^{\text{S1}} = \underbrace{\Big(V_{nn,\text{full}} + \mathrm{Tr}(\mathbf{h}_{\text{full}}\mathbf{D}_{\text{env}}) + \frac{1}{2}\mathrm{Tr}(\mathbf{D}_{\text{env}}\mathbf{J}_{\text{full}}(\mathbf{D}_{\text{env}}))\Big)}_{E_{\text{env}}^{\text{cl}}\text{ (constant, computed ONCE)}} + \mathrm{Tr}\!\left(\mathbf{h}_{\text{act}}^{\text{cl}}\,\mathbf{D}_{\text{act}}\right) + \frac{1}{2}\mathrm{Tr}\!\left(\mathbf{D}_{\text{act}}\,\mathbf{J}_{\text{act}}(\mathbf{D}_{\text{act}})\right),$$
+
+    $$E_{\text{cl}}^{\text{S1}} = \underbrace{\Big(V_{nn,\text{full}} + \mathrm{Tr}(\mathbf{h}_{\text{full}}\mathbf{D}_{\text{env}}) + \frac{1}{2}\mathrm{Tr}(\mathbf{D}_{\text{env}}\mathbf{J}_{\text{full}}(\mathbf{D}_{\text{env}}))\Big)}_{E_{\text{env}}^{\text{cl}}\text{ (constant, computed ONCE)}} + \mathrm{Tr}\!\left(\mathbf{h}_{\text{act}}^{\text{cl}}\,\mathbf{D}_{\text{act}}\right) + \frac{1}{2}\mathrm{Tr}\!\left(\mathbf{D}_{\text{act}}\,\mathbf{J}_{\text{act}}(\mathbf{D}_{\text{act}})\right),$$
+
    where:
    - $\mathbf{h}_{\text{act}}^{\text{cl}} = \mathbf{L}^T \big(\mathbf{h}_{\text{full}} + \mathbf{J}_{\text{full}}(\mathbf{D}_{\text{env}})\big) \mathbf{L} = \tilde{\mathbf{h}}_{\text{embedded}} + \frac{1}{2}\mathbf{L}^T \mathbf{K}_{\text{full}}(\mathbf{D}_{\text{env}})\mathbf{L}$ (`k_env_act` is *already* computed at setup in `vb_driver.py:2901` and `validate_mc_pdft.py:390`!),
    - $\mathbf{J}_{\text{act}}(\mathbf{D}_{\text{act}}) = \mathbf{L}^T \mathbf{J}_{\text{full}}(\mathbf{L}\mathbf{D}_{\text{act}}\mathbf{L}^T)\mathbf{L}$ matches the **in-memory** active-subspace ERI tensor `embedded_ints.jk_matrices()` (modulo the tiny back-projection already built into `embed_from_full_integrals` — exact for `D_act` inside the active subspace when built in the embedded basis `nao_act <= 90`!).
 
 2. **Grid precomputation for $\mathbf{C}_{\text{env}}$:**
    Compute and cache ONCE per geometry before iteration `0`:
-   $$\rho_{\text{env}}(\mathbf{r}_g) = 2\sum_{b\in\text{env}}\psi_b(\mathbf{r}_g)^2, \qquad \nabla\rho_{\text{env}}(\mathbf{r}_g) = 4\sum_{b\in\text{env}}\psi_b(\mathbf{r}_g)\nabla\psi_b(\mathbf{r}_g)$$
+
+    $$\rho_{\text{env}}(\mathbf{r}_g) = 2\sum_{b\in\text{env}}\psi_b(\mathbf{r}_g)^2, \qquad \nabla\rho_{\text{env}}(\mathbf{r}_g) = 4\sum_{b\in\text{env}}\psi_b(\mathbf{r}_g)\nabla\psi_b(\mathbf{r}_g)$$
+
    (`2 x 332,305` floats + `(3, 332,305)` = only `~10.6 MB` RAM!).
    On every subsequent OO iteration, only the **active-region** MOs (`\mathbf{L}\mathbf{C}_i, \mathbf{L}\mathbf{C}_a`, e.g., `20 + 11 = 31` orbitals on `NO/Ni4` instead of all `150+` cluster orbitals, and if AOs with negligible active-MO weight $|\max_p (\mathbf{L}\mathbf{C}_p)_\mu| < 10^{-10}$ on distant spectators are skipped per batch, only the ~`70` active+near AOs) are evaluated on the grid! Also cache the `STO6GAOEvaluator` AO values `chi_active_batch` in memory if RAM permits (`332k x 70 x 8 B = 186 MB`, `x 4` with `grad` = `744 MB`, or stream batch-by-batch cleanly in `2048`-point chunks as Stage 2b already does!).
 
@@ -285,7 +314,7 @@ Consistent with `docs/development/pair-domain-pt2-design-note.md` §6 and Jack's
 | :--- | :--- | :--- | :--- | :--- |
 | **Masked manifold & tangent pull-back** | `MaskedVB`, `HorizontalTangentSpace`, `_riemannian_proj_T` (`phatpsy/localized_vb.py`) | Yes (exact reverse-mode) | Yes (horizontal tangent basis) | Reuse existing `localized_vb.py` primitives; neither method imports the other. |
 | **Generic trust-region Riemannian optimizer** | New shared helper or `riemannian_trust_optimize(...)` in `phatpsy/localized_vb.py` | Minimizes $(E_{\text{PDFT}}, \mathbf{g}_{\text{PDFT}}^{\mathcal{M}})$ via objective callback | Minimizes $(E_{\text{PT2}}, \mathbf{g}_{\text{PT2}}^{\mathcal{M}})$ via objective callback | Callback interface `fn(x) -> (E, g_M, meta)` — zero cross-imports between `mc_pdft.py` and `pair_domain_pt2.py`. |
-| **Drift & state-tracking diagnostics** | `own_atom_character`, $\Delta E_{\text{VB}}^{\text{relax}}$, $\|\langle \Psi_0^{(k)}|\Psi_0^{(k-1)}\rangle\|$ | Logged every step / summary | Logged every step / summary | Identical schema keys allow apples-to-apples reassessment. |
+| **Drift & state-tracking diagnostics** | `own_atom_character`, $\Delta E_{\text{VB}}^{\text{relax}}$, $\lvert\langle \Psi_0^{(k)}\mid\Psi_0^{(k-1)}\rangle\rvert$ | Logged every step / summary | Logged every step / summary | Identical schema keys allow apples-to-apples reassessment. |
 | **Column A / Column B 207-entry validation harness** | Separate validation scripts (`tools/validate_oo_mc_pdft.py` vs Stage 3c) | Outputs matching Block (a)–(e) schema | Outputs matching Block (a)–(e) schema | Independent `.json` datasets (`mc_pdft_validation.json` remains frozen!). |
 
 ---

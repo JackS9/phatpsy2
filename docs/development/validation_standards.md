@@ -10,13 +10,16 @@ Every calculation and modernized kernel must satisfy the following physical qual
 
 1. **Virial Ratio Test ($-V/T$):**
    - For an isolated neutral molecule in its ground state at equilibrium geometry, the quantum virial theorem requires:
-     $$\frac{-\langle V \rangle}{\langle T \rangle} \approx 2.000$$
+
+    $$\frac{-\langle V \rangle}{\langle T \rangle} \approx 2.000$$
+
    - In modern PHATPSY 2.0, standard benchmark systems ($N_2$, $CO$, bulk $Ni_{13}$) must converge with $|-V/T - 2.0| \le 0.05$.
 2. **Monotonic Total Energy Convergence:**
    - Under standard clean defaults (`charge_damp = 0.5`, `potential_damp = 0.5`), the cycle-by-cycle total electronic energy must converge monotonically after initial atomic preparation.
 3. **Spin Conservation in Localized Valence-Bond (LVB) States:**
    - For closed-shell molecules and embedded slabs treated with alternating spin (`spin="up"` / `spin="down"`), the net molecular spin must satisfy physical boundary conditions:
-     $$\langle S_z \rangle = \frac{1}{2} (N_\alpha - N_\beta) = 0.000 \quad \text{(for singlets)}$$
+
+    $$\langle S_z \rangle = \frac{1}{2} (N_\alpha - N_\beta) = 0.000 \quad \text{(for singlets)}$$
 
 ---
 
@@ -42,12 +45,18 @@ In adherence to first-principles theory, **`PKSCAL = 1.0` is adopted as the stan
 For surface and solid-state calculations, PHATPSY supports embedding active subsystems within spectator or frozen substrate environments:
 
 1. **Subsystem Partitioning:**
-   $$E_{\text{tot}} = E_{\text{active}} + E_{\text{env}} + E_{\text{int}}$$
+
+    $$E_{\text{tot}} = E_{\text{active}} + E_{\text{env}} + E_{\text{int}}$$
+
 2. **Embedded Excess Energy:**
-   $$E_{\text{embed}} = E_{\text{tot}}(\text{active} + \text{env}) - E_{\text{env}}(\text{isolated})$$
+
+    $$E_{\text{embed}} = E_{\text{tot}}(\text{active} + \text{env}) - E_{\text{env}}(\text{isolated})$$
+
    This decouples active surface and chemisorption processes from the massive, extensive core self-energy of deep bulk layers, maintaining compatibility with ONIOM and DFT-in-DFT schemes.
 3. **Site-Resolved Atomic Energy Partitioning:**
-   $$\varepsilon_A = \text{toten}_A - \frac{1}{2} \sum_{B \ne A} \frac{Z_A Z_B}{R_{AB}}$$
+
+    $$\varepsilon_A = \text{toten}_A - \frac{1}{2} \sum_{B \ne A} \frac{Z_A Z_B}{R_{AB}}$$
+
    Enables direct tracking of surface undercoordination shifts, relaxation decay, and work function perturbations.
 
 ---

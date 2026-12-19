@@ -16,6 +16,7 @@ Before any slab entry is measured, Part 1 cross-checks `E_engine_CASSCF` against
 - **`NO`** (`R = 2.1750` Bohr, `net_spin = 1`, `CAS(7,6)`: 4 inactive + 6 active, `nelec_act = [4, 3]`) in `SZ`, `DZ`, and `DZP`.
 
 **Cross-check bound definition:**
+
 $$\varepsilon_{\text{ref}} = \max_{s \in \{\text{N}_2, \text{NO}\},\, b \in \{\text{SZ}, \text{DZ}, \text{DZP}\}} \left| E_{\text{engine CASSCF}}(s, b) - E_{\text{PySCF CASSCF}}(s, b) \right|$$
 
 **Stop condition (plan §2):** If $\varepsilon_{\text{ref}} > 1.0\text{ mHa}$ (`1.0e-3 Ha`), execution **stops immediately** and reports the bound without measuring any slab entry. Only if $\varepsilon_{\text{ref}} \le 1.0\text{ mHa}$ does Part 2 proceed.

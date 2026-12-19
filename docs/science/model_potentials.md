@@ -13,7 +13,9 @@
 In all-electron polyatomic calculations, evaluating the interatomic Coulomb potential involves computing two-center charge distribution potentials over non-spherical overlap densities.
 
 In the **Projected Hamiltonian Approach**, the electrostatic potential field produced by an atomic center $B$ on electrons centered around another atom $A$ is approximated by a **spherically symmetric model potential**:
+
 $$V_B^{\text{model}}(r_B) = -\frac{Z_B^*}{r_B} + \sum_{k=1}^{K_B} c_k^B e^{-\zeta_k^B r_B}$$
+
 where:
 - $r_B = |\mathbf{r} - \mathbf{R}_B|$ is the radial distance from nucleus $B$.
 - $Z_B^*$ is the effective nuclear charge (nuclear charge minus core electrons if core-projected).
@@ -28,12 +30,15 @@ The fitting must reproduce both short-range nuclear physics and long-range elect
 
 1. **Nuclear Cusp Condition (`WGT0`):**
    As $r_B \to 0$, the potential must approach $-Z_B/r_B$:
-   $$\lim_{r_B \to 0} \left( V_B^{\text{model}}(r_B) + \frac{Z_B^*}{r_B} \right) = \sum_{k=1}^{K_B} c_k^B = -Z_B + Z_B^*$$
+
+    $$\lim_{r_B \to 0} \left( V_B^{\text{model}}(r_B) + \frac{Z_B^*}{r_B} \right) = \sum_{k=1}^{K_B} c_k^B = -Z_B + Z_B^*$$
+
    This ensures the nuclear potential cusp is exact at the nucleus.
 
 2. **Poisson Total Charge Conservation (`WGT1`):**
    Integrating the Laplacian of the model potential over all space must yield the exact net electronic charge $Q_B$ on center $B$:
-   $$\int \nabla^2 V_B^{\text{model}} d^3r = 4\pi \sum_{k=1}^{K_B} \frac{c_k^B}{(\zeta_k^B)^2} = 4\pi Q_B$$
+
+    $$\int \nabla^2 V_B^{\text{model}} d^3r = 4\pi \sum_{k=1}^{K_B} \frac{c_k^B}{(\zeta_k^B)^2} = 4\pi Q_B$$
 
 3. **Core Shell Potential Matching (`WGTC`):**
    Matches the model potential against the exact Hartree-Fock potential within the core orbital radii.
@@ -130,7 +135,7 @@ The exponents $\{\zeta_k\}$ of Section 1 are a per-element input. By default eac
 
 A controlled exponent comparison is tracked in `tools/run_exponent_study.py` and `data/diagnostics/exponent_study.json` (bit-reproducible across consecutive `THREADS=1` runs, `max_numeric_diff = 0.000e+00`). Across elements **H, C, N, O, F** (`DZ`) and molecules **$\text{H}_2$, $\text{HF}$, $\text{H}_2\text{O}$, $\text{N}_2$, $\text{CO}$, $\text{NO}$** (`DZ` and `DZP`, unseeded and seeded, `use_grid_fit=True`, `convergence=1e-6`, `max_cycles=300`, no extension):
 
-| Candidate Set | `H` $S(r)$ RMS | Max Heavy $S(r)$ RMS | Max Bonded $|J_{\text{model}} - J_{\text{exact}}|$ (Ha) | Max Non-Bonded $R \ge 4\text{ Bohr}$ $|J_{\text{model}} - J_{\text{exact}}|$ (Ha) | Converged (`all` / `CO,N2`) |
+| Candidate Set | `H` $S(r)$ RMS | Max Heavy $S(r)$ RMS | Max Bonded $\lvert J_{\text{model}} - J_{\text{exact}}\rvert$ (Ha) | Max Non-Bonded $R \ge 4\text{ Bohr}$ $\lvert J_{\text{model}} - J_{\text{exact}}\rvert$ (Ha) | Converged (`all` / `CO,N2`) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
 | `default_tf` (`TFEXP` + `0.150`) | `0.03785` | `0.02501` (`O`) | `1.0657` (`NO`) | `2.299e-1` (`NO` $R=4$) | `20/24` / `6/8` |
 | `et_beta_1.8` ($0.45\,\text{rscale}\cdot 1.8^k$) | `0.01443` | `0.00628` (`C`) | `0.1614` | `3.437e-2` | `20/24` / `6/8` |
@@ -312,7 +317,9 @@ To quantify and extend the accurate range of non-bonded spectator environments w
 3. **General 3D ERI-Free Joint-PK & Quadrature-Free `model_potential` (`phatpsy/embedding.py`, `phatpsy/vb_driver.py`):**
    - `embed_polyatomic_in_environment` (`environment_embedding="exact_joint_pk"`): generalizes 3D ERI-free Level E3 embedding to arbitrary $N_{\mathcal{A}} \ge 1$ geometries with exact all-multipole `one_center_coulomb_potential`, true joint $(\mathbf{S}_{\mathcal{B}\mathcal{B}}^{\text{orb}})^{-1}$ across all overlapping environment pairs $(E_i, E_j)$ at unit scaling (`pk_scale = 1.0`), unified `occ_weights` ($w_k \in [0, 1]$, $2 w_k$ electrons/orbital), and charge-conserving active ERI renormalization (`_renormalize_active_eri`). Matches Level E2 (`unprojected_eri`) to $0.0000\text{ mHa}$ ($\text{LiH}$), $0.0050\text{ mHa}$ ($\text{N}_2$), and $0.0841\text{ mHa}$ (3D $\text{H}_2\text{O} + \text{He}$, `tests/test_polyatomic_embedding.py`).
    - `embed_model_potential_spectators` (`environment_embedding="model_potential"`): permanently retires `_apply_model_potential_spectators`, the `0.90` clamp, and the `0.50 Ha` hardcoded PK literal (pinned by AST audit in `tests/test_stage3_model_potential.py`). Combines zero-quadrature `compute_gensab` / `compute_genvab` electrostatics + $L = 1, 2$ multipole asymptotics, exact joint $(\mathbf{S}_{\mathcal{B}\mathcal{B}}^{\text{orb}})^{-1}$ back-projection, and **zero-parameter symmetric Mulliken 2c-RI short-range exchange**:
-     $$\mathbf{K}_{AA}^{(E,\text{2c-RI})} = \frac{1}{4}\mathbf{M}_{AE}\mathbf{K}_{EE}\mathbf{M}_{AE}^T + \frac{1}{4}\mathbf{K}_{AA}(\mathbf{M}_{EA}^T \mathbf{D}_{\text{half},E}\mathbf{M}_{EA}) + \frac{1}{2 R_{AE}}\mathbf{S}_{AE}\mathbf{D}_{\text{half},E}\mathbf{S}_{EA}$$
+
+    $$\mathbf{K}_{AA}^{(E,\text{2c-RI})} = \frac{1}{4}\mathbf{M}_{AE}\mathbf{K}_{EE}\mathbf{M}_{AE}^T + \frac{1}{4}\mathbf{K}_{AA}(\mathbf{M}_{EA}^T \mathbf{D}_{\text{half},E}\mathbf{M}_{EA}) + \frac{1}{2 R_{AE}}\mathbf{S}_{AE}\mathbf{D}_{\text{half},E}\mathbf{S}_{EA}$$
+
      matching `exact_joint_pk` within $0.22\text{--}0.81\text{ mHa}$ across the non-bonded Calibration Set.
    - **Opt-In $Z = 1\dots 36$ Internal Screening Exponents (`phatpsy/screening_fit.py`, `tools/fit_internal_screening_exponents.py`, `data/diagnostics/internal_screening_exponents.json`):** Compact $K = 5$ ($Z \le 18$) and $K = 6$ ($Z = 19\dots 36$, including $\text{Ni}$) screening exponent sets fitted strictly to exact two-center $L = 0$ STO integrals under simplex NNLS constraints (zero experimental constants; max error $\ge 3\text{ Bohr} = 2.25\text{ mHa}$ across all 36 elements, $\text{Ni} = 0.767\text{ mHa}$). Exposed strictly opt-in via `get_internal_screening_exponents` (`potential_exponent_scale = 1.0`).
 

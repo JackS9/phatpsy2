@@ -325,20 +325,26 @@ PHATPSY 2.0 provides full second-derivative potential curvature analysis, normal
 ### Core Methodology
 
 1. **Numerical Cartesian Hessian Matrix ($\mathbf{H}$):**
-   $$\mathbf{H}_{i, j} = \frac{\partial^2 E}{\partial X_i \partial X_j}$$
+
+    $$\mathbf{H}_{i, j} = \frac{\partial^2 E}{\partial X_i \partial X_j}$$
+
    Evaluated via numerical finite differences across active coordinate degrees of freedom (preserving constraints for frozen atoms and ghost centers).
    - `method="central"`: Full central difference across all diagonal and off-diagonal cross terms ($O(h^2)$ precision).
    - `method="forward"`: Central differences on diagonal elements and forward cross-difference on off-diagonal elements ($1 + 2M + M(M-1)/2$ SCF calculations, fast).
 
 2. **Eckart Translational & Rotational Projection:**
    Rigid-body translations ($T_x, T_y, T_z$) and infinitesimal rotations ($R_x, R_y, R_z$) are decoupled from the mass-weighted Cartesian Hessian $\mathcal{H}_{i, j}^{\text{mw}} = \frac{\mathbf{H}_{i, j}}{\sqrt{M_A M_B}}$ using the projection operator:
-   $$\mathbf{P} = \mathbf{I}_{3N} - \mathbf{D}_{\text{TR}} \mathbf{D}_{\text{TR}}^T, \quad \mathcal{H}_{\text{proj}} = \mathbf{P} \mathcal{H}^{\text{mw}} \mathbf{P}$$
+
+    $$\mathbf{P} = \mathbf{I}_{3N} - \mathbf{D}_{\text{TR}} \mathbf{D}_{\text{TR}}^T, \quad \mathcal{H}_{\text{proj}} = \mathbf{P} \mathcal{H}^{\text{mw}} \mathbf{P}$$
+
    where $N_{\text{TR}} = 5$ for linear rotors and $N_{\text{TR}} = 6$ for non-linear rotors. When `fixed: true` substrate atoms are present (or `is_adsorbate=True` in `compute_thermochemistry()`), the Hessian is restricted strictly to the $3 N_{\text{free}} \times 3 N_{\text{free}}$ active-adsorbate sub-block without ideal-gas Eckart T/R projection, preserving frustrated surface translations and rotations as genuine real modes, omitting gas-phase translational/rotational partitions and $+RT$, keeping ZPVE unfloored, and applying a quasi-RRHO frequency floor strictly to thermal entropy and energy. See the [Python API Reference](reference.md) for parameter signatures and defaults.
 
 3. **Normal Modes & Frequencies:**
    Diagonalization of $\mathcal{H}_{\text{proj}}$ yields eigenvalues $\lambda_k$ (in $\text{Hartree}/(\text{Bohr}^2 \cdot \text{amu})$):
    - **Harmonic Frequency ($\text{cm}^{-1}$):**
-     $$\tilde{\nu}_k = 5140.487144 \times \sqrt{\lambda_k}$$
+
+    $$\tilde{\nu}_k = 5140.487144 \times \sqrt{\lambda_k}$$
+
      If $\lambda_k < 0$, the mode is an **imaginary frequency** ($\tilde{\nu}_k < 0$, `is_imaginary=True`), indicating negative potential curvature.
    - **Reduced Mass ($\mu_k$):** $\mu_k = \frac{1}{\sum_{A, \alpha} Q_{A\alpha, k}^2 / M_A}$ in amu.
    - **Force Constant ($k_k$):** $k_k = \lambda_k \cdot \mu_k \times 15.568931$ in $\text{mDyne}/\text{Å}$.
@@ -428,7 +434,9 @@ where $s$ is the reaction coordinate arc length (in $\text{amu}^{1/2} \cdot \tex
 
 1. **Transition Vector Initiation:**
    The transition state is a stationary point ($\mathbf{g} = 0$). The path is initiated by displacing along the normalized transition normal mode vector corresponding to the imaginary frequency ($\mathbf{Q}_{\text{imag}}$):
-   $$\mathbf{x}_0^\pm = \mathbf{x}_{\text{TS}} \pm \Delta s_0 \frac{\mathbf{q}_{\text{imag}}}{\|\mathbf{q}_{\text{imag}}\|}$$
+
+    $$\mathbf{x}_0^\pm = \mathbf{x}_{\text{TS}} \pm \Delta s_0 \frac{\mathbf{q}_{\text{imag}}}{\|\mathbf{q}_{\text{imag}}\|}$$
+
    where positive ($+$) traces the forward (product) branch and negative ($-$) traces the reverse (reactant) branch.
 2. **Mass-Weighted Steepest Descent Integration:**
    Steps along normalized mass-weighted descent direction $\mathbf{u} = -\mathbf{g}_x / \|\mathbf{g}_x\|$ with adaptive backtracking line search to ensure monotonic potential energy reduction down to the local minimum ($\|\mathbf{g}\| \le \text{tol}$ or $\Delta E \le \text{tol}$).
@@ -506,10 +514,14 @@ The dimer consists of two images $\mathbf{R}_1 = \mathbf{R} + \Delta R \cdot \ma
 
 1. **Center Force**: $\mathbf{F}_0 = -\nabla V(\mathbf{R})$.
 2. **Rotational Torque**: Evaluating $\mathbf{F}_1 = -\nabla V(\mathbf{R}_1)$ and $\mathbf{F}_2 = -\nabla V(\mathbf{R}_2)$, the rotational force is $\mathbf{F}_R = \frac{1}{2}(\mathbf{F}_1 - \mathbf{F}_2)$. The torque acting perpendicular to $\mathbf{N}$ is:
-   $$\mathbf{F}_R^\perp = \mathbf{F}_R - (\mathbf{F}_R \cdot \mathbf{N})\mathbf{N}$$
+
+    $$\mathbf{F}_R^\perp = \mathbf{F}_R - (\mathbf{F}_R \cdot \mathbf{N})\mathbf{N}$$
+
 3. **Analytical Fourier Rotation**: If $\|\mathbf{F}_R^\perp\| > \text{tol}_{\text{rot}}$, a trial rotation by $\Delta \theta$ along $\mathbf{\Theta} = \mathbf{F}_R^\perp / \|\mathbf{F}_R^\perp\|$ requires only one additional gradient evaluation $\mathbf{F}_1^{\text{trial}}$ (with $\mathbf{F}_2^{\text{trial}} \approx 2\mathbf{F}_0 - \mathbf{F}_1^{\text{trial}}$). The optimal rotation angle $\phi = \frac{1}{2}\arctan(B/A)$ is determined analytically with guaranteed minimum curvature $C$.
 4. **Effective Translation Force**: When curvature $C < 0$, the force along the minimum-curvature mode is inverted:
-   $$\mathbf{F}_{\text{eff}} = \mathbf{F}_0 - 2(\mathbf{F}_0 \cdot \mathbf{N})\mathbf{N}$$
+
+    $$\mathbf{F}_{\text{eff}} = \mathbf{F}_0 - 2(\mathbf{F}_0 \cdot \mathbf{N})\mathbf{N}$$
+
    When $C \ge 0$, the dimer climbs uphill along $\mathbf{N}$ ($\mathbf{F}_{\text{eff}} = -(\mathbf{F}_0 \cdot \mathbf{N})\mathbf{N}$) to escape local minimum basins.
 5. **QuickMin Translation**: The center $\mathbf{R}$ steps along $\mathbf{F}_{\text{eff}}$ using projected velocity damping.
 
@@ -590,27 +602,38 @@ The `phatpsy.eom` module evaluates ground- and excited-state electromagnetic res
 
 ### 1. Permanent Electric Dipole Moment ($\boldsymbol{\mu}$)
 Computes the nuclear and electronic dipole moments in atomic units ($e \cdot a_0$) and Debyes ($1\text{ a.u.} = 2.541746\text{ Debye}$):
+
 $$\boldsymbol{\mu}_{\text{nuc}} = \sum_A Z_A (\mathbf{R}_A - \mathbf{R}_0), \quad \boldsymbol{\mu}_{\text{elec}} = \int (\mathbf{r} - \mathbf{R}_0) \rho(\mathbf{r}) d^3r$$
+
 where $\mathbf{R}_0 = \sum_A Z_A \mathbf{R}_A / \sum_A Z_A$ is the center of nuclear charge, ensuring origin invariance for neutral systems. For homonuclear diatomics (such as $N_2$), $\boldsymbol{\mu} \equiv \mathbf{0}$ by inversion symmetry.
 
 ### 2. Optical Polarizability Tensors ($\boldsymbol{\alpha}(\omega)$)
 Evaluates dynamic and static polarizabilities using second-order Sum-Over-States (SOS) perturbation theory:
+
 $$\alpha_{jk}(\omega) = \sum_{i \in \text{occ}} \sum_{a \in \text{vir}} \frac{2 \Delta E_{ia}}{\Delta E_{ia}^2 - \omega^2} \langle \psi_i | r_j | \psi_a \rangle \langle \psi_a | r_k | \psi_i \rangle$$
+
 reporting the full $3 \times 3$ tensor, mean polarizability $\bar{\alpha} = \frac{1}{3}\text{Tr}(\boldsymbol{\alpha})$ in atomic units ($a_0^3$) and $\text{\AA}^3$ ($1\text{ a.u.} = 0.148185\text{ \AA}^3$), and optical anisotropy $\gamma^2$.
 
 ### 3. Magnetic Susceptibility Tensors ($\boldsymbol{\chi}$)
 Evaluates the three fundamental contributions to magnetic susceptibility:
 1. **Langevin-Van Vleck Diamagnetic Susceptibility**:
-   $$\chi_{jk}^{\text{dia}} = -\frac{1}{4c^2} \langle r^2 \delta_{jk} - r_j r_k \rangle$$
+
+    $$\chi_{jk}^{\text{dia}} = -\frac{1}{4c^2} \langle r^2 \delta_{jk} - r_j r_k \rangle$$
+
 2. **Van Vleck Temperature-Independent Paramagnetic Susceptibility**:
-   $$\chi_{jk}^{\text{para}} = \frac{1}{2c^2} \sum_{i \in \text{occ}} \sum_{a \in \text{vir}} \frac{1}{\Delta E_{ia}} \text{Re}\left( \langle \psi_i | \hat{L}_j | \psi_a \rangle \langle \psi_a | \hat{L}_k | \psi_i \rangle \right)$$
+
+    $$\chi_{jk}^{\text{para}} = \frac{1}{2c^2} \sum_{i \in \text{occ}} \sum_{a \in \text{vir}} \frac{1}{\Delta E_{ia}} \text{Re}\left( \langle \psi_i | \hat{L}_j | \psi_a \rangle \langle \psi_a | \hat{L}_k | \psi_i \rangle \right)$$
+
    where $\hat{\mathbf{L}} = -i(\mathbf{r} \times \nabla)$ is the orbital angular momentum operator.
 3. **Curie Paramagnetism** for open-shell systems ($S > 0$):
-   $$\chi^{\text{Curie}} = \frac{g_e^2 \mu_B^2 S(S+1)}{3 k_B T}$$
+
+    $$\chi^{\text{Curie}} = \frac{g_e^2 \mu_B^2 S(S+1)}{3 k_B T}$$
 
 ### 4. UV-Vis Absorption Spectroscopy & Oscillator Strengths
 Computes single-particle excitation energies $\Delta E_{ia} = \varepsilon_a - \varepsilon_i$, wavelengths $\lambda = hc/\Delta E$, transition dipole moments $\boldsymbol{\mu}_{ia} = \langle \psi_i | \mathbf{r} | \psi_a \rangle$, and dimensionless oscillator strengths:
+
 $$f_{ia} = \frac{2}{3} \Delta E_{ia} \|\boldsymbol{\mu}_{ia}\|^2$$
+
 with continuous simulated Gaussian absorption profile generation and stick transition plotting (`plot_uvvis`).
 
 ### Python Example

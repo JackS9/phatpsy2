@@ -27,11 +27,14 @@ ao_grid = compute_grid(res, grid_type="ao", ao_index=0, spacing=0.2)
 ### Specialized Field Functions
 
 * **`compute_deformation_density(res, ...)`:**
-  $$\Delta \rho(\mathbf{r}) = \rho_{\text{molecule}}(\mathbf{r}) - \sum_{A} \rho_{\text{atom } A}(\mathbf{r})$$
+
+    $$\Delta \rho(\mathbf{r}) = \rho_{\text{molecule}}(\mathbf{r}) - \sum_{A} \rho_{\text{atom } A}(\mathbf{r})$$
+
   Highlights charge accumulation (bonding) and charge depletion regions upon chemical bond formation.
 * **`compute_esp_grid(res, ...)`:**
   Evaluates the Molecular Electrostatic Potential (MEP):
-  $$V_{\text{ESP}}(\mathbf{r}) = \sum_{A} \frac{Z_A}{|\mathbf{r} - \mathbf{R}_A|} - \int \frac{\rho(\mathbf{r}')}{|\mathbf{r} - \mathbf{r}'|} d^3\mathbf{r}'$$
+
+    $$V_{\text{ESP}}(\mathbf{r}) = \sum_{A} \frac{Z_A}{|\mathbf{r} - \mathbf{R}_A|} - \int \frac{\rho(\mathbf{r}')}{|\mathbf{r} - \mathbf{r}'|} d^3\mathbf{r}'$$
 
 ---
 

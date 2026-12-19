@@ -102,7 +102,7 @@ Cross-platform checks in `tests/test_no_open_shell_radical.py` separate exact al
 
 | Check | Tolerance | Numerical Mechanism |
 | :--- | :--- | :--- |
-| **Algebraic invariants** (NOON sum $= 7$, spin-population sum $= 1$, dipole CODATA norm) | $\max(10^{-12},\; 128\,\varepsilon\,|\text{scale}|)$ | Covers 1–2 ULP rounding differences in summation, symmetric orthogonalization, and Euclidean norm across macOS Accelerate and Linux OpenBLAS. |
+| **Algebraic invariants** (NOON sum $= 7$, spin-population sum $= 1$, dipole CODATA norm) | $\max(10^{-12},\; 128\,\varepsilon\,\lvert\text{scale}\rvert)$ | Covers 1–2 ULP rounding differences in summation, symmetric orthogonalization, and Euclidean norm across macOS Accelerate and Linux OpenBLAS. |
 | **Live single-point energy** (`run_localized_vb` vs. `no_pec.DZP`) | `1e-5 Ha` | Orbital-optimization gradient stopping threshold (`control.convergence = 1e-8`, `max_cycles = 400`, vs. `1e-7` / `250` in the benchmark runner) plus 8-decimal JSON rounding (observed difference `4.85e-9 Ha`). |
 | **Virial ratio (`-V/T`)** | `1e-4` | Propagated from orbital-rotation stopping precision onto kinetic and potential energy expectation values ($-V/T$ is sensitive to small orbital rotations). |
 | **Dipole moment ($\mu$)** | `1e-4 D` | One-electron expectation values are first-order sensitive to orbital-rotation stopping precision (unlike the variational energy, which is second-order). |
