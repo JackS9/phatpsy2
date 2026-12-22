@@ -3533,12 +3533,17 @@ class LocalizedVBDriver:
 
             # Use active-region effective integrals (exact_backprojected on embedded slabs,
             # bare molecular integrals on all-electron systems)
+            from phatpsy.correlation_remainder import _orthonormalize_spaces
+
             S_pt2 = np.asarray(ints.S, dtype=float)
             h_pt2 = np.asarray(ints.h, dtype=float)
             eri_pt2 = np.asarray(ints.eri, dtype=float)
             vnn_pt2 = float(ints.vnn)
-            Ci_pt2 = np.asarray(Xi_opt, dtype=float)
-            Ca_pt2 = np.asarray(Xa_opt, dtype=float)
+            Ci_pt2, Ca_pt2 = _orthonormalize_spaces(
+                np.asarray(Xi_opt, dtype=float),
+                np.asarray(Xa_opt, dtype=float),
+                S_pt2,
+            )
             act_coords_pt2 = np.asarray([[float(c) for c in a.xyz] for a in active_atoms], dtype=float)
             is_emb_slab = bool(spectator_atoms) and core_mode == "exact_backprojected"
 
