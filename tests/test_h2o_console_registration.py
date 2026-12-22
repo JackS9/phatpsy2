@@ -58,7 +58,7 @@ def test_h2o_canonical_deck_geometry_and_basis() -> None:
     for a, b in zip(rt.geometry, legacy.geometry):
         assert a.element == b.element
         assert a.id == b.id
-        assert a.basis == "DZ"
+        assert rt.get_effective_basis_for_atom(a) == "DZ"
         assert a.xyz[0] == 0.0  # yz-plane
         for c1, c2 in zip(a.xyz, b.xyz):
             assert abs(c1 - c2) < 1e-6

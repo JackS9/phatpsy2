@@ -294,6 +294,91 @@ def create_app(
             ]
             return {"count": len(items), "examples": items}
 
+        @app.get("/console/presets", include_in_schema=False)
+        async def _list_console_presets(
+            principal: Principal = Depends(require_principal),
+        ):
+            from phatpsy.presets import PRESETS_VERSION, list_presets
+
+            presets = [p.to_metadata_dict() for p in list_presets()]
+            return {
+                "version": PRESETS_VERSION,
+                "count": len(presets),
+                "presets": presets,
+            }
+
+        @app.post("/console/apply-preset", include_in_schema=False)
+        async def _apply_console_preset(
+            request: Request,
+            principal: Principal = Depends(require_principal),
+        ):
+            from phatpsy.presets import apply_preset
+            from phatpsy.schema import CalculationDeck
+
+            try:
+                body = await request.json()
+            except Exception as exc:
+                raise APIError(
+                    status_code=400,
+                    code="INVALID_JSON",
+                    message=f"Invalid JSON payload: {exc}",
+                )
+            if not isinstance(body, dict):
+                raise APIError(
+                    status_code=400,
+                    code="INVALID_PAYLOAD",
+                    message="Request body must be a JSON object with 'yaml' and 'preset'.",
+                )
+            raw_yaml = body.get("yaml")
+            preset_name = body.get("preset")
+            basis_override = body.get("basis")
+            extra_overrides = body.get("extra_overrides")
+            if not isinstance(raw_yaml, str) or not raw_yaml.strip():
+                raise APIError(
+                    status_code=400,
+                    code="INVALID_YAML",
+                    message="Field 'yaml' must be a non-empty YAML CalculationDeck string.",
+                    field="yaml",
+                )
+            if not isinstance(preset_name, str) or not preset_name.strip():
+                raise APIError(
+                    status_code=400,
+                    code="INVALID_PRESET",
+                    message="Field 'preset' must be a non-empty preset name.",
+                    field="preset",
+                )
+            try:
+                deck = CalculationDeck.from_yaml(raw_yaml)
+            except Exception as exc:
+                raise APIError(
+                    status_code=400,
+                    code="INVALID_YAML",
+                    message=f"Failed to parse CalculationDeck YAML: {exc}",
+                    field="yaml",
+                )
+            try:
+                result = apply_preset(
+                    deck,
+                    preset_name,
+                    basis=basis_override,
+                    extra_overrides=extra_overrides if isinstance(extra_overrides, dict) else None,
+                )
+            except KeyError as exc:
+                raise APIError(
+                    status_code=404,
+                    code="UNKNOWN_PRESET",
+                    message=str(exc),
+                    field="preset",
+                )
+            except ValueError as exc:
+                raise APIError(
+                    status_code=400,
+                    code="INVALID_PRESET_COMBINATION",
+                    message=str(exc),
+                    field="preset",
+                )
+            return result.to_dict()
+
         @app.get("/console/diabatic-examples", include_in_schema=False)
         async def _list_or_get_console_diabatic_examples(
             id: Optional[str] = Query(

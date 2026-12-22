@@ -84,8 +84,8 @@ def test_no_reference_decks_round_trip_and_match_legacy_geometry() -> None:
     assert len(deck.geometry) == 2
     assert tuple(a.id for a in deck.geometry) == ("N1", "O1")
     for atom in deck.geometry:
-        assert atom.basis == "DZP"
-        assert atom.active is True
+        assert deck.get_effective_basis_for_atom(atom) == "DZP"
+        assert atom.is_active is True
     assert _bond_length(deck) == pytest.approx(2.1747, abs=1.0e-12)
 
     legacy = CalculationDeck.from_yaml(NO_LEGACY_DECK.read_text(encoding="utf-8"))

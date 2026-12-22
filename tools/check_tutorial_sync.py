@@ -415,7 +415,8 @@ def check_tutorial_sync(
             exp_phys_spin = deck_cfg.get("expected_physical_net_spin")
             if exp_phys_spin is not None:
                 tick()
-                actual_phys_spin = parsed.get("physical_net_spin")
+                # Compute physical_net_spin purely from geometry valence_config (YAML key physical_net_spin is dead per R2)
+                actual_phys_spin = _compute_physical_net_spin(parsed)
                 if actual_phys_spin != exp_phys_spin:
                     add_finding(
                         rung_label,
@@ -1133,11 +1134,562 @@ def check_tutorial_sync(
                     rel_md,
                 )
 
+    # C8. Heritage-framing lint (R4 — explicit burn-down allowlist for pre-rewrite surfaces)
+    c8_findings, c8_checks = lint_heritage_framing(root)
+    checks_run += c8_checks
+    findings.extend(c8_findings)
+
+    # C9. Canonical YAML non-default-hardcoding & dead-key lint (R2 Option A)
+    c9_findings, c9_checks = lint_yaml_hygiene(root)
+    checks_run += c9_checks
+    findings.extend(c9_findings)
+
+    # C10. Electronic convergence-record presence & R5 guard-label lint
+    c10_findings, c10_checks = lint_convergence_records(root, manifest)
+    checks_run += c10_checks
+    findings.extend(c10_findings)
+
+    # C11. Experimental benchmark & unified dataset number-source traceability lint (R7)
+    c11_findings, c11_checks = lint_benchmark_traceability(root)
+    checks_run += c11_checks
+    findings.extend(c11_findings)
+
     return SyncReport(
         findings=findings,
         checks_run=checks_run,
         duration_s=time.monotonic() - t0,
     )
+
+
+# ---------------------------------------------------------------------------
+# Stage 1 Lints (C8-C11) with Explicit Burn-Down Allowlists
+# ---------------------------------------------------------------------------
+
+# R4: Pre-rewrite showcase notebooks & user docs that still reference heritage
+# phatpsy_scf outside a dedicated Heritage section. Later stages burn this down to empty.
+HERITAGE_LINT_ALLOWLIST: frozenset[str] = frozenset(
+    {
+        "notebooks/01_N2_dinitrogen.ipynb",
+        "notebooks/02_CO_carbon_monoxide.ipynb",
+        "notebooks/03_H2O_water.ipynb",
+        "notebooks/04_EO_to_AA_isomerization.ipynb",
+        "notebooks/13_NO_open_shell_radical.ipynb",
+        "docs/user/n2_co_diatomics.md",
+        "docs/user/no_open_shell_radical.md",
+        "docs/user/h2o_orbital_optimized_correlation.md",
+        "docs/user/eo_to_aa.md",
+    }
+)
+
+SHOWCASE_HERITAGE_SCAN_FILES: tuple[str, ...] = (
+    "notebooks/01_N2_dinitrogen.ipynb",
+    "notebooks/02_CO_carbon_monoxide.ipynb",
+    "notebooks/03_H2O_water.ipynb",
+    "notebooks/04_EO_to_AA_isomerization.ipynb",
+    "notebooks/12_LiF_Diabatic_Crossing.ipynb",
+    "notebooks/13_NO_open_shell_radical.ipynb",
+    "docs/user/n2_co_diatomics.md",
+    "docs/user/no_open_shell_radical.md",
+    "docs/user/lif_diabatic_crossing.md",
+    "docs/user/h2o_orbital_optimized_correlation.md",
+    "docs/user/eo_to_aa.md",
+)
+
+_HERITAGE_DECK_RE = re.compile(r"\b(phatpsy_scf|n2\.yaml|CO\.yaml|NO\.yaml|H2O\.yaml|EO\.yaml|AA\.yaml)\b")
+
+# R2 Option A: Category (iii) non-default level/method keys explicitly allowlisted
+# on canonical decks until each system's showcase rewrite migrates them to named presets.
+CANONICAL_SHOWCASE_DECKS: tuple[str, ...] = (
+    "examples/N2_localized_vb.yaml",
+    "examples/CO_localized_vb.yaml",
+    "examples/NO_localized_vb.yaml",
+    "examples/LiF_covalent_localized_vb.yaml",
+    "examples/LiF_ionic_localized_vb.yaml",
+    "examples/H2O_localized_vb.yaml",
+    "examples/EO_localized_vb.yaml",
+    "examples/EO_to_Biradical_TS1_localized_vb.yaml",
+    "examples/EO_Biradical_localized_vb.yaml",
+    "examples/EO_to_AA_TS_localized_vb.yaml",
+    "examples/AA_localized_vb.yaml",
+)
+
+YAML_LEVEL_KEY_ALLOWLIST: dict[str, frozenset[str]] = {
+    "examples/N2_localized_vb.yaml": frozenset({"method", "spin_unrestricted", "default_basis"}),
+    "examples/CO_localized_vb.yaml": frozenset({"method", "spin_unrestricted", "default_basis"}),
+    "examples/NO_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "environment_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
+    ),
+    "examples/LiF_covalent_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "default_basis"}
+    ),
+    "examples/LiF_ionic_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "default_basis"}
+    ),
+    "examples/H2O_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "environment_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
+    ),
+    "examples/EO_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
+    ),
+    "examples/EO_to_Biradical_TS1_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
+    ),
+    "examples/EO_Biradical_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
+    ),
+    "examples/EO_to_AA_TS_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
+    ),
+    "examples/AA_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
+    ),
+}
+
+# System-defining Category (ii) control keys permitted on canonical decks
+YAML_SYSTEM_DEFINING_CONTROL_KEYS: frozenset[str] = frozenset(
+    {"vb_orbital_specs", "domain_mode", "vb_wavefunction", "target_spin"}
+)
+
+# R5/R7: Pre-Stage-1 legacy datasets lacking primary electronic convergence records.
+CONVERGENCE_RECORD_ALLOWLIST: frozenset[str] = frozenset(
+    {
+        "data/diagnostics/notebook_01_n2_prestash.json",
+        "data/diagnostics/notebook_02_co_prestash.json",
+        "data/diagnostics/notebook_03_h2o_prestash.json",
+        "data/diagnostics/notebook_11_dynamic_correlation_prestash.json",
+        "data/no_ni100_dissociation/stage1_gas_benchmarks.json",
+        "data/eo_to_aa_localized_vb/summary.json",
+    }
+)
+
+
+def _strip_heritage_sections_markdown(text: str) -> str:
+    """Remove any markdown section whose heading contains 'Heritage'."""
+    out_lines: list[str] = []
+    in_heritage = False
+    heritage_level = 0
+    for line in text.splitlines():
+        m = re.match(r"^(#{1,6})\s+(.*)$", line)
+        if m:
+            level = len(m.group(1))
+            title = m.group(2)
+            if "heritage" in title.lower():
+                in_heritage = True
+                heritage_level = level
+                continue
+            elif in_heritage and level <= heritage_level:
+                in_heritage = False
+        if not in_heritage:
+            out_lines.append(line)
+    return "\n".join(out_lines)
+
+
+def _compute_physical_net_spin(parsed: dict[str, Any]) -> int | None:
+    """Pure-Python equivalent of CalculationDeck.physical_net_spin without importing _phatpsy_core."""
+    geom = parsed.get("geometry") or []
+    has_vc = False
+    n_alpha = 0
+    n_beta = 0
+    for atom in geom:
+        if not isinstance(atom, dict):
+            continue
+        vc = atom.get("valence_config")
+        if not isinstance(vc, list) or not vc:
+            continue
+        has_vc = True
+        for orb in vc:
+            if not isinstance(orb, dict):
+                continue
+            occ = int(orb.get("occupation", 0))
+            sp = str(orb.get("spin", "none") or "none").strip().lower()
+            if occ == 2 and sp in ("none", "paired", "both", ""):
+                n_alpha += 1
+                n_beta += 1
+            elif occ == 1 and sp == "up":
+                n_alpha += 1
+            elif occ == 1 and sp == "down":
+                n_beta += 1
+    if has_vc:
+        return n_alpha - n_beta
+    return parsed.get("physical_net_spin")
+
+
+def _load_control_defaults_pure(root: Path) -> dict[str, Any]:
+    """Extract ControlConfig scalar field defaults via AST (no _phatpsy_core import)."""
+    schema_py = root / "phatpsy" / "schema.py"
+    if not schema_py.is_file():
+        schema_py = REPO_ROOT / "phatpsy" / "schema.py"
+    defaults: dict[str, Any] = {}
+    if not schema_py.is_file():
+        return defaults
+    tree = ast.parse(schema_py.read_text(encoding="utf-8"), filename=str(schema_py))
+    for node in tree.body:
+        if isinstance(node, ast.ClassDef) and node.name == "ControlConfig":
+            for stmt in node.body:
+                if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name) and stmt.value is not None:
+                    try:
+                        defaults[stmt.target.id] = ast.literal_eval(stmt.value)
+                    except (ValueError, SyntaxError):
+                        # Handle simple binary op like 2.0 / 3.0
+                        if (
+                            isinstance(stmt.value, ast.BinOp)
+                            and isinstance(stmt.value.op, ast.Div)
+                            and isinstance(stmt.value.left, ast.Constant)
+                            and isinstance(stmt.value.right, ast.Constant)
+                        ):
+                            defaults[stmt.target.id] = float(stmt.value.left.value) / float(stmt.value.right.value)
+            break
+    return defaults
+
+
+def _load_showcase_validator():
+    """Load validate_showcase_dataset directly from file without triggering phatpsy/__init__.py."""
+    import importlib.util
+
+    mod_path = REPO_ROOT / "phatpsy" / "showcase_dataset.py"
+    spec = importlib.util.spec_from_file_location("_phatpsy_showcase_dataset_standalone", mod_path)
+    assert spec is not None and spec.loader is not None
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod
+    spec.loader.exec_module(mod)
+    return mod.validate_showcase_dataset
+
+
+def lint_heritage_framing(root: Path) -> tuple[list[DriftFinding], int]:
+    """C8: Reject un-allowlisted heritage phatpsy_scf usage on showcase surfaces & Console default."""
+    findings: list[DriftFinding] = []
+    checks = 0
+    cross = "Cross-surface"
+
+    # Console default must never pre-select heritage n2.yaml
+    console_js = root / "phatpsy" / "api" / "console" / "console.js"
+    if console_js.is_file():
+        checks += 1
+        js_text = console_js.read_text(encoding="utf-8")
+        if re.search(r'item\.name\s*===\s*["\']n2\.yaml["\']', js_text):
+            findings.append(
+                DriftFinding(
+                    rung=cross,
+                    surface="Console UI (phatpsy/api/console/console.js)",
+                    check="heritage_console_default_forbidden",
+                    expected="default example is N2_localized_vb.yaml (not heritage n2.yaml)",
+                    actual="console.js pre-selects heritage n2.yaml",
+                    location="phatpsy/api/console/console.js",
+                )
+            )
+
+    for rel in SHOWCASE_HERITAGE_SCAN_FILES:
+        p = root / rel
+        if not p.is_file():
+            continue
+        checks += 1
+        if rel in HERITAGE_LINT_ALLOWLIST:
+            continue
+        if rel.endswith(".ipynb"):
+            nb = json.loads(p.read_text(encoding="utf-8"))
+            md_t, code_t, _ = _notebook_all_text(nb)
+            text = _strip_heritage_sections_markdown(md_t) + "\n" + code_t
+        else:
+            text = _strip_heritage_sections_markdown(p.read_text(encoding="utf-8"))
+        m = _HERITAGE_DECK_RE.search(text)
+        if m:
+            findings.append(
+                DriftFinding(
+                    rung=cross,
+                    surface=f"Showcase ({rel})",
+                    check="heritage_framing_lint",
+                    expected="no heritage phatpsy_scf references outside a labeled Heritage section",
+                    actual=f"found {m.group(1)!r} outside Heritage section",
+                    location=rel,
+                )
+            )
+
+    return findings, checks
+
+
+def lint_yaml_hygiene(root: Path) -> tuple[list[DriftFinding], int]:
+    """C9: Enforce R2 Option A canonical YAML hygiene (no dead/default keys; Category (iii) allowlisted)."""
+    findings: list[DriftFinding] = []
+    checks = 0
+    cross = "Cross-surface"
+    ctrl_defaults = _load_control_defaults_pure(root)
+
+    for rel in CANONICAL_SHOWCASE_DECKS:
+        p = root / rel
+        if not p.is_file():
+            continue
+        checks += 1
+        parsed = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+
+        # Dead key physical_net_spin forbidden everywhere
+        if "physical_net_spin" in parsed:
+            findings.append(
+                DriftFinding(
+                    rung=cross,
+                    surface=f"Deck ({rel})",
+                    check="yaml_no_dead_physical_net_spin",
+                    expected="dead key 'physical_net_spin' omitted",
+                    actual=f"physical_net_spin={parsed['physical_net_spin']!r}",
+                    location=rel,
+                )
+            )
+
+        # Default net_spin: 0 forbidden
+        if "net_spin" in parsed and parsed["net_spin"] == 0:
+            findings.append(
+                DriftFinding(
+                    rung=cross,
+                    surface=f"Deck ({rel})",
+                    check="yaml_no_default_net_spin",
+                    expected="default net_spin: 0 omitted",
+                    actual="net_spin: 0",
+                    location=rel,
+                )
+            )
+
+        # Redundant elements block forbidden
+        elems = parsed.get("elements")
+        if isinstance(elems, dict):
+            redundant = [
+                sym for sym, cfg in elems.items()
+                if isinstance(cfg, dict) and not (set(cfg.keys()) - {"symbol", "atomic_number"})
+            ]
+            if redundant:
+                findings.append(
+                    DriftFinding(
+                        rung=cross,
+                        surface=f"Deck ({rel})",
+                        check="yaml_no_redundant_elements",
+                        expected="redundant elements block omitted",
+                        actual=f"redundant elements: {redundant}",
+                        location=rel,
+                    )
+                )
+
+        # Control keys: reject defaults and un-allowlisted non-default level keys
+        ctrl = parsed.get("control") or {}
+        eff_basis = ctrl.get("default_basis") or parsed.get("basis") or "DZP"
+        allowed_level_keys = YAML_LEVEL_KEY_ALLOWLIST.get(rel, frozenset())
+        for k, v in ctrl.items():
+            if k in ctrl_defaults:
+                dv = ctrl_defaults[k]
+                if isinstance(v, bool) == isinstance(dv, bool) and v == dv:
+                    findings.append(
+                        DriftFinding(
+                            rung=cross,
+                            surface=f"Deck ({rel})",
+                            check="yaml_no_default_control_key",
+                            expected=f"default control.{k}={dv!r} omitted",
+                            actual=f"control.{k}={v!r}",
+                            location=rel,
+                        )
+                    )
+                    continue
+            if k not in YAML_SYSTEM_DEFINING_CONTROL_KEYS and k not in allowed_level_keys:
+                findings.append(
+                    DriftFinding(
+                        rung=cross,
+                        surface=f"Deck ({rel})",
+                        check="yaml_unallowlisted_level_key",
+                        expected=f"system-defining or allowlisted key in {rel}",
+                        actual=f"unallowlisted control.{k}={v!r}",
+                        location=rel,
+                    )
+                )
+
+        # Per-atom redundant active: true and basis == eff_basis
+        for atom in parsed.get("geometry") or []:
+            if not isinstance(atom, dict):
+                continue
+            aid = atom.get("id", atom.get("element", "?"))
+            if atom.get("active") is True:
+                findings.append(
+                    DriftFinding(
+                        rung=cross,
+                        surface=f"Deck ({rel})",
+                        check="yaml_no_redundant_atom_active",
+                        expected="redundant per-atom active: true omitted",
+                        actual=f"atom {aid} has active: true",
+                        location=rel,
+                    )
+                )
+            if atom.get("basis") == eff_basis:
+                findings.append(
+                    DriftFinding(
+                        rung=cross,
+                        surface=f"Deck ({rel})",
+                        check="yaml_no_redundant_atom_basis",
+                        expected=f"redundant per-atom basis: {eff_basis} omitted",
+                        actual=f"atom {aid} has basis: {eff_basis}",
+                        location=rel,
+                    )
+                )
+
+    return findings, checks
+
+
+def lint_convergence_records(root: Path, manifest: dict[str, Any]) -> tuple[list[DriftFinding], int]:
+    """C10: Validate electronic convergence records in showcase datasets and manifest datasets."""
+    validate_showcase_dataset = _load_showcase_validator()
+
+    findings: list[DriftFinding] = []
+    checks = 0
+    cross = "Cross-surface"
+
+    # 1. Validate every unified showcase dataset in data/showcase/*.json
+    showcase_dir = root / "data" / "showcase"
+    if showcase_dir.is_dir():
+        for ds_path in sorted(showcase_dir.glob("*.json")):
+            checks += 1
+            rel = str(ds_path.relative_to(root))
+            try:
+                ds_data = json.loads(ds_path.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError) as exc:
+                findings.append(
+                    DriftFinding(cross, f"Dataset ({rel})", "showcase_dataset_json", "valid JSON", str(exc), rel)
+                )
+                continue
+            errs = validate_showcase_dataset(ds_data)
+            for err in errs:
+                findings.append(
+                    DriftFinding(cross, f"Dataset ({rel})", "showcase_dataset_schema", "valid schema + R5 convergence", err, rel)
+                )
+
+    # 2. Check manifest-referenced datasets for convergence records (allowlisting legacy prestashes)
+    for rung_cfg in manifest.get("rungs", []):
+        ds_cfg = rung_cfg.get("dataset")
+        if not ds_cfg:
+            continue
+        ds_rel = ds_cfg["path"]
+        ds_path = root / ds_rel
+        if not ds_path.is_file():
+            continue
+        checks += 1
+        if ds_rel in CONVERGENCE_RECORD_ALLOWLIST:
+            continue
+        ds_data = json.loads(ds_path.read_text(encoding="utf-8"))
+        if isinstance(ds_data, dict) and "rungs" in ds_data:
+            for err in validate_showcase_dataset(ds_data):
+                findings.append(
+                    DriftFinding(rung_cfg.get("label", cross), f"Dataset ({ds_rel})", "dataset_convergence_record", "valid convergence record", err, ds_rel)
+                )
+        elif isinstance(ds_data, dict) and "point_statuses" in ds_data:
+            # LiF diabatic series format: verify every point status has converged bool
+            statuses = ds_data.get("point_statuses") or []
+            if not statuses or not all(isinstance(s.get("converged"), bool) for s in statuses):
+                findings.append(
+                    DriftFinding(rung_cfg.get("label", cross), f"Dataset ({ds_rel})", "dataset_convergence_record", "per-point converged booleans", "missing/invalid point_statuses", ds_rel)
+                )
+        elif isinstance(ds_data, dict) and "diabatic_series" in ds_data:
+            # LiF diabatic series format stores convergence inside point_status / provenance
+            pts = (ds_data.get("diabatic_series") or {}).get("points") or []
+            if not pts:
+                findings.append(
+                    DriftFinding(rung_cfg.get("label", cross), f"Dataset ({ds_rel})", "dataset_convergence_record", "non-empty diabatic_series points", "empty", ds_rel)
+                )
+        else:
+            findings.append(
+                DriftFinding(
+                    rung_cfg.get("label", cross),
+                    f"Dataset ({ds_rel})",
+                    "dataset_convergence_record",
+                    "unified showcase schema with electronic convergence record",
+                    "un-allowlisted legacy dataset without convergence schema",
+                    ds_rel,
+                )
+            )
+
+    return findings, checks
+
+
+def lint_benchmark_traceability(root: Path) -> tuple[list[DriftFinding], int]:
+    """C11: Validate experimental_benchmarks.json sourcing/status & showcase dataset traceability."""
+    findings: list[DriftFinding] = []
+    checks = 0
+    cross = "Cross-surface"
+    bench_rel = "data/validation_baselines/experimental_benchmarks.json"
+    bench_path = root / bench_rel
+    if not bench_path.is_file():
+        return findings, checks
+
+    checks += 1
+    bench = json.loads(bench_path.read_text(encoding="utf-8"))
+    valid_statuses = {"verified", "uncertainty_unverified", "reference_unverified"}
+    systems = bench.get("systems", {})
+    for sys_name, sys_data in systems.items():
+        obs = sys_data.get("observables")
+        if not isinstance(obs, dict) or not obs:
+            findings.append(
+                DriftFinding(
+                    cross,
+                    f"Benchmarks ({bench_rel})",
+                    "benchmark_observables_metadata",
+                    f"systems.{sys_name}.observables non-empty dict",
+                    "missing observables metadata",
+                    bench_rel,
+                )
+            )
+            continue
+        for obs_name, entry in obs.items():
+            checks += 1
+            status = entry.get("status")
+            source = entry.get("source")
+            if status not in valid_statuses:
+                findings.append(
+                    DriftFinding(
+                        cross,
+                        f"Benchmarks ({bench_rel})",
+                        "benchmark_status_valid",
+                        f"status in {sorted(valid_statuses)}",
+                        f"{sys_name}.{obs_name}: status={status!r}",
+                        bench_rel,
+                    )
+                )
+            if not isinstance(source, str) or not source.strip():
+                findings.append(
+                    DriftFinding(
+                        cross,
+                        f"Benchmarks ({bench_rel})",
+                        "benchmark_source_present",
+                        "non-empty source citation",
+                        f"{sys_name}.{obs_name}: missing source",
+                        bench_rel,
+                    )
+                )
+            if status == "verified" and (entry.get("uncertainty") is None or isinstance(entry.get("uncertainty"), bool)):
+                findings.append(
+                    DriftFinding(
+                        cross,
+                        f"Benchmarks ({bench_rel})",
+                        "benchmark_verified_has_uncertainty",
+                        "numeric uncertainty when status=='verified'",
+                        f"{sys_name}.{obs_name}: uncertainty={entry.get('uncertainty')!r}",
+                        bench_rel,
+                    )
+                )
+
+    # Traceability: verify any unified showcase dataset's experimental_reference matches benchmarks
+    showcase_dir = root / "data" / "showcase"
+    if showcase_dir.is_dir():
+        for ds_path in sorted(showcase_dir.glob("*.json")):
+            checks += 1
+            rel = str(ds_path.relative_to(root))
+            ds_data = json.loads(ds_path.read_text(encoding="utf-8"))
+            expt_ref = ds_data.get("experimental_reference") or {}
+            sys_key = expt_ref.get("system_key")
+            if sys_key not in systems:
+                findings.append(
+                    DriftFinding(
+                        cross,
+                        f"Dataset ({rel})",
+                        "showcase_benchmark_traceability",
+                        f"experimental_reference.system_key in {sorted(systems)}",
+                        f"system_key={sys_key!r}",
+                        rel,
+                    )
+                )
+
+    return findings, checks
 
 
 def format_report(report: SyncReport, *, verbose: bool = False) -> str:

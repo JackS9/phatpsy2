@@ -87,7 +87,9 @@ def test_catches_deck_hash_and_basis_drift_without_rewriting(tmp_path: Path) -> 
     root, mpath = _stage_minimal_repo(tmp_path)
     deck_path = root / "examples" / "N2_localized_vb.yaml"
     original_text = deck_path.read_text(encoding="utf-8")
-    mutated_text = original_text.replace("default_basis: DZ", "default_basis: ADF-TZP", 1)
+    mutated_text = original_text.replace("default_basis: DZ", "default_basis: ADF-TZP", 1).replace(
+        "  id: N1\n", "  id: N1\n  basis: DZ\n", 1
+    )
     deck_path.write_text(mutated_text, encoding="utf-8")
     manifest_before = mpath.read_text(encoding="utf-8")
 

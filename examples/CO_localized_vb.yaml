@@ -1,21 +1,15 @@
-title: 'Carbon Monoxide (CO) Localized VB (DZ, bond_local, R=2.132 Bohr)'
-net_spin: 0
-physical_net_spin: 0
+title: Carbon Monoxide (CO) Localized VB (DZ, bond_local, R=2.132 Bohr)
 control:
   method: localized_vb
-  vb_wavefunction: cas
-  domain_mode: bond_local
-  core_embedding: unprojected_eri
-  environment_embedding: exact_joint_pk
-  integral_backend: prolate
   spin_unrestricted: false
   default_basis: DZ
 geometry:
 - element: C
-  xyz: [0.0, 0.0, 0.0]
+  xyz:
+  - 0.0
+  - 0.0
+  - 0.0
   id: C1
-  active: true
-  basis: DZ
   spin: up
   hybridization: sp
   valence_config:
@@ -35,10 +29,11 @@ geometry:
     occupation: 2
     orbital_type: lone_pair
 - element: O
-  xyz: [0.0, 0.0, 2.132]
+  xyz:
+  - 0.0
+  - 0.0
+  - 2.132
   id: O1
-  active: true
-  basis: DZ
   spin: down
   hybridization: sp
   valence_config:
@@ -57,10 +52,3 @@ geometry:
   - spin: none
     occupation: 2
     orbital_type: lone_pair
-elements:
-  C:
-    symbol: C
-    atomic_number: 6
-  O:
-    symbol: O
-    atomic_number: 8

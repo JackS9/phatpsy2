@@ -1,12 +1,8 @@
 title: EO -> CH2-CH2-O Ring-Opening TS1 (Localized VB CAS(4,4) SZ/STO-6G Saddle)
 control:
   method: masked_vb
-  vb_wavefunction: cas
-  domain_mode: bond_local
   core_embedding: all_electron
-  environment_embedding: exact_joint_pk
   integral_backend: sto_ng
-  sto_ng_primitives: 6
   vb_orbital_specs:
   - role: inactive
     atoms:
@@ -211,19 +207,7 @@ control:
   spin_unrestricted: false
   max_cycles: 400
   convergence: 1.0e-08
-  use_grid_fit: true
-  atomic_smearing: 0.0
-  use_global_fermi: false
-  fermi_temperature: null
-  exchange_kernel: hartree-fock
-  exchange_alpha: 0.6666666666666666
-  correlation_kernel: null
-  use_dispersion: false
-  dispersion_model: d3bj
   default_basis: SZ
-  separate_atoms_first_cycle: true
-  debug: false
-  trace: false
 geometry:
 - element: C
   xyz:
@@ -231,54 +215,39 @@ geometry:
   - 0.001171
   - -0.797765
   id: C1
-  active: true
-  basis: SZ
 - element: C
   xyz:
   - -1.425856
   - -0.012303
   - -0.576434
   id: C2
-  active: true
-  basis: SZ
 - element: O
   xyz:
   - -1.98163
   - -0.061654
   - 2.248968
   id: O1
-  active: true
-  basis: SZ
 - element: H
   xyz:
   - 2.607062
   - 1.934042
   - -0.653398
   id: H1
-  active: true
-  basis: SZ
 - element: H
   xyz:
   - 2.570316
   - -1.611754
   - -1.904975
   id: H2
-  active: true
-  basis: SZ
 - element: H
   xyz:
   - -2.350621
   - 1.853487
   - -1.517818
   id: H3
-  active: true
-  basis: SZ
 - element: H
   xyz:
   - -2.313269
   - -1.78134
   - -1.584682
   id: H4
-  active: true
-  basis: SZ
-net_spin: 0
