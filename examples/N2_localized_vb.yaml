@@ -1,21 +1,15 @@
-title: 'Dinitrogen (N2) Localized VB (DZ, bond_local, R=2.0744 Bohr)'
-net_spin: 0
-physical_net_spin: 0
+title: Dinitrogen (N2) Localized VB (DZ, bond_local, R=2.0744 Bohr)
 control:
   method: localized_vb
-  vb_wavefunction: cas
-  domain_mode: bond_local
-  core_embedding: unprojected_eri
-  environment_embedding: exact_joint_pk
-  integral_backend: prolate
   spin_unrestricted: false
   default_basis: DZ
 geometry:
 - element: N
-  xyz: [0.0, 0.0, 1.0372]
+  xyz:
+  - 0.0
+  - 0.0
+  - 1.0372
   id: N1
-  active: true
-  basis: DZ
   spin: up
   hybridization: sp
   valence_config:
@@ -34,10 +28,11 @@ geometry:
   - orbital_type: lone_pair
     occupation: 2
 - element: N
-  xyz: [0.0, 0.0, -1.0372]
+  xyz:
+  - 0.0
+  - 0.0
+  - -1.0372
   id: N2
-  active: true
-  basis: DZ
   equivalent_to: N1
   symmetry_op: -1
   symmetry_axis: 1
@@ -58,7 +53,3 @@ geometry:
     connect_to: N1
   - orbital_type: lone_pair
     occupation: 2
-elements:
-  N:
-    symbol: N
-    atomic_number: 7

@@ -663,7 +663,7 @@ class ControlConfig:
     @classmethod
     def localized_vb(
         cls,
-        basis: str = "ADF-TZP",
+        basis: str = "DZP",
         domain_mode: str = "bond_local",
         vb_wavefunction: str = "cas",
         core_embedding: str = "unprojected_eri",
@@ -692,33 +692,7 @@ class ControlConfig:
 
     def to_dict(self, include_retired: bool = False) -> Dict[str, Any]:
         d = asdict(self)
-        if self.method == "phatpsy_scf":
-            # Keep default phatpsy_scf serialization concise unless customized
-            del d["method"]
-            if d.get("vb_wavefunction") == "cas":
-                del d["vb_wavefunction"]
-            if d.get("domain_mode") == "bond_local":
-                del d["domain_mode"]
-            if d.get("core_embedding") == "unprojected_eri":
-                del d["core_embedding"]
-            if d.get("environment_embedding") == "exact_joint_pk":
-                del d["environment_embedding"]
-            if d.get("integral_backend") == "prolate":
-                del d["integral_backend"]
-            if d.get("sto_ng_primitives") == 6:
-                del d["sto_ng_primitives"]
-            if d.get("optimize_orbitals") is True:
-                del d["optimize_orbitals"]
-        if self.vb_orbital_specs is None:
-            d.pop("vb_orbital_specs", None)
-        if not self.allow_large_auto_cas:
-            d.pop("allow_large_auto_cas", None)
-        if self.max_auto_cas_determinants == 1_000_000:
-            d.pop("max_auto_cas_determinants", None)
-        if self.vb_orbital_grad_tol is None:
-            d.pop("vb_orbital_grad_tol", None)
-        if self.target_spin is None:
-            d.pop("target_spin", None)
+        defaults = asdict(ControlConfig())
         if self.mc_pdft_functional is None:
             for k in (
                 "mc_pdft_functional",
@@ -744,16 +718,6 @@ class ControlConfig:
                 "mc_pdft_skip_trial_grid_on_guard",
             ):
                 d.pop(k, None)
-        if not self.mc_pdft_optimize_orbitals:
-            d.pop("mc_pdft_optimize_orbitals", None)
-        if int(self.fci_n_threads) == 1:
-            d.pop("fci_n_threads", None)
-        if self.eri_storage == "auto":
-            d.pop("eri_storage", None)
-        if float(self.eri_memory_limit_mb) == 2048.0:
-            d.pop("eri_memory_limit_mb", None)
-        if self.scratch_dir is None:
-            d.pop("scratch_dir", None)
         if self.pt2_method is None:
             for k in (
                 "pt2_method",
@@ -778,32 +742,31 @@ class ControlConfig:
                 "pt2_large_cas_fast_koopmans",
             ):
                 d.pop(k, None)
-        else:
-            if not self.pt2_orbital_feedback:
-                for k in (
-                    "pt2_orbital_feedback",
-                    "pt2_grad_mode",
-                    "pt2_opt_max_iter",
-                    "pt2_opt_etol",
-                    "pt2_opt_gtol",
-                    "pt2_opt_ttol",
-                    "pt2_trust_radius",
-                    "pt2_denom_min",
-                    "pt2_t_max",
-                    "pt2_max_ref_rise_ha",
-                    "pt2_max_orb_rotation_rad",
-                ):
-                    d.pop(k, None)
-            if not self.pt2_large_cas_fast_koopmans:
-                d.pop("pt2_large_cas_fast_koopmans", None)
-        if self.mask_hops is None:
-            d.pop("mask_hops", None)
-        if not self.extra_namelist:
-            del d["extra_namelist"]
-        if self.default_basis is None:
-            del d["default_basis"]
-        if self.cutoff is None:
-            del d["cutoff"]
+        elif not self.pt2_orbital_feedback:
+            for k in (
+                "pt2_orbital_feedback",
+                "pt2_grad_mode",
+                "pt2_opt_max_iter",
+                "pt2_opt_etol",
+                "pt2_opt_gtol",
+                "pt2_opt_ttol",
+                "pt2_trust_radius",
+                "pt2_denom_min",
+                "pt2_t_max",
+                "pt2_max_ref_rise_ha",
+                "pt2_max_orb_rotation_rad",
+            ):
+                d.pop(k, None)
+        # Strip every key that equals the authoritative ControlConfig() default
+        for k in list(d.keys()):
+            if k not in defaults:
+                continue
+            val = d[k]
+            def_val = defaults[k]
+            if isinstance(val, bool) != isinstance(def_val, bool):
+                continue
+            if val == def_val:
+                d.pop(k, None)
         if not include_retired:
             for k in RETIRED_YAML_CONTROL_PARAMS:
                 d.pop(k, None)
@@ -2090,7 +2053,7 @@ class CalculationDeck:
         3. Element-specific basis (self.elements[sym].basis)
         4. Control default basis (self.control.default_basis)
         5. Deck default basis (self.basis)
-        6. Global fallback ('DZ')
+        6. Global fallback ('DZP')
         """
         if atom.basis:
             return atom.basis
@@ -2648,9 +2611,14 @@ class CalculationDeck:
 
     def summary(self) -> str:
         """Returns a human-readable summary of the calculation deck."""
+        eff_basis = (
+            (self.control.default_basis if self.control else None)
+            or self.basis
+            or "DZP"
+        )
         lines = [
             f"CalculationDeck: {self.title}",
-            f"Atoms: {len(self.geometry)}, Basis: {self.basis or 'DZ'}, Net Spin: {self.net_spin}",
+            f"Atoms: {len(self.geometry)}, Basis: {eff_basis}, Net Spin: {self.net_spin}",
             f"Spins: {', '.join(f'{a.id}:{a.spin}' for a in self.geometry)}",
         ]
         if self.ferromagnetic_links:
@@ -2812,7 +2780,6 @@ class CalculationDeck:
         deck.resolve_coordinates()
         if (
             len(deck.geometry) == 2
-            and bool(deck.elements)
             and all(getattr(a, "hybridization", None) == "sp" for a in deck.geometry)
             and any(not a.starting_orbitals and not a.embedded_state for a in deck.geometry)
         ):

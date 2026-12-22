@@ -1,14 +1,10 @@
-title: 'Water (H2O) Localized VB Bond-Local MaskedVB (DZ/STO-6G, yz-plane, R=1.810 Bohr, theta=104.48 deg)'
-net_spin: 0
-physical_net_spin: 0
+title: Water (H2O) Localized VB Bond-Local MaskedVB (DZ/STO-6G, yz-plane, R=1.810
+  Bohr, theta=104.48 deg)
 control:
   method: masked_vb
-  vb_wavefunction: cas
-  domain_mode: bond_local
   core_embedding: all_electron
   environment_embedding: none
   integral_backend: sto_ng
-  sto_ng_primitives: 6
   spin_unrestricted: false
   max_cycles: 400
   convergence: 1.0e-08
@@ -16,9 +12,10 @@ control:
 geometry:
 - element: O
   id: O1
-  xyz: [0.0, 0.0, 0.0]
-  active: true
-  basis: DZ
+  xyz:
+  - 0.0
+  - 0.0
+  - 0.0
   spin: up
   hybridization: sp3_bent
   valence_config:
@@ -38,9 +35,10 @@ geometry:
     orbital_type: lone_pair
 - element: H
   id: H1
-  xyz: [0.0, 1.430955, 1.108363]
-  active: true
-  basis: DZ
+  xyz:
+  - 0.0
+  - 1.430955
+  - 1.108363
   spin: down
   valence_config:
   - spin: down
@@ -49,19 +47,13 @@ geometry:
     connect_to: O1
 - element: H
   id: H2
-  xyz: [0.0, -1.430955, 1.108363]
-  active: true
-  basis: DZ
+  xyz:
+  - 0.0
+  - -1.430955
+  - 1.108363
   spin: down
   valence_config:
   - spin: down
     occupation: 1
     orbital_type: sigma
     connect_to: O1
-elements:
-  O:
-    symbol: O
-    atomic_number: 8
-  H:
-    symbol: H
-    atomic_number: 1

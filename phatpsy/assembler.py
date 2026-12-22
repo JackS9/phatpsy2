@@ -701,7 +701,7 @@ class HybridAssembler:
     def to_localized_vb_deck(
         self,
         title: str = "PHATPSY Assembled Localized VB Molecule",
-        basis: Union[str, Dict[str, str]] = "ADF-TZP",
+        basis: Union[str, Dict[str, str]] = "DZP",
         domain_mode: str = "bond_local",
         vb_wavefunction: str = "cas",
         core_embedding: str = "unprojected_eri",
@@ -727,7 +727,7 @@ class HybridAssembler:
             for node in atom_list
         ]
         ctrl = ControlConfig.localized_vb(
-            basis=basis if isinstance(basis, str) else "ADF-TZP",
+            basis=basis if isinstance(basis, str) else "DZP",
             domain_mode=domain_mode,
             vb_wavefunction=vb_wavefunction,
             core_embedding=core_embedding,

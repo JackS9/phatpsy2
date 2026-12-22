@@ -93,8 +93,8 @@ def test_n2_co_reference_decks_round_trip_and_match_legacy_geometry(
     assert len(deck.geometry) == 2
     assert tuple(a.id for a in deck.geometry) == expected_ids
     for atom in deck.geometry:
-        assert atom.basis == "DZ"
-        assert atom.active is True
+        assert deck.get_effective_basis_for_atom(atom) == "DZ"
+        assert atom.is_active is True
 
     assert _bond_length(deck) == pytest.approx(expected_r, abs=1.0e-12)
 

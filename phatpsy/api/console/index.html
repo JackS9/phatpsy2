@@ -542,6 +542,10 @@
           <button type="button" class="secondary" id="preview-structure-btn">Preview 3D Structure</button>
         </div>
         <div class="row">
+          <select id="level-preset-select" aria-label="Calculation level preset" style="flex:1 1 200px;"></select>
+          <button type="button" class="secondary" id="apply-preset-btn">Apply Preset to YAML</button>
+        </div>
+        <div class="row">
           <label class="inline-field" style="font-size:0.8rem;">
             <span>Import YAML:</span>
             <input type="file" id="deck-file-input" accept=".yaml,.yml" />
@@ -549,6 +553,14 @@
         </div>
         <div class="msg" id="validate-status">Load an example or paste a YAML CalculationDeck, then click Validate.</div>
         <textarea id="deck-editor" spellcheck="false" aria-label="YAML CalculationDeck editor" placeholder="Paste YAML CalculationDeck here..."></textarea>
+
+        <details class="sub-panel" id="preset-diff-details">
+          <summary>Applied Preset YAML Diff</summary>
+          <div class="sub-panel-body">
+            <div class="msg" id="preset-notes">Select a level preset to apply its diff into the YAML Deck Editor (OO options remain YAML-configured).</div>
+            <pre id="preset-diff-view" style="max-height:220px;overflow:auto;font-size:0.78rem;margin:0;"></pre>
+          </div>
+        </details>
 
         <details class="sub-panel" id="deck-builders-details">
           <summary>Deck Builders (Sync API)</summary>

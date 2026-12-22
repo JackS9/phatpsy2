@@ -1,12 +1,8 @@
 title: Acetaldehyde (Localized VB CAS(4,4) SZ/STO-6G Minimum)
 control:
   method: masked_vb
-  vb_wavefunction: cas
-  domain_mode: bond_local
   core_embedding: all_electron
-  environment_embedding: exact_joint_pk
   integral_backend: sto_ng
-  sto_ng_primitives: 6
   vb_orbital_specs:
   - role: inactive
     atoms:
@@ -70,19 +66,7 @@ control:
   spin_unrestricted: false
   max_cycles: 400
   convergence: 1.0e-08
-  use_grid_fit: true
-  atomic_smearing: 0.0
-  use_global_fermi: false
-  fermi_temperature: null
-  exchange_kernel: hartree-fock
-  exchange_alpha: 0.6666666666666666
-  correlation_kernel: null
-  use_dispersion: false
-  dispersion_model: d3bj
   default_basis: SZ
-  separate_atoms_first_cycle: true
-  debug: false
-  trace: false
 geometry:
 - element: C
   xyz:
@@ -90,54 +74,39 @@ geometry:
   - -0.0
   - -0.762119
   id: C1
-  active: true
-  basis: SZ
 - element: C
   xyz:
   - -1.516771
   - -0.0
   - -0.798966
   id: C2
-  active: true
-  basis: SZ
 - element: O
   xyz:
   - -2.864226
   - 0.0
   - 1.355685
   id: O1
-  active: true
-  basis: SZ
 - element: H
   xyz:
   - 2.292498
   - 1.786669
   - -1.7538
   id: H1
-  active: true
-  basis: SZ
 - element: H
   xyz:
   - 2.292498
   - -1.786669
   - -1.7538
   id: H2
-  active: true
-  basis: SZ
 - element: H
   xyz:
   - 2.197092
   - -0.0
   - 1.373448
   id: H3
-  active: true
-  basis: SZ
 - element: H
   xyz:
   - -2.588594
   - 0.0
   - -2.750447
   id: H4
-  active: true
-  basis: SZ
-net_spin: 0

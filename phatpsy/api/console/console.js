@@ -463,13 +463,14 @@
 
   async function initChrome() {
     try {
-      const [hRes, vRes, eRes, exRes, dExRes, tExRes] = await Promise.all([
+      const [hRes, vRes, eRes, exRes, dExRes, tExRes, pRes] = await Promise.all([
         fetch("/api/v1/health"),
         fetch("/api/v1/version"),
         fetch("/api/v1/elements"),
         fetch("/api/v1/examples"),
         fetch("/console/diabatic-examples"),
         fetch("/console/tutorial-examples"),
+        fetch("/console/presets"),
       ]);
       const h = await hRes.json();
       const v = await vRes.json();
@@ -477,6 +478,7 @@
       const ex = await exRes.json();
       const dEx = dExRes.ok ? await dExRes.json() : { examples: [] };
       const tEx = tExRes.ok ? await tExRes.json() : { examples: [] };
+      const pData = pRes.ok ? await pRes.json() : { presets: [] };
 
       const hp = $("health-pill");
       hp.textContent = `health: ${h.status} (core=${h.fortran_core_available})`;
@@ -531,8 +533,21 @@
         const o = document.createElement("option");
         o.value = item.name;
         o.textContent = `${item.name} (${item.num_atoms} atoms)`;
-        if (item.name === "n2.yaml") o.selected = true;
+        if (item.name === "N2_localized_vb.yaml") o.selected = true;
         deckContainer.appendChild(o);
+      }
+
+      const presetSel = $("level-preset-select");
+      if (presetSel) {
+        presetSel.innerHTML = "";
+        for (const p of pData.presets || []) {
+          const o = document.createElement("option");
+          o.value = p.name;
+          o.textContent = p.label || p.name;
+          o.title = p.description || "";
+          if (p.name === "lvb_dzp") o.selected = true;
+          presetSel.appendChild(o);
+        }
       }
     } catch (err) {
       $("health-pill").textContent = `health: error (${err})`;
@@ -1491,6 +1506,51 @@
         $("deck-editor").value = await file.text();
         await validateDeck();
         await onDeckLoadedInEditor(file.name);
+      });
+    }
+    const applyPresetBtn = $("apply-preset-btn");
+    if (applyPresetBtn) {
+      applyPresetBtn.addEventListener("click", async () => {
+        const presetSel = $("level-preset-select");
+        const yamlText = $("deck-editor").value;
+        if (!presetSel || !presetSel.value) return;
+        if (!yamlText || !yamlText.trim()) {
+          $("validate-status").textContent = "Load an example or paste a YAML deck before applying a preset.";
+          $("validate-status").className = "msg err";
+          return;
+        }
+        try {
+          const res = await fetch("/console/apply-preset", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ yaml: yamlText, preset: presetSel.value }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            const e = data.error || {};
+            $("validate-status").textContent = `Preset error: ${e.message || res.status}`;
+            $("validate-status").className = "msg err";
+            return;
+          }
+          $("deck-editor").value = data.yaml;
+          const diffView = $("preset-diff-view");
+          if (diffView) diffView.textContent = data.yaml_diff || "(no YAML changes)";
+          const notesEl = $("preset-notes");
+          if (notesEl) {
+            const notes = Array.isArray(data.notes) ? data.notes : [];
+            const header = `Applied preset '${data.preset.name}' (deck_hash: ${(data.deck_hash || "").slice(0, 12)}).`;
+            notesEl.textContent = notes.length ? `${header} ${notes.join(" ")}` : header;
+            notesEl.className = "msg ok";
+          }
+          const diffDetails = $("preset-diff-details");
+          if (diffDetails) diffDetails.open = true;
+          $("validate-status").textContent = `Applied level preset '${data.preset.name}' into YAML Deck Editor.`;
+          $("validate-status").className = "msg ok";
+          await onDeckLoadedInEditor(`preset:${data.preset.name}`);
+        } catch (err) {
+          $("validate-status").textContent = `Failed to apply preset: ${err}`;
+          $("validate-status").className = "msg err";
+        }
       });
     }
     const deckEditor = $("deck-editor");

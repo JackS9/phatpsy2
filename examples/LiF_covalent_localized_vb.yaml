@@ -1,39 +1,45 @@
 title: LiF Covalent Diabat (Li. F., Strictly 1-Center Heitler-London VB, ADF-DZ/STO-6G)
-net_spin: 0
 control:
   method: masked_vb
   vb_wavefunction: pp
   domain_mode: strict_1c
   core_embedding: all_electron
   integral_backend: sto_ng
-  sto_ng_primitives: 6
   spin_unrestricted: false
   max_cycles: 400
-  convergence: 1.0e-06
   default_basis: ADF-DZ
   vb_orbital_specs:
   - role: inactive
-    atoms: [Li1]
+    atoms:
+    - Li1
   - role: inactive
-    atoms: [F1]
+    atoms:
+    - F1
   - role: inactive
-    atoms: [F1]
+    atoms:
+    - F1
   - role: inactive
-    atoms: [F1]
+    atoms:
+    - F1
   - role: inactive
-    atoms: [F1]
+    atoms:
+    - F1
   - role: active
-    atoms: [Li1]
+    atoms:
+    - Li1
   - role: active
-    atoms: [F1]
+    atoms:
+    - F1
 geometry:
 - element: Li
   id: Li1
-  xyz: [0.0, 0.0, 0.0]
-  active: true
-  basis: ADF-DZ
+  xyz:
+  - 0.0
+  - 0.0
+  - 0.0
 - element: F
   id: F1
-  xyz: [0.0, 0.0, 2.955]
-  active: true
-  basis: ADF-DZ
+  xyz:
+  - 0.0
+  - 0.0
+  - 2.955

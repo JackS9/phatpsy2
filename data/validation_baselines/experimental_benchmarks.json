@@ -1,10 +1,16 @@
 {
-  "description": "Layer B external experimental and high-level computational benchmarks",
+  "schema_version": "2.0",
+  "description": "Layer B external experimental and high-level computational benchmarks with sourced citations and explicit uncertainty tracking (Stage 1 R7).",
   "sources": [
-    "NIST Computational Chemistry Comparison and Benchmark Database (CCCBDB)",
+    "NIST Computational Chemistry Comparison and Benchmark Database (CCCBDB, Release 22)",
+    "K. P. Huber and G. Herzberg, Molecular Spectra and Molecular Structure, Vol. IV: Constants of Diatomic Molecules (Van Nostrand Reinhold, 1979)",
+    "G. Herzberg, Molecular Spectra and Molecular Structure, Vols I & III",
+    "B. Ruscic et al., Active Thermochemical Tables (ATcT), Argonne National Laboratory",
     "CRC Handbook of Chemistry and Physics (97th Ed.)",
-    "Herzberg, Molecular Spectra and Molecular Structure (Vols I & III)",
-    "Somorjai & Li, Introduction to Surface Chemistry and Catalysis"
+    "C. W. Bauschlicher, Jr. and S. R. Langhoff, J. Chem. Phys. 89, 4246-4254 (1988)",
+    "W. S. Benedict, N. Gailar, and E. K. Plyler, J. Chem. Phys. 24, 1139-1165 (1956)",
+    "W. L. Meerts and A. Dymanus, J. Mol. Spectrosc. 44, 320-346 (1972)",
+    "G. A. Somorjai and Y. Li, Introduction to Surface Chemistry and Catalysis (2nd Ed., 2010)"
   ],
   "systems": {
     "N2": {
@@ -13,8 +19,46 @@
       "harmonic_frequency_cm": 2358.57,
       "dissociation_energy_d0_ev": 9.759,
       "dissociation_energy_d0_kcal_mol": 225.06,
+      "dissociation_energy_de_ev": 9.91,
       "ionization_potential_ev": 15.581,
-      "dipole_moment_debye": 0.0
+      "dipole_moment_debye": 0.0,
+      "observables": {
+        "r_e_bohr": {
+          "value": 2.0744,
+          "unit": "Bohr",
+          "uncertainty": null,
+          "source": "NIST CCCBDB / Huber & Herzberg (1979), r_e = 1.0977 A",
+          "status": "uncertainty_unverified"
+        },
+        "harmonic_frequency_cm": {
+          "value": 2358.57,
+          "unit": "cm^-1",
+          "uncertainty": null,
+          "source": "NIST CCCBDB / Huber & Herzberg (1979)",
+          "status": "uncertainty_unverified"
+        },
+        "dissociation_energy_d0_ev": {
+          "value": 9.759,
+          "unit": "eV",
+          "uncertainty": null,
+          "source": "NIST CCCBDB / Huber & Herzberg (1979)",
+          "status": "uncertainty_unverified"
+        },
+        "dissociation_energy_de_ev": {
+          "value": 9.91,
+          "unit": "eV",
+          "uncertainty": null,
+          "source": "Huber & Herzberg (1979), D_e = D_0 + G(0) with ZPE ~ 0.146 eV",
+          "status": "uncertainty_unverified"
+        },
+        "dipole_moment_debye": {
+          "value": 0.0,
+          "unit": "Debye",
+          "uncertainty": 0.0,
+          "source": "Exact zero by D_inf_h inversion symmetry",
+          "status": "verified"
+        }
+      }
     },
     "CO": {
       "r_e_angstrom": 1.1283,
@@ -22,10 +66,49 @@
       "harmonic_frequency_cm": 2169.81,
       "dissociation_energy_d0_ev": 11.087,
       "dissociation_energy_d0_kcal_mol": 255.68,
+      "dissociation_energy_de_ev": 11.23,
       "ionization_potential_ev": 14.014,
       "permanent_dipole_debye": 0.112,
       "dipole_polarity": "C(-) O(+)",
-      "mean_polarizability_bohr3": 13.08
+      "mean_polarizability_bohr3": 13.08,
+      "observables": {
+        "r_e_bohr": {
+          "value": 2.132,
+          "unit": "Bohr",
+          "uncertainty": null,
+          "source": "NIST CCCBDB / Huber & Herzberg (1979), r_e = 1.1283 A",
+          "status": "uncertainty_unverified"
+        },
+        "harmonic_frequency_cm": {
+          "value": 2169.81,
+          "unit": "cm^-1",
+          "uncertainty": null,
+          "source": "NIST CCCBDB / Huber & Herzberg (1979)",
+          "status": "uncertainty_unverified"
+        },
+        "dissociation_energy_d0_ev": {
+          "value": 11.087,
+          "unit": "eV",
+          "uncertainty": null,
+          "source": "NIST CCCBDB / Huber & Herzberg (1979)",
+          "status": "uncertainty_unverified"
+        },
+        "dissociation_energy_de_ev": {
+          "value": 11.23,
+          "unit": "eV",
+          "uncertainty": null,
+          "source": "Huber & Herzberg (1979), D_e = D_0 + G(0) with ZPE ~ 0.135 eV",
+          "status": "uncertainty_unverified"
+        },
+        "permanent_dipole_debye": {
+          "value": 0.112,
+          "unit": "Debye",
+          "uncertainty": null,
+          "source": "NIST CCCBDB (polarity C(-) O(+))",
+          "status": "uncertainty_unverified",
+          "notes": "Negative end on C: C(-) O(+); famously correlation-sensitive (RHF gives wrong sign)."
+        }
+      }
     },
     "NO": {
       "r_e_angstrom": 1.1508,
@@ -36,11 +119,116 @@
       "bonding_electrons": 8,
       "antibonding_electrons": 3,
       "formal_bond_order": 2.5,
-      "harmonic_frequency_cm": 1904.20,
+      "harmonic_frequency_cm": 1904.2,
       "dissociation_energy_d0_ev": 6.496,
       "dissociation_energy_d0_kcal_mol": 149.8,
+      "dissociation_energy_de_ev": 6.61,
       "ionization_potential_ev": 9.264,
-      "permanent_dipole_debye": 0.1587
+      "permanent_dipole_debye": 0.15872,
+      "dipole_polarity": "N(-) O(+)",
+      "observables": {
+        "r_e_bohr": {
+          "value": 2.1747,
+          "unit": "Bohr",
+          "uncertainty": null,
+          "source": "NIST CCCBDB / Huber & Herzberg (1979), r_e = 1.1508 A",
+          "status": "uncertainty_unverified"
+        },
+        "harmonic_frequency_cm": {
+          "value": 1904.2,
+          "unit": "cm^-1",
+          "uncertainty": null,
+          "source": "NIST CCCBDB / Huber & Herzberg (1979)",
+          "status": "uncertainty_unverified"
+        },
+        "dissociation_energy_d0_ev": {
+          "value": 6.496,
+          "unit": "eV",
+          "uncertainty": null,
+          "source": "NIST CCCBDB / Huber & Herzberg (1979)",
+          "status": "uncertainty_unverified"
+        },
+        "dissociation_energy_de_ev": {
+          "value": 6.61,
+          "unit": "eV",
+          "uncertainty": null,
+          "source": "Huber & Herzberg (1979), D_e = D_0 + G(0) with ZPE ~ 0.118 eV",
+          "status": "uncertainty_unverified"
+        },
+        "permanent_dipole_debye": {
+          "value": 0.15872,
+          "unit": "Debye",
+          "uncertainty": null,
+          "source": "NIST CCCBDB / Meerts & Dymanus, J. Mol. Spectrosc. 44, 320 (1972); polarity N(-) O(+)",
+          "status": "uncertainty_unverified",
+          "notes": "Negative end on N: N(-) O(+)."
+        }
+      }
+    },
+    "LiF": {
+      "r_e_angstrom": 1.56386,
+      "r_e_bohr": 2.95527,
+      "harmonic_frequency_cm": 910.57,
+      "dipole_moment_eq_debye": 6.284,
+      "dipole_moment_v0_debye": 6.327,
+      "dipole_polarity": "Li(+) F(-)",
+      "li_ionization_potential_ev": 5.3917,
+      "f_electron_affinity_ev": 3.401,
+      "ionic_covalent_crossing_r_c_bohr": 13.7,
+      "dissociation_energy_d0_ev": null,
+      "dissociation_energy_de_ev": null,
+      "observables": {
+        "r_e_bohr": {
+          "value": 2.95527,
+          "unit": "Bohr",
+          "uncertainty": null,
+          "source": "NIST CCCBDB / Huber & Herzberg (1979), r_e = 1.56386 A",
+          "status": "uncertainty_unverified"
+        },
+        "harmonic_frequency_cm": {
+          "value": 910.57,
+          "unit": "cm^-1",
+          "uncertainty": null,
+          "source": "NIST CCCBDB / Huber & Herzberg (1979), 7Li19F",
+          "status": "uncertainty_unverified"
+        },
+        "dipole_moment_eq_debye": {
+          "value": 6.284,
+          "unit": "Debye",
+          "uncertainty": null,
+          "source": "NIST CCCBDB (mu_e at r_e; v=0 is 6.327 D, polarity Li(+) F(-))",
+          "status": "uncertainty_unverified"
+        },
+        "li_ionization_potential_ev": {
+          "value": 5.3917,
+          "unit": "eV",
+          "uncertainty": null,
+          "source": "NIST Atomic Spectra Database (Li I)",
+          "status": "uncertainty_unverified"
+        },
+        "f_electron_affinity_ev": {
+          "value": 3.401,
+          "unit": "eV",
+          "uncertainty": null,
+          "source": "NIST Chemistry WebBook (F electron affinity)",
+          "status": "uncertainty_unverified"
+        },
+        "ionic_covalent_crossing_r_c_bohr": {
+          "value": 13.7,
+          "unit": "Bohr",
+          "uncertainty": null,
+          "source": "1 / (IP(Li) - EA(F)) in a.u. (~13.67 Bohr); Bauschlicher & Langhoff, J. Chem. Phys. 89, 4246 (1988)",
+          "status": "uncertainty_unverified",
+          "notes": "Electrostatic estimate from asymptotic IP(Li) - EA(F) = 1.991 eV; full MRCI/FCI avoided crossing ~13.7 Bohr."
+        },
+        "dissociation_energy_d0_ev": {
+          "value": null,
+          "unit": "eV",
+          "uncertainty": null,
+          "source": "source needed (Huber & Herzberg / ATcT primary lookup pending)",
+          "status": "reference_unverified"
+        }
+      }
     },
     "H2O": {
       "r_oh_angstrom": 0.9578,
@@ -52,12 +240,93 @@
         "v1_symmetric_stretch": 3657.05,
         "v2_bend": 1594.75,
         "v3_asymmetric_stretch": 3755.93
+      },
+      "harmonic_frequencies_cm": {
+        "omega1_symmetric_stretch": 3832.0,
+        "omega2_bend": 1648.5,
+        "omega3_asymmetric_stretch": 3942.5
+      },
+      "atomization_energy_d0_kcal_mol": 219.3,
+      "atomization_energy_de_kcal_mol": 232.5,
+      "observables": {
+        "r_oh_bohr": {
+          "value": 1.81,
+          "unit": "Bohr",
+          "uncertainty": null,
+          "source": "NIST CCCBDB (0.9578 A)",
+          "status": "uncertainty_unverified"
+        },
+        "angle_hoh_deg": {
+          "value": 104.48,
+          "unit": "deg",
+          "uncertainty": null,
+          "source": "NIST CCCBDB",
+          "status": "uncertainty_unverified"
+        },
+        "permanent_dipole_debye": {
+          "value": 1.8546,
+          "unit": "Debye",
+          "uncertainty": null,
+          "source": "NIST CCCBDB",
+          "status": "uncertainty_unverified"
+        },
+        "atomization_energy_d0_kcal_mol": {
+          "value": 219.3,
+          "unit": "kcal/mol",
+          "uncertainty": 0.01,
+          "source": "ATcT / Ruscic et al. (95% confidence ~0.002-0.01 kcal/mol)",
+          "status": "verified"
+        },
+        "atomization_energy_de_kcal_mol": {
+          "value": 232.5,
+          "unit": "kcal/mol",
+          "uncertainty": 0.1,
+          "source": "Feller / ATcT ZPE-corrected equilibrium atomization benchmark",
+          "status": "verified"
+        },
+        "harmonic_omega1_cm": {
+          "value": 3832.0,
+          "unit": "cm^-1",
+          "uncertainty": null,
+          "source": "Benedict, Gailar & Plyler, J. Chem. Phys. 24, 1139 (1956)",
+          "status": "uncertainty_unverified"
+        },
+        "harmonic_omega2_cm": {
+          "value": 1648.5,
+          "unit": "cm^-1",
+          "uncertainty": null,
+          "source": "Benedict, Gailar & Plyler, J. Chem. Phys. 24, 1139 (1956)",
+          "status": "uncertainty_unverified"
+        },
+        "harmonic_omega3_cm": {
+          "value": 3942.5,
+          "unit": "cm^-1",
+          "uncertainty": null,
+          "source": "Benedict, Gailar & Plyler, J. Chem. Phys. 24, 1139 (1956)",
+          "status": "uncertainty_unverified"
+        }
       }
     },
     "EO_to_AA": {
       "reaction_enthalpy_kcal_mol": -27.2,
       "activation_energy_forward_kcal_mol": 57.2,
-      "description": "Exothermic unimolecular isomerization of ethylene oxide to acetaldehyde"
+      "description": "Exothermic unimolecular isomerization of ethylene oxide to acetaldehyde",
+      "observables": {
+        "reaction_enthalpy_kcal_mol": {
+          "value": -27.2,
+          "unit": "kcal/mol",
+          "uncertainty": null,
+          "source": "NIST WebBook / ATcT gas-phase standard enthalpies of formation at 298 K (EO ~ -52.6 kJ/mol, AA ~ -166.4 kJ/mol)",
+          "status": "uncertainty_unverified"
+        },
+        "activation_energy_forward_kcal_mol": {
+          "value": 57.2,
+          "unit": "kcal/mol",
+          "uncertainty": null,
+          "source": "Gas-phase pyrolysis kinetics (rate-determining EO -> TS2 1,2-H shift barrier; literature range ~57-59 kcal/mol)",
+          "status": "uncertainty_unverified"
+        }
+      }
     },
     "Bulk_Ni": {
       "crystal_structure": "FCC",
@@ -67,7 +336,23 @@
       "cohesive_energy_ev_atom": 4.44,
       "cohesive_energy_kcal_mol": 102.4,
       "magnetic_moment_bohr_magneton": 0.616,
-      "work_function_100_ev": 5.22
+      "work_function_100_ev": 5.22,
+      "observables": {
+        "lattice_constant_bohr": {
+          "value": 6.659,
+          "unit": "Bohr",
+          "uncertainty": null,
+          "source": "CRC Handbook of Chemistry and Physics (97th Ed.)",
+          "status": "uncertainty_unverified"
+        },
+        "cohesive_energy_ev_atom": {
+          "value": 4.44,
+          "unit": "eV/atom",
+          "uncertainty": null,
+          "source": "CRC Handbook / Kittel",
+          "status": "uncertainty_unverified"
+        }
+      }
     },
     "CO_on_Ni100": {
       "adsorption_site": "top (on-top)",
@@ -75,7 +360,23 @@
       "adsorption_energy_ev": -1.3,
       "co_stretch_frequency_gas_cm": 2143.0,
       "co_stretch_frequency_adsorbed_cm": 2065.0,
-      "co_frequency_shift_cm": -78.0
+      "co_frequency_shift_cm": -78.0,
+      "observables": {
+        "adsorption_energy_kcal_mol": {
+          "value": -30.0,
+          "unit": "kcal/mol",
+          "uncertainty": null,
+          "source": "Somorjai & Li, Introduction to Surface Chemistry and Catalysis (2nd Ed.)",
+          "status": "uncertainty_unverified"
+        },
+        "co_frequency_shift_cm": {
+          "value": -78.0,
+          "unit": "cm^-1",
+          "uncertainty": null,
+          "source": "Somorjai & Li, Introduction to Surface Chemistry and Catalysis (2nd Ed.)",
+          "status": "uncertainty_unverified"
+        }
+      }
     }
   }
 }

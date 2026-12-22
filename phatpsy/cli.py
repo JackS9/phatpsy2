@@ -858,7 +858,7 @@ def handle_vb(args):
     in_path = Path(args.input_file)
     fmt = detect_format(in_path)
     if fmt in ("xyz", "pdb", "gaussian", "poscar", "cif", "gro", "mol", "sdf", "gen", "car", "arc", "res", "cell", "extxyz", "lammps-data", "ase"):
-        ctrl = ControlConfig.localized_vb(basis=args.basis or "ADF-TZP")
+        ctrl = ControlConfig.localized_vb(basis=args.basis or "DZP")
         deck = build_molecule(
             in_path,
             basis=ctrl.default_basis,

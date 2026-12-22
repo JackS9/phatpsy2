@@ -114,7 +114,7 @@ def test_eo_to_aa_five_decks_round_trip_and_match_summary() -> None:
         assert rt.control.spin_unrestricted is False
         assert rt.net_spin == 0
         assert [a.id for a in rt.geometry] == expected_atoms
-        assert all(a.basis == "SZ" for a in rt.geometry)
+        assert all(rt.get_effective_basis_for_atom(a) == "SZ" for a in rt.geometry)
         assert len(rt.control.vb_orbital_specs or []) == 14
 
         has_seed = any("seed" in s for s in (rt.control.vb_orbital_specs or []))

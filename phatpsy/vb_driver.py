@@ -166,6 +166,7 @@ from phatpsy.localized_vb import (
     symmetry_mask,
 )
 from phatpsy.multicenter_integrals import (
+    MolecularAOIntegrals,
     PySCFSTOContext,
     molecular_ao_integrals,
     pyscf_jk_from_ctx,
@@ -2385,13 +2386,26 @@ class LocalizedVBDriver:
         )
 
         # One-center strict HL / PP / Covalent / CAS model on collinear diatomics when requested
+        def _specs_are_strict_1c(specs_list: Optional[Sequence[Dict[str, Any]]]) -> bool:
+            if not specs_list:
+                return True
+            for spec in specs_list:
+                if not isinstance(spec, dict):
+                    return False
+                raw_atoms = spec.get("atoms", spec.get("domain_atoms", []))
+                if isinstance(raw_atoms, (str, int)):
+                    raw_atoms = [raw_atoms]
+                if len(raw_atoms) != 1:
+                    return False
+            return True
+
         can_use_diatomic_1c_model = (
             len(active_atoms) == 2
             and not spectator_atoms
             and domain_mode == "strict_1c"
-            and not vb_orbital_specs
+            and _specs_are_strict_1c(vb_orbital_specs)
             and (vb_wf in ("covalent", "pp", "hl") or (method_name == "localized_vb" and vb_wf == "cas"))
-            and isinstance(ints, (AOIntegrals, EmbeddedAOIntegrals))
+            and isinstance(ints, (AOIntegrals, EmbeddedAOIntegrals, MolecularAOIntegrals))
             and abs(active_atoms[0].xyz[0] - active_atoms[1].xyz[0]) < 1e-9
             and abs(active_atoms[0].xyz[1] - active_atoms[1].xyz[1]) < 1e-9
             and abs(active_atoms[1].xyz[2] - active_atoms[0].xyz[2]) > 1e-9
@@ -2480,22 +2494,131 @@ class LocalizedVBDriver:
                 core_mode,
                 spin_override,
                 active_charge,
+                vb_orbital_specs=vb_orbital_specs,
+                sto_ng_primitives=sto_ng_k,
                 allow_large_auto_cas=eff_allow_large_auto_cas,
                 max_auto_cas_determinants=eff_max_auto_cas_dets,
             )
-            # Build OrbitalSpecs directly using atom_of & m quantum numbers
+            # Build OrbitalSpecs directly using atom_of & m quantum numbers.
+            # When explicit single-atom vb_orbital_specs are supplied without
+            # symmetry labels, assign canonical collinear-diatomic symmetries
+            # (prioritizing sigma for the first active bond pair, then pi_x/pi_y)
+            # and build clean 1-center h-eigenvalue seeds inside each (atom, sym)
+            # block so paired active orbitals always share an irrep.
             specs: List[OrbitalSpec] = []
             x0_mapped: List[np.ndarray] = []
-            for r_str, vec in zip(roles_g, x0_g):
-                dom_ao = int(np.argmax(np.abs(vec)))
-                ia = int(ints.atom_of[dom_ao])
-                m_val = int(ints.basis[dom_ao].m)
-                sym_str = "sigma" if m_val == 0 else ("pi_x" if m_val == 1 else "pi_y")
-                if r_str == "inactive":
-                    specs.append(OrbitalSpec(ia, sym_str, "inactive"))
-                else:
-                    specs.append(OrbitalSpec(ia, sym_str, "pair-a", pair=0))
-                x0_mapped.append(vec)
+            if vb_orbital_specs:
+                id_to_idx_1c: Dict[str, int] = {}
+                for idx_a, atom_a in enumerate(active_atoms):
+                    if atom_a.id:
+                        id_to_idx_1c[str(atom_a.id)] = idx_a
+                    id_to_idx_1c.setdefault(f"{atom_a.element.strip().capitalize()}{idx_a + 1}", idx_a)
+
+                spec_atoms: List[int] = []
+                spec_roles: List[str] = []
+                spec_syms_explicit: List[Optional[str]] = []
+                for spec_d in vb_orbital_specs:
+                    r_str = str(spec_d.get("role", "active")).strip().lower()
+                    raw_a = spec_d.get("atoms", spec_d.get("domain_atoms", []))
+                    if isinstance(raw_a, (str, int)):
+                        raw_a = [raw_a]
+                    ref_a = raw_a[0]
+                    ia = int(ref_a) if isinstance(ref_a, (int, np.integer)) else id_to_idx_1c[str(ref_a)]
+                    spec_atoms.append(ia)
+                    spec_roles.append(r_str)
+                    sym_opt = spec_d.get("sym")
+                    spec_syms_explicit.append(str(sym_opt).strip().lower() if sym_opt else None)
+
+                # Assign active symmetries first so opposite-atom pairs match irreps:
+                # 1st pair -> sigma, 2nd -> pi_x, 3rd -> pi_y, then sigma...
+                pair_sym_cycle = ("sigma", "pi_x", "pi_y")
+                assigned_syms: List[Optional[str]] = list(spec_syms_explicit)
+                for ia in (0, 1):
+                    act_indices = [i for i, (a_i, r_i) in enumerate(zip(spec_atoms, spec_roles)) if a_i == ia and r_i != "inactive"]
+                    used_cycle_idx = 0
+                    for idx_s in act_indices:
+                        if assigned_syms[idx_s] is None:
+                            assigned_syms[idx_s] = pair_sym_cycle[used_cycle_idx % len(pair_sym_cycle)]
+                            used_cycle_idx += 1
+
+                    # Assign inactive symmetries using standard atomic shell filling
+                    # (1s->sigma, 2s->sigma, 2p->pi_x, pi_y, sigma; respecting already-used active sigma/pi)
+                    inact_indices = [i for i, (a_i, r_i) in enumerate(zip(spec_atoms, spec_roles)) if a_i == ia and r_i == "inactive"]
+                    n_inact_ia = len(inact_indices)
+                    n_act_sigma = sum(1 for i in act_indices if assigned_syms[i] == "sigma")
+                    # Available symmetry masks on this atom
+                    has_pi = len(symmetry_mask(ints, ia, "pi_x")) > 0 and len(symmetry_mask(ints, ia, "pi_y")) > 0
+                    inact_plan: List[str] = []
+                    # Core + valence s shells are sigma (1 for H/He/Li/Be, 2 for B..Ne, 3 for Na..Ar)
+                    z_ia = _atomic_num(active_atoms[ia])
+                    n_s_shells = 1 if z_ia <= 4 else (2 if z_ia <= 10 else 3)
+                    for _ in range(min(n_inact_ia, n_s_shells)):
+                        inact_plan.append("sigma")
+                    rem = n_inact_ia - len(inact_plan)
+                    if rem > 0 and has_pi:
+                        # Fill lone-pair pi_x, pi_y before extra inactive sigma when an active sigma exists
+                        fill_order = ("pi_x", "pi_y", "sigma") if n_act_sigma > 0 else ("sigma", "pi_x", "pi_y")
+                        for k_rem in range(rem):
+                            inact_plan.append(fill_order[k_rem % len(fill_order)])
+                    else:
+                        inact_plan.extend(["sigma"] * rem)
+                    for idx_s, sym_s in zip(inact_indices, inact_plan):
+                        if assigned_syms[idx_s] is None:
+                            assigned_syms[idx_s] = sym_s
+
+                # Build clean 1-center h-eigenvector seeds per (atom, sym) block
+                block_evecs: Dict[Tuple[int, str], np.ndarray] = {}
+                block_cursor: Dict[Tuple[int, str], int] = {}
+                for ia in (0, 1):
+                    for sym_s in ("sigma", "pi_x", "pi_y"):
+                        m_idx = symmetry_mask(ints, ia, sym_s)
+                        if len(m_idx) == 0:
+                            continue
+                        S_b = 0.5 * (ints.S[np.ix_(m_idx, m_idx)] + ints.S[np.ix_(m_idx, m_idx)].T)
+                        h_b = 0.5 * (ints.h[np.ix_(m_idx, m_idx)] + ints.h[np.ix_(m_idx, m_idx)].T)
+                        w_s_b, v_s_b = np.linalg.eigh(S_b)
+                        keep_b = w_s_b > 1e-10
+                        X_b = v_s_b[:, keep_b] / np.sqrt(w_s_b[keep_b])
+                        _, c_orth = np.linalg.eigh(X_b.T @ h_b @ X_b)
+                        C_b = X_b @ c_orth
+                        block_evecs[(ia, sym_s)] = C_b
+                        block_cursor[(ia, sym_s)] = 0
+
+                # Inactive orbitals take the lowest 1-center eigenvectors first, then active
+                order_indices = (
+                    [i for i, r_i in enumerate(spec_roles) if r_i == "inactive"]
+                    + [i for i, r_i in enumerate(spec_roles) if r_i != "inactive"]
+                )
+                seeds_by_spec: List[Optional[np.ndarray]] = [None] * len(spec_roles)
+                for idx_s in order_indices:
+                    ia = spec_atoms[idx_s]
+                    sym_s = assigned_syms[idx_s] or "sigma"
+                    m_idx = symmetry_mask(ints, ia, sym_s)
+                    C_b = block_evecs[(ia, sym_s)]
+                    col_k = min(block_cursor[(ia, sym_s)], C_b.shape[1] - 1)
+                    block_cursor[(ia, sym_s)] += 1
+                    vec = np.zeros(ints.nao, dtype=float)
+                    vec[m_idx] = C_b[:, col_k]
+                    seeds_by_spec[idx_s] = vec
+
+                for ia, r_str, sym_s, vec in zip(spec_atoms, spec_roles, assigned_syms, seeds_by_spec):
+                    sym_final = sym_s or "sigma"
+                    if r_str == "inactive":
+                        specs.append(OrbitalSpec(ia, sym_final, "inactive"))
+                    else:
+                        specs.append(OrbitalSpec(ia, sym_final, "pair-a", pair=0))
+                    x0_mapped.append(vec if vec is not None else np.zeros(ints.nao, dtype=float))
+            else:
+                for r_str, vec in zip(roles_g, x0_g):
+                    dom_ao = int(np.argmax(np.abs(vec)))
+                    ia = int(ints.atom_of[dom_ao])
+                    m_val = int(ints.basis[dom_ao].m)
+                    sym_str = "sigma" if m_val == 0 else ("pi_x" if m_val == 1 else "pi_y")
+                    if r_str == "inactive":
+                        specs.append(OrbitalSpec(ia, sym_str, "inactive"))
+                    else:
+                        specs.append(OrbitalSpec(ia, sym_str, "pair-a", pair=0))
+                    x0_mapped.append(vec)
             # Only use LocalizedVBModel directly if all active electrons match 1 electron per active spec
             act_idx_specs = [i for i, s in enumerate(specs) if s.role != "inactive"]
             if len(act_idx_specs) == sum(nelec_g) and nelec_g[0] == nelec_g[1] and len(act_idx_specs) % 2 == 0:
