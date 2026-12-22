@@ -15,6 +15,10 @@
     "NIST Atomic Spectra Database (ASD v5.12), Li I ionization energy",
     "C. Blondel, C. Delsart, and F. Goldfarb, J. Phys. B 34, L281 (2001) (F electron affinity via NIST WebBook)",
     "W. S. Benedict, N. Gailar, and E. K. Plyler, J. Chem. Phys. 24, 1139-1165 (1956)",
+    "A. R. Hoy and P. R. Bunker, J. Mol. Spectrosc. 74, 1-8 (1979)",
+    "S. A. Clough, Y. Beers, G. P. Klein, and L. S. Rothman, J. Chem. Phys. 59, 2254-2259 (1973)",
+    "T. R. Dyke and J. S. Muenter, J. Chem. Phys. 59, 3125-3126 (1973)",
+    "S. L. Shostak, W. L. Ebenstein, and J. S. Muenter, J. Chem. Phys. 94, 5875-5882 (1991)",
     "W. L. Meerts and A. Dymanus, J. Mol. Spectrosc. 44, 320-346 (1972)",
     "G. A. Somorjai and Y. Li, Introduction to Surface Chemistry and Catalysis (2nd Ed., 2010)"
   ],
@@ -371,6 +375,8 @@
       "r_oh_bohr": 1.81,
       "angle_hoh_deg": 104.48,
       "permanent_dipole_debye": 1.8546,
+      "dipole_moment_v0_debye": 1.85498,
+      "dipole_moment_eq_debye": 1.847,
       "ionization_potential_ev": 12.621,
       "vibrational_frequencies_cm": {
         "v1_symmetric_stretch": 3657.05,
@@ -382,6 +388,7 @@
         "omega2_bend": 1648.5,
         "omega3_asymmetric_stretch": 3942.5
       },
+      "atomization_energy_d0_atct_kj_mol": 917.83,
       "atomization_energy_d0_kcal_mol": 219.3,
       "atomization_energy_de_kcal_mol": 232.5,
       "observables": {
@@ -389,34 +396,63 @@
           "value": 1.81,
           "unit": "Bohr",
           "uncertainty": null,
-          "source": "NIST CCCBDB (0.9578 A)",
-          "status": "uncertainty_unverified"
+          "definition": "Equilibrium O-H bond length r_e at PES minimum (0.9578 A = 1.8100 Bohr; distinct from ground-state vibrationally averaged r_0)",
+          "source": "Hoy & Bunker, J. Mol. Spectrosc. 74, 1 (1979) / Benedict, Gailar & Plyler (1956) via NIST CCCBDB (no uncertainty stated in compilation)",
+          "status": "sourced_no_uncertainty_in_compilation"
         },
         "angle_hoh_deg": {
           "value": 104.48,
           "unit": "deg",
           "uncertainty": null,
-          "source": "NIST CCCBDB",
-          "status": "uncertainty_unverified"
+          "definition": "Equilibrium H-O-H bond angle theta_e at PES minimum (distinct from ground-state vibrationally averaged theta_0)",
+          "source": "Hoy & Bunker, J. Mol. Spectrosc. 74, 1 (1979) / Benedict, Gailar & Plyler (1956) via NIST CCCBDB (no uncertainty stated in compilation)",
+          "status": "sourced_no_uncertainty_in_compilation"
         },
         "permanent_dipole_debye": {
           "value": 1.8546,
           "unit": "Debye",
+          "uncertainty": 0.0006,
+          "definition": "Ground-state (v=0) electric dipole moment mu(v=0) (distinct from equilibrium mu_e ~ 1.847 D)",
+          "source": "Clough et al., J. Chem. Phys. 59, 2254 (1973) (1.8546 +/- 0.0006 D); Dyke & Muenter, J. Chem. Phys. 59, 3125 (1973) (1.8546 +/- 0.0004 D)",
+          "status": "verified"
+        },
+        "dipole_moment_v0_debye": {
+          "value": 1.85498,
+          "unit": "Debye",
+          "uncertainty": 0.00009,
+          "definition": "Precision ground-state (v=0) rotationless dipole moment mu(v=0) (distinct from equilibrium mu_e ~ 1.847 D)",
+          "source": "Shostak, Ebenstein & Muenter, J. Chem. Phys. 94, 5875 (1991) via NIST CCCBDB / IAPWS",
+          "status": "verified"
+        },
+        "dipole_moment_eq_debye": {
+          "value": 1.847,
+          "unit": "Debye",
           "uncertainty": null,
-          "source": "NIST CCCBDB",
-          "status": "uncertainty_unverified"
+          "definition": "Estimated equilibrium dipole moment mu_e at r_e, theta_e without zero-point vibrational averaging (distinct from mu(v=0) = 1.85498(9) D)",
+          "source": "Clough et al., J. Chem. Phys. 59, 2254 (1973) isotopic equilibrium estimate (no uncertainty stated in compilation)",
+          "status": "sourced_no_uncertainty_in_compilation"
+        },
+        "atomization_energy_d0_atct_kj_mol": {
+          "value": 917.83,
+          "unit": "kJ/mol",
+          "uncertainty": 0.03,
+          "definition": "D_0(0 K) total atomization energy to O(3P) + 2 H(2S); distinct from equilibrium D_e = D_0 + ZPE (~232.5 kcal/mol)",
+          "source": "Active Thermochemical Tables (ATcT), Ruscic et al. (95% confidence)",
+          "status": "verified"
         },
         "atomization_energy_d0_kcal_mol": {
           "value": 219.3,
           "unit": "kcal/mol",
           "uncertainty": 0.01,
-          "source": "ATcT / Ruscic et al. (95% confidence ~0.002-0.01 kcal/mol)",
+          "definition": "D_0(0 K) total atomization energy to O(3P) + 2 H(2S) (ATcT 917.83 +/- 0.03 kJ/mol = 219.367 +/- 0.007 kcal/mol; legacy 219.3 preserved); distinct from D_e",
+          "source": "ATcT / Ruscic et al. (95% confidence ~0.007-0.01 kcal/mol)",
           "status": "verified"
         },
         "atomization_energy_de_kcal_mol": {
           "value": 232.5,
           "unit": "kcal/mol",
           "uncertainty": 0.1,
+          "definition": "D_e equilibrium total atomization energy from PES minimum to O(3P) + 2 H(2S) (D_e = D_0 + ZPE, ZPE ~ 13.2 kcal/mol); distinct from D_0",
           "source": "Feller / ATcT ZPE-corrected equilibrium atomization benchmark",
           "status": "verified"
         },
@@ -424,22 +460,25 @@
           "value": 3832.0,
           "unit": "cm^-1",
           "uncertainty": null,
-          "source": "Benedict, Gailar & Plyler, J. Chem. Phys. 24, 1139 (1956)",
-          "status": "uncertainty_unverified"
+          "definition": "Harmonic symmetric O-H stretch omega_1 (experimental fundamental nu_1 = 3657.05 cm^-1; anharmonicity omega_1 - nu_1 ~ +175 cm^-1)",
+          "source": "Benedict, Gailar & Plyler, J. Chem. Phys. 24, 1139 (1956) (no uncertainty stated in compilation)",
+          "status": "sourced_no_uncertainty_in_compilation"
         },
         "harmonic_omega2_cm": {
           "value": 1648.5,
           "unit": "cm^-1",
           "uncertainty": null,
-          "source": "Benedict, Gailar & Plyler, J. Chem. Phys. 24, 1139 (1956)",
-          "status": "uncertainty_unverified"
+          "definition": "Harmonic H-O-H bend omega_2 (experimental fundamental nu_2 = 1594.75 cm^-1; anharmonicity omega_2 - nu_2 ~ +54 cm^-1)",
+          "source": "Benedict, Gailar & Plyler, J. Chem. Phys. 24, 1139 (1956) (no uncertainty stated in compilation)",
+          "status": "sourced_no_uncertainty_in_compilation"
         },
         "harmonic_omega3_cm": {
           "value": 3942.5,
           "unit": "cm^-1",
           "uncertainty": null,
-          "source": "Benedict, Gailar & Plyler, J. Chem. Phys. 24, 1139 (1956)",
-          "status": "uncertainty_unverified"
+          "definition": "Harmonic asymmetric O-H stretch omega_3 (experimental fundamental nu_3 = 3755.93 cm^-1; anharmonicity omega_3 - nu_3 ~ +187 cm^-1)",
+          "source": "Benedict, Gailar & Plyler, J. Chem. Phys. 24, 1139 (1956) (no uncertainty stated in compilation)",
+          "status": "sourced_no_uncertainty_in_compilation"
         }
       }
     },
