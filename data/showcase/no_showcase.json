@@ -1,0 +1,1022 @@
+{
+  "schema_version": "1.0",
+  "system": "NO",
+  "title": "Nitric Oxide (NO, X^2Pi) Showcase Methodological Ladder (Strict 1c -> TZP -> OO-CAS -> OO-MC-PDFT / OO-PT2)",
+  "canonical_deck": "examples/NO_localized_vb.yaml",
+  "deck_hash": "9bc027ebcd9d8d592337fd0545d9be849718bfabaf04e38ca093ba143da9d773",
+  "code_version": "76d49d9",
+  "generator": "tools/generate_no_showcase.py",
+  "provenance": {
+    "generated_utc": "2026-12-22T05:04:11+00:00",
+    "python_version": "3.12.2",
+    "platform": "macOS-15.8.1-x86_64-i386-64bit",
+    "blas_threads": 1,
+    "total_wall_time_s": 3037.632,
+    "tolerances": {
+      "energy_ha": 1e-05,
+      "dipole_debye": 0.0001,
+      "virial_ratio": 0.0001,
+      "frequency_cm": 1.0,
+      "bond_length_bohr": 0.0001,
+      "dissociation_ev": 0.001
+    },
+    "asymptote_treatment": "Separated ground-state atoms N(2S=3) + O(2S=2) evaluated at the identical basis and correlation method for every rung (fixes R=5.0 Bohr excited-state asymptote bias).",
+    "notes": [
+      "1-hop mask expansion (oo_mc_pdft_1hop) is omitted from diatomic ladders because no third atom exists (1-hop is identical to bond_local on diatomics).",
+      "OO-MC-PDFT and OO-PT2 are mutually exclusive alternatives (Contract C1) and are never summed.",
+      "All rungs use all-electron STO-6G integrals for apples-to-apples comparison across the ladder and against same-basis PySCF CASSCF/NEVPT2/CCSD(T) references."
+    ],
+    "asymptote_fix_comparison": {
+      "source": "data/diagnostics/pair_domain_pt2_stage3c_validation.json (block_a NO DZP)",
+      "before_r5_oo_pt2_energy_ha": -129.25967651,
+      "before_eq_oo_pt2_energy_ha": -129.58641037,
+      "before_r5_biased_dzp_oo_pt2_de_ev": 8.8909,
+      "defect_summary": "Stretched R=5.0 Bohr converged to an excited state (+116.9 mHa / +3.18 eV above CAS-PT2), biasing D_e high.",
+      "after_separated_atoms_dzp_oo_pt2_de_ev": 5.3029
+    }
+  },
+  "experimental_reference": {
+    "source_file": "data/validation_baselines/experimental_benchmarks.json",
+    "system_key": "NO",
+    "values": {
+      "r_e_angstrom": 1.1508,
+      "r_e_bohr": 2.1747,
+      "ground_state": "X^2Pi",
+      "spin_multiplicity": 2,
+      "valence_configuration": "(sigma_2s)^2 (sigma*_2s)^2 (pi_2p)^4 (sigma_2p)^2 (pi*_2p)^1",
+      "bonding_electrons": 8,
+      "antibonding_electrons": 3,
+      "formal_bond_order": 2.5,
+      "harmonic_frequency_cm": 1904.2,
+      "dissociation_energy_d0_ev": 6.496,
+      "dissociation_energy_d0_kcal_mol": 149.8,
+      "dissociation_energy_d0_kj_mol": 626.8064,
+      "dissociation_energy_d0_preferred_ev": 6.496391,
+      "dissociation_energy_d0_atct_kj_mol": 626.83,
+      "dissociation_energy_d0_atct_ev": 6.49664,
+      "dissociation_energy_de_ev": 6.61,
+      "ionization_potential_ev": 9.264,
+      "permanent_dipole_debye": 0.15872,
+      "dipole_polarity": "N(-) O(+)"
+    },
+    "observables": {
+      "r_e_bohr": {
+        "value": 2.1747,
+        "unit": "Bohr",
+        "uncertainty": null,
+        "definition": "Equilibrium internuclear distance r_e (X 2Pi; Huber & Herzberg: 1.15077 A = 2.17464 Bohr; legacy 2.1747 preserved)",
+        "source": "Huber & Herzberg (1979) via NIST WebBook (no uncertainty stated in compilation; negligible at showcase precision)",
+        "status": "sourced_no_uncertainty_in_compilation"
+      },
+      "harmonic_frequency_cm": {
+        "value": 1904.2,
+        "unit": "cm^-1",
+        "uncertainty": null,
+        "definition": "Harmonic vibrational constant omega_e for X 2Pi_1/2 spin-orbit component (1904.204 cm^-1; X 2Pi_3/2 is 1904.040 cm^-1)",
+        "source": "Huber & Herzberg (1979) via NIST WebBook (no uncertainty stated in compilation; negligible at showcase precision)",
+        "status": "sourced_no_uncertainty_in_compilation"
+      },
+      "harmonic_frequency_pi12_cm": {
+        "value": 1904.204,
+        "unit": "cm^-1",
+        "uncertainty": null,
+        "definition": "Harmonic vibrational constant omega_e specifically for X 2Pi_1/2 spin-orbit component",
+        "source": "Huber & Herzberg (1979) via NIST WebBook (no uncertainty stated in compilation)",
+        "status": "sourced_no_uncertainty_in_compilation"
+      },
+      "harmonic_frequency_pi32_cm": {
+        "value": 1904.04,
+        "unit": "cm^-1",
+        "uncertainty": null,
+        "definition": "Harmonic vibrational constant omega_e specifically for X 2Pi_3/2 spin-orbit component",
+        "source": "Huber & Herzberg (1979) via NIST WebBook (no uncertainty stated in compilation)",
+        "status": "sourced_no_uncertainty_in_compilation"
+      },
+      "dissociation_energy_d0_kj_mol": {
+        "value": 626.8064,
+        "unit": "kJ/mol",
+        "uncertainty": 0.0024,
+        "definition": "D_0(0 K): ground-state (v=0) dissociation energy to N(4S) + O(3P); distinct from equilibrium D_e = D_0 + G(0)",
+        "source": "Mar 2026 precision determination (626.8064 +/- 0.0024 kJ/mol, preferred); consistent with ATcT (626.830 +/- 0.060 kJ/mol)",
+        "status": "verified"
+      },
+      "dissociation_energy_d0_preferred_ev": {
+        "value": 6.496391,
+        "unit": "eV",
+        "uncertainty": 2.5e-05,
+        "definition": "D_0(0 K): Mar 2026 626.8064 +/- 0.0024 kJ/mol converted via CODATA 1 eV = 96.48533212 kJ/mol; distinct from D_e",
+        "source": "Mar 2026 precision determination (preferred); ATcT gives 6.49664 +/- 0.00062 eV",
+        "status": "verified"
+      },
+      "dissociation_energy_d0_atct_kj_mol": {
+        "value": 626.83,
+        "unit": "kJ/mol",
+        "uncertainty": 0.06,
+        "definition": "D_0(0 K): ground-state (v=0) dissociation energy from ATcT network; distinct from equilibrium D_e",
+        "source": "Active Thermochemical Tables (ATcT), Ruscic et al. (95% confidence); Mar 2026 determination 626.8064 +/- 0.0024 kJ/mol preferred",
+        "status": "verified"
+      },
+      "dissociation_energy_d0_ev": {
+        "value": 6.496,
+        "unit": "eV",
+        "uncertainty": null,
+        "definition": "D_0(0 K) legacy 3-decimal compilation value (preserved for backward compatibility; prefer Mar 2026 6.496391 +/- 0.000025 eV); distinct from D_e",
+        "source": "NIST CCCBDB / Huber & Herzberg (1979)",
+        "status": "uncertainty_unverified"
+      },
+      "dissociation_energy_de_ev": {
+        "value": 6.61,
+        "unit": "eV",
+        "uncertainty": null,
+        "definition": "D_e: equilibrium well depth from PES minimum to separated atoms (D_e = D_0 + G(0), with ZPE ~ 0.118 eV); distinct from D_0",
+        "source": "Huber & Herzberg (1979), D_e = D_0 + G(0) with ZPE ~ 0.118 eV",
+        "status": "uncertainty_unverified"
+      },
+      "permanent_dipole_debye": {
+        "value": 0.15872,
+        "unit": "Debye",
+        "uncertainty": null,
+        "definition": "Stark-effect electric dipole moment specifically for X 2Pi_1/2, v=0, J=1/2 (mu(v=0), NOT equilibrium mu_e); polarity N(-) O(+)",
+        "source": "Neumann (1970) Stark effect via Huber & Herzberg / NIST WebBook (no uncertainty stated in compilation); polarity N(-) O(+)",
+        "status": "sourced_no_uncertainty_in_compilation",
+        "notes": "Negative end on N: N(-) O(+)."
+      }
+    }
+  },
+  "rungs": [
+    {
+      "rung_id": "l0_strict_1c",
+      "preset": "l0_strict_1c",
+      "basis": "SZ",
+      "deck_hash": "5b7e2713769a8cdcbc96759076a806c5311a355b1baff37204a915d4097170d5",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 2.5555981588267166e-10,
+        "iterations": 13
+      },
+      "observables": {
+        "total_energy_ha": -128.89568684,
+        "reference_vb_energy_ha": -128.89568684,
+        "separated_atoms_energy_ha": -128.76691389,
+        "r_e_bohr": 2.40557,
+        "r_e_angstrom": 1.27297,
+        "omega_e_cm": 1637.19,
+        "zpe_ev": 0.1015,
+        "zpe_treatment": "harmonic_half_omega_e",
+        "d_e_ev": 3.5041,
+        "d_0_ev": 3.4026,
+        "dipole_debye": 0.4534,
+        "dipole_z_debye": 0.4534,
+        "dipole_polarity": "N(-) O(+)",
+        "virial_ratio": 2.007335,
+        "geometry_optimized": true
+      },
+      "interpretability": {
+        "noons": [
+          1.961403,
+          1.960168,
+          1.859529,
+          1.036824,
+          0.142451,
+          0.039625
+        ],
+        "mean_own_atom_character": 1.0,
+        "own_atom_character": {
+          "N1": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "O1": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "mayer_bond_order": 1.9711,
+        "net_charges": {
+          "N1": -0.043426,
+          "O1": 0.043426
+        },
+        "lowdin_spins": {
+          "N1": 0.75029,
+          "O1": 0.24971
+        }
+      },
+      "wall_time_s": 16.871,
+      "is_reference": false,
+      "method_summary": "L0: Strict 1-Center VB (SZ) (all-electron, STO-6G, CAS(7e,6o))",
+      "notes": []
+    },
+    {
+      "rung_id": "lvb_sz",
+      "preset": "lvb_sz",
+      "basis": "SZ",
+      "deck_hash": "c611d0a400ad7c0b975cf232f132355c0384251fee249222efde710a5355b116",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 2.6082088024314966e-09,
+        "iterations": 12
+      },
+      "observables": {
+        "total_energy_ha": -128.89568684,
+        "reference_vb_energy_ha": -128.89568684,
+        "separated_atoms_energy_ha": -128.76691389,
+        "r_e_bohr": 2.40556,
+        "r_e_angstrom": 1.27297,
+        "omega_e_cm": 1637.49,
+        "zpe_ev": 0.1015,
+        "zpe_treatment": "harmonic_half_omega_e",
+        "d_e_ev": 3.5041,
+        "d_0_ev": 3.4026,
+        "dipole_debye": 0.4534,
+        "dipole_z_debye": 0.4534,
+        "dipole_polarity": "N(-) O(+)",
+        "virial_ratio": 2.007335,
+        "geometry_optimized": true
+      },
+      "interpretability": {
+        "noons": [
+          1.961404,
+          1.960168,
+          1.859532,
+          1.036824,
+          0.142449,
+          0.039624
+        ],
+        "mean_own_atom_character": 1.0,
+        "own_atom_character": {
+          "N1": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "O1": [
+            1.0,
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ]
+        },
+        "mayer_bond_order": 1.9711,
+        "net_charges": {
+          "N1": -0.043427,
+          "O1": 0.043427
+        },
+        "lowdin_spins": {
+          "N1": 0.750286,
+          "O1": 0.249714
+        }
+      },
+      "wall_time_s": 10.191,
+      "is_reference": false,
+      "method_summary": "L1a: Bond-Local VB (SZ) (all-electron, STO-6G, CAS(7e,6o))",
+      "notes": []
+    },
+    {
+      "rung_id": "lvb_dz",
+      "preset": "lvb_dz",
+      "basis": "DZ",
+      "deck_hash": "69734c6397a0a634d116584cc962cada2eb132de248150471faca82c32a29b3a",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 5.162901168589144e-09,
+        "iterations": 51
+      },
+      "observables": {
+        "total_energy_ha": -129.27248677,
+        "reference_vb_energy_ha": -129.27248677,
+        "separated_atoms_energy_ha": -129.16783529,
+        "r_e_bohr": 2.36745,
+        "r_e_angstrom": 1.2528,
+        "omega_e_cm": 1441.68,
+        "zpe_ev": 0.0894,
+        "zpe_treatment": "harmonic_half_omega_e",
+        "d_e_ev": 2.8477,
+        "d_0_ev": 2.7583,
+        "dipole_debye": 0.0046,
+        "dipole_z_debye": -0.0046,
+        "dipole_polarity": "N(+) O(-)",
+        "virial_ratio": 2.000086,
+        "geometry_optimized": true
+      },
+      "interpretability": {
+        "noons": [
+          1.967405,
+          1.961843,
+          1.894332,
+          1.030775,
+          0.106906,
+          0.038739
+        ],
+        "mean_own_atom_character": 0.553902,
+        "own_atom_character": {
+          "N1": [
+            1.0,
+            1.0,
+            0.999876,
+            0.99643,
+            0.991867,
+            0.362418,
+            0.043684,
+            0.038746,
+            0.012661,
+            3.2e-05
+          ],
+          "O1": [
+            1.0,
+            1.0,
+            0.99992,
+            0.99986,
+            0.995446,
+            0.487721,
+            0.090196,
+            0.049487,
+            0.009664,
+            4.1e-05
+          ]
+        },
+        "mayer_bond_order": 1.9809,
+        "net_charges": {
+          "N1": 0.057903,
+          "O1": -0.057903
+        },
+        "lowdin_spins": {
+          "N1": 0.737355,
+          "O1": 0.262645
+        }
+      },
+      "wall_time_s": 44.728,
+      "is_reference": false,
+      "method_summary": "L1b: Bond-Local VB (DZ) (all-electron, STO-6G, CAS(7e,6o))",
+      "notes": []
+    },
+    {
+      "rung_id": "lvb_dzp",
+      "preset": "lvb_dzp",
+      "basis": "DZP",
+      "deck_hash": "3a81e819444e019a133c1b6efbcfaff51efeb1b8f579159490b768191731a773",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 3.3192758636044783e-09,
+        "iterations": 51
+      },
+      "observables": {
+        "total_energy_ha": -129.34725356,
+        "reference_vb_energy_ha": -129.34725356,
+        "separated_atoms_energy_ha": -129.16789037,
+        "r_e_bohr": 2.22077,
+        "r_e_angstrom": 1.17518,
+        "omega_e_cm": 1845.04,
+        "zpe_ev": 0.1144,
+        "zpe_treatment": "harmonic_half_omega_e",
+        "d_e_ev": 4.8807,
+        "d_0_ev": 4.7663,
+        "dipole_debye": 0.2325,
+        "dipole_z_debye": 0.2325,
+        "dipole_polarity": "N(-) O(+)",
+        "virial_ratio": 2.000154,
+        "geometry_optimized": true
+      },
+      "interpretability": {
+        "noons": [
+          1.975754,
+          1.974225,
+          1.924484,
+          1.023083,
+          0.076168,
+          0.026285
+        ],
+        "mean_own_atom_character": 0.621075,
+        "own_atom_character": {
+          "N1": [
+            1.0,
+            1.0,
+            0.998113,
+            0.997324,
+            0.990765,
+            0.627842,
+            0.206541,
+            0.167578,
+            0.04027,
+            0.000178
+          ],
+          "O1": [
+            1.0,
+            1.0,
+            0.999987,
+            0.998148,
+            0.995689,
+            0.783113,
+            0.327209,
+            0.272303,
+            0.014703,
+            0.001729
+          ]
+        },
+        "mayer_bond_order": 2.1271,
+        "net_charges": {
+          "N1": 0.039682,
+          "O1": -0.039682
+        },
+        "localization_price_vs_oo_cas_mha": 2.1003,
+        "lowdin_spins": {
+          "N1": 0.669649,
+          "O1": 0.330351
+        }
+      },
+      "wall_time_s": 105.096,
+      "is_reference": false,
+      "method_summary": "L1d: Bond-Local VB (DZP, Default) (all-electron, STO-6G, CAS(7e,6o))",
+      "notes": []
+    },
+    {
+      "rung_id": "lvb_tzp",
+      "preset": "lvb_tzp",
+      "basis": "ADF-TZP",
+      "deck_hash": "f62d730e5ae9fbdbdede5a3dc6850c1659b7615fc45c170c39bed5d83f922f07",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 9.69349579875626e-09,
+        "iterations": 80
+      },
+      "observables": {
+        "total_energy_ha": -129.36439281,
+        "reference_vb_energy_ha": -129.36439281,
+        "separated_atoms_energy_ha": -129.17638076,
+        "r_e_bohr": 2.19745,
+        "r_e_angstrom": 1.16284,
+        "omega_e_cm": 1879.98,
+        "zpe_ev": 0.1165,
+        "zpe_treatment": "harmonic_half_omega_e",
+        "d_e_ev": 5.1161,
+        "d_0_ev": 4.9995,
+        "dipole_debye": 0.2068,
+        "dipole_z_debye": 0.2068,
+        "dipole_polarity": "N(-) O(+)",
+        "virial_ratio": 2.000555,
+        "geometry_optimized": true
+      },
+      "interpretability": {
+        "noons": [
+          1.976674,
+          1.974768,
+          1.92543,
+          1.022187,
+          0.075189,
+          0.025753
+        ],
+        "mean_own_atom_character": 0.645781,
+        "own_atom_character": {
+          "N1": [
+            1.0,
+            1.0,
+            0.996173,
+            0.995177,
+            0.992658,
+            0.641127,
+            0.21847,
+            0.190537,
+            0.172808,
+            0.000454
+          ],
+          "O1": [
+            1.0,
+            1.0,
+            0.999832,
+            0.99858,
+            0.994858,
+            0.811577,
+            0.395034,
+            0.321558,
+            0.184461,
+            0.002318
+          ]
+        },
+        "mayer_bond_order": 2.0976,
+        "net_charges": {
+          "N1": 0.070386,
+          "O1": -0.070386
+        },
+        "lowdin_spins": {
+          "N1": 0.672684,
+          "O1": 0.327316
+        }
+      },
+      "wall_time_s": 205.85,
+      "is_reference": false,
+      "method_summary": "L1e: Bond-Local VB (ADF-TZP) (all-electron, STO-6G, CAS(7e,6o))",
+      "notes": []
+    },
+    {
+      "rung_id": "oo_cas_dzp",
+      "preset": "oo_cas_dzp",
+      "basis": "DZP",
+      "deck_hash": "d3a829ffc17c2c520823fc74b4e2f4f56e121e709928caeb0aa20bcd3cf94e2c",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 7.776121665326933e-09,
+        "iterations": 81
+      },
+      "observables": {
+        "total_energy_ha": -129.34935389,
+        "reference_vb_energy_ha": -129.34935389,
+        "separated_atoms_energy_ha": -129.16789037,
+        "r_e_bohr": 2.22273,
+        "r_e_angstrom": 1.17622,
+        "omega_e_cm": 1840.52,
+        "zpe_ev": 0.1141,
+        "zpe_treatment": "harmonic_half_omega_e",
+        "d_e_ev": 4.9379,
+        "d_0_ev": 4.8238,
+        "dipole_debye": 0.2329,
+        "dipole_z_debye": 0.2329,
+        "dipole_polarity": "N(-) O(+)",
+        "virial_ratio": 2.000225,
+        "geometry_optimized": true
+      },
+      "interpretability": {
+        "noons": [
+          1.975515,
+          1.97337,
+          1.924219,
+          1.023309,
+          0.076483,
+          0.027103
+        ],
+        "mean_own_atom_character": 0.62133,
+        "own_atom_character": {
+          "N1": [
+            1.0,
+            0.999833,
+            0.998125,
+            0.997306,
+            0.989146,
+            0.635051,
+            0.205858,
+            0.167548,
+            0.039793,
+            0.000145
+          ],
+          "O1": [
+            1.0,
+            0.999987,
+            0.999836,
+            0.998161,
+            0.995073,
+            0.784775,
+            0.327001,
+            0.271494,
+            0.01592,
+            0.001542
+          ]
+        },
+        "mayer_bond_order": 2.1218,
+        "net_charges": {
+          "N1": 0.040228,
+          "O1": -0.040228
+        },
+        "localization_price_vs_oo_cas_mha": 0.0,
+        "lowdin_spins": {
+          "N1": 0.669485,
+          "O1": 0.330515
+        }
+      },
+      "wall_time_s": 125.292,
+      "is_reference": false,
+      "method_summary": "L2: Delocalized OO-CAS Reference (DZP) (all-electron, STO-6G, CAS(7e,6o))",
+      "notes": []
+    },
+    {
+      "rung_id": "mc_pdft_dzp",
+      "preset": "mc_pdft_dzp",
+      "basis": "DZP",
+      "deck_hash": "9ec8dae1ef1f99c1cb1380d8d78ff47db4fc30227d6a91e738f1b9df3f618886",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 7.67941261698774e-09,
+        "iterations": 63
+      },
+      "observables": {
+        "total_energy_ha": -129.75490843,
+        "reference_vb_energy_ha": -129.34716173,
+        "separated_atoms_energy_ha": -129.51630495,
+        "r_e_bohr": 2.20709,
+        "r_e_angstrom": 1.16794,
+        "omega_e_cm": 1866.42,
+        "zpe_ev": 0.1157,
+        "zpe_treatment": "harmonic_half_omega_e",
+        "d_e_ev": 6.4927,
+        "d_0_ev": 6.377,
+        "dipole_debye": 0.2436,
+        "dipole_z_debye": 0.2436,
+        "dipole_polarity": "N(-) O(+)",
+        "virial_ratio": 1.999942,
+        "geometry_optimized": true
+      },
+      "interpretability": {
+        "noons": [
+          1.976256,
+          1.974925,
+          1.926272,
+          1.022616,
+          0.074359,
+          0.025572
+        ],
+        "mean_own_atom_character": 0.62243,
+        "own_atom_character": {
+          "N1": [
+            1.0,
+            1.0,
+            0.998032,
+            0.997317,
+            0.990758,
+            0.632419,
+            0.210408,
+            0.170324,
+            0.04125,
+            0.000185
+          ],
+          "O1": [
+            1.0,
+            1.0,
+            0.999983,
+            0.998066,
+            0.995699,
+            0.787619,
+            0.332615,
+            0.276975,
+            0.015167,
+            0.001789
+          ]
+        },
+        "mayer_bond_order": 2.1338,
+        "net_charges": {
+          "N1": 0.037499,
+          "O1": -0.037499
+        },
+        "lowdin_spins": {
+          "N1": 0.666618,
+          "O1": 0.333382
+        }
+      },
+      "wall_time_s": 100.54,
+      "is_reference": false,
+      "method_summary": "L3a: Unrelaxed MC-PDFT ftPBE (DZP, Grid 4) (all-electron, STO-6G, CAS(7e,6o))",
+      "notes": []
+    },
+    {
+      "rung_id": "oo_mc_pdft_strict",
+      "preset": "oo_mc_pdft_strict",
+      "basis": "DZP",
+      "deck_hash": "0fc14ce31d3c6a74fdb7e36b8cb5381a9877057a76b0b0f0093e9d48cfd25505",
+      "convergence": {
+        "converged": false,
+        "stop_reason": "interpretability_rotation_guard",
+        "grad_norm": 0.2246877965764588,
+        "iterations": 22
+      },
+      "observables": {
+        "total_energy_ha": -129.76867596,
+        "reference_vb_energy_ha": -129.34716051,
+        "separated_atoms_energy_ha": -129.5196828,
+        "r_e_bohr": 2.207,
+        "r_e_angstrom": 1.16789,
+        "omega_e_cm": null,
+        "zpe_ev": null,
+        "zpe_treatment": "not_applicable_guard_stopped",
+        "d_e_ev": 6.7754,
+        "d_0_ev": null,
+        "dipole_debye": 0.2436,
+        "dipole_z_debye": 0.2436,
+        "dipole_polarity": "N(-) O(+)",
+        "virial_ratio": 1.999941,
+        "geometry_optimized": false
+      },
+      "interpretability": {
+        "noons": [
+          1.97626,
+          1.974929,
+          1.926283,
+          1.022613,
+          0.074347,
+          0.025567
+        ],
+        "mean_own_atom_character": 0.622439,
+        "own_atom_character": {
+          "N1": [
+            1.0,
+            1.0,
+            0.998031,
+            0.997317,
+            0.990758,
+            0.63245,
+            0.210434,
+            0.170342,
+            0.041256,
+            0.000185
+          ],
+          "O1": [
+            1.0,
+            1.0,
+            0.999983,
+            0.998066,
+            0.995699,
+            0.787649,
+            0.332651,
+            0.277006,
+            0.01517,
+            0.001789
+          ]
+        },
+        "mayer_bond_order": 2.1338,
+        "net_charges": {
+          "N1": 0.037485,
+          "O1": -0.037485
+        },
+        "max_orb_rotation_rad": 0.499997,
+        "mask_leakage": 0.0,
+        "lowdin_spins": {
+          "N1": 0.666598,
+          "O1": 0.333402
+        }
+      },
+      "wall_time_s": 167.911,
+      "is_reference": false,
+      "method_summary": "L4a: OO-MC-PDFT ftPBE Strict (DZP, Grid 4, mask_hops=0) (all-electron, STO-6G, CAS(7e,6o))",
+      "notes": [
+        "Guard-stopped (interpretability_rotation_guard, ||g||_2=0.2247): evaluated at converged mc_pdft_dzp R_e=2.20700 Bohr; harmonic omega_e omitted because guard-truncated electronic energy is non-stationary."
+      ]
+    },
+    {
+      "rung_id": "pt2_dzp",
+      "preset": "pt2_dzp",
+      "basis": "DZP",
+      "deck_hash": "a3d91822ec2d614b757ab4dcd7a0dce7c4921aa82daf362051769d4049a4c314",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 3.104705399940647e-09,
+        "iterations": 62
+      },
+      "observables": {
+        "total_energy_ha": -129.58034544,
+        "reference_vb_energy_ha": -129.34717468,
+        "separated_atoms_energy_ha": -129.37982737,
+        "r_e_bohr": 2.2337,
+        "r_e_angstrom": 1.18202,
+        "omega_e_cm": 1801.84,
+        "zpe_ev": 0.1117,
+        "zpe_treatment": "harmonic_half_omega_e",
+        "d_e_ev": 5.4564,
+        "d_0_ev": 5.3447,
+        "dipole_debye": 0.2221,
+        "dipole_z_debye": 0.2221,
+        "dipole_polarity": "N(-) O(+)",
+        "virial_ratio": 2.000346,
+        "geometry_optimized": true
+      },
+      "interpretability": {
+        "noons": [
+          1.975273,
+          1.973549,
+          1.922756,
+          1.023529,
+          0.077918,
+          0.026974
+        ],
+        "mean_own_atom_character": 0.619799,
+        "own_atom_character": {
+          "N1": [
+            1.0,
+            1.0,
+            0.998186,
+            0.997333,
+            0.990776,
+            0.623507,
+            0.202933,
+            0.165012,
+            0.03936,
+            0.000171
+          ],
+          "O1": [
+            1.0,
+            1.0,
+            0.999989,
+            0.998222,
+            0.995681,
+            0.778805,
+            0.322125,
+            0.267933,
+            0.014275,
+            0.001674
+          ]
+        },
+        "mayer_bond_order": 2.1206,
+        "net_charges": {
+          "N1": 0.041694,
+          "O1": -0.041694
+        },
+        "lowdin_spins": {
+          "N1": 0.672567,
+          "O1": 0.327433
+        }
+      },
+      "wall_time_s": 64.965,
+      "is_reference": false,
+      "method_summary": "L3b: Unrelaxed Pair-Domain PT2 Cross-Check (DZP) (all-electron, STO-6G, CAS(7e,6o))",
+      "notes": []
+    },
+    {
+      "rung_id": "oo_pt2",
+      "preset": "oo_pt2",
+      "basis": "DZP",
+      "deck_hash": "05eb513c1e2c6586f39a4d799ad59db87a032e485d55064d5cd249b473c5c1bb",
+      "convergence": {
+        "converged": false,
+        "stop_reason": "ref_rise_guard",
+        "grad_norm": 0.260404774165865,
+        "iterations": 10
+      },
+      "observables": {
+        "total_energy_ha": -129.59171051,
+        "reference_vb_energy_ha": -129.34700982,
+        "separated_atoms_energy_ha": -129.39683294,
+        "r_e_bohr": 2.24364,
+        "r_e_angstrom": 1.18728,
+        "omega_e_cm": 1789.46,
+        "zpe_ev": 0.1109,
+        "zpe_treatment": "harmonic_half_omega_e",
+        "d_e_ev": 5.3029,
+        "d_0_ev": 5.192,
+        "dipole_debye": 0.2141,
+        "dipole_z_debye": 0.2141,
+        "dipole_polarity": "N(-) O(+)",
+        "virial_ratio": 2.000487,
+        "geometry_optimized": true
+      },
+      "interpretability": {
+        "noons": [
+          1.9749,
+          1.973019,
+          1.921401,
+          1.023875,
+          0.079289,
+          0.027514
+        ],
+        "mean_own_atom_character": 0.618823,
+        "own_atom_character": {
+          "N1": [
+            1.0,
+            1.0,
+            0.99824,
+            0.997341,
+            0.990787,
+            0.620168,
+            0.20019,
+            0.16306,
+            0.038673,
+            0.000166
+          ],
+          "O1": [
+            1.0,
+            1.0,
+            0.999991,
+            0.998276,
+            0.995676,
+            0.775462,
+            0.318234,
+            0.264604,
+            0.013955,
+            0.001632
+          ]
+        },
+        "mayer_bond_order": 2.1157,
+        "net_charges": {
+          "N1": 0.043207,
+          "O1": -0.043207
+        },
+        "max_orb_rotation_rad": 0.096113,
+        "mask_leakage": 0.0,
+        "lowdin_spins": {
+          "N1": 0.674847,
+          "O1": 0.325153
+        }
+      },
+      "wall_time_s": 1959.511,
+      "is_reference": false,
+      "method_summary": "L4c: OO-PT2 Cross-Check (DZP, mask_hops=0) (all-electron, STO-6G, CAS(7e,6o))",
+      "notes": []
+    },
+    {
+      "rung_id": "pyscf_casscf_dzp",
+      "preset": "pyscf_reference",
+      "basis": "DZP",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "reference_converged",
+        "grad_norm": 0.0,
+        "iterations": 0
+      },
+      "observables": {
+        "total_energy_ha": -129.34935389,
+        "separated_atoms_energy_ha": -129.16789037,
+        "r_e_bohr": 2.22275,
+        "r_e_angstrom": 1.17623,
+        "omega_e_cm": 1840.49,
+        "zpe_ev": 0.1141,
+        "zpe_treatment": "harmonic_half_omega_e",
+        "d_e_ev": 4.9379,
+        "d_0_ev": 4.8238,
+        "dipole_debye": 0.233,
+        "dipole_z_debye": 0.233,
+        "dipole_polarity": "N(-) O(+)",
+        "geometry_optimized": true
+      },
+      "interpretability": {
+        "note": "Delocalized canonical CASSCF reference (no localization constraint)."
+      },
+      "wall_time_s": 28.26,
+      "is_reference": true,
+      "method_summary": "PySCF CASSCF(7e,6o) / DZP (STO-6G, all-electron)",
+      "notes": []
+    },
+    {
+      "rung_id": "pyscf_nevpt2_dzp",
+      "preset": "pyscf_reference",
+      "basis": "DZP",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "reference_converged",
+        "grad_norm": 0.0,
+        "iterations": 0
+      },
+      "observables": {
+        "total_energy_ha": -129.58150154,
+        "separated_atoms_energy_ha": -129.37652076,
+        "r_e_bohr": 2.23449,
+        "r_e_angstrom": 1.18244,
+        "omega_e_cm": 1802.88,
+        "zpe_ev": 0.1118,
+        "zpe_treatment": "harmonic_half_omega_e",
+        "d_e_ev": 5.5778,
+        "d_0_ev": 5.466,
+        "geometry_optimized": true
+      },
+      "interpretability": {
+        "note": "Delocalized canonical SC-NEVPT2 reference."
+      },
+      "wall_time_s": 28.985,
+      "is_reference": true,
+      "method_summary": "PySCF SC-NEVPT2 atop CASSCF(7e,6o) / DZP (STO-6G, all-electron)",
+      "notes": []
+    },
+    {
+      "rung_id": "pyscf_ccsd_t_dzp",
+      "preset": "pyscf_reference",
+      "basis": "DZP",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "reference_converged",
+        "grad_norm": 0.0,
+        "iterations": 0
+      },
+      "observables": {
+        "total_energy_ha": -129.61471891,
+        "separated_atoms_energy_ha": -129.41044418,
+        "r_e_bohr": 2.22914,
+        "r_e_angstrom": 1.17961,
+        "omega_e_cm": 1807.94,
+        "zpe_ev": 0.1121,
+        "zpe_treatment": "harmonic_half_omega_e",
+        "d_e_ev": 5.5586,
+        "d_0_ev": 5.4465,
+        "geometry_optimized": true
+      },
+      "interpretability": {
+        "note": "Single-reference UHF-CCSD(T) oracle in identical STO-6G DZP basis."
+      },
+      "wall_time_s": 18.551,
+      "is_reference": true,
+      "method_summary": "PySCF UHF-CCSD(T) / DZP (STO-6G, all-electron)",
+      "notes": []
+    }
+  ]
+}
