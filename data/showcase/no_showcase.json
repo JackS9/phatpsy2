@@ -50,6 +50,10 @@
       "harmonic_frequency_cm": 1904.2,
       "dissociation_energy_d0_ev": 6.496,
       "dissociation_energy_d0_kcal_mol": 149.8,
+      "dissociation_energy_d0_kj_mol": 626.8064,
+      "dissociation_energy_d0_preferred_ev": 6.496391,
+      "dissociation_energy_d0_atct_kj_mol": 626.83,
+      "dissociation_energy_d0_atct_ev": 6.49664,
       "dissociation_energy_de_ev": 6.61,
       "ionization_potential_ev": 9.264,
       "permanent_dipole_debye": 0.15872,
@@ -60,6 +64,7 @@
         "value": 2.1747,
         "unit": "Bohr",
         "uncertainty": null,
+        "definition": "Equilibrium internuclear distance r_e",
         "source": "NIST CCCBDB / Huber & Herzberg (1979), r_e = 1.1508 A",
         "status": "uncertainty_unverified"
       },
@@ -67,13 +72,39 @@
         "value": 1904.2,
         "unit": "cm^-1",
         "uncertainty": null,
+        "definition": "Harmonic vibrational constant omega_e",
         "source": "NIST CCCBDB / Huber & Herzberg (1979)",
         "status": "uncertainty_unverified"
+      },
+      "dissociation_energy_d0_kj_mol": {
+        "value": 626.8064,
+        "unit": "kJ/mol",
+        "uncertainty": 0.0024,
+        "definition": "D_0(0 K): ground-state (v=0) dissociation energy to N(4S) + O(3P); distinct from equilibrium D_e = D_0 + G(0)",
+        "source": "Mar 2026 precision determination (626.8064 +/- 0.0024 kJ/mol, preferred); consistent with ATcT (626.830 +/- 0.060 kJ/mol)",
+        "status": "verified"
+      },
+      "dissociation_energy_d0_preferred_ev": {
+        "value": 6.496391,
+        "unit": "eV",
+        "uncertainty": 2.5e-05,
+        "definition": "D_0(0 K): Mar 2026 626.8064 +/- 0.0024 kJ/mol converted via CODATA 1 eV = 96.48533212 kJ/mol; distinct from D_e",
+        "source": "Mar 2026 precision determination (preferred); ATcT gives 6.49664 +/- 0.00062 eV",
+        "status": "verified"
+      },
+      "dissociation_energy_d0_atct_kj_mol": {
+        "value": 626.83,
+        "unit": "kJ/mol",
+        "uncertainty": 0.06,
+        "definition": "D_0(0 K): ground-state (v=0) dissociation energy from ATcT network; distinct from equilibrium D_e",
+        "source": "Active Thermochemical Tables (ATcT), Ruscic et al. (95% confidence); Mar 2026 determination 626.8064 +/- 0.0024 kJ/mol preferred",
+        "status": "verified"
       },
       "dissociation_energy_d0_ev": {
         "value": 6.496,
         "unit": "eV",
         "uncertainty": null,
+        "definition": "D_0(0 K) legacy 3-decimal compilation value (preserved for backward compatibility; prefer Mar 2026 6.496391 +/- 0.000025 eV); distinct from D_e",
         "source": "NIST CCCBDB / Huber & Herzberg (1979)",
         "status": "uncertainty_unverified"
       },
@@ -81,6 +112,7 @@
         "value": 6.61,
         "unit": "eV",
         "uncertainty": null,
+        "definition": "D_e: equilibrium well depth from PES minimum to separated atoms (D_e = D_0 + G(0), with ZPE ~ 0.118 eV); distinct from D_0",
         "source": "Huber & Herzberg (1979), D_e = D_0 + G(0) with ZPE ~ 0.118 eV",
         "status": "uncertainty_unverified"
       },
@@ -88,6 +120,7 @@
         "value": 0.15872,
         "unit": "Debye",
         "uncertainty": null,
+        "definition": "Permanent electric dipole moment magnitude (polarity N(-) O(+))",
         "source": "NIST CCCBDB / Meerts & Dymanus, J. Mol. Spectrosc. 44, 320 (1972); polarity N(-) O(+)",
         "status": "uncertainty_unverified",
         "notes": "Negative end on N: N(-) O(+)."

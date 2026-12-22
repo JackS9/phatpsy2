@@ -44,6 +44,8 @@
       "harmonic_frequency_cm": 2169.81,
       "dissociation_energy_d0_ev": 11.087,
       "dissociation_energy_d0_kcal_mol": 255.68,
+      "dissociation_energy_d0_atct_kj_mol": 1072.041,
+      "dissociation_energy_d0_atct_ev": 11.11092,
       "dissociation_energy_de_ev": 11.23,
       "ionization_potential_ev": 14.014,
       "permanent_dipole_debye": 0.112,
@@ -55,6 +57,7 @@
         "value": 2.132,
         "unit": "Bohr",
         "uncertainty": null,
+        "definition": "Equilibrium internuclear distance r_e",
         "source": "NIST CCCBDB / Huber & Herzberg (1979), r_e = 1.1283 A",
         "status": "uncertainty_unverified"
       },
@@ -62,13 +65,32 @@
         "value": 2169.81,
         "unit": "cm^-1",
         "uncertainty": null,
+        "definition": "Harmonic vibrational constant omega_e",
         "source": "NIST CCCBDB / Huber & Herzberg (1979)",
         "status": "uncertainty_unverified"
+      },
+      "dissociation_energy_d0_atct_kj_mol": {
+        "value": 1072.041,
+        "unit": "kJ/mol",
+        "uncertainty": 0.055,
+        "definition": "D_0(0 K): ground-state (v=0) dissociation energy to C(3P) + O(3P); distinct from equilibrium D_e = D_0 + G(0)",
+        "source": "Active Thermochemical Tables (ATcT), Ruscic et al. (95% confidence)",
+        "status": "verified"
+      },
+      "dissociation_energy_d0_atct_ev": {
+        "value": 11.11092,
+        "unit": "eV",
+        "uncertainty": 0.00057,
+        "definition": "D_0(0 K): ATcT 1072.041 +/- 0.055 kJ/mol converted via CODATA 1 eV = 96.48533212 kJ/mol; distinct from D_e",
+        "source": "Active Thermochemical Tables (ATcT), Ruscic et al.",
+        "status": "verified",
+        "notes": "Supersedes legacy Huber & Herzberg (1979) 11.087 eV (+0.024 eV ATcT revision)."
       },
       "dissociation_energy_d0_ev": {
         "value": 11.087,
         "unit": "eV",
         "uncertainty": null,
+        "definition": "D_0(0 K) legacy compilation value (preserved for backward compatibility; prefer ATcT D_0 = 11.11092 +/- 0.00057 eV); distinct from D_e",
         "source": "NIST CCCBDB / Huber & Herzberg (1979)",
         "status": "uncertainty_unverified"
       },
@@ -76,6 +98,7 @@
         "value": 11.23,
         "unit": "eV",
         "uncertainty": null,
+        "definition": "D_e: equilibrium well depth from PES minimum to separated atoms (D_e = D_0 + G(0), with ZPE ~ 0.135 eV); distinct from D_0",
         "source": "Huber & Herzberg (1979), D_e = D_0 + G(0) with ZPE ~ 0.135 eV",
         "status": "uncertainty_unverified"
       },
@@ -83,6 +106,7 @@
         "value": 0.112,
         "unit": "Debye",
         "uncertainty": null,
+        "definition": "Permanent electric dipole moment magnitude (polarity C(-) O(+))",
         "source": "NIST CCCBDB (polarity C(-) O(+))",
         "status": "uncertainty_unverified",
         "notes": "Negative end on C: C(-) O(+); famously correlation-sensitive (RHF gives wrong sign)."

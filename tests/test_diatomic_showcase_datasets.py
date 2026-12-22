@@ -132,3 +132,52 @@ def test_tutorial_sync_validates_all_showcase_datasets() -> None:
     """Live repo including data/showcase/{n2,co,no}_showcase.json passes C10/C11 sync lints."""
     report = check_tutorial_sync(repo_root=REPO_ROOT, manifest_path=DEFAULT_MANIFEST)
     assert report.ok, format_report(report)
+
+
+def test_benchmark_burndown_atct_d0_and_lif_conflict() -> None:
+    """Verify ATcT/Mar 2026 D0 burn-down, D0!=De definitions, non-overwrite, and LiF D0 conflict."""
+    bench = json.loads(
+        (REPO_ROOT / "data" / "validation_baselines" / "experimental_benchmarks.json").read_text(encoding="utf-8")
+    )
+    sys_map = bench["systems"]
+
+    # N2: ATcT verified alongside preserved legacy 9.759 eV
+    n2_obs = sys_map["N2"]["observables"]
+    assert n2_obs["dissociation_energy_d0_atct_kj_mol"]["value"] == 941.146
+    assert n2_obs["dissociation_energy_d0_atct_kj_mol"]["uncertainty"] == 0.047
+    assert n2_obs["dissociation_energy_d0_atct_kj_mol"]["status"] == "verified"
+    assert sys_map["N2"]["dissociation_energy_d0_ev"] == 9.759
+
+    # CO: ATcT verified alongside preserved legacy 11.087 eV
+    co_obs = sys_map["CO"]["observables"]
+    assert co_obs["dissociation_energy_d0_atct_kj_mol"]["value"] == 1072.041
+    assert co_obs["dissociation_energy_d0_atct_kj_mol"]["uncertainty"] == 0.055
+    assert co_obs["dissociation_energy_d0_atct_kj_mol"]["status"] == "verified"
+    assert sys_map["CO"]["dissociation_energy_d0_ev"] == 11.087
+
+    # NO: Mar 2026 preferred + ATcT both cited and verified
+    no_obs = sys_map["NO"]["observables"]
+    assert no_obs["dissociation_energy_d0_kj_mol"]["value"] == 626.8064
+    assert no_obs["dissociation_energy_d0_kj_mol"]["uncertainty"] == 0.0024
+    assert no_obs["dissociation_energy_d0_kj_mol"]["status"] == "verified"
+    assert "ATcT" in no_obs["dissociation_energy_d0_kj_mol"]["source"]
+    assert no_obs["dissociation_energy_d0_atct_kj_mol"]["value"] == 626.83
+    assert no_obs["dissociation_energy_d0_atct_kj_mol"]["uncertainty"] == 0.06
+    assert sys_map["NO"]["dissociation_energy_d0_ev"] == 6.496
+
+    # D0 != De definition explicitly stated on every D0/De slot
+    for sname in ("N2", "CO", "NO"):
+        obs = sys_map[sname]["observables"]
+        for k, v in obs.items():
+            if "dissociation_energy" in k:
+                assert "definition" in v and v["definition"]
+
+    # LiF: D0 stays null with 570 vs 537+/-21 conflict documented; r_e verified
+    lif_obs = sys_map["LiF"]["observables"]
+    assert sys_map["LiF"]["dissociation_energy_d0_ev"] is None
+    assert lif_obs["dissociation_energy_d0_ev"]["value"] is None
+    assert lif_obs["dissociation_energy_d0_ev"]["status"] == "reference_unverified"
+    assert "570" in lif_obs["dissociation_energy_d0_ev"]["source"]
+    assert "537" in lif_obs["dissociation_energy_d0_ev"]["source"]
+    assert lif_obs["r_e_bohr"]["status"] == "verified"
+    assert lif_obs["r_e_bohr"]["uncertainty"] == 0.00006
