@@ -172,7 +172,7 @@ def test_benchmark_burndown_atct_d0_and_lif_conflict() -> None:
             if "dissociation_energy" in k:
                 assert "definition" in v and v["definition"]
 
-    # LiF: D0 stays null with 570 vs 537+/-21 conflict documented; r_e verified
+    # LiF: D0 stays null with 570 vs 537+/-21 conflict documented; r_e, dipoles, IP, EA verified; R_c derived_model
     lif_obs = sys_map["LiF"]["observables"]
     assert sys_map["LiF"]["dissociation_energy_d0_ev"] is None
     assert lif_obs["dissociation_energy_d0_ev"]["value"] is None
@@ -181,3 +181,18 @@ def test_benchmark_burndown_atct_d0_and_lif_conflict() -> None:
     assert "537" in lif_obs["dissociation_energy_d0_ev"]["source"]
     assert lif_obs["r_e_bohr"]["status"] == "verified"
     assert lif_obs["r_e_bohr"]["uncertainty"] == 0.00006
+    assert lif_obs["dipole_moment_eq_debye"]["value"] == 6.2839
+    assert lif_obs["dipole_moment_eq_debye"]["uncertainty"] == 0.001
+    assert lif_obs["dipole_moment_v0_debye"]["value"] == 6.3248
+    assert lif_obs["li_ionization_potential_ev"]["status"] == "verified"
+    assert lif_obs["f_electron_affinity_ev"]["uncertainty"] == 0.0000025
+    assert lif_obs["ionic_covalent_crossing_r_c_bohr"]["status"] == "derived_model"
+
+    # Part 2 dipole & spin-orbit definitions: CO mu(v=0) vs mu_e, NO X 2Pi_1/2 vs 3/2
+    assert co_obs["dipole_moment_v0_debye"]["value"] == 0.1098
+    assert co_obs["dipole_moment_v0_debye"]["uncertainty"] == 0.00003
+    assert co_obs["dipole_moment_v0_debye"]["status"] == "verified"
+    assert co_obs["dipole_moment_eq_debye"]["value"] == 0.123
+    assert no_obs["harmonic_frequency_pi12_cm"]["value"] == 1904.204
+    assert no_obs["harmonic_frequency_pi32_cm"]["value"] == 1904.04
+    assert no_obs["permanent_dipole_debye"]["status"] == "sourced_no_uncertainty_in_compilation"

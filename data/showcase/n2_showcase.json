@@ -47,17 +47,17 @@
         "value": 2.0744,
         "unit": "Bohr",
         "uncertainty": null,
-        "definition": "Equilibrium internuclear distance r_e",
-        "source": "NIST CCCBDB / Huber & Herzberg (1979), r_e = 1.0977 A",
-        "status": "uncertainty_unverified"
+        "definition": "Equilibrium internuclear distance r_e (Huber & Herzberg: 1.097685 A = 2.07432 Bohr; legacy 4-decimal 2.0744 preserved)",
+        "source": "Huber & Herzberg (1979) via NIST WebBook (no uncertainty stated in compilation; negligible at showcase precision)",
+        "status": "sourced_no_uncertainty_in_compilation"
       },
       "harmonic_frequency_cm": {
         "value": 2358.57,
         "unit": "cm^-1",
         "uncertainty": null,
-        "definition": "Harmonic vibrational constant omega_e",
-        "source": "NIST CCCBDB / Huber & Herzberg (1979)",
-        "status": "uncertainty_unverified"
+        "definition": "Harmonic vibrational constant omega_e (X 1Sigma_g+)",
+        "source": "Huber & Herzberg (1979) via NIST WebBook (no uncertainty stated in compilation; negligible at showcase precision)",
+        "status": "sourced_no_uncertainty_in_compilation"
       },
       "dissociation_energy_d0_atct_kj_mol": {
         "value": 941.146,

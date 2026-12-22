@@ -1614,7 +1614,13 @@ def lint_benchmark_traceability(root: Path) -> tuple[list[DriftFinding], int]:
 
     checks += 1
     bench = json.loads(bench_path.read_text(encoding="utf-8"))
-    valid_statuses = {"verified", "uncertainty_unverified", "reference_unverified"}
+    valid_statuses = {
+        "verified",
+        "sourced_no_uncertainty_in_compilation",
+        "derived_model",
+        "uncertainty_unverified",
+        "reference_unverified",
+    }
     systems = bench.get("systems", {})
     for sys_name, sys_data in systems.items():
         obs = sys_data.get("observables")

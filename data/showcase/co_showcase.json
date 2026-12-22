@@ -49,6 +49,8 @@
       "dissociation_energy_de_ev": 11.23,
       "ionization_potential_ev": 14.014,
       "permanent_dipole_debye": 0.112,
+      "dipole_moment_v0_debye": 0.1098,
+      "dipole_moment_eq_debye": 0.123,
       "dipole_polarity": "C(-) O(+)",
       "mean_polarizability_bohr3": 13.08
     },
@@ -57,17 +59,17 @@
         "value": 2.132,
         "unit": "Bohr",
         "uncertainty": null,
-        "definition": "Equilibrium internuclear distance r_e",
-        "source": "NIST CCCBDB / Huber & Herzberg (1979), r_e = 1.1283 A",
-        "status": "uncertainty_unverified"
+        "definition": "Equilibrium internuclear distance r_e (X 1Sigma+; Huber & Herzberg: 1.128323 A = 2.13222 Bohr; legacy 2.132 preserved)",
+        "source": "Huber & Herzberg (1979) via NIST WebBook (no uncertainty stated in compilation; negligible at showcase precision)",
+        "status": "sourced_no_uncertainty_in_compilation"
       },
       "harmonic_frequency_cm": {
         "value": 2169.81,
         "unit": "cm^-1",
         "uncertainty": null,
-        "definition": "Harmonic vibrational constant omega_e",
-        "source": "NIST CCCBDB / Huber & Herzberg (1979)",
-        "status": "uncertainty_unverified"
+        "definition": "Harmonic vibrational constant omega_e (X 1Sigma+; Huber & Herzberg: 2169.81358 cm^-1)",
+        "source": "Huber & Herzberg (1979) via NIST WebBook (no uncertainty stated in compilation; negligible at showcase precision)",
+        "status": "sourced_no_uncertainty_in_compilation"
       },
       "dissociation_energy_d0_atct_kj_mol": {
         "value": 1072.041,
@@ -102,11 +104,27 @@
         "source": "Huber & Herzberg (1979), D_e = D_0 + G(0) with ZPE ~ 0.135 eV",
         "status": "uncertainty_unverified"
       },
+      "dipole_moment_v0_debye": {
+        "value": 0.1098,
+        "unit": "Debye",
+        "uncertainty": 3e-05,
+        "definition": "Vibrationally averaged dipole moment magnitude |mu(v=0)| (polarity C(-) O(+); distinct from equilibrium mu_e)",
+        "source": "Muenter (-0.10980(3) D) & Meerts et al. (-0.1097(1) D), quoted in Koput, J. Chem. Theory Comput. (2024), PMC11500290 refs 36-37",
+        "status": "verified"
+      },
+      "dipole_moment_eq_debye": {
+        "value": 0.123,
+        "unit": "Debye",
+        "uncertainty": null,
+        "definition": "Estimated equilibrium dipole moment magnitude |mu_e| at r_e from <mu>_v = -0.123 + 0.026(v+1/2) D (polarity C(-) O(+); ~0.013 D / 12% larger than mu(v=0))",
+        "source": "Meerts et al. vibrational extrapolation via Koput, J. Chem. Theory Comput. (2024), PMC11500290",
+        "status": "sourced_no_uncertainty_in_compilation"
+      },
       "permanent_dipole_debye": {
         "value": 0.112,
         "unit": "Debye",
         "uncertainty": null,
-        "definition": "Permanent electric dipole moment magnitude (polarity C(-) O(+))",
+        "definition": "Legacy CCCBDB tabulated dipole magnitude (preserved for backward compatibility; prefer explicit mu(v=0) = 0.10980(3) D or mu_e ~ 0.123 D; polarity C(-) O(+))",
         "source": "NIST CCCBDB (polarity C(-) O(+))",
         "status": "uncertainty_unverified",
         "notes": "Negative end on C: C(-) O(+); famously correlation-sensitive (RHF gives wrong sign)."

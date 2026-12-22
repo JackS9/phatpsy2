@@ -64,17 +64,33 @@
         "value": 2.1747,
         "unit": "Bohr",
         "uncertainty": null,
-        "definition": "Equilibrium internuclear distance r_e",
-        "source": "NIST CCCBDB / Huber & Herzberg (1979), r_e = 1.1508 A",
-        "status": "uncertainty_unverified"
+        "definition": "Equilibrium internuclear distance r_e (X 2Pi; Huber & Herzberg: 1.15077 A = 2.17464 Bohr; legacy 2.1747 preserved)",
+        "source": "Huber & Herzberg (1979) via NIST WebBook (no uncertainty stated in compilation; negligible at showcase precision)",
+        "status": "sourced_no_uncertainty_in_compilation"
       },
       "harmonic_frequency_cm": {
         "value": 1904.2,
         "unit": "cm^-1",
         "uncertainty": null,
-        "definition": "Harmonic vibrational constant omega_e",
-        "source": "NIST CCCBDB / Huber & Herzberg (1979)",
-        "status": "uncertainty_unverified"
+        "definition": "Harmonic vibrational constant omega_e for X 2Pi_1/2 spin-orbit component (1904.204 cm^-1; X 2Pi_3/2 is 1904.040 cm^-1)",
+        "source": "Huber & Herzberg (1979) via NIST WebBook (no uncertainty stated in compilation; negligible at showcase precision)",
+        "status": "sourced_no_uncertainty_in_compilation"
+      },
+      "harmonic_frequency_pi12_cm": {
+        "value": 1904.204,
+        "unit": "cm^-1",
+        "uncertainty": null,
+        "definition": "Harmonic vibrational constant omega_e specifically for X 2Pi_1/2 spin-orbit component",
+        "source": "Huber & Herzberg (1979) via NIST WebBook (no uncertainty stated in compilation)",
+        "status": "sourced_no_uncertainty_in_compilation"
+      },
+      "harmonic_frequency_pi32_cm": {
+        "value": 1904.04,
+        "unit": "cm^-1",
+        "uncertainty": null,
+        "definition": "Harmonic vibrational constant omega_e specifically for X 2Pi_3/2 spin-orbit component",
+        "source": "Huber & Herzberg (1979) via NIST WebBook (no uncertainty stated in compilation)",
+        "status": "sourced_no_uncertainty_in_compilation"
       },
       "dissociation_energy_d0_kj_mol": {
         "value": 626.8064,
@@ -120,9 +136,9 @@
         "value": 0.15872,
         "unit": "Debye",
         "uncertainty": null,
-        "definition": "Permanent electric dipole moment magnitude (polarity N(-) O(+))",
-        "source": "NIST CCCBDB / Meerts & Dymanus, J. Mol. Spectrosc. 44, 320 (1972); polarity N(-) O(+)",
-        "status": "uncertainty_unverified",
+        "definition": "Stark-effect electric dipole moment specifically for X 2Pi_1/2, v=0, J=1/2 (mu(v=0), NOT equilibrium mu_e); polarity N(-) O(+)",
+        "source": "Neumann (1970) Stark effect via Huber & Herzberg / NIST WebBook (no uncertainty stated in compilation); polarity N(-) O(+)",
+        "status": "sourced_no_uncertainty_in_compilation",
         "notes": "Negative end on N: N(-) O(+)."
       }
     }
