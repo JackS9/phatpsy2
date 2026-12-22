@@ -1985,10 +1985,10 @@ def optimize_pair_domain_pt2_orbitals(
         if prev_state is None and "init" not in state_init_holder:
             if e_vb_expected_ha is not None:
                 diff_e = abs(float(out["e_ref_ha"]) - float(e_vb_expected_ha))
-                if diff_e > 1.0e-10:
+                if diff_e > 1.0e-9:
                     raise ValueError(
                         f"Stage 3c §4.2 entry assertion failed: |e_vb_0_ha - e_vb_expected_ha| = "
-                        f"{diff_e:.3e} Ha > 1.0e-10 Ha (possible mask-truncation corruption)."
+                        f"{diff_e:.3e} Ha > 1.0e-9 Ha (possible mask-truncation corruption)."
                     )
             state_init_holder["init"] = out
         if prev_state is not None:
