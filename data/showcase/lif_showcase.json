@@ -1,0 +1,2293 @@
+{
+  "schema_version": "1.0",
+  "system": "LiF",
+  "title": "Lithium Fluoride (LiF) Ionic-Covalent Diabatic Crossing & Correlation Showcase Ladder",
+  "canonical_deck": "examples/LiF_ionic_localized_vb.yaml",
+  "deck_hash": "39964d613dd991ad8a909c60cf5ce461ef73b5b39da68def3c43f1422e7f7030",
+  "code_version": "f8b5ab9",
+  "generator": "tools/generate_lif_showcase.py",
+  "provenance": {
+    "generated_utc": "2026-12-22T20:52:34+00:00",
+    "python_version": "3.12.2",
+    "platform": "macOS-15.8.1-x86_64-i386-64bit",
+    "blas_threads": 1,
+    "workers": 4,
+    "total_wall_time_s": 2145.524,
+    "tolerances": {
+      "energy_ha": 1e-05,
+      "dipole_debye": 0.0001,
+      "virial_ratio": 0.0001,
+      "frequency_cm": 1.0,
+      "bond_length_bohr": 0.0001,
+      "dissociation_ev": 0.001,
+      "crossing_r_c_bohr": 0.001,
+      "gap_ha": 1e-05,
+      "ip_ea_ev": 0.001
+    },
+    "reference_decks": {
+      "ionic": {
+        "path": "examples/LiF_ionic_localized_vb.yaml",
+        "deck_hash": "39964d613dd991ad8a909c60cf5ce461ef73b5b39da68def3c43f1422e7f7030"
+      },
+      "covalent": {
+        "path": "examples/LiF_covalent_localized_vb.yaml",
+        "deck_hash": "8c7af9b8d9ea91e3ef41081e44580bbfdeb63f9eb764255516666ef15a44d8fc"
+      }
+    },
+    "atomic_ip_ea_ladder": {
+      "bases_evaluated": [
+        "SZ",
+        "DZ",
+        "ADF-DZ",
+        "ADF-TZP"
+      ],
+      "smallest_basis_binding_f_minus_hf": "ADF-DZ",
+      "smallest_basis_binding_f_minus_mc_pdft": "DZ",
+      "experimental_reference": {
+        "ip_li_ev": 5.391714996,
+        "ea_f_ev": 3.4011895,
+        "ip_minus_ea_ev": 1.990525,
+        "derived_harpoon_rc_bohr": 13.67
+      },
+      "rows": [
+        {
+          "basis": "SZ",
+          "sto_ng_primitives": 6,
+          "converged": true,
+          "hf_rohf": {
+            "e_li_ha": -7.41537291,
+            "e_li_plus_ha": -7.22057094,
+            "e_f_ha": -98.91122145,
+            "e_f_minus_ha": -98.54684378,
+            "ip_li_ev": 5.3008,
+            "ea_f_ev": -9.9152,
+            "ip_minus_ea_ev": 15.2161,
+            "f_minus_bound": false,
+            "harpoon_rc_bohr": 1.7883
+          },
+          "mc_pdft_ftpbe_grid4": {
+            "e_li_ha": -7.44121311,
+            "e_li_plus_ha": -7.23780647,
+            "e_f_ha": -99.12438223,
+            "e_f_minus_ha": -98.8063004,
+            "ip_li_ev": 5.535,
+            "ea_f_ev": -8.6554,
+            "ip_minus_ea_ev": 14.1904,
+            "f_minus_bound": false,
+            "harpoon_rc_bohr": 1.9176
+          }
+        },
+        {
+          "basis": "DZ",
+          "sto_ng_primitives": 6,
+          "converged": true,
+          "hf_rohf": {
+            "e_li_ha": -7.43068682,
+            "e_li_plus_ha": -7.23440758,
+            "e_f_ha": -99.3757283,
+            "e_f_minus_ha": -99.34665565,
+            "ip_li_ev": 5.341,
+            "ea_f_ev": -0.7911,
+            "ip_minus_ea_ev": 6.1321,
+            "f_minus_bound": false,
+            "harpoon_rc_bohr": 4.4375
+          },
+          "mc_pdft_ftpbe_grid4": {
+            "e_li_ha": -7.46337905,
+            "e_li_plus_ha": -7.25839496,
+            "e_f_ha": -99.6513068,
+            "e_f_minus_ha": -99.66843729,
+            "ip_li_ev": 5.5779,
+            "ea_f_ev": 0.4661,
+            "ip_minus_ea_ev": 5.1118,
+            "f_minus_bound": true,
+            "harpoon_rc_bohr": 5.3233
+          }
+        },
+        {
+          "basis": "ADF-DZ",
+          "sto_ng_primitives": 6,
+          "converged": true,
+          "hf_rohf": {
+            "e_li_ha": -7.42864381,
+            "e_li_plus_ha": -7.23350074,
+            "e_f_ha": -99.34619279,
+            "e_f_minus_ha": -99.39204157,
+            "ip_li_ev": 5.3101,
+            "ea_f_ev": 1.2476,
+            "ip_minus_ea_ev": 4.0625,
+            "f_minus_bound": true,
+            "harpoon_rc_bohr": 6.6982
+          },
+          "mc_pdft_ftpbe_grid4": {
+            "e_li_ha": -7.46213751,
+            "e_li_plus_ha": -7.25859156,
+            "e_f_ha": -99.6345091,
+            "e_f_minus_ha": -99.73529456,
+            "ip_li_ev": 5.5388,
+            "ea_f_ev": 2.7425,
+            "ip_minus_ea_ev": 2.7963,
+            "f_minus_bound": true,
+            "harpoon_rc_bohr": 9.7314
+          }
+        },
+        {
+          "basis": "ADF-TZP",
+          "sto_ng_primitives": 6,
+          "converged": true,
+          "hf_rohf": {
+            "e_li_ha": -7.43039067,
+            "e_li_plus_ha": -7.23410574,
+            "e_f_ha": -99.38074696,
+            "e_f_minus_ha": -99.42708371,
+            "ip_li_ev": 5.3412,
+            "ea_f_ev": 1.2609,
+            "ip_minus_ea_ev": 4.0803,
+            "f_minus_bound": true,
+            "harpoon_rc_bohr": 6.669
+          },
+          "mc_pdft_ftpbe_grid4": {
+            "e_li_ha": -7.4633185,
+            "e_li_plus_ha": -7.25835485,
+            "e_f_ha": -99.66134317,
+            "e_f_minus_ha": -99.78861927,
+            "ip_li_ev": 5.5773,
+            "ea_f_ev": 3.4634,
+            "ip_minus_ea_ev": 2.114,
+            "f_minus_bound": true,
+            "harpoon_rc_bohr": 12.8721
+          }
+        }
+      ]
+    },
+    "sheet_method_validity": {
+      "ionic_sheet": {
+        "structure": "Li+(1s^2) F-(1s^2 2s^2 2p^6) closed-shell 0-active singlet",
+        "strict_1c_bovb": "valid",
+        "mc_pdft_ftpbe_grid4": "valid (via evaluate_mc_pdft with n_active=0; reduces to on-top ftPBE on closed-shell single-det density; run_localized_vb currently requires n_active>0 for built-in mc_pdft)",
+        "pair_domain_pt2": "valid (standard MP2/pair-domain PT2 on closed-shell reference)"
+      },
+      "covalent_sheet": {
+        "structure": "Li.(1s^2 2s^1) F.(1s^2 2s^2 2p_pi^4 2p_sigma^1) Heitler-London 2-active singlet (vb_wavefunction='pp')",
+        "strict_1c_bovb": "valid (both CLI/API via run_localized_vb R3 route and LocalizedVBModel)",
+        "mc_pdft_ftpbe_grid4": "valid (via evaluate_mc_pdft in exact orthonormalized active natural-orbital representation of the 2-det HL singlet)",
+        "pair_domain_pt2": "not_applied_to_nonorthogonal_pp (pair_domain_pt2 requires orthonormal CAS(2,2) active orbitals; PySCF SA2-NEVPT2(2,2) provides the same-basis PT2 oracle)"
+      },
+      "invalid_combinations_rejected": [
+        "MC-PDFT + PT2 summed (Combination Contract C1 \u2014 mutually exclusive alternatives)",
+        "mask_hops=1 + OO-PT2 (forbidden by Dec 10 ruling; also 1-hop is identical to bond_local on diatomics)"
+      ]
+    },
+    "legacy_series_reconciliation": {
+      "legacy_file": "data/diagnostics/lif_diabatic_series.json",
+      "n_common_points": 26,
+      "max_abs_e0_diff_ha": 1.4e-08,
+      "max_abs_gap_diff_ha": 4.77e-07,
+      "legacy_r_c_bohr": 6.7641,
+      "regenerated_r_c_bohr": 6.7641,
+      "r_c_diff_bohr": 1.9e-05,
+      "reconciled": true
+    },
+    "compromise_cards": {
+      "pre_baked_best": {
+        "rung_id": "lif_mc_pdft_adf_tzp",
+        "basis": "ADF-TZP",
+        "wall_time_s": 7375.619,
+        "description": "Full ADF-TZP strict_1c BOVB-L + diagonal-dressed MC-PDFT (ftPBE, grid=4) 2-state NOCI crossing ladder."
+      },
+      "live_local_compromise": {
+        "rung_id": "lif_strict_1c_adf_dz",
+        "basis": "ADF-DZ",
+        "wall_time_s": 187.845,
+        "what_dropped": [
+          "ADF-TZP polarized triple-zeta basis (downgraded to ADF-DZ)",
+          "MC-PDFT (ftPBE, grid=4) dynamic correlation dressing"
+        ],
+        "expected_error_vs_top_rung": {
+          "delta_r_c_bohr": -6.1282,
+          "delta_r_e_bohr": 0.03916,
+          "delta_omega_e_cm": -20.05,
+          "delta_dipole_eq_debye": 0.6889
+        },
+        "scientific_note": "Preserves the qualitative ionic<->covalent character swap (w_ion: 1 -> 0) and exact Lowdin NOCI avoided crossing in ~20-30s locally, while shifting R_c inward by ~6.1 Bohr due to omitted F- differential dynamic correlation (Compromise C5)."
+      },
+      "live_cloud_lane": {
+        "status": "deferred_to_cloud_lane_stage",
+        "target_rung_id": "lif_mc_pdft_adf_tzp"
+      }
+    },
+    "xmvb_parity": "not_attempted (optional; same-basis PySCF SA2-CASSCF(2,2) and SA2-NEVPT2(2,2) oracles included)",
+    "notes": [
+      "R_c is framed strictly as an ionic<->covalent character-swap diagnostic compared against the derived electrostatic harpoon estimate (13.67 Bohr from NIST ASD IP(Li) and Blondel et al. EA(F)), never as a direct experimental prediction.",
+      "Equilibrium dipole mu_e (6.2839 +/- 0.001 D) is distinguished from vibrationally averaged mu(v=0) (6.3248 +/- 0.001 D).",
+      "LiF dissociation energy D_0 remains null due to unresolved literature conflict (570 kJ/mol vs 537 +/- 21 kJ/mol).",
+      "1-hop mask expansion (oo_mc_pdft_1hop) is omitted because LiF is diatomic (no third atom exists).",
+      "OO-MC-PDFT and OO-PT2 are mutually exclusive (Contract C1) and never summed."
+    ]
+  },
+  "experimental_reference": {
+    "source_file": "data/validation_baselines/experimental_benchmarks.json",
+    "system_key": "LiF",
+    "values": {
+      "r_e_angstrom": 1.56386,
+      "r_e_bohr": 2.95527,
+      "harmonic_frequency_cm": 910.57,
+      "dipole_moment_eq_debye": 6.2839,
+      "dipole_moment_v0_debye": 6.3248,
+      "dipole_polarity": "Li(+) F(-)",
+      "li_ionization_potential_ev": 5.391714996,
+      "f_electron_affinity_ev": 3.4011895,
+      "ionic_covalent_crossing_r_c_bohr": 13.67,
+      "dissociation_energy_d0_ev": null,
+      "dissociation_energy_de_ev": null
+    },
+    "observables": {
+      "r_e_bohr": {
+        "value": 2.95527,
+        "unit": "Bohr",
+        "uncertainty": 6e-05,
+        "definition": "Equilibrium internuclear distance r_e (7Li19F: 1.56386 +/- 0.00003 A)",
+        "source": "NIST CCCBDB / Huber & Herzberg (1979) / Iron, Oren & Martin, Mol. Phys. 101, 1345 (2003), Table VII",
+        "status": "verified"
+      },
+      "harmonic_frequency_cm": {
+        "value": 910.57,
+        "unit": "cm^-1",
+        "uncertainty": null,
+        "definition": "Harmonic vibrational constant omega_e (7Li19F; NIST WebBook lists 910.34 cm^-1, CCCBDB lists 910.57 cm^-1)",
+        "source": "NIST CCCBDB / Huber & Herzberg (1979) / Iron, Oren & Martin, Mol. Phys. 101, 1345 (2003), Table VII (exact Table VII uncertainty pending direct PDF check)",
+        "status": "uncertainty_unverified"
+      },
+      "dipole_moment_eq_debye": {
+        "value": 6.2839,
+        "unit": "Debye",
+        "uncertainty": 0.001,
+        "definition": "Extrapolated equilibrium electric dipole moment mu_e at r_e for 7Li19F from mu_v = 6.2839 + 0.08153(v+1/2) + 0.000445(v+1/2)^2 D (polarity Li(+) F(-); distinct from mu(v=0))",
+        "source": "Hebert & Hollowell (1976), molecular-beam electric resonance, via NIST WebBook",
+        "status": "verified"
+      },
+      "dipole_moment_v0_debye": {
+        "value": 6.3248,
+        "unit": "Debye",
+        "uncertainty": 0.001,
+        "definition": "Vibrationally averaged dipole moment mu(v=0) for 7Li19F from Hebert & Hollowell (1976) expansion (~0.041 D above mu_e; polarity Li(+) F(-))",
+        "source": "Hebert & Hollowell (1976), molecular-beam electric resonance, via NIST WebBook",
+        "status": "verified"
+      },
+      "li_ionization_potential_ev": {
+        "value": 5.391714996,
+        "unit": "eV",
+        "uncertainty": 2.2e-08,
+        "definition": "First ionization potential IP(Li -> Li+ + e-)",
+        "source": "NIST Atomic Spectra Database (ASD v5.12), Li I",
+        "status": "verified"
+      },
+      "f_electron_affinity_ev": {
+        "value": 3.4011895,
+        "unit": "eV",
+        "uncertainty": 2.5e-06,
+        "definition": "Electron affinity EA(F + e- -> F-) = 27432.446(19) cm^-1 = 3.4011895(25) eV",
+        "source": "Blondel, Delsart & Goldfarb, J. Phys. B 34, L281 (2001) via NIST WebBook",
+        "status": "verified",
+        "notes": "NIST WebBook table prints '+/- 0.000026 eV' (10x parenthetical (25) and inconsistent with 27432.446(19) cm^-1); using +/- 0.0000025 eV per (25) and cm^-1 uncertainty."
+      },
+      "ionic_covalent_crossing_r_c_bohr": {
+        "value": 13.67,
+        "unit": "Bohr",
+        "uncertainty": null,
+        "definition": "Derived electrostatic asymptote crossing R_c = e^2 / (IP(Li) - EA(F)) = 14.3996 / 1.99053 = 7.234 A = 13.67 Bohr \u2014 model estimate, NOT a direct experimental observable",
+        "source": "Derived from NIST ASD IP(Li) and Blondel et al. EA(F); Bauschlicher & Langhoff, J. Chem. Phys. 89, 4246 (1988)",
+        "status": "derived_model",
+        "notes": "Not a direct experimental observable; never hardcode as a target. PHATPSY ADF-DZ 6.764 Bohr is ~half due to missing F- differential correlation."
+      },
+      "dissociation_energy_d0_ev": {
+        "value": null,
+        "unit": "eV",
+        "uncertainty": null,
+        "definition": "D_0(0 K): ground-state dissociation energy to neutral Li(2S) + F(2P); distinct from D_e",
+        "source": "unresolved literature conflict: 570 kJ/mol vs 537 +/- 21 kJ/mol (left null pending reconciliation)",
+        "status": "reference_unverified"
+      }
+    }
+  },
+  "rungs": [
+    {
+      "rung_id": "lif_strict_1c_adf_dz",
+      "preset": "l0_strict_1c",
+      "basis": "ADF-DZ",
+      "deck_hash": "b5a1990e6ce54644eaada0a1468ac4fe596347ee658fff5a9f6e2955613c684f",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 2.3017636840495054e-06,
+        "iterations": 28
+      },
+      "observables": {
+        "r_c_bohr": 6.7641,
+        "r_c_bracket_bohr": [
+          6.75,
+          6.8
+        ],
+        "r_c_framing": "ionic_covalent_character_swap_diagnostic_vs_derived_13.67_bohr",
+        "v12_at_crossing_ha": 0.022888,
+        "min_adiabatic_gap_ha": 0.036783,
+        "min_adiabatic_gap_ev": 1.0009,
+        "min_adiabatic_gap_r_bohr": 8.0,
+        "r_e_bohr": 3.10166,
+        "r_e_angstrom": 1.64133,
+        "total_energy_eq_ha": -106.90415023,
+        "omega_e_cm": 872.29,
+        "dipole_eq_debye": 7.7932,
+        "dipole_z_eq_debye": -7.7932,
+        "dipole_polarity": "Li(+) F(-)",
+        "dipole_definition": "Equilibrium mu_e at R_e (distinct from experimental mu(v=0) = 6.3248 D; compare to mu_e = 6.2839 D)",
+        "dissociation_energy_d0_ev": null,
+        "dissociation_energy_note": "D_0 benchmark left null (unresolved 570 vs 537+/-21 kJ/mol literature conflict).",
+        "n_points": 32,
+        "crossing_curve": [
+          {
+            "r_bohr": 2.5,
+            "e_ionic_ha": -106.85444434,
+            "e_covalent_ha": -106.64571713,
+            "e0_ha": -106.85451508,
+            "e1_ha": -106.64564638,
+            "gap_ha": 0.208869,
+            "v12_ha": 0.003843,
+            "s12": 0.087816,
+            "w_ionic_s0": 0.999661,
+            "w_covalent_s0": 0.000339
+          },
+          {
+            "r_bohr": 2.75,
+            "e_ionic_ha": -106.89103438,
+            "e_covalent_ha": -106.69093507,
+            "e0_ha": -106.89123094,
+            "e1_ha": -106.69073852,
+            "gap_ha": 0.200492,
+            "v12_ha": -0.006275,
+            "s12": 0.09626,
+            "w_ionic_s0": 0.99902,
+            "w_covalent_s0": 0.00098
+          },
+          {
+            "r_bohr": 2.85,
+            "e_ionic_ha": -106.89768403,
+            "e_covalent_ha": -106.70288038,
+            "e0_ha": -106.89818633,
+            "e1_ha": -106.70237807,
+            "gap_ha": 0.195808,
+            "v12_ha": -0.009905,
+            "s12": 0.099539,
+            "w_ionic_s0": 0.997435,
+            "w_covalent_s0": 0.002565
+          },
+          {
+            "r_bohr": 2.955,
+            "e_ionic_ha": -106.9013715,
+            "e_covalent_ha": -106.71287399,
+            "e0_ha": -106.90232912,
+            "e1_ha": -106.71191638,
+            "gap_ha": 0.190413,
+            "v12_ha": -0.013469,
+            "s12": 0.102936,
+            "w_ionic_s0": 0.994971,
+            "w_covalent_s0": 0.005029
+          },
+          {
+            "r_bohr": 3.05,
+            "e_ionic_ha": -106.90246687,
+            "e_covalent_ha": -106.72016196,
+            "e0_ha": -106.9039448,
+            "e1_ha": -106.71868404,
+            "gap_ha": 0.185261,
+            "v12_ha": -0.016481,
+            "s12": 0.105974,
+            "w_ionic_s0": 0.992022,
+            "w_covalent_s0": 0.007978
+          },
+          {
+            "r_bohr": 3.15,
+            "e_ionic_ha": -106.90185869,
+            "e_covalent_ha": -106.72642751,
+            "e0_ha": -106.90398583,
+            "e1_ha": -106.72430038,
+            "gap_ha": 0.179685,
+            "v12_ha": -0.019434,
+            "s12": 0.109131,
+            "w_ionic_s0": 0.988162,
+            "w_covalent_s0": 0.011838
+          },
+          {
+            "r_bohr": 3.5,
+            "e_ionic_ha": -106.89096435,
+            "e_covalent_ha": -106.74089993,
+            "e0_ha": -106.89603425,
+            "e1_ha": -106.73583004,
+            "gap_ha": 0.160204,
+            "v12_ha": -0.028045,
+            "s12": 0.119649,
+            "w_ionic_s0": 0.968354,
+            "w_covalent_s0": 0.031646
+          },
+          {
+            "r_bohr": 4.0,
+            "e_ionic_ha": -106.86629952,
+            "e_covalent_ha": -106.75155563,
+            "e0_ha": -106.8765164,
+            "e1_ha": -106.74133875,
+            "gap_ha": 0.135178,
+            "v12_ha": -0.035731,
+            "s12": 0.131313,
+            "w_ionic_s0": 0.924419,
+            "w_covalent_s0": 0.075581
+          },
+          {
+            "r_bohr": 4.5,
+            "e_ionic_ha": -106.84175711,
+            "e_covalent_ha": -106.75786338,
+            "e0_ha": -106.8566818,
+            "e1_ha": -106.74293869,
+            "gap_ha": 0.113743,
+            "v12_ha": -0.038404,
+            "s12": 0.135906,
+            "w_ionic_s0": 0.868786,
+            "w_covalent_s0": 0.131214
+          },
+          {
+            "r_bohr": 5.0,
+            "e_ionic_ha": -106.82078103,
+            "e_covalent_ha": -106.76247149,
+            "e0_ha": -106.83896261,
+            "e1_ha": -106.74428991,
+            "gap_ha": 0.094673,
+            "v12_ha": -0.037292,
+            "s12": 0.132635,
+            "w_ionic_s0": 0.807953,
+            "w_covalent_s0": 0.192047
+          },
+          {
+            "r_bohr": 5.5,
+            "e_ionic_ha": -106.80350078,
+            "e_covalent_ha": -106.76603523,
+            "e0_ha": -106.8235446,
+            "e1_ha": -106.7459914,
+            "gap_ha": 0.077553,
+            "v12_ha": -0.033952,
+            "s12": 0.123311,
+            "w_ionic_s0": 0.741547,
+            "w_covalent_s0": 0.258453
+          },
+          {
+            "r_bohr": 6.0,
+            "e_ionic_ha": -106.78920136,
+            "e_covalent_ha": -106.76873665,
+            "e0_ha": -106.81032598,
+            "e1_ha": -106.74761204,
+            "gap_ha": 0.062714,
+            "v12_ha": -0.02964,
+            "s12": 0.110453,
+            "w_ionic_s0": 0.663159,
+            "w_covalent_s0": 0.336841
+          },
+          {
+            "r_bohr": 6.25,
+            "e_ionic_ha": -106.78293475,
+            "e_covalent_ha": -106.76980481,
+            "e0_ha": -106.80453349,
+            "e1_ha": -106.74820607,
+            "gap_ha": 0.056327,
+            "v12_ha": -0.027388,
+            "s12": 0.103389,
+            "w_ionic_s0": 0.61655,
+            "w_covalent_s0": 0.38345
+          },
+          {
+            "r_bohr": 6.5,
+            "e_ionic_ha": -106.77715306,
+            "e_covalent_ha": -106.7707085,
+            "e0_ha": -106.7992982,
+            "e1_ha": -106.74856336,
+            "gap_ha": 0.050735,
+            "v12_ha": -0.025162,
+            "s12": 0.096189,
+            "w_ionic_s0": 0.563512,
+            "w_covalent_s0": 0.436488
+          },
+          {
+            "r_bohr": 6.6,
+            "e_ionic_ha": -106.77496181,
+            "e_covalent_ha": -106.77102819,
+            "e0_ha": -106.79736369,
+            "e1_ha": -106.74862632,
+            "gap_ha": 0.048737,
+            "v12_ha": -0.024289,
+            "s12": 0.093308,
+            "w_ionic_s0": 0.540355,
+            "w_covalent_s0": 0.459645
+          },
+          {
+            "r_bohr": 6.7,
+            "e_ionic_ha": -106.7728345,
+            "e_covalent_ha": -106.77132577,
+            "e0_ha": -106.79552246,
+            "e1_ha": -106.74863781,
+            "gap_ha": 0.046885,
+            "v12_ha": -0.02343,
+            "s12": 0.090441,
+            "w_ionic_s0": 0.51609,
+            "w_covalent_s0": 0.48391
+          },
+          {
+            "r_bohr": 6.75,
+            "e_ionic_ha": -106.77179381,
+            "e_covalent_ha": -106.77146665,
+            "e0_ha": -106.79463716,
+            "e1_ha": -106.7486233,
+            "gap_ha": 0.046014,
+            "v12_ha": -0.023006,
+            "s12": 0.089015,
+            "w_ionic_s0": 0.503555,
+            "w_covalent_s0": 0.496445
+          },
+          {
+            "r_bohr": 6.8,
+            "e_ionic_ha": -106.77076791,
+            "e_covalent_ha": -106.77160246,
+            "e0_ha": -106.7937756,
+            "e1_ha": -106.74859477,
+            "gap_ha": 0.045181,
+            "v12_ha": -0.022587,
+            "s12": 0.087595,
+            "w_ionic_s0": 0.490764,
+            "w_covalent_s0": 0.509236
+          },
+          {
+            "r_bohr": 6.9,
+            "e_ionic_ha": -106.76875906,
+            "e_covalent_ha": -106.77185943,
+            "e0_ha": -106.79212418,
+            "e1_ha": -106.7484943,
+            "gap_ha": 0.04363,
+            "v12_ha": -0.02176,
+            "s12": 0.084777,
+            "w_ionic_s0": 0.46447,
+            "w_covalent_s0": 0.53553
+          },
+          {
+            "r_bohr": 7.0,
+            "e_ionic_ha": -106.76680515,
+            "e_covalent_ha": -106.77209782,
+            "e0_ha": -106.79056908,
+            "e1_ha": -106.74833389,
+            "gap_ha": 0.042235,
+            "v12_ha": -0.020951,
+            "s12": 0.081994,
+            "w_ionic_s0": 0.437343,
+            "w_covalent_s0": 0.562657
+          },
+          {
+            "r_bohr": 7.25,
+            "e_ionic_ha": -106.76214445,
+            "e_covalent_ha": -106.77261974,
+            "e0_ha": -106.78710483,
+            "e1_ha": -106.74765936,
+            "gap_ha": 0.039445,
+            "v12_ha": -0.019015,
+            "s12": 0.07522,
+            "w_ionic_s0": 0.367218,
+            "w_covalent_s0": 0.632782
+          },
+          {
+            "r_bohr": 7.5,
+            "e_ionic_ha": -106.7577764,
+            "e_covalent_ha": -106.77304874,
+            "e0_ha": -106.78423766,
+            "e1_ha": -106.74658748,
+            "gap_ha": 0.03765,
+            "v12_ha": -0.017207,
+            "s12": 0.068758,
+            "w_ionic_s0": 0.297181,
+            "w_covalent_s0": 0.702819
+          },
+          {
+            "r_bohr": 7.75,
+            "e_ionic_ha": -106.75367162,
+            "e_covalent_ha": -106.77339948,
+            "e0_ha": -106.78193479,
+            "e1_ha": -106.74513631,
+            "gap_ha": 0.036798,
+            "v12_ha": -0.015532,
+            "s12": 0.062652,
+            "w_ionic_s0": 0.231947,
+            "w_covalent_s0": 0.768053
+          },
+          {
+            "r_bohr": 8.0,
+            "e_ionic_ha": -106.74980539,
+            "e_covalent_ha": -106.77368489,
+            "e0_ha": -106.78013681,
+            "e1_ha": -106.74335346,
+            "gap_ha": 0.036783,
+            "v12_ha": -0.013989,
+            "s12": 0.056927,
+            "w_ionic_s0": 0.175403,
+            "w_covalent_s0": 0.824597
+          },
+          {
+            "r_bohr": 8.5,
+            "e_ionic_ha": -106.7427073,
+            "e_covalent_ha": -106.77410283,
+            "e0_ha": -106.77773868,
+            "e1_ha": -106.73907145,
+            "gap_ha": 0.038667,
+            "v12_ha": -0.011286,
+            "s12": 0.046656,
+            "w_ionic_s0": 0.094029,
+            "w_covalent_s0": 0.905971
+          },
+          {
+            "r_bohr": 9.0,
+            "e_ionic_ha": -106.73634525,
+            "e_covalent_ha": -106.77437346,
+            "e0_ha": -106.77641714,
+            "e1_ha": -106.73430157,
+            "gap_ha": 0.042116,
+            "v12_ha": -0.00905,
+            "s12": 0.037921,
+            "w_ionic_s0": 0.048526,
+            "w_covalent_s0": 0.951474
+          },
+          {
+            "r_bohr": 9.5,
+            "e_ionic_ha": -106.73061311,
+            "e_covalent_ha": -106.77454663,
+            "e0_ha": -106.77570293,
+            "e1_ha": -106.7294568,
+            "gap_ha": 0.046246,
+            "v12_ha": -0.007221,
+            "s12": 0.030607,
+            "w_ionic_s0": 0.025003,
+            "w_covalent_s0": 0.974997
+          },
+          {
+            "r_bohr": 9.75,
+            "e_ionic_ha": -106.72795594,
+            "e_covalent_ha": -106.77460779,
+            "e0_ha": -106.77548033,
+            "e1_ha": -106.72708339,
+            "gap_ha": 0.048397,
+            "v12_ha": -0.00644,
+            "s12": 0.027433,
+            "w_ionic_s0": 0.018029,
+            "w_covalent_s0": 0.981971
+          },
+          {
+            "r_bohr": 10.0,
+            "e_ionic_ha": -106.72542549,
+            "e_covalent_ha": -106.77465635,
+            "e0_ha": -106.77531614,
+            "e1_ha": -106.7247657,
+            "gap_ha": 0.05055,
+            "v12_ha": -0.005737,
+            "s12": 0.024554,
+            "w_ionic_s0": 0.013052,
+            "w_covalent_s0": 0.986948
+          },
+          {
+            "r_bohr": 12.0,
+            "e_ionic_ha": -106.70886746,
+            "e_covalent_ha": -106.7748113,
+            "e0_ha": -106.77488554,
+            "e1_ha": -106.70879322,
+            "gap_ha": 0.066092,
+            "v12_ha": -0.002214,
+            "s12": 0.009691,
+            "w_ionic_s0": 0.001123,
+            "w_covalent_s0": 0.998877
+          },
+          {
+            "r_bohr": 14.0,
+            "e_ionic_ha": -106.69697553,
+            "e_covalent_ha": -106.77483338,
+            "e0_ha": -106.77484203,
+            "e1_ha": -106.69696687,
+            "gap_ha": 0.077875,
+            "v12_ha": -0.000821,
+            "s12": 0.003634,
+            "w_ionic_s0": 0.000111,
+            "w_covalent_s0": 0.999889
+          },
+          {
+            "r_bohr": 16.0,
+            "e_ionic_ha": -106.68804647,
+            "e_covalent_ha": -106.77483625,
+            "e0_ha": -106.77483726,
+            "e1_ha": -106.68804545,
+            "gap_ha": 0.086792,
+            "v12_ha": -0.000297,
+            "s12": 0.001331,
+            "w_ionic_s0": 1.2e-05,
+            "w_covalent_s0": 0.999988
+          }
+        ]
+      },
+      "interpretability": {
+        "w_ionic_at_2p955": 0.994971,
+        "w_covalent_at_2p955": 0.005029,
+        "w_ionic_at_16p0": 1.2e-05,
+        "w_covalent_at_16p0": 0.999988,
+        "character_swap_complete": true,
+        "domain_mode": "strict_1c"
+      },
+      "wall_time_s": 187.845,
+      "is_reference": false,
+      "method_summary": "Strictly 1-center BOVB-L (ionic closed-shell + covalent HL) + exact 2-state Lowdin NOCI (ADF-DZ/STO-6G)",
+      "notes": [
+        "Baseline rung reconciled with data/diagnostics/lif_diabatic_series.json.",
+        "Omits ~2.15 eV of F- differential dynamic correlation, placing character-swap R_c near 6.76 Bohr (~half of derived 13.67 Bohr)."
+      ]
+    },
+    {
+      "rung_id": "lif_mc_pdft_adf_dz",
+      "preset": "mc_pdft_dzp",
+      "basis": "ADF-DZ",
+      "deck_hash": "1fcbf3ca91a4244b8ba630465a70d8c9a06f1c7a9f667abc7c38cf97f4d25a56",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 2.3017636840495054e-06,
+        "iterations": 28
+      },
+      "observables": {
+        "r_c_bohr": 9.7132,
+        "r_c_bracket_bohr": [
+          9.5,
+          9.75
+        ],
+        "r_c_framing": "ionic_covalent_character_swap_diagnostic_vs_derived_13.67_bohr",
+        "v12_at_crossing_ha": 0.006555,
+        "min_adiabatic_gap_ha": 0.011843,
+        "min_adiabatic_gap_ev": 0.3223,
+        "min_adiabatic_gap_r_bohr": 10.0,
+        "r_e_bohr": 3.0665,
+        "r_e_angstrom": 1.62272,
+        "total_energy_eq_ha": -107.27476547,
+        "omega_e_cm": 900.19,
+        "dipole_eq_debye": 7.7648,
+        "dipole_z_eq_debye": -7.7648,
+        "dipole_polarity": "Li(+) F(-)",
+        "dipole_definition": "Equilibrium mu_e at R_e (distinct from experimental mu(v=0) = 6.3248 D; compare to mu_e = 6.2839 D)",
+        "dissociation_energy_d0_ev": null,
+        "dissociation_energy_note": "D_0 benchmark left null (unresolved 570 vs 537+/-21 kJ/mol literature conflict).",
+        "n_points": 32,
+        "crossing_curve": [
+          {
+            "r_bohr": 2.5,
+            "e_ionic_ha": -107.22960886,
+            "e_covalent_ha": -106.97363345,
+            "e0_ha": -107.22966655,
+            "e1_ha": -106.97357575,
+            "gap_ha": 0.256091,
+            "v12_ha": 0.003843,
+            "s12": 0.087816,
+            "w_ionic_s0": 0.999775,
+            "w_covalent_s0": 0.000225
+          },
+          {
+            "r_bohr": 2.75,
+            "e_ionic_ha": -107.26383865,
+            "e_covalent_ha": -107.01820236,
+            "e0_ha": -107.26399883,
+            "e1_ha": -107.01804218,
+            "gap_ha": 0.245957,
+            "v12_ha": -0.006275,
+            "s12": 0.09626,
+            "w_ionic_s0": 0.999349,
+            "w_covalent_s0": 0.000651
+          },
+          {
+            "r_bohr": 2.85,
+            "e_ionic_ha": -107.26980716,
+            "e_covalent_ha": -107.03000388,
+            "e0_ha": -107.27021557,
+            "e1_ha": -107.02959548,
+            "gap_ha": 0.24062,
+            "v12_ha": -0.009905,
+            "s12": 0.099539,
+            "w_ionic_s0": 0.998303,
+            "w_covalent_s0": 0.001697
+          },
+          {
+            "r_bohr": 2.955,
+            "e_ionic_ha": -107.27290328,
+            "e_covalent_ha": -107.03989951,
+            "e0_ha": -107.27367933,
+            "e1_ha": -107.03912345,
+            "gap_ha": 0.234556,
+            "v12_ha": -0.013469,
+            "s12": 0.102936,
+            "w_ionic_s0": 0.996691,
+            "w_covalent_s0": 0.003309
+          },
+          {
+            "r_bohr": 3.05,
+            "e_ionic_ha": -107.27355097,
+            "e_covalent_ha": -107.04715193,
+            "e0_ha": -107.2747444,
+            "e1_ha": -107.04595849,
+            "gap_ha": 0.228786,
+            "v12_ha": -0.016481,
+            "s12": 0.105974,
+            "w_ionic_s0": 0.994784,
+            "w_covalent_s0": 0.005216
+          },
+          {
+            "r_bohr": 3.15,
+            "e_ionic_ha": -107.27254761,
+            "e_covalent_ha": -107.05342877,
+            "e0_ha": -107.27425794,
+            "e1_ha": -107.05171843,
+            "gap_ha": 0.22254,
+            "v12_ha": -0.019434,
+            "s12": 0.109131,
+            "w_ionic_s0": 0.992314,
+            "w_covalent_s0": 0.007686
+          },
+          {
+            "r_bohr": 3.5,
+            "e_ionic_ha": -107.26072503,
+            "e_covalent_ha": -107.06809741,
+            "e0_ha": -107.26472504,
+            "e1_ha": -107.06409739,
+            "gap_ha": 0.200628,
+            "v12_ha": -0.028045,
+            "s12": 0.119649,
+            "w_ionic_s0": 0.980062,
+            "w_covalent_s0": 0.019938
+          },
+          {
+            "r_bohr": 4.0,
+            "e_ionic_ha": -107.23539237,
+            "e_covalent_ha": -107.07898547,
+            "e0_ha": -107.24316851,
+            "e1_ha": -107.07120934,
+            "gap_ha": 0.171959,
+            "v12_ha": -0.035731,
+            "s12": 0.131313,
+            "w_ionic_s0": 0.954779,
+            "w_covalent_s0": 0.045221
+          },
+          {
+            "r_bohr": 4.5,
+            "e_ionic_ha": -107.21050472,
+            "e_covalent_ha": -107.08532521,
+            "e0_ha": -107.22134733,
+            "e1_ha": -107.07448261,
+            "gap_ha": 0.146865,
+            "v12_ha": -0.038404,
+            "s12": 0.135906,
+            "w_ionic_s0": 0.926173,
+            "w_covalent_s0": 0.073827
+          },
+          {
+            "r_bohr": 5.0,
+            "e_ionic_ha": -107.18932791,
+            "e_covalent_ha": -107.08943884,
+            "e0_ha": -107.20171464,
+            "e1_ha": -107.07705211,
+            "gap_ha": 0.124663,
+            "v12_ha": -0.037292,
+            "s12": 0.132635,
+            "w_ionic_s0": 0.900638,
+            "w_covalent_s0": 0.099362
+          },
+          {
+            "r_bohr": 5.5,
+            "e_ionic_ha": -107.1719346,
+            "e_covalent_ha": -107.09219568,
+            "e0_ha": -107.18443194,
+            "e1_ha": -107.07969834,
+            "gap_ha": 0.104734,
+            "v12_ha": -0.033952,
+            "s12": 0.123311,
+            "w_ionic_s0": 0.880675,
+            "w_covalent_s0": 0.119325
+          },
+          {
+            "r_bohr": 6.0,
+            "e_ionic_ha": -107.15758015,
+            "e_covalent_ha": -107.09400137,
+            "e0_ha": -107.16925481,
+            "e1_ha": -107.08232671,
+            "gap_ha": 0.086928,
+            "v12_ha": -0.02964,
+            "s12": 0.110453,
+            "w_ionic_s0": 0.865698,
+            "w_covalent_s0": 0.134302
+          },
+          {
+            "r_bohr": 6.25,
+            "e_ionic_ha": -107.15129957,
+            "e_covalent_ha": -107.09468006,
+            "e0_ha": -107.16237938,
+            "e1_ha": -107.08360024,
+            "gap_ha": 0.078779,
+            "v12_ha": -0.027388,
+            "s12": 0.103389,
+            "w_ionic_s0": 0.859356,
+            "w_covalent_s0": 0.140644
+          },
+          {
+            "r_bohr": 6.5,
+            "e_ionic_ha": -107.1455088,
+            "e_covalent_ha": -107.09523166,
+            "e0_ha": -107.15593806,
+            "e1_ha": -107.0848024,
+            "gap_ha": 0.071136,
+            "v12_ha": -0.025162,
+            "s12": 0.096189,
+            "w_ionic_s0": 0.853389,
+            "w_covalent_s0": 0.146611
+          },
+          {
+            "r_bohr": 6.6,
+            "e_ionic_ha": -107.14331535,
+            "e_covalent_ha": -107.09536585,
+            "e0_ha": -107.15346908,
+            "e1_ha": -107.08521212,
+            "gap_ha": 0.068257,
+            "v12_ha": -0.024289,
+            "s12": 0.093308,
+            "w_ionic_s0": 0.851243,
+            "w_covalent_s0": 0.148757
+          },
+          {
+            "r_bohr": 6.7,
+            "e_ionic_ha": -107.14118531,
+            "e_covalent_ha": -107.0955656,
+            "e0_ha": -107.15107504,
+            "e1_ha": -107.08567587,
+            "gap_ha": 0.065399,
+            "v12_ha": -0.02343,
+            "s12": 0.090441,
+            "w_ionic_s0": 0.848779,
+            "w_covalent_s0": 0.151221
+          },
+          {
+            "r_bohr": 6.75,
+            "e_ionic_ha": -107.14014328,
+            "e_covalent_ha": -107.09564005,
+            "e0_ha": -107.14989833,
+            "e1_ha": -107.085885,
+            "gap_ha": 0.064013,
+            "v12_ha": -0.023006,
+            "s12": 0.089015,
+            "w_ionic_s0": 0.847609,
+            "w_covalent_s0": 0.152391
+          },
+          {
+            "r_bohr": 6.8,
+            "e_ionic_ha": -107.13911624,
+            "e_covalent_ha": -107.09569054,
+            "e0_ha": -107.14873389,
+            "e1_ha": -107.08607288,
+            "gap_ha": 0.062661,
+            "v12_ha": -0.022587,
+            "s12": 0.087595,
+            "w_ionic_s0": 0.846513,
+            "w_covalent_s0": 0.153487
+          },
+          {
+            "r_bohr": 6.9,
+            "e_ionic_ha": -107.13710604,
+            "e_covalent_ha": -107.09576139,
+            "e0_ha": -107.14644761,
+            "e1_ha": -107.08641983,
+            "gap_ha": 0.060028,
+            "v12_ha": -0.02176,
+            "s12": 0.084777,
+            "w_ionic_s0": 0.844379,
+            "w_covalent_s0": 0.155621
+          },
+          {
+            "r_bohr": 7.0,
+            "e_ionic_ha": -107.13515138,
+            "e_covalent_ha": -107.09591469,
+            "e0_ha": -107.14423546,
+            "e1_ha": -107.0868306,
+            "gap_ha": 0.057405,
+            "v12_ha": -0.020951,
+            "s12": 0.081994,
+            "w_ionic_s0": 0.841754,
+            "w_covalent_s0": 0.158246
+          },
+          {
+            "r_bohr": 7.25,
+            "e_ionic_ha": -107.13048745,
+            "e_covalent_ha": -107.09611404,
+            "e0_ha": -107.13893151,
+            "e1_ha": -107.08766998,
+            "gap_ha": 0.051262,
+            "v12_ha": -0.019015,
+            "s12": 0.07522,
+            "w_ionic_s0": 0.835275,
+            "w_covalent_s0": 0.164725
+          },
+          {
+            "r_bohr": 7.5,
+            "e_ionic_ha": -107.12611876,
+            "e_covalent_ha": -107.09632415,
+            "e0_ha": -107.13398112,
+            "e1_ha": -107.08846178,
+            "gap_ha": 0.045519,
+            "v12_ha": -0.017207,
+            "s12": 0.068758,
+            "w_ionic_s0": 0.827274,
+            "w_covalent_s0": 0.172726
+          },
+          {
+            "r_bohr": 7.75,
+            "e_ionic_ha": -107.12201224,
+            "e_covalent_ha": -107.09644174,
+            "e0_ha": -107.12934408,
+            "e1_ha": -107.08910989,
+            "gap_ha": 0.040234,
+            "v12_ha": -0.015532,
+            "s12": 0.062652,
+            "w_ionic_s0": 0.817771,
+            "w_covalent_s0": 0.182229
+          },
+          {
+            "r_bohr": 8.0,
+            "e_ionic_ha": -107.11814664,
+            "e_covalent_ha": -107.09651117,
+            "e0_ha": -107.12501278,
+            "e1_ha": -107.08964503,
+            "gap_ha": 0.035368,
+            "v12_ha": -0.013989,
+            "s12": 0.056927,
+            "w_ionic_s0": 0.805864,
+            "w_covalent_s0": 0.194136
+          },
+          {
+            "r_bohr": 8.5,
+            "e_ionic_ha": -107.11104913,
+            "e_covalent_ha": -107.09662471,
+            "e0_ha": -107.11723038,
+            "e1_ha": -107.09044346,
+            "gap_ha": 0.026787,
+            "v12_ha": -0.011286,
+            "s12": 0.046656,
+            "w_ionic_s0": 0.769244,
+            "w_covalent_s0": 0.230756
+          },
+          {
+            "r_bohr": 9.0,
+            "e_ionic_ha": -107.10468844,
+            "e_covalent_ha": -107.0966925,
+            "e0_ha": -107.1105838,
+            "e1_ha": -107.09079714,
+            "gap_ha": 0.019787,
+            "v12_ha": -0.00905,
+            "s12": 0.037921,
+            "w_ionic_s0": 0.702054,
+            "w_covalent_s0": 0.297946
+          },
+          {
+            "r_bohr": 9.5,
+            "e_ionic_ha": -107.09895719,
+            "e_covalent_ha": -107.09670606,
+            "e0_ha": -107.10513945,
+            "e1_ha": -107.09052379,
+            "gap_ha": 0.014616,
+            "v12_ha": -0.007221,
+            "s12": 0.030607,
+            "w_ionic_s0": 0.577011,
+            "w_covalent_s0": 0.422989
+          },
+          {
+            "r_bohr": 9.75,
+            "e_ionic_ha": -107.09630017,
+            "e_covalent_ha": -107.09668898,
+            "e0_ha": -107.10293701,
+            "e1_ha": -107.09005214,
+            "gap_ha": 0.012885,
+            "v12_ha": -0.00644,
+            "s12": 0.027433,
+            "w_ionic_s0": 0.484912,
+            "w_covalent_s0": 0.515088
+          },
+          {
+            "r_bohr": 10.0,
+            "e_ionic_ha": -107.09377064,
+            "e_covalent_ha": -107.09669914,
+            "e0_ha": -107.10115616,
+            "e1_ha": -107.08931362,
+            "gap_ha": 0.011843,
+            "v12_ha": -0.005737,
+            "s12": 0.024554,
+            "w_ionic_s0": 0.376357,
+            "w_covalent_s0": 0.623643
+          },
+          {
+            "r_bohr": 12.0,
+            "e_ionic_ha": -107.07720456,
+            "e_covalent_ha": -107.09665966,
+            "e0_ha": -107.09690838,
+            "e1_ha": -107.07695584,
+            "gap_ha": 0.019953,
+            "v12_ha": -0.002214,
+            "s12": 0.009691,
+            "w_ionic_s0": 0.012465,
+            "w_covalent_s0": 0.987535
+          },
+          {
+            "r_bohr": 14.0,
+            "e_ionic_ha": -107.06531415,
+            "e_covalent_ha": -107.09664773,
+            "e0_ha": -107.09666923,
+            "e1_ha": -107.06529266,
+            "gap_ha": 0.031377,
+            "v12_ha": -0.000821,
+            "s12": 0.003634,
+            "w_ionic_s0": 0.000685,
+            "w_covalent_s0": 0.999315
+          },
+          {
+            "r_bohr": 16.0,
+            "e_ionic_ha": -107.05638608,
+            "e_covalent_ha": -107.09664569,
+            "e0_ha": -107.09664788,
+            "e1_ha": -107.05638389,
+            "gap_ha": 0.040264,
+            "v12_ha": -0.000297,
+            "s12": 0.001331,
+            "w_ionic_s0": 5.4e-05,
+            "w_covalent_s0": 0.999946
+          }
+        ]
+      },
+      "interpretability": {
+        "w_ionic_at_2p955": 0.996691,
+        "w_covalent_at_2p955": 0.003309,
+        "w_ionic_at_16p0": 5.4e-05,
+        "w_covalent_at_16p0": 0.999946,
+        "character_swap_complete": true,
+        "domain_mode": "strict_1c"
+      },
+      "wall_time_s": 203.134,
+      "is_reference": false,
+      "method_summary": "Diagonal-dressed MC-PDFT (ftPBE, grid=4) atop strict_1c BOVB-L diabats + Lowdin NOCI (ADF-DZ/STO-6G)",
+      "notes": [
+        "Valid per sheet: ionic 0-active closed-shell single-det ftPBE and covalent 2-active orthonormalized HL ftPBE.",
+        "Contract C1 enforced: MC-PDFT only (never summed with PT2).",
+        "Dynamic correlation moves character-swap R_c from 6.76 Bohr to ~9.7 Bohr in ADF-DZ."
+      ]
+    },
+    {
+      "rung_id": "lif_strict_1c_adf_tzp",
+      "preset": "l0_strict_1c",
+      "basis": "ADF-TZP",
+      "deck_hash": "697c341f00da23a3dfe105962240b054491efa937e46ff9ad9d38f7dfa839b04",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 2.0449011331987286e-05,
+        "iterations": 47
+      },
+      "observables": {
+        "r_c_bohr": 6.7694,
+        "r_c_bracket_bohr": [
+          6.7,
+          6.8
+        ],
+        "r_c_framing": "ionic_covalent_character_swap_diagnostic_vs_derived_13.67_bohr",
+        "v12_at_crossing_ha": 0.02218,
+        "min_adiabatic_gap_ha": 0.035654,
+        "min_adiabatic_gap_ev": 0.9702,
+        "min_adiabatic_gap_r_bohr": 8.0,
+        "r_e_bohr": 3.0563,
+        "r_e_angstrom": 1.61732,
+        "total_energy_eq_ha": -106.9464736,
+        "omega_e_cm": 884.44,
+        "dipole_eq_debye": 7.0375,
+        "dipole_z_eq_debye": -7.0375,
+        "dipole_polarity": "Li(+) F(-)",
+        "dipole_definition": "Equilibrium mu_e at R_e (distinct from experimental mu(v=0) = 6.3248 D; compare to mu_e = 6.2839 D)",
+        "dissociation_energy_d0_ev": null,
+        "dissociation_energy_note": "D_0 benchmark left null (unresolved 570 vs 537+/-21 kJ/mol literature conflict).",
+        "n_points": 16,
+        "crossing_curve": [
+          {
+            "r_bohr": 2.75,
+            "e_ionic_ha": -106.93664132,
+            "e_covalent_ha": -106.73886955,
+            "e0_ha": -106.93689819,
+            "e1_ha": -106.73861268,
+            "gap_ha": 0.198286,
+            "v12_ha": -0.007132,
+            "s12": 0.106898,
+            "w_ionic_s0": 0.998705,
+            "w_covalent_s0": 0.001295
+          },
+          {
+            "r_bohr": 2.85,
+            "e_ionic_ha": -106.94193264,
+            "e_covalent_ha": -106.74862408,
+            "e0_ha": -106.94254288,
+            "e1_ha": -106.74801384,
+            "gap_ha": 0.194529,
+            "v12_ha": -0.010878,
+            "s12": 0.122688,
+            "w_ionic_s0": 0.996863,
+            "w_covalent_s0": 0.003137
+          },
+          {
+            "r_bohr": 2.955,
+            "e_ionic_ha": -106.94450297,
+            "e_covalent_ha": -106.75662572,
+            "e0_ha": -106.94561828,
+            "e1_ha": -106.75551041,
+            "gap_ha": 0.190108,
+            "v12_ha": -0.014518,
+            "s12": 0.137496,
+            "w_ionic_s0": 0.994133,
+            "w_covalent_s0": 0.005867
+          },
+          {
+            "r_bohr": 3.05,
+            "e_ionic_ha": -106.94479095,
+            "e_covalent_ha": -106.76234684,
+            "e0_ha": -106.94647068,
+            "e1_ha": -106.76066711,
+            "gap_ha": 0.185804,
+            "v12_ha": -0.017586,
+            "s12": 0.149565,
+            "w_ionic_s0": 0.99096,
+            "w_covalent_s0": 0.00904
+          },
+          {
+            "r_bohr": 3.15,
+            "e_ionic_ha": -106.94348599,
+            "e_covalent_ha": -106.76717453,
+            "e0_ha": -106.9458601,
+            "e1_ha": -106.76480041,
+            "gap_ha": 0.18106,
+            "v12_ha": -0.020597,
+            "s12": 0.161061,
+            "w_ionic_s0": 0.986888,
+            "w_covalent_s0": 0.013112
+          },
+          {
+            "r_bohr": 5.0,
+            "e_ionic_ha": -106.85736389,
+            "e_covalent_ha": -106.79706839,
+            "e0_ha": -106.87574651,
+            "e1_ha": -106.77868577,
+            "gap_ha": 0.097061,
+            "v12_ha": -0.03803,
+            "s12": 0.20514,
+            "w_ionic_s0": 0.810607,
+            "w_covalent_s0": 0.189393
+          },
+          {
+            "r_bohr": 6.5,
+            "e_ionic_ha": -106.81347747,
+            "e_covalent_ha": -106.80678442,
+            "e0_ha": -106.83495443,
+            "e1_ha": -106.78530746,
+            "gap_ha": 0.049647,
+            "v12_ha": -0.024597,
+            "s12": 0.13146,
+            "w_ionic_s0": 0.567406,
+            "w_covalent_s0": 0.432594
+          },
+          {
+            "r_bohr": 6.7,
+            "e_ionic_ha": -106.80914207,
+            "e_covalent_ha": -106.80748506,
+            "e0_ha": -106.83111668,
+            "e1_ha": -106.78551046,
+            "gap_ha": 0.045606,
+            "v12_ha": -0.022788,
+            "s12": 0.121971,
+            "w_ionic_s0": 0.518166,
+            "w_covalent_s0": 0.481834
+          },
+          {
+            "r_bohr": 6.8,
+            "e_ionic_ha": -106.80706617,
+            "e_covalent_ha": -106.80779589,
+            "e0_ha": -106.829346,
+            "e1_ha": -106.78551605,
+            "gap_ha": 0.04383,
+            "v12_ha": -0.021912,
+            "s12": 0.11738,
+            "w_ionic_s0": 0.491676,
+            "w_covalent_s0": 0.508324
+          },
+          {
+            "r_bohr": 7.5,
+            "e_ionic_ha": -106.79399502,
+            "e_covalent_ha": -106.80937923,
+            "e0_ha": -106.8197938,
+            "e1_ha": -106.78358044,
+            "gap_ha": 0.036213,
+            "v12_ha": -0.016392,
+            "s12": 0.088436,
+            "w_ionic_s0": 0.287589,
+            "w_covalent_s0": 0.712411
+          },
+          {
+            "r_bohr": 8.0,
+            "e_ionic_ha": -106.78595731,
+            "e_covalent_ha": -106.81004525,
+            "e0_ha": -106.81582808,
+            "e1_ha": -106.78017447,
+            "gap_ha": 0.035654,
+            "v12_ha": -0.013143,
+            "s12": 0.071318,
+            "w_ionic_s0": 0.162195,
+            "w_covalent_s0": 0.837805
+          },
+          {
+            "r_bohr": 10.0,
+            "e_ionic_ha": -106.76133736,
+            "e_covalent_ha": -106.81099111,
+            "e0_ha": -106.81149846,
+            "e1_ha": -106.76083001,
+            "gap_ha": 0.050668,
+            "v12_ha": -0.005045,
+            "s12": 0.027936,
+            "w_ionic_s0": 0.010013,
+            "w_covalent_s0": 0.989987
+          },
+          {
+            "r_bohr": 12.5,
+            "e_ionic_ha": -106.74129885,
+            "e_covalent_ha": -106.81112761,
+            "e0_ha": -106.81115484,
+            "e1_ha": -106.74127162,
+            "gap_ha": 0.069883,
+            "v12_ha": -0.001379,
+            "s12": 0.007773,
+            "w_ionic_s0": 0.00039,
+            "w_covalent_s0": 0.99961
+          },
+          {
+            "r_bohr": 12.75,
+            "e_ionic_ha": -106.73972365,
+            "e_covalent_ha": -106.81113004,
+            "e0_ha": -106.81115043,
+            "e1_ha": -106.73970326,
+            "gap_ha": 0.071447,
+            "v12_ha": -0.001207,
+            "s12": 0.006815,
+            "w_ionic_s0": 0.000285,
+            "w_covalent_s0": 0.999715
+          },
+          {
+            "r_bohr": 13.0,
+            "e_ionic_ha": -106.73820903,
+            "e_covalent_ha": -106.81113189,
+            "e0_ha": -106.81114717,
+            "e1_ha": -106.73819375,
+            "gap_ha": 0.072953,
+            "v12_ha": -0.001056,
+            "s12": 0.005974,
+            "w_ionic_s0": 0.000209,
+            "w_covalent_s0": 0.999791
+          },
+          {
+            "r_bohr": 16.0,
+            "e_ionic_ha": -106.72373404,
+            "e_covalent_ha": -106.81113748,
+            "e0_ha": -106.81113797,
+            "e1_ha": -106.72373355,
+            "gap_ha": 0.087404,
+            "v12_ha": -0.000207,
+            "s12": 0.001202,
+            "w_ionic_s0": 6e-06,
+            "w_covalent_s0": 0.999994
+          }
+        ]
+      },
+      "interpretability": {
+        "w_ionic_at_2p955": 0.994133,
+        "w_covalent_at_2p955": 0.005867,
+        "w_ionic_at_16p0": 6e-06,
+        "w_covalent_at_16p0": 0.999994,
+        "character_swap_complete": true,
+        "domain_mode": "strict_1c"
+      },
+      "wall_time_s": 7364.121,
+      "is_reference": false,
+      "method_summary": "Strictly 1-center BOVB-L + exact 2-state Lowdin NOCI (ADF-TZP/STO-6G)",
+      "notes": [
+        "Upgrading basis ADF-DZ -> ADF-TZP without dynamic correlation leaves R_c near ~6.7 Bohr (EA(F) stays +1.26 eV)."
+      ]
+    },
+    {
+      "rung_id": "lif_mc_pdft_adf_tzp",
+      "preset": "mc_pdft_dzp",
+      "basis": "ADF-TZP",
+      "deck_hash": "5a22b839d9d53a19f51a4d1776a5de25909c315e5ce705d9ed14f16d37252cd9",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 2.0449011331987286e-05,
+        "iterations": 45
+      },
+      "observables": {
+        "r_c_bohr": 12.8923,
+        "r_c_bracket_bohr": [
+          12.75,
+          13.0
+        ],
+        "r_c_framing": "ionic_covalent_character_swap_diagnostic_vs_derived_13.67_bohr",
+        "v12_at_crossing_ha": 0.001121,
+        "min_adiabatic_gap_ha": 0.00221,
+        "min_adiabatic_gap_ev": 0.0601,
+        "min_adiabatic_gap_r_bohr": 13.0,
+        "r_e_bohr": 3.0625,
+        "r_e_angstrom": 1.62061,
+        "total_energy_eq_ha": -107.33118394,
+        "omega_e_cm": 892.34,
+        "dipole_eq_debye": 7.1043,
+        "dipole_z_eq_debye": -7.1043,
+        "dipole_polarity": "Li(+) F(-)",
+        "dipole_definition": "Equilibrium mu_e at R_e (distinct from experimental mu(v=0) = 6.3248 D; compare to mu_e = 6.2839 D)",
+        "dissociation_energy_d0_ev": null,
+        "dissociation_energy_note": "D_0 benchmark left null (unresolved 570 vs 537+/-21 kJ/mol literature conflict).",
+        "n_points": 16,
+        "crossing_curve": [
+          {
+            "r_bohr": 2.75,
+            "e_ionic_ha": -107.32091841,
+            "e_covalent_ha": -107.05434393,
+            "e0_ha": -107.3211091,
+            "e1_ha": -107.05415324,
+            "gap_ha": 0.266956,
+            "v12_ha": -0.007132,
+            "s12": 0.106898,
+            "w_ionic_s0": 0.999286,
+            "w_covalent_s0": 0.000714
+          },
+          {
+            "r_bohr": 2.85,
+            "e_ionic_ha": -107.32649846,
+            "e_covalent_ha": -107.06439941,
+            "e0_ha": -107.32694918,
+            "e1_ha": -107.06394869,
+            "gap_ha": 0.263,
+            "v12_ha": -0.010878,
+            "s12": 0.122688,
+            "w_ionic_s0": 0.998286,
+            "w_covalent_s0": 0.001714
+          },
+          {
+            "r_bohr": 2.955,
+            "e_ionic_ha": -107.32938305,
+            "e_covalent_ha": -107.07275085,
+            "e0_ha": -107.33020179,
+            "e1_ha": -107.07193211,
+            "gap_ha": 0.25827,
+            "v12_ha": -0.014518,
+            "s12": 0.137496,
+            "w_ionic_s0": 0.99683,
+            "w_covalent_s0": 0.00317
+          },
+          {
+            "r_bohr": 3.05,
+            "e_ionic_ha": -107.32994671,
+            "e_covalent_ha": -107.07879629,
+            "e0_ha": -107.33117217,
+            "e1_ha": -107.07757082,
+            "gap_ha": 0.253601,
+            "v12_ha": -0.017586,
+            "s12": 0.149565,
+            "w_ionic_s0": 0.995168,
+            "w_covalent_s0": 0.004832
+          },
+          {
+            "r_bohr": 3.15,
+            "e_ionic_ha": -107.32891575,
+            "e_covalent_ha": -107.08396217,
+            "e0_ha": -107.33063551,
+            "e1_ha": -107.08224241,
+            "gap_ha": 0.248393,
+            "v12_ha": -0.020597,
+            "s12": 0.161061,
+            "w_ionic_s0": 0.993076,
+            "w_covalent_s0": 0.006924
+          },
+          {
+            "r_bohr": 5.0,
+            "e_ionic_ha": -107.24411628,
+            "e_covalent_ha": -107.11534509,
+            "e0_ha": -107.25450913,
+            "e1_ha": -107.10495225,
+            "gap_ha": 0.149557,
+            "v12_ha": -0.03803,
+            "s12": 0.20514,
+            "w_ionic_s0": 0.930509,
+            "w_covalent_s0": 0.069491
+          },
+          {
+            "r_bohr": 6.5,
+            "e_ionic_ha": -107.19966272,
+            "e_covalent_ha": -107.12251767,
+            "e0_ha": -107.20683783,
+            "e1_ha": -107.11534256,
+            "gap_ha": 0.091495,
+            "v12_ha": -0.024597,
+            "s12": 0.13146,
+            "w_ionic_s0": 0.921579,
+            "w_covalent_s0": 0.078421
+          },
+          {
+            "r_bohr": 6.7,
+            "e_ionic_ha": -107.1952807,
+            "e_covalent_ha": -107.12294452,
+            "e0_ha": -107.20186102,
+            "e1_ha": -107.11636421,
+            "gap_ha": 0.085497,
+            "v12_ha": -0.022788,
+            "s12": 0.121971,
+            "w_ionic_s0": 0.923034,
+            "w_covalent_s0": 0.076966
+          },
+          {
+            "r_bohr": 6.8,
+            "e_ionic_ha": -107.19318338,
+            "e_covalent_ha": -107.12314692,
+            "e0_ha": -107.19947386,
+            "e1_ha": -107.11685644,
+            "gap_ha": 0.082617,
+            "v12_ha": -0.021912,
+            "s12": 0.11738,
+            "w_ionic_s0": 0.92386,
+            "w_covalent_s0": 0.07614
+          },
+          {
+            "r_bohr": 7.5,
+            "e_ionic_ha": -107.18000082,
+            "e_covalent_ha": -107.12401168,
+            "e0_ha": -107.18444665,
+            "e1_ha": -107.11956585,
+            "gap_ha": 0.064881,
+            "v12_ha": -0.016392,
+            "s12": 0.088436,
+            "w_ionic_s0": 0.931477,
+            "w_covalent_s0": 0.068523
+          },
+          {
+            "r_bohr": 8.0,
+            "e_ionic_ha": -107.17191064,
+            "e_covalent_ha": -107.12432912,
+            "e0_ha": -107.17529962,
+            "e1_ha": -107.12094015,
+            "gap_ha": 0.054359,
+            "v12_ha": -0.013143,
+            "s12": 0.071318,
+            "w_ionic_s0": 0.937656,
+            "w_covalent_s0": 0.062344
+          },
+          {
+            "r_bohr": 10.0,
+            "e_ionic_ha": -107.14719066,
+            "e_covalent_ha": -107.12466424,
+            "e0_ha": -107.14826881,
+            "e1_ha": -107.12358609,
+            "gap_ha": 0.024683,
+            "v12_ha": -0.005045,
+            "s12": 0.027936,
+            "w_ionic_s0": 0.95632,
+            "w_covalent_s0": 0.04368
+          },
+          {
+            "r_bohr": 12.5,
+            "e_ionic_ha": -107.12710597,
+            "e_covalent_ha": -107.12466645,
+            "e0_ha": -107.12772738,
+            "e1_ha": -107.12404504,
+            "gap_ha": 0.003682,
+            "v12_ha": -0.001379,
+            "s12": 0.007773,
+            "w_ionic_s0": 0.831246,
+            "w_covalent_s0": 0.168754
+          },
+          {
+            "r_bohr": 12.75,
+            "e_ionic_ha": -107.12552888,
+            "e_covalent_ha": -107.12466676,
+            "e0_ha": -107.12637932,
+            "e1_ha": -107.12381632,
+            "gap_ha": 0.002563,
+            "v12_ha": -0.001207,
+            "s12": 0.006815,
+            "w_ionic_s0": 0.668184,
+            "w_covalent_s0": 0.331816
+          },
+          {
+            "r_bohr": 13.0,
+            "e_ionic_ha": -107.12401259,
+            "e_covalent_ha": -107.12466554,
+            "e0_ha": -107.12544408,
+            "e1_ha": -107.12323405,
+            "gap_ha": 0.00221,
+            "v12_ha": -0.001056,
+            "s12": 0.005974,
+            "w_ionic_s0": 0.352276,
+            "w_covalent_s0": 0.647724
+          },
+          {
+            "r_bohr": 16.0,
+            "e_ionic_ha": -107.10952372,
+            "e_covalent_ha": -107.12466059,
+            "e0_ha": -107.12466343,
+            "e1_ha": -107.10952089,
+            "gap_ha": 0.015143,
+            "v12_ha": -0.000207,
+            "s12": 0.001202,
+            "w_ionic_s0": 0.000187,
+            "w_covalent_s0": 0.999813
+          }
+        ]
+      },
+      "interpretability": {
+        "w_ionic_at_2p955": 0.99683,
+        "w_covalent_at_2p955": 0.00317,
+        "w_ionic_at_16p0": 0.000187,
+        "w_covalent_at_16p0": 0.999813,
+        "character_swap_complete": true,
+        "domain_mode": "strict_1c"
+      },
+      "wall_time_s": 7375.619,
+      "is_reference": false,
+      "method_summary": "Diagonal-dressed MC-PDFT (ftPBE, grid=4) atop strict_1c BOVB-L diabats + Lowdin NOCI (ADF-TZP/STO-6G)",
+      "notes": [
+        "Top PHATPSY rung: combining polarized triple-zeta ADF-TZP with ftPBE dynamic correlation moves character-swap R_c to ~12.9 Bohr (toward derived 13.67 Bohr).",
+        "Remaining ~0.8 Bohr gap vs derived 13.67 Bohr is traced to ftPBE/ADF-TZP IP(Li)-EA(F) = 2.114 eV vs experimental 1.991 eV (+0.123 eV residual, dominated by +0.185 eV on IP(Li))."
+      ]
+    },
+    {
+      "rung_id": "pyscf_sa_casscf_adf_dz",
+      "preset": "pyscf_reference",
+      "basis": "ADF-DZ",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 20
+      },
+      "observables": {
+        "min_adiabatic_gap_ha": 0.030491,
+        "min_adiabatic_gap_ev": 0.8297,
+        "min_adiabatic_gap_r_bohr": 8.0,
+        "r_e_bohr": 3.10226,
+        "r_e_angstrom": 1.64165,
+        "total_energy_eq_ha": -106.88781436,
+        "omega_e_cm": 840.41,
+        "dipole_eq_debye": 7.804,
+        "dipole_z_eq_debye": -7.804,
+        "dipole_polarity": "Li(+) F(-)",
+        "n_points": 20,
+        "crossing_curve": [
+          {
+            "r_bohr": 2.75,
+            "e0_ha": -106.87617519,
+            "e1_ha": -106.66823424,
+            "gap_ha": 0.207941
+          },
+          {
+            "r_bohr": 2.85,
+            "e0_ha": -106.88238456,
+            "e1_ha": -106.67849792,
+            "gap_ha": 0.203887
+          },
+          {
+            "r_bohr": 2.955,
+            "e0_ha": -106.88613315,
+            "e1_ha": -106.6869784,
+            "gap_ha": 0.199155
+          },
+          {
+            "r_bohr": 3.05,
+            "e0_ha": -106.88761926,
+            "e1_ha": -106.69307143,
+            "gap_ha": 0.194548
+          },
+          {
+            "r_bohr": 3.15,
+            "e0_ha": -106.88766391,
+            "e1_ha": -106.69821956,
+            "gap_ha": 0.189444
+          },
+          {
+            "r_bohr": 5.0,
+            "e0_ha": -106.81771469,
+            "e1_ha": -106.72299469,
+            "gap_ha": 0.09472
+          },
+          {
+            "r_bohr": 6.5,
+            "e0_ha": -106.77439136,
+            "e1_ha": -106.72685557,
+            "gap_ha": 0.047536
+          },
+          {
+            "r_bohr": 6.75,
+            "e0_ha": -106.76933328,
+            "e1_ha": -106.72688551,
+            "gap_ha": 0.042448
+          },
+          {
+            "r_bohr": 7.0,
+            "e0_ha": -106.76485536,
+            "e1_ha": -106.72665057,
+            "gap_ha": 0.038205
+          },
+          {
+            "r_bohr": 7.5,
+            "e0_ha": -106.75767689,
+            "e1_ha": -106.72521633,
+            "gap_ha": 0.032461
+          },
+          {
+            "r_bohr": 8.0,
+            "e0_ha": -106.75284438,
+            "e1_ha": -106.72235386,
+            "gap_ha": 0.030491
+          },
+          {
+            "r_bohr": 8.5,
+            "e0_ha": -106.74998067,
+            "e1_ha": -106.71829545,
+            "gap_ha": 0.031685
+          },
+          {
+            "r_bohr": 9.0,
+            "e0_ha": -106.74842969,
+            "e1_ha": -106.71359175,
+            "gap_ha": 0.034838
+          },
+          {
+            "r_bohr": 9.5,
+            "e0_ha": -106.74762185,
+            "e1_ha": -106.7087299,
+            "gap_ha": 0.038892
+          },
+          {
+            "r_bohr": 10.0,
+            "e0_ha": -106.74720425,
+            "e1_ha": -106.70399426,
+            "gap_ha": 0.04321
+          },
+          {
+            "r_bohr": 11.0,
+            "e0_ha": -106.74687545,
+            "e1_ha": -106.69533639,
+            "gap_ha": 0.051539
+          },
+          {
+            "r_bohr": 12.0,
+            "e0_ha": -106.7467866,
+            "e1_ha": -106.68788218,
+            "gap_ha": 0.058904
+          },
+          {
+            "r_bohr": 13.0,
+            "e0_ha": -106.74676296,
+            "e1_ha": -106.68150281,
+            "gap_ha": 0.06526
+          },
+          {
+            "r_bohr": 14.0,
+            "e0_ha": -106.74675703,
+            "e1_ha": -106.6760134,
+            "gap_ha": 0.070744
+          },
+          {
+            "r_bohr": 16.0,
+            "e0_ha": -106.7467558,
+            "e1_ha": -106.66708016,
+            "gap_ha": 0.079676
+          }
+        ]
+      },
+      "interpretability": {
+        "active_space": "SA2-CASSCF(2,2) sigma-selected (1Sigma+ states)"
+      },
+      "wall_time_s": 4.467,
+      "is_reference": true,
+      "method_summary": "PySCF SA2-CASSCF(2,2) (ADF-DZ/STO-6G, 1Sigma+ sigma-active reference)",
+      "notes": [
+        "Same-basis external PySCF oracle in ADF-DZ/STO-6G."
+      ]
+    },
+    {
+      "rung_id": "pyscf_sa_nevpt2_adf_dz",
+      "preset": "pyscf_reference",
+      "basis": "ADF-DZ",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 20
+      },
+      "observables": {
+        "min_adiabatic_gap_ha": 0.00377,
+        "min_adiabatic_gap_ev": 0.1026,
+        "min_adiabatic_gap_r_bohr": 9.0,
+        "r_e_bohr": 3.10543,
+        "r_e_angstrom": 1.64332,
+        "total_energy_eq_ha": -107.09341753,
+        "omega_e_cm": 848.51,
+        "n_points": 20,
+        "crossing_curve": [
+          {
+            "r_bohr": 2.75,
+            "e0_ha": -107.08137104,
+            "e1_ha": -106.83619646,
+            "gap_ha": 0.245175
+          },
+          {
+            "r_bohr": 2.85,
+            "e0_ha": -107.0877515,
+            "e1_ha": -106.84662439,
+            "gap_ha": 0.241127
+          },
+          {
+            "r_bohr": 2.955,
+            "e0_ha": -107.09162941,
+            "e1_ha": -106.85529785,
+            "gap_ha": 0.236332
+          },
+          {
+            "r_bohr": 3.05,
+            "e0_ha": -107.09319348,
+            "e1_ha": -106.86157847,
+            "gap_ha": 0.231615
+          },
+          {
+            "r_bohr": 3.15,
+            "e0_ha": -107.09328338,
+            "e1_ha": -106.86693323,
+            "gap_ha": 0.22635
+          },
+          {
+            "r_bohr": 5.0,
+            "e0_ha": -107.01818518,
+            "e1_ha": -106.89558424,
+            "gap_ha": 0.122601
+          },
+          {
+            "r_bohr": 6.5,
+            "e0_ha": -106.96450219,
+            "e1_ha": -106.90550193,
+            "gap_ha": 0.059
+          },
+          {
+            "r_bohr": 6.75,
+            "e0_ha": -106.95715889,
+            "e1_ha": -106.90733542,
+            "gap_ha": 0.049823
+          },
+          {
+            "r_bohr": 7.0,
+            "e0_ha": -106.95013602,
+            "e1_ha": -106.90921755,
+            "gap_ha": 0.040918
+          },
+          {
+            "r_bohr": 7.5,
+            "e0_ha": -106.93716701,
+            "e1_ha": -106.91275387,
+            "gap_ha": 0.024413
+          },
+          {
+            "r_bohr": 8.0,
+            "e0_ha": -106.92652051,
+            "e1_ha": -106.91480006,
+            "gap_ha": 0.01172
+          },
+          {
+            "r_bohr": 8.5,
+            "e0_ha": -106.9192934,
+            "e1_ha": -106.9142359,
+            "gap_ha": 0.005057
+          },
+          {
+            "r_bohr": 9.0,
+            "e0_ha": -106.91518255,
+            "e1_ha": -106.91141219,
+            "gap_ha": 0.00377
+          },
+          {
+            "r_bohr": 9.5,
+            "e0_ha": -106.91303922,
+            "e1_ha": -106.90737912,
+            "gap_ha": 0.00566
+          },
+          {
+            "r_bohr": 10.0,
+            "e0_ha": -106.91194046,
+            "e1_ha": -106.9029431,
+            "gap_ha": 0.008997
+          },
+          {
+            "r_bohr": 11.0,
+            "e0_ha": -106.91106869,
+            "e1_ha": -106.89433708,
+            "gap_ha": 0.016732
+          },
+          {
+            "r_bohr": 12.0,
+            "e0_ha": -106.91081807,
+            "e1_ha": -106.88679776,
+            "gap_ha": 0.02402
+          },
+          {
+            "r_bohr": 13.0,
+            "e0_ha": -106.91074313,
+            "e1_ha": -106.88035778,
+            "gap_ha": 0.030385
+          },
+          {
+            "r_bohr": 14.0,
+            "e0_ha": -106.91072113,
+            "e1_ha": -106.87483726,
+            "gap_ha": 0.035884
+          },
+          {
+            "r_bohr": 16.0,
+            "e0_ha": -106.91071484,
+            "e1_ha": -106.86588628,
+            "gap_ha": 0.044829
+          }
+        ]
+      },
+      "interpretability": {
+        "active_space": "SA2-NEVPT2(2,2) atop SA2-CASSCF(2,2) sigma-selected"
+      },
+      "wall_time_s": 2.978,
+      "is_reference": true,
+      "method_summary": "PySCF SA2-NEVPT2(2,2) (ADF-DZ/STO-6G, dynamic correlation reference)",
+      "notes": [
+        "Same-basis external PySCF NEVPT2 oracle in ADF-DZ/STO-6G."
+      ]
+    },
+    {
+      "rung_id": "pyscf_sa_casscf_adf_tzp",
+      "preset": "pyscf_reference",
+      "basis": "ADF-TZP",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 20
+      },
+      "observables": {
+        "min_adiabatic_gap_ha": 0.028674,
+        "min_adiabatic_gap_ev": 0.7803,
+        "min_adiabatic_gap_r_bohr": 8.0,
+        "r_e_bohr": 2.96613,
+        "r_e_angstrom": 1.56961,
+        "total_energy_eq_ha": -106.9319947,
+        "omega_e_cm": 920.6,
+        "dipole_eq_debye": 6.8277,
+        "dipole_z_eq_debye": -6.8277,
+        "dipole_polarity": "Li(+) F(-)",
+        "n_points": 20,
+        "crossing_curve": [
+          {
+            "r_bohr": 2.75,
+            "e0_ha": -106.92728595,
+            "e1_ha": -106.70952324,
+            "gap_ha": 0.217763
+          },
+          {
+            "r_bohr": 2.85,
+            "e0_ha": -106.93075911,
+            "e1_ha": -106.71821496,
+            "gap_ha": 0.212544
+          },
+          {
+            "r_bohr": 2.955,
+            "e0_ha": -106.93198441,
+            "e1_ha": -106.72526336,
+            "gap_ha": 0.206721
+          },
+          {
+            "r_bohr": 3.05,
+            "e0_ha": -106.93145901,
+            "e1_ha": -106.73022118,
+            "gap_ha": 0.201238
+          },
+          {
+            "r_bohr": 3.15,
+            "e0_ha": -106.92963175,
+            "e1_ha": -106.73431361,
+            "gap_ha": 0.195318
+          },
+          {
+            "r_bohr": 5.0,
+            "e0_ha": -106.8473702,
+            "e1_ha": -106.75179033,
+            "gap_ha": 0.09558
+          },
+          {
+            "r_bohr": 6.5,
+            "e0_ha": -106.80266988,
+            "e1_ha": -106.75559427,
+            "gap_ha": 0.047076
+          },
+          {
+            "r_bohr": 6.75,
+            "e0_ha": -106.79743321,
+            "e1_ha": -106.75573942,
+            "gap_ha": 0.041694
+          },
+          {
+            "r_bohr": 7.0,
+            "e0_ha": -106.79278198,
+            "e1_ha": -106.75562611,
+            "gap_ha": 0.037156
+          },
+          {
+            "r_bohr": 7.5,
+            "e0_ha": -106.78530795,
+            "e1_ha": -106.75440408,
+            "gap_ha": 0.030904
+          },
+          {
+            "r_bohr": 8.0,
+            "e0_ha": -106.78031167,
+            "e1_ha": -106.75163779,
+            "gap_ha": 0.028674
+          },
+          {
+            "r_bohr": 8.5,
+            "e0_ha": -106.7774261,
+            "e1_ha": -106.7475446,
+            "gap_ha": 0.029882
+          },
+          {
+            "r_bohr": 9.0,
+            "e0_ha": -106.77592368,
+            "e1_ha": -106.74274481,
+            "gap_ha": 0.033179
+          },
+          {
+            "r_bohr": 9.5,
+            "e0_ha": -106.77517379,
+            "e1_ha": -106.73778524,
+            "gap_ha": 0.037389
+          },
+          {
+            "r_bohr": 10.0,
+            "e0_ha": -106.77480331,
+            "e1_ha": -106.73296914,
+            "gap_ha": 0.041834
+          },
+          {
+            "r_bohr": 11.0,
+            "e0_ha": -106.77453418,
+            "e1_ha": -106.72419989,
+            "gap_ha": 0.050334
+          },
+          {
+            "r_bohr": 12.0,
+            "e0_ha": -106.77447779,
+            "e1_ha": -106.71667629,
+            "gap_ha": 0.057802
+          },
+          {
+            "r_bohr": 13.0,
+            "e0_ha": -106.77447375,
+            "e1_ha": -106.71025104,
+            "gap_ha": 0.064223
+          },
+          {
+            "r_bohr": 14.0,
+            "e0_ha": -106.7744807,
+            "e1_ha": -106.70473015,
+            "gap_ha": 0.069751
+          },
+          {
+            "r_bohr": 16.0,
+            "e0_ha": -106.77449401,
+            "e1_ha": -106.69575986,
+            "gap_ha": 0.078734
+          }
+        ]
+      },
+      "interpretability": {
+        "active_space": "SA2-CASSCF(2,2) sigma-selected (1Sigma+ states)"
+      },
+      "wall_time_s": 25.337,
+      "is_reference": true,
+      "method_summary": "PySCF SA2-CASSCF(2,2) (ADF-TZP/STO-6G, 1Sigma+ sigma-active reference)",
+      "notes": [
+        "Same-basis external PySCF oracle in ADF-TZP/STO-6G."
+      ]
+    },
+    {
+      "rung_id": "pyscf_sa_nevpt2_adf_tzp",
+      "preset": "pyscf_reference",
+      "basis": "ADF-TZP",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 20
+      },
+      "observables": {
+        "min_adiabatic_gap_ha": -0.012311,
+        "min_adiabatic_gap_ev": -0.335,
+        "min_adiabatic_gap_r_bohr": 9.0,
+        "r_e_bohr": 2.96787,
+        "r_e_angstrom": 1.57053,
+        "total_energy_eq_ha": -107.21505503,
+        "omega_e_cm": 925.32,
+        "n_points": 20,
+        "crossing_curve": [
+          {
+            "r_bohr": 2.75,
+            "e0_ha": -107.21021292,
+            "e1_ha": -106.94625608,
+            "gap_ha": 0.263957
+          },
+          {
+            "r_bohr": 2.85,
+            "e0_ha": -107.21376725,
+            "e1_ha": -106.95469277,
+            "gap_ha": 0.259074
+          },
+          {
+            "r_bohr": 2.955,
+            "e0_ha": -107.21504112,
+            "e1_ha": -106.96153604,
+            "gap_ha": 0.253505
+          },
+          {
+            "r_bohr": 3.05,
+            "e0_ha": -107.21453495,
+            "e1_ha": -106.96636065,
+            "gap_ha": 0.248174
+          },
+          {
+            "r_bohr": 3.15,
+            "e0_ha": -107.21270593,
+            "e1_ha": -106.97036425,
+            "gap_ha": 0.242342
+          },
+          {
+            "r_bohr": 5.0,
+            "e0_ha": -107.12544068,
+            "e1_ha": -106.99206102,
+            "gap_ha": 0.13338
+          },
+          {
+            "r_bohr": 6.5,
+            "e0_ha": -107.06860489,
+            "e1_ha": -107.00534421,
+            "gap_ha": 0.063261
+          },
+          {
+            "r_bohr": 6.75,
+            "e0_ha": -107.06046692,
+            "e1_ha": -107.00812155,
+            "gap_ha": 0.052345
+          },
+          {
+            "r_bohr": 7.0,
+            "e0_ha": -107.05248141,
+            "e1_ha": -107.01112508,
+            "gap_ha": 0.041356
+          },
+          {
+            "r_bohr": 7.5,
+            "e0_ha": -107.03704708,
+            "e1_ha": -107.01745388,
+            "gap_ha": 0.019593
+          },
+          {
+            "r_bohr": 8.0,
+            "e0_ha": -107.0237404,
+            "e1_ha": -107.02244079,
+            "gap_ha": 0.0013
+          },
+          {
+            "r_bohr": 8.5,
+            "e0_ha": -107.01468956,
+            "e1_ha": -107.02391467,
+            "gap_ha": -0.009225
+          },
+          {
+            "r_bohr": 9.0,
+            "e0_ha": -107.00976229,
+            "e1_ha": -107.0220731,
+            "gap_ha": -0.012311
+          },
+          {
+            "r_bohr": 9.5,
+            "e0_ha": -107.00734496,
+            "e1_ha": -107.0184333,
+            "gap_ha": -0.011088
+          },
+          {
+            "r_bohr": 10.0,
+            "e0_ha": -107.00617756,
+            "e1_ha": -107.01414419,
+            "gap_ha": -0.007967
+          },
+          {
+            "r_bohr": 11.0,
+            "e0_ha": -107.0053126,
+            "e1_ha": -107.00559503,
+            "gap_ha": -0.000282
+          },
+          {
+            "r_bohr": 12.0,
+            "e0_ha": -107.0050826,
+            "e1_ha": -106.99801416,
+            "gap_ha": 0.007068
+          },
+          {
+            "r_bohr": 13.0,
+            "e0_ha": -107.00501692,
+            "e1_ha": -106.99152093,
+            "gap_ha": 0.013496
+          },
+          {
+            "r_bohr": 14.0,
+            "e0_ha": -107.00499801,
+            "e1_ha": -106.98594881,
+            "gap_ha": 0.019049
+          },
+          {
+            "r_bohr": 16.0,
+            "e0_ha": -107.00499379,
+            "e1_ha": -106.97692784,
+            "gap_ha": 0.028066
+          }
+        ]
+      },
+      "interpretability": {
+        "active_space": "SA2-NEVPT2(2,2) atop SA2-CASSCF(2,2) sigma-selected"
+      },
+      "wall_time_s": 16.892,
+      "is_reference": true,
+      "method_summary": "PySCF SA2-NEVPT2(2,2) (ADF-TZP/STO-6G, dynamic correlation reference)",
+      "notes": [
+        "Same-basis external PySCF NEVPT2 oracle in ADF-TZP/STO-6G."
+      ]
+    }
+  ]
+}
