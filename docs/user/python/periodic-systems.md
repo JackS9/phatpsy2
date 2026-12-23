@@ -1,6 +1,16 @@
 # Periodic Systems & Surface Slabs
 
-PHATPSY 2.0 includes a comprehensive crystal and surface generation toolkit designed for modeling chemisorption, metal clusters, and thin films.
+PHATPSY 2.0 includes a crystallographic geometry and surface-cleavage toolkit designed for building finite metal clusters, embedded surface plaquettes, and adsorbate–substrate complexes.
+
+!!! warning "Finite-Cluster & Embedded-Plaquette Solvers Only (No Periodic Boundary Conditions)"
+    `PeriodicCell`, `build_supercell()`, and `build_slab()` in `phatpsy.supercell` are **crystallographic geometry builders only**. Exporting with `to_deck()` produces a **finite cluster** (or an active plaquette embedded in frozen spectator atoms via `exact_backprojected` or `exact_joint_pk`) that is solved under **open boundary conditions**.
+
+    No quantum solver in PHATPSY 2.0 (`masked_vb`, `localized_vb`, or heritage `phatpsy_scf`) implements periodic boundary conditions (PBC), $k$-point sampling, Bloch functions, or Ewald summation. When comparing finite-cluster results against periodic solid-state or single-crystal benchmarks:
+
+    * **Work function ($\Phi$) vs. cluster IP:** A finite cluster's vertical ionization potential differs from the periodic single-crystal work function by the classical $\sim e^2/(2R)$ finite-size electrostatic offset.
+    * **Surface energy ($\gamma$):** Finite clusters include uncompensated edge/corner atoms and cannot directly yield periodic facet surface energies without edge-energy cancellation.
+    * **Bulk cohesive energy ($E_{\text{coh}}$) & magnetism:** Cluster cohesive energies converge slowly as $N^{-1/3}$, and localized integer-spin active spaces (e.g., $\text{Ni}\,3d^8 4s^2$, $2.0\,\mu_B/\text{Ni}$) do not capture itinerant metallic band moments (bulk FCC Ni: $0.616\,\mu_B/\text{atom}$).
+    * **Adsorbate coverage ($\theta$):** A single adsorbate on a finite surface plaquette models the isolated-adsorbate ($\theta \to 0$) limit rather than a laterally coupled high-coverage overlayer.
 
 ---
 
@@ -126,7 +136,8 @@ The `phatpsy.chemisorption` module provides transition-metal chemisorption energ
 | `compute_surface_core_level_shifts` | Koopmans (`koopmans_orbital_energy`) orbital-energy shifts (expect $\sim 15\text{ eV}$ offset vs. XPS) |
 | `compute_delta_casscf_core_1s_be` | Relaxed Bagus/Siegbahn CVS-$\Delta\text{CASSCF}$ $1s$ core-hole binding energies |
 | `compute_mayer_bond_orders` / `get_mayer_bond_order` | Spin-resolved Mayer bond orders $B_{AB}$ and atomic valences |
-| `build_surface_plaquette_vb_specs` | Ferromagnetic $3d^8 4s^2\,^3F$ (`2` spins up/Ni) active-space specs for $\text{Ni}_k + \text{NO}$ |
+| `build_surface_plaquette_vb_specs` | Localized $3d^8 4s^2\,^3F$ active-space specs for $\text{Ni}_k$ clusters/plaquettes (clean, $\text{NO}$, or $\text{CO}$; `spin_ordering="fm"` or `"afm"`) |
+| `recommended_plaquette_net_spin` | Recommended active spin excess `net_spin` matching `build_surface_plaquette_vb_specs` for FM or AFM $\text{Ni}_k$ plaquettes |
 
 See the [Python API Reference](reference.md) for complete signatures, return schemas, and default options.
 

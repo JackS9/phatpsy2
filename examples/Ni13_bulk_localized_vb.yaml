@@ -1,0 +1,34 @@
+# Embedded Bulk FCC Ni13 cuboctahedron: 1 active central Ni1 + 12 frozen spectator nearest neighbors
+# Lattice parameter R_NN = 4.710 Bohr (FCC a_0 = 6.661 Bohr; experimental 298 K: 6.659 Bohr).
+# Science-only canonical deck (no basis/solver tuning keys); select basis & correlation via presets.
+# Finite embedded cluster (open boundary conditions, exact_backprojected embedding — not periodic PBC).
+title: Bulk FCC Ni13 Embedded Cluster (Ni1 Active / Ni12 Spectators, FM Localized VB)
+net_spin: 2
+control:
+  method: masked_vb
+  domain_mode: custom
+  core_embedding: exact_backprojected
+  environment_embedding: exact_backprojected
+  integral_backend: sto_ng
+  spin_unrestricted: false
+  vb_orbital_specs:
+  - {role: inactive, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni1]}
+  - {role: active, atoms: [Ni1]}
+  - {role: active, atoms: [Ni1]}
+geometry:
+- {id: Ni1, element: Ni, xyz: [0.0, 0.0, 0.0], active: true, fixed: true}
+- {id: Ni2, element: Ni, xyz: [4.71, 0.0, 0.0], active: false, fixed: true}
+- {id: Ni3, element: Ni, xyz: [0.0, 4.71, 0.0], active: false, fixed: true}
+- {id: Ni4, element: Ni, xyz: [-4.71, 0.0, 0.0], active: false, fixed: true}
+- {id: Ni5, element: Ni, xyz: [0.0, -4.71, 0.0], active: false, fixed: true}
+- {id: Ni6, element: Ni, xyz: [2.355, 2.355, 3.330473], active: false, fixed: true}
+- {id: Ni7, element: Ni, xyz: [-2.355, 2.355, 3.330473], active: false, fixed: true}
+- {id: Ni8, element: Ni, xyz: [-2.355, -2.355, 3.330473], active: false, fixed: true}
+- {id: Ni9, element: Ni, xyz: [2.355, -2.355, 3.330473], active: false, fixed: true}
+- {id: Ni10, element: Ni, xyz: [2.355, 2.355, -3.330473], active: false, fixed: true}
+- {id: Ni11, element: Ni, xyz: [-2.355, 2.355, -3.330473], active: false, fixed: true}
+- {id: Ni12, element: Ni, xyz: [-2.355, -2.355, -3.330473], active: false, fixed: true}
+- {id: Ni13, element: Ni, xyz: [2.355, -2.355, -3.330473], active: false, fixed: true}

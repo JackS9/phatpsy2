@@ -1,0 +1,53 @@
+# Embedded clean Ni4(active)/Ni9(spectator) FCC(100) surface plaquette (R_NN = 4.710 Bohr)
+# Inherits the exact NO/Ni(100) flagship plaquette geometry (examples/NO_Ni100_*.yaml).
+# Science-only canonical deck (no basis/solver tuning keys); select basis, spin (FM net_spin=8 or
+# AFM net_spin=0), and correlation via presets.
+# Finite embedded cluster (open boundary conditions, exact_backprojected embedding — not periodic PBC).
+title: Clean Ni4/Ni9(100) Embedded Surface Plaquette (FM Localized VB)
+net_spin: 8
+control:
+  method: masked_vb
+  domain_mode: custom
+  core_embedding: exact_backprojected
+  environment_embedding: exact_backprojected
+  integral_backend: sto_ng
+  spin_unrestricted: false
+  vb_orbital_specs:
+  - {role: inactive, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni1]}
+  - {role: active, atoms: [Ni1]}
+  - {role: active, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni2]}
+  - {role: inactive, atoms: [Ni2]}
+  - {role: inactive, atoms: [Ni2]}
+  - {role: inactive, atoms: [Ni2]}
+  - {role: active, atoms: [Ni2]}
+  - {role: active, atoms: [Ni2]}
+  - {role: inactive, atoms: [Ni3]}
+  - {role: inactive, atoms: [Ni3]}
+  - {role: inactive, atoms: [Ni3]}
+  - {role: inactive, atoms: [Ni3]}
+  - {role: active, atoms: [Ni3]}
+  - {role: active, atoms: [Ni3]}
+  - {role: inactive, atoms: [Ni4]}
+  - {role: inactive, atoms: [Ni4]}
+  - {role: inactive, atoms: [Ni4]}
+  - {role: inactive, atoms: [Ni4]}
+  - {role: active, atoms: [Ni4]}
+  - {role: active, atoms: [Ni4]}
+geometry:
+- {id: Ni1, element: Ni, xyz: [2.355, 2.355, 0.0], active: true, fixed: true}
+- {id: Ni2, element: Ni, xyz: [-2.355, 2.355, 0.0], active: true, fixed: true}
+- {id: Ni3, element: Ni, xyz: [-2.355, -2.355, 0.0], active: true, fixed: true}
+- {id: Ni4, element: Ni, xyz: [2.355, -2.355, 0.0], active: true, fixed: true}
+- {id: Ni5, element: Ni, xyz: [0.0, 0.0, -3.330473], active: false, fixed: true}
+- {id: Ni6, element: Ni, xyz: [7.065, 2.355, 0.0], active: false, fixed: true}
+- {id: Ni7, element: Ni, xyz: [7.065, -2.355, 0.0], active: false, fixed: true}
+- {id: Ni8, element: Ni, xyz: [-7.065, 2.355, 0.0], active: false, fixed: true}
+- {id: Ni9, element: Ni, xyz: [-7.065, -2.355, 0.0], active: false, fixed: true}
+- {id: Ni10, element: Ni, xyz: [2.355, 7.065, 0.0], active: false, fixed: true}
+- {id: Ni11, element: Ni, xyz: [-2.355, 7.065, 0.0], active: false, fixed: true}
+- {id: Ni12, element: Ni, xyz: [2.355, -7.065, 0.0], active: false, fixed: true}
+- {id: Ni13, element: Ni, xyz: [-2.355, -7.065, 0.0], active: false, fixed: true}
