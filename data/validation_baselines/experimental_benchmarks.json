@@ -20,7 +20,9 @@
     "T. R. Dyke and J. S. Muenter, J. Chem. Phys. 59, 3125-3126 (1973)",
     "S. L. Shostak, W. L. Ebenstein, and J. S. Muenter, J. Chem. Phys. 94, 5875-5882 (1991)",
     "W. L. Meerts and A. Dymanus, J. Mol. Spectrosc. 44, 320-346 (1972)",
-    "G. A. Somorjai and Y. Li, Introduction to Surface Chemistry and Catalysis (2nd Ed., 2010)"
+    "G. A. Somorjai and Y. Li, Introduction to Surface Chemistry and Catalysis (2nd Ed., 2010)",
+    "K. H. Mueller and W. D. Walters, J. Am. Chem. Soc. 73, 1458-1461 (1951); J. Am. Chem. Soc. 76, 330-332 (1954) (EO -> AA thermal isomerization kinetics)",
+    "A. Lifshitz and H. Ben-Hamou, J. Phys. Chem. 87, 1782-1787 (1983) (shock-tube pyrolysis of ethylene oxide)"
   ],
   "systems": {
     "N2": {
@@ -484,22 +486,51 @@
     },
     "EO_to_AA": {
       "reaction_enthalpy_kcal_mol": -27.2,
+      "reaction_enthalpy_298k_atct_kj_mol": -113.13,
+      "reaction_enthalpy_298k_atct_kcal_mol": -27.04,
+      "reaction_enthalpy_0k_atct_kcal_mol": -27.52,
       "activation_energy_forward_kcal_mol": 57.2,
-      "description": "Exothermic unimolecular isomerization of ethylene oxide to acetaldehyde",
+      "description": "Exothermic unimolecular isomerization of ethylene oxide (oxirane) to acetaldehyde via two-step C-O ring opening (TS1 -> biradical) and rate-determining 1,2-H shift (TS2)",
       "observables": {
+        "reaction_enthalpy_298k_atct_kj_mol": {
+          "value": -113.13,
+          "unit": "kJ/mol",
+          "uncertainty": 0.4,
+          "definition": "Standard gas-phase reaction enthalpy Delta_r H^0(298.15 K) = Delta_f H^0(AA, -165.41 +/- 0.22) - Delta_f H^0(EO, -52.28 +/- 0.33) kJ/mol; includes ZPE and 298.15 K thermal enthalpy",
+          "source": "Active Thermochemical Tables (ATcT), Ruscic et al., Argonne National Laboratory (95% confidence, quadrature uncertainty)",
+          "status": "verified"
+        },
+        "reaction_enthalpy_298k_atct_kcal_mol": {
+          "value": -27.04,
+          "unit": "kcal/mol",
+          "uncertainty": 0.1,
+          "definition": "Standard gas-phase reaction enthalpy Delta_r H^0(298.15 K) converted from ATcT -113.13 +/- 0.40 kJ/mol via 1 kcal/mol = 4.184 kJ/mol; distinct from electronic Delta_E_rxn and 0 K Delta_H(0 K)",
+          "source": "Active Thermochemical Tables (ATcT), Ruscic et al., Argonne National Laboratory (95% confidence)",
+          "status": "verified"
+        },
+        "reaction_enthalpy_0k_atct_kcal_mol": {
+          "value": -27.52,
+          "unit": "kcal/mol",
+          "uncertainty": 0.1,
+          "definition": "0 K gas-phase reaction enthalpy Delta_r H^0(0 K) = Delta_f H^0_0(AA, -154.88 +/- 0.22) - Delta_f H^0_0(EO, -39.72 +/- 0.33) = -115.16 +/- 0.40 kJ/mol (electronic + ZPE only)",
+          "source": "Active Thermochemical Tables (ATcT), Ruscic et al., Argonne National Laboratory (95% confidence)",
+          "status": "verified"
+        },
         "reaction_enthalpy_kcal_mol": {
           "value": -27.2,
           "unit": "kcal/mol",
           "uncertainty": null,
-          "source": "NIST WebBook / ATcT gas-phase standard enthalpies of formation at 298 K (EO ~ -52.6 kJ/mol, AA ~ -166.4 kJ/mol)",
-          "status": "uncertainty_unverified"
+          "definition": "Legacy NIST WebBook gas-phase Delta_r H^0(298 K) compilation value (preserved for backward compatibility; prefer ATcT -27.04 +/- 0.10 kcal/mol)",
+          "source": "NIST Chemistry WebBook gas-phase enthalpies of formation at 298 K (EO ~ -52.6 kJ/mol, AA ~ -166.4 kJ/mol; no single uncertainty in compilation)",
+          "status": "sourced_no_uncertainty_in_compilation"
         },
         "activation_energy_forward_kcal_mol": {
           "value": 57.2,
           "unit": "kcal/mol",
           "uncertainty": null,
-          "source": "Gas-phase pyrolysis kinetics (rate-determining EO -> TS2 1,2-H shift barrier; literature range ~57-59 kcal/mol)",
-          "status": "uncertainty_unverified"
+          "definition": "Experimental Arrhenius activation energy E_a for unimolecular gas-phase isomerization EO -> AA (rate-determining 1,2-H shift TS2, NOT ring-opening TS1); related to 298 K activation enthalpy via unimolecular RRHO E_a(T) = Delta_H_ddagger(T) + R*T (literature pyrolysis/shock-tube range 57-59 kcal/mol)",
+          "source": "K. H. Mueller & W. D. Walters, J. Am. Chem. Soc. 73, 1458 (1951) / 76, 330 (1954); A. Lifshitz & H. Ben-Hamou, J. Phys. Chem. 87, 1782 (1983) (no single consensus uncertainty in compilation)",
+          "status": "sourced_no_uncertainty_in_compilation"
         }
       }
     },
