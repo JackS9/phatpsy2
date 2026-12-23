@@ -1,0 +1,62 @@
+# Embedded Ni4(active)/Ni9(spectator) FCC(100) 2-fold bridge site: upright C-down neutral CO*
+# Bridging Ni1=(2.355, 2.355, 0) and Ni2=(-2.355, 2.355, 0) at initial z_C=2.723 Bohr (d(Ni-C)=3.60 Bohr,
+# d(C-O)=2.192 Bohr); C1 and O1 remain free for geometry optimization.
+# Science-only canonical deck (FM Ni4 + closed-shell CO, CAS(10e,11o), net_spin=8, 605 dets).
+# Finite embedded cluster (open boundary conditions, exact_backprojected embedding — not periodic PBC).
+title: CO on Ni4/Ni9(100) 2-Fold Bridge Site (C-Down, FM Localized VB CAS(10e,11o))
+net_spin: 8
+control:
+  method: masked_vb
+  domain_mode: custom
+  core_embedding: exact_backprojected
+  environment_embedding: exact_backprojected
+  integral_backend: sto_ng
+  spin_unrestricted: false
+  vb_orbital_specs:
+  - {role: inactive, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni1]}
+  - {role: active, atoms: [Ni1, C1, O1]}
+  - {role: active, atoms: [Ni1, C1, O1]}
+  - {role: inactive, atoms: [Ni2]}
+  - {role: inactive, atoms: [Ni2]}
+  - {role: inactive, atoms: [Ni2]}
+  - {role: inactive, atoms: [Ni2]}
+  - {role: active, atoms: [Ni2, C1, O1]}
+  - {role: active, atoms: [Ni2, C1, O1]}
+  - {role: inactive, atoms: [Ni3]}
+  - {role: inactive, atoms: [Ni3]}
+  - {role: inactive, atoms: [Ni3]}
+  - {role: inactive, atoms: [Ni3]}
+  - {role: active, atoms: [Ni3, C1, O1]}
+  - {role: active, atoms: [Ni3, C1, O1]}
+  - {role: inactive, atoms: [Ni4]}
+  - {role: inactive, atoms: [Ni4]}
+  - {role: inactive, atoms: [Ni4]}
+  - {role: inactive, atoms: [Ni4]}
+  - {role: active, atoms: [Ni4, C1, O1]}
+  - {role: active, atoms: [Ni4, C1, O1]}
+  - {role: inactive, atoms: [C1]}
+  - {role: inactive, atoms: [O1]}
+  - {role: inactive, atoms: [C1, O1]}
+  - {role: inactive, atoms: [C1, O1]}
+  - {role: active, atoms: [C1, O1, Ni1, Ni2, Ni3, Ni4]}
+  - {role: active, atoms: [C1, O1, Ni1, Ni2, Ni3, Ni4]}
+  - {role: active, atoms: [C1, O1, Ni1, Ni2, Ni3, Ni4]}
+geometry:
+- {id: Ni1, element: Ni, xyz: [2.355, 2.355, 0.0], active: true, fixed: true}
+- {id: Ni2, element: Ni, xyz: [-2.355, 2.355, 0.0], active: true, fixed: true}
+- {id: Ni3, element: Ni, xyz: [-2.355, -2.355, 0.0], active: true, fixed: true}
+- {id: Ni4, element: Ni, xyz: [2.355, -2.355, 0.0], active: true, fixed: true}
+- {id: C1, element: C, xyz: [0.0, 2.355, 2.723]}
+- {id: O1, element: O, xyz: [0.0, 2.355, 4.915]}
+- {id: Ni5, element: Ni, xyz: [0.0, 0.0, -3.330473], active: false, fixed: true}
+- {id: Ni6, element: Ni, xyz: [7.065, 2.355, 0.0], active: false, fixed: true}
+- {id: Ni7, element: Ni, xyz: [7.065, -2.355, 0.0], active: false, fixed: true}
+- {id: Ni8, element: Ni, xyz: [-7.065, 2.355, 0.0], active: false, fixed: true}
+- {id: Ni9, element: Ni, xyz: [-7.065, -2.355, 0.0], active: false, fixed: true}
+- {id: Ni10, element: Ni, xyz: [2.355, 7.065, 0.0], active: false, fixed: true}
+- {id: Ni11, element: Ni, xyz: [-2.355, 7.065, 0.0], active: false, fixed: true}
+- {id: Ni12, element: Ni, xyz: [2.355, -7.065, 0.0], active: false, fixed: true}
+- {id: Ni13, element: Ni, xyz: [-2.355, -7.065, 0.0], active: false, fixed: true}

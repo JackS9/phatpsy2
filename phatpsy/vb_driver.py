@@ -1065,24 +1065,108 @@ def _build_setup_from_orbital_specs(
     return roles, masks, (int(na_act), int(nb_act)), x0
 
 
+def recommended_plaquette_net_spin(
+    deck_or_atoms: Union[CalculationDeck, Sequence[AtomConfig]],
+    *,
+    spin_ordering: str = "fm",
+) -> int:
+    """Return the recommended ``net_spin`` (``n_alpha - n_beta``) for a ``Ni_k`` plaquette.
+
+    Parameters
+    ----------
+    deck_or_atoms
+        ``CalculationDeck`` or sequence of ``AtomConfig`` describing the cluster/plaquette.
+    spin_ordering
+        ``"fm"`` (ferromagnetic, 2 spins up per active Ni atom) or ``"afm"``
+        (antiferromagnetic bipartite pairing across active Ni atoms; requires at least
+        2 active Ni atoms).
+
+    Returns
+    -------
+    int
+        Recommended active spin excess ``n_alpha - n_beta``:
+        - ``"fm"``: ``2 * k`` for bare ``Ni_k`` or closed-shell ``CO/Ni_k``, and
+          ``max(1, 2 * k - 1)`` for open-shell doublet ``NO/Ni_k`` (antiferromagnetic
+          ``NO 2pi*`` coupling to the FM substrate, matching Phase 18).
+        - ``"afm"``: ``0`` for even ``k`` (``2`` for odd ``k``) on bare ``Ni_k`` or
+          ``CO/Ni_k``, and ``1`` (``3`` for odd ``k``) on ``NO/Ni_k``.
+    """
+    ordering = str(spin_ordering or "fm").strip().lower()
+    if ordering not in ("fm", "afm"):
+        raise ValueError(f"Unsupported spin_ordering={spin_ordering!r}; expected 'fm' or 'afm'.")
+
+    if isinstance(deck_or_atoms, CalculationDeck):
+        atoms_all = list(deck_or_atoms.geometry)
+    else:
+        atoms_all = list(deck_or_atoms)
+
+    active = [a for a in atoms_all if not getattr(a, "virtual", False) and getattr(a, "is_active", True)]
+    if not active:
+        raise ValueError("recommended_plaquette_net_spin requires at least one non-virtual active atom.")
+
+    elems = [a.element.strip().capitalize() for a in active]
+    n_ni = sum(1 for e in elems if e == "Ni")
+    if ordering == "afm" and n_ni < 2:
+        raise ValueError(
+            f"Antiferromagnetic spin_ordering='afm' requires at least 2 active Ni atoms (got {n_ni})."
+        )
+
+    # Count total valence electrons of non-Ni active atoms to determine adsorbate parity
+    n_ads_val = 0
+    for e in elems:
+        if e != "Ni":
+            z = int(ATOMIC_NUMBERS[e])
+            n_ads_val += z - 2 * _core_shells_count(z)
+    ads_odd = n_ads_val % 2
+
+    if ordering == "fm":
+        if n_ni == 0:
+            return ads_odd
+        return max(ads_odd, 2 * n_ni - ads_odd)
+
+    # AFM: pair active Ni atoms into opposite-spin sublattices (2 spins/Ni -> 0 for even k, 2 for odd k)
+    ni_excess = 2 * (n_ni % 2)
+    return ni_excess + ads_odd
+
+
 def build_surface_plaquette_vb_specs(
     deck_or_atoms: Union[CalculationDeck, Sequence[AtomConfig]],
     *,
     include_cores: Optional[bool] = None,
+    spin_ordering: str = "fm",
+    co_5sigma_active: bool = True,
 ) -> List[Dict[str, Any]]:
-    """Construct ferromagnetic CAS ``vb_orbital_specs`` for Ni_k surface plaquettes with NO.
+    """Construct localized-VB CAS ``vb_orbital_specs`` for ``Ni_k`` clusters/plaquettes with NO or CO.
 
-    Models each active Nickel center in its ferromagnetic :math:`3d^8 4s^2\\,^3F`
-    valence manifold (2 spins up per active Ni atom):
-      - Each active Ni receives 4 localized ``inactive`` orbitals (``atoms=[ni_id]``)
-        and 2 ``active`` frontier orbitals across ``[ni_id] + no_ids`` (reducing to
-        ``[ni_id]`` on bare ``Ni_k`` clusters, where ``net_spin = 2k`` forms the single
-        ``(2k, 0)`` high-spin determinant).
-      - A bound NO pair receives 5 ``inactive`` orbitals (``3sigma`` on ``[n_id]``,
+    Models each active Nickel center in its localized :math:`3d^8 4s^2\\,^3F`
+    valence manifold (4 localized ``inactive`` orbitals + 2 ``active`` frontier
+    orbitals per active Ni atom):
+      - **Spin ordering** (``spin_ordering="fm"`` or ``"afm"``): keeps identical
+        spatial orbital domains so FM (``net_spin = 2k``) and AFM (``net_spin = 0``
+        singlet for even ``k``) rungs compare pure spin-coupling energy without
+        confounding orbital masks. ``spin_ordering="afm"`` validates that at least
+        2 active Ni atoms are present. Use :func:`recommended_plaquette_net_spin`
+        to obtain the matching ``net_spin``.
+      - **Clean ``Ni_k``**: each active Ni receives 4 localized ``inactive`` orbitals
+        (``atoms=[ni_id]``) and 2 ``active`` frontier orbitals (``atoms=[ni_id]``),
+        yielding a single ``(2k, 0)`` determinant in FM (``net_spin = 2k``) and
+        ``CAS(2k, 2k)`` in AFM (e.g. ``CAS(4e, 4o)`` = 36 dets on ``Ni2``,
+        ``CAS(8e, 8o)`` = 4,900 dets on ``Ni4``).
+      - **Bound ``NO`` pair**: receives 5 ``inactive`` orbitals (``3sigma`` on ``[n_id]``,
         ``4sigma`` on ``[o_id]``, degenerate ``1pi_x/y`` on ``[n_id, o_id]``, and
         ``5sigma`` Blyholder donation across ``[n_id, o_id] + ni_ids``) plus 2
         degenerate ``2pi*`` ``active`` orbitals across ``[n_id, o_id] + ni_ids``
-        (reducing to ``[n_id, o_id]`` for isolated gas-phase NO, ``CAS(1e, 2o)``).
+        (``CAS(1e, 2o)`` for gas NO; ``CAS(2k+1, 2k+2)`` for ``NO/Ni_k``).
+      - **Bound ``CO`` pair** (neutral closed-shell dative-pi, 10 valence electrons):
+        receives 4 localized ``inactive`` orbitals (``3sigma`` on ``[c_id]``, ``4sigma``
+        on ``[o_id]``, degenerate ``1pi_x/y`` on ``[c_id, o_id]``). When
+        ``co_5sigma_active=True`` (default), ``5sigma`` and degenerate ``2pi*_x/y``
+        are placed in the ``active`` space across ``[c_id, o_id] + ni_ids``, yielding
+        ``CAS(2e, 3o)`` for gas CO, ``CAS(4e, 5o)`` for ``CO/Ni1`` (50 FM dets), and
+        ``CAS(10e, 11o)`` for ``CO/Ni4`` (605 FM dets). When ``co_5sigma_active=False``,
+        ``5sigma`` is ``inactive`` across ``[c_id, o_id] + ni_ids`` and ``2pi*_x/y`` are
+        ``active``, yielding ``CAS(2k, 2k+2)`` (e.g. ``CAS(8e, 10o)`` = 45 FM dets on
+        ``CO/Ni4``).
       - Extra coadsorbed ``O*`` atoms receive 1 localized ``inactive`` ``[aid]`` plus
         2 ``inactive`` orbitals across ``[aid] + ni_ids`` (preserving identical active
         spaces between ``Ni4/Ni9 + O*`` and ``Ni4/Ni9 + NO* + O*``); extra ``N*``
@@ -1090,11 +1174,11 @@ def build_surface_plaquette_vb_specs(
         1 ``active`` on ``[aid] + ni_ids``.
       - When ``include_cores`` is True (or ``deck.control.core_embedding == "all_electron"``),
         exact per-atom noble-gas core ``inactive`` specs are prepended.
-
-    Yields ferromagnetic ``(2k, 0)`` single determinants for clean ``Ni_k``,
-    ``CAS(5e, 6o)`` for ``Ni2+NO`` (``net_spin=3``), ``CAS(9e, 10o)`` for ``Ni4+NO``
-    (``net_spin=7``), and ``CAS(11e, 12o)`` for ``Ni5+NO`` (``net_spin=9``).
     """
+    ordering = str(spin_ordering or "fm").strip().lower()
+    if ordering not in ("fm", "afm"):
+        raise ValueError(f"Unsupported spin_ordering={spin_ordering!r}; expected 'fm' or 'afm'.")
+
     if isinstance(deck_or_atoms, CalculationDeck):
         atoms_all = list(deck_or_atoms.geometry)
         core_emb = str(getattr(deck_or_atoms.control, "core_embedding", "exact_backprojected") or "exact_backprojected").lower()
@@ -1114,21 +1198,42 @@ def build_surface_plaquette_vb_specs(
     coords = np.array([a.xyz for a in active], dtype=float)
 
     ni_indices = [i for i, e in enumerate(elems) if e == "Ni"]
+    c_indices = [i for i, e in enumerate(elems) if e == "C"]
     n_indices = [i for i, e in enumerate(elems) if e == "N"]
     o_indices = [i for i, e in enumerate(elems) if e == "O"]
     ni_ids = [aids[i] for i in ni_indices]
 
-    # Identify bound NO pair (closest N-O pair if multiple N/O exist)
+    if ordering == "afm" and len(ni_indices) < 2:
+        raise ValueError(
+            f"Antiferromagnetic spin_ordering='afm' requires at least 2 active Ni atoms (got {len(ni_indices)})."
+        )
+
+    # Identify bound NO or CO diatomic pair (closest N-O or C-O pair)
     no_pair: Optional[Tuple[int, int]] = None
-    if n_indices and o_indices:
+    co_pair: Optional[Tuple[int, int]] = None
+    remaining_o = list(o_indices)
+
+    if n_indices and remaining_o:
         best_pair: Optional[Tuple[float, int, int]] = None
         for in_i in n_indices:
-            for io_i in o_indices:
+            for io_i in remaining_o:
                 d = float(np.linalg.norm(coords[in_i] - coords[io_i]))
                 if best_pair is None or d < best_pair[0]:
                     best_pair = (d, in_i, io_i)
         if best_pair is not None:
             no_pair = (best_pair[1], best_pair[2])
+            remaining_o.remove(best_pair[2])
+
+    if c_indices and remaining_o:
+        best_co: Optional[Tuple[float, int, int]] = None
+        for ic_i in c_indices:
+            for io_i in remaining_o:
+                d = float(np.linalg.norm(coords[ic_i] - coords[io_i]))
+                if best_co is None or d < best_co[0]:
+                    best_co = (d, ic_i, io_i)
+        if best_co is not None:
+            co_pair = (best_co[1], best_co[2])
+            remaining_o.remove(best_co[2])
 
     specs: List[Dict[str, Any]] = []
     if include_cores:
@@ -1137,11 +1242,16 @@ def build_surface_plaquette_vb_specs(
             for _ in range(nc):
                 specs.append({"role": "inactive", "atoms": [aid]})
 
-    no_ids = [aids[no_pair[0]], aids[no_pair[1]]] if no_pair is not None else []
+    ads_ids: List[str] = []
+    if no_pair is not None:
+        ads_ids.extend([aids[no_pair[0]], aids[no_pair[1]]])
+    if co_pair is not None:
+        ads_ids.extend([aids[co_pair[0]], aids[co_pair[1]]])
+
     for ni_id in ni_ids:
         for _ in range(4):
             specs.append({"role": "inactive", "atoms": [ni_id]})
-        dom_ni_act = [ni_id] + no_ids
+        dom_ni_act = [ni_id] + ads_ids
         for _ in range(2):
             specs.append({"role": "active", "atoms": dom_ni_act})
 
@@ -1158,6 +1268,22 @@ def build_surface_plaquette_vb_specs(
         dom_no_act = [n_id, o_id] + ni_ids
         specs.append({"role": "active", "atoms": dom_no_act})
         specs.append({"role": "active", "atoms": dom_no_act})
+
+    if co_pair is not None:
+        ic_i, io_i = co_pair
+        used.update((ic_i, io_i))
+        c_id, o_id = aids[ic_i], aids[io_i]
+        specs.append({"role": "inactive", "atoms": [c_id]})
+        specs.append({"role": "inactive", "atoms": [o_id]})
+        specs.append({"role": "inactive", "atoms": [c_id, o_id]})
+        specs.append({"role": "inactive", "atoms": [c_id, o_id]})
+        dom_co_frontier = [c_id, o_id] + ni_ids
+        if co_5sigma_active:
+            specs.append({"role": "active", "atoms": dom_co_frontier})
+        else:
+            specs.append({"role": "inactive", "atoms": dom_co_frontier})
+        specs.append({"role": "active", "atoms": dom_co_frontier})
+        specs.append({"role": "active", "atoms": dom_co_frontier})
 
     # Extra adsorbates (e.g. coadsorbed O* or dissociated N*, O*)
     for i, aid in enumerate(aids):

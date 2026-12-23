@@ -309,6 +309,7 @@ from phatpsy.vb_driver import (
     LocalizedVBDriver,
     build_surface_plaquette_vb_specs,
     build_surface_reaction_vb_specs,
+    recommended_plaquette_net_spin,
     run_localized_vb,
 )
 from phatpsy.benchmarks import (
@@ -591,6 +592,7 @@ __all__ = [
     "LocalizedVBDriver",
     "build_surface_plaquette_vb_specs",
     "build_surface_reaction_vb_specs",
+    "recommended_plaquette_net_spin",
     "run_localized_vb",
     "evaluate_diatomic_localized_vb_benchmark",
     "evaluate_h2o_localized_vb_benchmark",
