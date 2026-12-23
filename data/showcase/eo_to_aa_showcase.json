@@ -1,0 +1,4337 @@
+{
+  "schema_version": "1.0",
+  "system": "EO_to_AA",
+  "title": "Ethylene Oxide to Acetaldehyde (EO -> AA) Two-Step Isomerization Showcase Ladder",
+  "canonical_deck": "examples/EO_localized_vb.yaml",
+  "deck_hash": "bccba37fe496f054210e87da31df5439d09476118d264b261b7014851ba63517",
+  "code_version": "3053475",
+  "generator": "tools/generate_eo_to_aa_showcase.py",
+  "provenance": {
+    "generated_utc": "2026-12-23T03:34:30+00:00",
+    "python_version": "3.12.2",
+    "platform": "macOS-15.8.1-x86_64-i386-64bit",
+    "blas_threads": 1,
+    "total_wall_time_s": 304.955,
+    "tolerances": {
+      "energy_ha": 1e-05,
+      "dipole_debye": 0.0001,
+      "virial_ratio": 0.0001,
+      "frequency_cm": 1.0,
+      "bond_length_bohr": 0.0001,
+      "dissociation_ev": 0.001,
+      "barrier_kcal_mol": 0.05,
+      "tail_weight": 0.001
+    },
+    "stationary_point_deck_hashes": {
+      "EO": "bccba37fe496f054210e87da31df5439d09476118d264b261b7014851ba63517",
+      "TS1": "5207b7840e76a3e5096c9588b1db4bc644990cf8b589fa83a971cf19e7bae396",
+      "BIRAD": "3802eb6fc09a025a9344e0b7749587253856c5df5b7769d6b7b2033691d10144",
+      "TS2": "5d58dcdc8daf698179c55a98f3fcb7506c7f5def04877a2a34f5222291b9bbed",
+      "AA": "cbcb5ec12b5c5122e9376d58df4ade4ece94b85ea0704cc7a40c83a882c9953c"
+    },
+    "geometry_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) re-optimized stationary points (EO, TS1, BIRAD, TS2, AA)",
+    "dz_stationary_points": {
+      "AA": {
+        "name": "AA",
+        "basis": "DZ",
+        "method": "masked_vb / CAS(4,4) all-electron DZ/STO-6G",
+        "coords_bohr": [
+          [
+            1.44012835,
+            0.0,
+            -0.75453907
+          ],
+          [
+            -1.47954408,
+            -0.0,
+            -0.8031027
+          ],
+          [
+            -2.78100131,
+            0.0,
+            1.26703924
+          ],
+          [
+            2.23910492,
+            1.73249001,
+            -1.72514554
+          ],
+          [
+            2.23910493,
+            -1.73249002,
+            -1.72514552
+          ],
+          [
+            2.14711276,
+            1e-08,
+            1.31422698
+          ],
+          [
+            -2.52490458,
+            -0.0,
+            -2.66333239
+          ]
+        ],
+        "metrics": {
+          "R_C1_C2_bohr": 2.920076,
+          "R_C1_O1_bohr": 4.680247,
+          "R_C2_O1_bohr": 2.445256,
+          "R_C2_H3_bohr": 4.199491,
+          "R_C1_H3_bohr": 2.186234,
+          "R_C1_C2_ang": 1.54524,
+          "R_C1_O1_ang": 2.47668,
+          "R_C2_O1_ang": 1.29397,
+          "R_C2_H3_ang": 2.22227,
+          "R_C1_H3_ang": 1.15691,
+          "angle_C1_C2_O1_deg": 121.204,
+          "angle_C1_O1_C2_deg": 32.253,
+          "angle_C2_C1_O1_deg": 26.544
+        },
+        "energy_ha": -152.75139317,
+        "virial_ratio": 2.00286,
+        "dipole_debye": null,
+        "active_natural_occupations": [
+          1.97599,
+          1.85769,
+          0.14231,
+          0.02401
+        ],
+        "electronic_convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 1e-08,
+          "iterations": 0
+        },
+        "opt_method": "BFGS",
+        "opt_converged": true,
+        "opt_cycles": 11,
+        "grad_norm_ha_bohr": 0.000219,
+        "opt_wall_time_s": 276.27,
+        "num_imaginary": 0,
+        "frequencies_cm": [
+          117.39,
+          490.25,
+          741.27,
+          954.2,
+          1112.92,
+          1125.89,
+          1343.15,
+          1445.0,
+          1476.35,
+          1534.51,
+          1640.05,
+          2708.89,
+          2923.94,
+          2957.27,
+          2958.3
+        ],
+        "vib_wall_time_s": 916.55,
+        "symmetry_number": 1,
+        "thermochemistry_298k": {
+          "temperature_k": 298.15,
+          "pressure_atm": 1.0,
+          "zero_point_energy_kcal": 33.63695,
+          "zero_point_energy_au": 0.05360389,
+          "thermal_energy_kcal": 35.8389,
+          "thermal_enthalpy_kcal": 36.43139,
+          "total_energy_u0_ha": -152.69778928,
+          "total_enthalpy_h_298_ha": -152.69333606,
+          "total_gibbs_g_298_ha": -152.72018924
+        },
+        "r2_preset_notes": [],
+        "regenerated_orbitals_sha256": "7f87d92194ab4826afa537e54334fd6462b4c8e1e6aafb3834c2b1a58fe903f3",
+        "total_wall_time_s": 1192.84
+      },
+      "EO": {
+        "name": "EO",
+        "basis": "DZ",
+        "method": "masked_vb / CAS(4,4) all-electron DZ/STO-6G",
+        "coords_bohr": [
+          [
+            1.46222992,
+            -0.00258479,
+            -0.87515664
+          ],
+          [
+            -1.39729844,
+            -0.00578348,
+            -0.75351216
+          ],
+          [
+            -0.11563379,
+            -0.00320899,
+            1.81046737
+          ],
+          [
+            2.5094321,
+            1.80721387,
+            -1.21343858
+          ],
+          [
+            2.50577502,
+            -1.81309426,
+            -1.215247
+          ],
+          [
+            -2.49714055,
+            1.80638842,
+            -1.19127416
+          ],
+          [
+            -2.46736425,
+            -1.78892977,
+            -1.18183883
+          ]
+        ],
+        "metrics": {
+          "R_C1_C2_bohr": 2.862116,
+          "R_C1_O1_bohr": 3.11484,
+          "R_C2_O1_bohr": 2.866472,
+          "R_C2_H3_bohr": 2.164545,
+          "R_C1_H3_bohr": 4.364508,
+          "R_C1_C2_ang": 1.51457,
+          "R_C1_O1_ang": 1.6483,
+          "R_C2_O1_ang": 1.51687,
+          "R_C2_H3_ang": 1.14543,
+          "R_C1_H3_ang": 2.3096,
+          "angle_C1_C2_O1_deg": 65.877,
+          "angle_C1_O1_C2_deg": 56.994,
+          "angle_C2_C1_O1_deg": 57.129
+        },
+        "energy_ha": -152.68781655,
+        "virial_ratio": 2.00295,
+        "dipole_debye": null,
+        "active_natural_occupations": [
+          1.97655,
+          1.91285,
+          0.08708,
+          0.02352
+        ],
+        "electronic_convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 0.0,
+          "iterations": 0
+        },
+        "opt_method": "BFGS",
+        "opt_converged": true,
+        "opt_cycles": 19,
+        "grad_norm_ha_bohr": 0.0001298,
+        "opt_wall_time_s": 498.33,
+        "num_imaginary": 0,
+        "frequencies_cm": [
+          579.99,
+          801.87,
+          885.76,
+          909.16,
+          1063.96,
+          1083.38,
+          1175.48,
+          1211.14,
+          1251.73,
+          1458.19,
+          1502.58,
+          2771.8,
+          2991.36,
+          3012.81,
+          3073.33
+        ],
+        "vib_wall_time_s": 926.82,
+        "symmetry_number": 2,
+        "thermochemistry_298k": {
+          "temperature_k": 298.15,
+          "pressure_atm": 1.0,
+          "zero_point_energy_kcal": 33.98454,
+          "zero_point_energy_au": 0.05415781,
+          "thermal_energy_kcal": 35.76226,
+          "thermal_enthalpy_kcal": 36.35475,
+          "total_energy_u0_ha": -152.63365875,
+          "total_enthalpy_h_298_ha": -152.62988158,
+          "total_gibbs_g_298_ha": -152.65392965
+        },
+        "r2_preset_notes": [],
+        "regenerated_orbitals_sha256": "1cff3d03e6bb8685b9957e34c8f07208d1972b384957e882913dc3c459980932",
+        "total_wall_time_s": 1425.17
+      },
+      "BIRAD": {
+        "name": "BIRAD",
+        "basis": "DZ",
+        "method": "masked_vb / CAS(4,4) all-electron DZ/STO-6G",
+        "coords_bohr": [
+          [
+            1.49586287,
+            0.09100849,
+            -0.82394391
+          ],
+          [
+            -1.39900239,
+            -0.0073389,
+            -0.65684049
+          ],
+          [
+            -2.25971072,
+            -0.07024021,
+            2.034699
+          ],
+          [
+            2.57910572,
+            1.36249367,
+            0.48715021
+          ],
+          [
+            2.49833932,
+            -0.72865704,
+            -2.5065477
+          ],
+          [
+            -2.36121359,
+            1.80431799,
+            -1.50312097
+          ],
+          [
+            -2.2230772,
+            -1.692023,
+            -1.68383813
+          ]
+        ],
+        "metrics": {
+          "R_C1_C2_bohr": 2.901352,
+          "R_C1_O1_bohr": 4.722518,
+          "R_C2_O1_bohr": 2.82651,
+          "R_C2_H3_bohr": 2.219041,
+          "R_C1_H3_bohr": 4.274781,
+          "R_C1_C2_ang": 1.53533,
+          "R_C1_O1_ang": 2.49905,
+          "R_C2_O1_ang": 1.49572,
+          "R_C2_H3_ang": 1.17427,
+          "R_C1_H3_ang": 2.26212,
+          "angle_C1_C2_O1_deg": 111.065,
+          "angle_C1_O1_C2_deg": 34.981,
+          "angle_C2_C1_O1_deg": 33.953
+        },
+        "energy_ha": -152.66078302,
+        "virial_ratio": 2.00266,
+        "dipole_debye": null,
+        "active_natural_occupations": [
+          1.97473,
+          1.0,
+          0.99953,
+          0.02574
+        ],
+        "electronic_convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 1e-08,
+          "iterations": 0
+        },
+        "opt_method": "BFGS",
+        "opt_converged": true,
+        "opt_cycles": 42,
+        "grad_norm_ha_bohr": 0.0001718,
+        "opt_wall_time_s": 1013.02,
+        "num_imaginary": 0,
+        "frequencies_cm": [
+          134.42,
+          375.8,
+          458.0,
+          832.51,
+          928.6,
+          1098.83,
+          1115.29,
+          1178.26,
+          1393.53,
+          1460.97,
+          1471.16,
+          2522.14,
+          2929.37,
+          2977.79,
+          3066.26
+        ],
+        "vib_wall_time_s": 720.97,
+        "symmetry_number": 1,
+        "thermochemistry_298k": {
+          "temperature_k": 298.15,
+          "pressure_atm": 1.0,
+          "zero_point_energy_kcal": 31.36898,
+          "zero_point_energy_au": 0.04998966,
+          "thermal_energy_kcal": 33.76974,
+          "thermal_enthalpy_kcal": 34.36223,
+          "total_energy_u0_ha": -152.61079336,
+          "total_enthalpy_h_298_ha": -152.60602332,
+          "total_gibbs_g_298_ha": -152.63327239
+        },
+        "r2_preset_notes": [],
+        "regenerated_orbitals_sha256": "f3e4c1c3f9b6ddf6566c36ceadc10bc2e4c155fc8ac6cdf65559699820b2946f",
+        "total_wall_time_s": 1734.02
+      },
+      "TS2": {
+        "name": "TS2",
+        "basis": "DZ",
+        "method": "masked_vb / CAS(4,4) all-electron DZ/STO-6G",
+        "coords_bohr": [
+          [
+            1.48455627,
+            -0.16380663,
+            -1.26408433
+          ],
+          [
+            -1.31872227,
+            -0.10996289,
+            -0.57193171
+          ],
+          [
+            -2.3209343,
+            -1.59531884,
+            1.30092549
+          ],
+          [
+            2.13402844,
+            0.76861403,
+            -3.05351607
+          ],
+          [
+            2.85123951,
+            -1.26054204,
+            -0.06949687
+          ],
+          [
+            -0.16346819,
+            1.92591379,
+            0.53843875
+          ],
+          [
+            -2.69036745,
+            0.65368859,
+            -2.00899424
+          ]
+        ],
+        "metrics": {
+          "R_C1_C2_bohr": 2.887966,
+          "R_C1_O1_bohr": 4.807313,
+          "R_C2_O1_bohr": 2.591969,
+          "R_C2_H3_bohr": 2.590816,
+          "R_C1_H3_bohr": 3.214344,
+          "R_C1_C2_ang": 1.52825,
+          "R_C1_O1_ang": 2.54392,
+          "R_C2_O1_ang": 1.37161,
+          "R_C2_H3_ang": 1.371,
+          "R_C1_H3_ang": 1.70096,
+          "angle_C1_C2_O1_deg": 122.535,
+          "angle_C1_O1_C2_deg": 30.429,
+          "angle_C2_C1_O1_deg": 27.036
+        },
+        "energy_ha": -152.6164143,
+        "virial_ratio": 2.0025,
+        "dipole_debye": null,
+        "active_natural_occupations": [
+          1.94077,
+          1.5769,
+          0.42385,
+          0.05847
+        ],
+        "electronic_convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 0.0,
+          "iterations": 0
+        },
+        "opt_method": "Baker/Bofill P-RFO",
+        "opt_converged": true,
+        "opt_cycles": 6,
+        "final_force_norm_int": 7.8e-05,
+        "grad_norm_ha_bohr": 7.8e-05,
+        "prfo_final_curvature": -0.508256,
+        "opt_wall_time_s": 1448.91,
+        "num_imaginary": 1,
+        "frequencies_cm": [
+          -2029.83,
+          361.28,
+          449.19,
+          486.23,
+          818.37,
+          931.24,
+          1119.89,
+          1146.41,
+          1263.47,
+          1397.32,
+          1476.79,
+          1675.61,
+          2984.56,
+          2994.63,
+          3088.88
+        ],
+        "imaginary_frequency_cm": -2029.83,
+        "imaginary_mode_dominant_atom": "H3",
+        "imaginary_mode_atom_disp_norms": {
+          "C1": 0.0835,
+          "C2": 0.1406,
+          "O1": 0.0492,
+          "H1": 0.0311,
+          "H2": 0.0205,
+          "H3": 0.977,
+          "H4": 0.1218
+        },
+        "vib_wall_time_s": 483.54,
+        "symmetry_number": 1,
+        "thermochemistry_298k": {
+          "temperature_k": 298.15,
+          "pressure_atm": 1.0,
+          "zero_point_energy_kcal": 28.86858,
+          "zero_point_energy_au": 0.046005,
+          "thermal_energy_kcal": 31.00321,
+          "thermal_enthalpy_kcal": 31.59569,
+          "total_energy_u0_ha": -152.57040929,
+          "total_enthalpy_h_298_ha": -152.56606335,
+          "total_gibbs_g_298_ha": -152.59232605
+        },
+        "r2_preset_notes": [],
+        "regenerated_orbitals_sha256": "20482e459f9390dd1e9b1667e94269fc2a987fa0db0be0fefe8f6fc1a4b09a49",
+        "total_wall_time_s": 1932.47
+      },
+      "TS1": {
+        "name": "TS1",
+        "basis": "DZ",
+        "method": "masked_vb / CAS(4,4) all-electron DZ/STO-6G",
+        "coords_bohr": [
+          [
+            1.48986776,
+            0.06215485,
+            -1.05642567
+          ],
+          [
+            -1.37880037,
+            -0.02638071,
+            -0.64218353
+          ],
+          [
+            -2.03805619,
+            -0.01074583,
+            2.11362076
+          ],
+          [
+            2.65464956,
+            1.55198028,
+            -0.09294951
+          ],
+          [
+            2.47241683,
+            -1.39594599,
+            -2.24395797
+          ],
+          [
+            -2.38892577,
+            1.76888843,
+            -1.45304877
+          ],
+          [
+            -2.28947641,
+            -1.7333518,
+            -1.54959312
+          ]
+        ],
+        "metrics": {
+          "R_C1_C2_bohr": 2.899774,
+          "R_C1_O1_bohr": 4.743496,
+          "R_C2_O1_bohr": 2.833605,
+          "R_C2_H3_bohr": 2.213786,
+          "R_C1_H3_bohr": 4.256206,
+          "R_C1_C2_ang": 1.53449,
+          "R_C1_O1_ang": 2.51015,
+          "R_C2_O1_ang": 1.49948,
+          "R_C2_H3_ang": 1.17148,
+          "R_C1_H3_ang": 2.25229,
+          "angle_C1_C2_O1_deg": 111.649,
+          "angle_C1_O1_C2_deg": 34.624,
+          "angle_C2_C1_O1_deg": 33.726
+        },
+        "energy_ha": -152.66071152,
+        "virial_ratio": 2.00267,
+        "dipole_debye": null,
+        "active_natural_occupations": [
+          1.97492,
+          1.00001,
+          0.99957,
+          0.0255
+        ],
+        "electronic_convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 1e-08,
+          "iterations": 0
+        },
+        "opt_method": "5-image CI-NEB + Baker/Bofill P-RFO",
+        "neb_iterations": 12,
+        "neb_wall_time_s": 561.2,
+        "opt_converged": true,
+        "opt_cycles": 6,
+        "final_force_norm_int": 0.0001796,
+        "grad_norm_ha_bohr": 0.0001796,
+        "prfo_final_curvature": -0.000638,
+        "opt_wall_time_s": 2117.45,
+        "num_imaginary": 1,
+        "frequencies_cm": [
+          -103.34,
+          270.62,
+          459.09,
+          797.54,
+          946.37,
+          1090.8,
+          1121.2,
+          1193.83,
+          1384.75,
+          1461.44,
+          1474.92,
+          2550.8,
+          2935.71,
+          2983.13,
+          3072.09
+        ],
+        "imaginary_frequency_cm": -103.34,
+        "imaginary_mode_dominant_atom": "H2",
+        "imaginary_mode_atom_disp_norms": {
+          "C1": 0.0639,
+          "C2": 0.0433,
+          "O1": 0.0445,
+          "H1": 0.2778,
+          "H2": 0.9432,
+          "H3": 0.1169,
+          "H4": 0.1076
+        },
+        "vib_wall_time_s": 522.28,
+        "symmetry_number": 1,
+        "thermochemistry_298k": {
+          "temperature_k": 298.15,
+          "pressure_atm": 1.0,
+          "zero_point_energy_kcal": 31.0822,
+          "zero_point_energy_au": 0.04953263,
+          "thermal_energy_kcal": 33.14319,
+          "thermal_enthalpy_kcal": 33.73567,
+          "total_energy_u0_ha": -152.61117889,
+          "total_enthalpy_h_298_ha": -152.60695031,
+          "total_gibbs_g_298_ha": -152.6331008
+        },
+        "r2_preset_notes": [
+          "Stripped 14 basis-locked vb_orbital_specs seed vector(s) after basis change (SZ -> DZ); seeds will be regenerated basis-agnostically."
+        ],
+        "regenerated_orbitals_sha256": "7a1df345ee8683e55d71de7e3669f160d53bf62731539bc200017d62ea1d1edc",
+        "total_wall_time_s": 2639.76
+      }
+    },
+    "rrho_treatment": {
+      "model": "Harmonic rigid-rotor harmonic-oscillator (RRHO)",
+      "temperature_k": 298.15,
+      "pressure_atm": 1.0,
+      "rt_kcal_mol": 0.592485,
+      "ea_relation": "E_a(298.15 K) = Delta_H_ddagger(298.15 K) + R*T (unimolecular ideal-gas Eyring/Arrhenius relation)",
+      "frequency_basis": "DZ/STO-6G bond-local MaskedVB CAS(4,4) central harmonic Hessians (sigma=2 for EO, sigma=1 for TS1/BIRAD/TS2/AA)",
+      "composite_note": "DZ harmonic ZPE and thermal enthalpy corrections are added compositely to all single-point rungs on DZ geometries."
+    },
+    "ts1_seed_regeneration_r2": {
+      "source_deck": "examples/EO_to_Biradical_TS1_localized_vb.yaml",
+      "source_deck_hash": "5207b7840e76a3e5096c9588b1db4bc644990cf8b589fa83a971cf19e7bae396",
+      "basis_transition": "SZ -> DZ (and SZ -> DZP)",
+      "stripped_seed_count": 14,
+      "preset_notes": [
+        "Stripped 14 basis-locked vb_orbital_specs seed vector(s) after basis change (SZ -> DZ); seeds will be regenerated basis-agnostically."
+      ],
+      "regenerated_dz_orbitals_sha256": "7a1df345ee8683e55d71de7e3669f160d53bf62731539bc200017d62ea1d1edc",
+      "regenerated_dzp_orbitals_sha256": "2015efed91c88871f703b4515e3962539471aa21772be25b372300faab05cb16"
+    },
+    "priced_localization_figure_dz": {
+      "oo_mc_pdft_strict_dz": {
+        "delta_e_vs_oo_cas_mc_pdft_mha": {
+          "EO": 18.163,
+          "TS1": 29.0357,
+          "BIRAD": 24.4786,
+          "TS2": 38.4914,
+          "AA": 32.3896
+        },
+        "eo_to_ts1_elec_kcal_mol": 45.294,
+        "eo_to_ts2_elec_kcal_mol": 52.041,
+        "eo_to_aa_elec_kcal_mol": -23.656
+      },
+      "oo_mc_pdft_1hop_dz": {
+        "delta_e_vs_oo_cas_mc_pdft_mha": {
+          "EO": -13.7365,
+          "TS1": 4.325,
+          "BIRAD": 0.8544,
+          "TS2": -3.0256,
+          "AA": -9.3684
+        },
+        "eo_to_ts1_elec_kcal_mol": 49.805,
+        "eo_to_ts2_elec_kcal_mol": 46.006,
+        "eo_to_aa_elec_kcal_mol": -29.842
+      },
+      "oo_cas_mc_pdft_dz": {
+        "delta_e_vs_oo_cas_mc_pdft_mha": {
+          "EO": 0.0,
+          "TS1": 0.0,
+          "BIRAD": 0.0,
+          "TS2": 0.0,
+          "AA": 0.0
+        },
+        "eo_to_ts1_elec_kcal_mol": 38.471,
+        "eo_to_ts2_elec_kcal_mol": 39.285,
+        "eo_to_aa_elec_kcal_mol": -32.583
+      }
+    },
+    "cas66_sensitivity_check": {
+      "basis": "DZ",
+      "geometry_source": "DZ MaskedVB CAS(4,4) stationary points",
+      "active_space_expanded": "CAS(6e,6o) on {C1, C2, O1, H3} (promoted C2-O1 sigma + 1 virtual; 9 inactive + 6 active)",
+      "energies_ha": {
+        "EO": -152.73775885,
+        "TS1": -152.69616295,
+        "TS2": -152.6585507
+      },
+      "convergence": {
+        "EO": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 1e-08,
+          "iterations": 155
+        },
+        "TS1": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 1e-08,
+          "iterations": 185
+        },
+        "TS2": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 0.0,
+          "iterations": 144
+        }
+      },
+      "noons": {
+        "EO": [
+          1.97569,
+          1.94939,
+          1.92182,
+          0.07848,
+          0.05052,
+          0.0241
+        ],
+        "TS1": [
+          1.97288,
+          1.95521,
+          1.00076,
+          1.00025,
+          0.04406,
+          0.02684
+        ],
+        "TS2": [
+          1.96462,
+          1.93892,
+          1.67627,
+          0.32653,
+          0.05806,
+          0.03559
+        ]
+      },
+      "barriers_cas44_kcal_mol": {
+        "eo_to_ts1": 17.009,
+        "eo_to_ts2": 44.806
+      },
+      "barriers_cas66_kcal_mol": {
+        "eo_to_ts1": 26.102,
+        "eo_to_ts2": 49.704
+      },
+      "truncation_shift_cas66_minus_cas44_kcal_mol": {
+        "eo_to_ts1": 9.093,
+        "eo_to_ts2": 4.898
+      },
+      "wall_time_s": 19.89
+    },
+    "functional_sensitivity_check": {
+      "basis": "DZ",
+      "grid_level": 4,
+      "primary_functional": "ftpbe",
+      "diagnostic_functional": "tpbe",
+      "tpbe_energies_ha": {
+        "EO": -153.39519392,
+        "TS1": -153.32439404,
+        "BIRAD": -153.32383544,
+        "TS2": -153.30470095,
+        "AA": -153.43403885
+      },
+      "ftpbe_barriers_kcal_mol": {
+        "eo_to_ts1": 43.072,
+        "eo_to_birad": 43.367,
+        "eo_to_ts2": 55.596,
+        "eo_to_aa": -24.495
+      },
+      "tpbe_barriers_kcal_mol": {
+        "eo_to_ts1": 44.428,
+        "eo_to_birad": 44.778,
+        "eo_to_ts2": 56.785,
+        "eo_to_aa": -24.376
+      },
+      "shift_tpbe_minus_ftpbe_kcal_mol": {
+        "eo_to_ts1": 1.356,
+        "eo_to_birad": 1.411,
+        "eo_to_ts2": 1.189,
+        "eo_to_aa": 0.119
+      },
+      "wall_time_s": 15.99
+    },
+    "external_high_level_oracle_status": "Same-basis PySCF CASSCF(4,4), SC-NEVPT2(4,4), and RHF-CCSD(T) computed in DZ/STO-6G and DZP/STO-6G on DZ MaskedVB geometries; CBS-extrapolated CASPT2/CCSD(T) on DZP/TZP geometries is explicitly absent and deferred to GCP.",
+    "compromise_cards": {
+      "pre_baked_best": {
+        "rung_id": "oo_mc_pdft_1hop_dzp",
+        "basis": "DZP",
+        "wall_time_s": 1527.126,
+        "description": "OO-MC-PDFT ftPBE 1-Hop (DZP/STO-6G, grid=4, mask_hops=1, on DZ geometries; C2b) on DZ-re-optimized MaskedVB stationary points with DZ RRHO ZPE/thermal corrections (C2b DZP geometry compromise explicitly flagged)."
+      },
+      "live_local_compromise": {
+        "rung_id": "lvb_dz",
+        "basis": "DZ",
+        "wall_time_s": 61.517,
+        "what_dropped": [
+          "Polarization functions (DZ -> DZP)",
+          "Dynamic correlation (MC-PDFT ftPBE, grid=4)",
+          "1-hop orbital optimization (mask_hops=1)"
+        ],
+        "expected_error_vs_top_rung": {
+          "delta_ea_ts2_kcal_mol": -2.18,
+          "delta_h_rxn_298_kcal_mol": -10.157
+        },
+        "scientific_note": "Bond-local MaskedVB CAS(4,4)/DZ resolves the frozen-SZ geometry artifact locally and verifies all 5 stationary points (0/1/0/1/0 imaginary modes), while omitting DZP polarization and dynamic correlation."
+      },
+      "live_cloud_lane": {
+        "status": "gcp_planned_before_eo_showcase_ships",
+        "target_task": "DZP/STO-6G MaskedVB stationary-point re-optimization + central Hessians (EO, TS1, BIRAD, TS2, AA)",
+        "estimated_wall_time_gcp_16vcpu": "1.5-3.0 hours (5 SPs in parallel, BLAS_THREADS=1)"
+      }
+    },
+    "compromise_register_updates": [
+      {
+        "id": "C1",
+        "status": "pending_jack_approval",
+        "summary": "Safeguard-truncated OO-MC-PDFT (interpretability_rotation_guard / max_iter=60) and OO-PT2 (ref_rise_guard) rungs.",
+        "evidence": "Every guard-stopped rung records converged=False, explicit stop_reason, and numeric grad_norm (R5)."
+      },
+      {
+        "id": "C2",
+        "status": "pending_jack_approval",
+        "summary": "Frozen-SZ artifact resolved at DZ via 5-SP DZ MaskedVB re-optimization; remaining C2b compromise: DZP single-point rungs evaluated on DZ-optimized geometries (DZP re-opt deferred to GCP per R6).",
+        "birad_below_ts1_at_dz": true,
+        "birad_below_ts1_at_dzp": true,
+        "gcp_plan": "Run 5-SP DZP/STO-6G BFGS + P-RFO + central Hessians on 16-vCPU GCP VM (~1.5-3 h) before EO showcase ships."
+      },
+      {
+        "id": "C3",
+        "status": "pending_jack_approval",
+        "summary": "Active space restricted to CAS(4,4) on {C1,C2,O1,H3}, bounded by CAS(6,6) single points on EO/TS1/TS2; 1-hop OO-MC-PDFT tail weights reported with both mean and max (confronting audit C3 max=0.702).",
+        "cas66_truncation_shift_kcal_mol": {
+          "eo_to_ts1": 9.093,
+          "eo_to_ts2": 4.898
+        },
+        "dz_1hop_tail_summary": {
+          "mean_tail_weight_valence_across_sps": 0.099581,
+          "max_tail_weight_valence_across_sps": 0.65725,
+          "max_tail_weight_valence_sp": "AA",
+          "mean_tail_weight_active_across_sps": 0.009498,
+          "max_tail_weight_active_across_sps": 0.055783,
+          "max_tail_weight_active_sp": "TS2",
+          "audit_c3_confrontation_note": "1-hop OO-MC-PDFT (DZ) valence tail weight averages 0.100 across the 5 stationary points, with single-orbital peak 0.657 on AA (confronting Stage 0 audit C3 max=0.702 directly; active-orbital tails remain compact)."
+        },
+        "dzp_1hop_tail_summary": {
+          "mean_tail_weight_valence_across_sps": 0.170254,
+          "max_tail_weight_valence_across_sps": 0.695579,
+          "max_tail_weight_valence_sp": "EO",
+          "mean_tail_weight_active_across_sps": 0.049551,
+          "max_tail_weight_active_across_sps": 0.130701,
+          "max_tail_weight_active_sp": "BIRAD",
+          "audit_c3_confrontation_note": "1-hop OO-MC-PDFT (DZP) valence tail weight averages 0.170 across the 5 stationary points, with single-orbital peak 0.696 on EO (confronting Stage 0 audit C3 max=0.702 directly; active-orbital tails remain compact)."
+        }
+      },
+      {
+        "id": "C4",
+        "status": "pending_jack_approval",
+        "summary": "STO-6G Gaussian expansion used for multicenter integrals and gradients (bounded <= 0.04 kcal/mol vs STO-8G on SZ barriers in data/eo_to_aa_localized_vb/summary.json)."
+      },
+      {
+        "id": "C_functional",
+        "status": "pending_jack_approval",
+        "summary": "MC-PDFT functional dependence bounded via ftPBE vs tPBE (grid=4, DZ/STO-6G) across all 5 stationary points.",
+        "shift_tpbe_minus_ftpbe_kcal_mol": {
+          "eo_to_ts1": 1.356,
+          "eo_to_birad": 1.411,
+          "eo_to_ts2": 1.189,
+          "eo_to_aa": 0.119
+        }
+      },
+      {
+        "id": "C_composite_rrho",
+        "status": "pending_jack_approval",
+        "summary": "DZ/STO-6G MaskedVB CAS(4,4) harmonic RRHO ZPE and 298.15 K thermal enthalpy corrections applied compositely to all single-point rungs (unimolecular Ea = dH_ddagger + RT)."
+      }
+    ],
+    "marketing_gate": "Compromise entries C1/C2/C3/C4/C_functional/C_composite_rrho are pending Jack's approval; EO->AA barrier is not marketed as showcase until approved (R6).",
+    "notes": [
+      "NB11 Cell 11 confounding eliminated structurally: rate_determining_eo_to_ts2_vs_experiment is separated from step1_ring_opening_eo_to_ts1_vs_same_basis_ref (not_for_experiment_comparison=true).",
+      "OO-MC-PDFT and OO-PT2 are mutually exclusive (Contract C1) and never summed; mask_hops=1 + OO-PT2 is forbidden.",
+      "1-hop OO-MC-PDFT is load-bearing for EO -> AA; both mean and max valence/active tail weights are reported per stationary point.",
+      "Safeguard-stopped OO rungs record converged=False with explicit stop_reason and numeric grad_norm (R5).",
+      "No computational-complexity scaling claims are made."
+    ]
+  },
+  "experimental_reference": {
+    "source_file": "data/validation_baselines/experimental_benchmarks.json",
+    "system_key": "EO_to_AA",
+    "values": {
+      "reaction_enthalpy_kcal_mol": -27.2,
+      "reaction_enthalpy_298k_atct_kj_mol": -113.13,
+      "reaction_enthalpy_298k_atct_kcal_mol": -27.04,
+      "reaction_enthalpy_0k_atct_kcal_mol": -27.52,
+      "activation_energy_forward_kcal_mol": 57.2,
+      "description": "Exothermic unimolecular isomerization of ethylene oxide (oxirane) to acetaldehyde via two-step C-O ring opening (TS1 -> biradical) and rate-determining 1,2-H shift (TS2)"
+    },
+    "observables": {
+      "reaction_enthalpy_298k_atct_kj_mol": {
+        "value": -113.13,
+        "unit": "kJ/mol",
+        "uncertainty": 0.4,
+        "definition": "Standard gas-phase reaction enthalpy Delta_r H^0(298.15 K) = Delta_f H^0(AA, -165.41 +/- 0.22) - Delta_f H^0(EO, -52.28 +/- 0.33) kJ/mol; includes ZPE and 298.15 K thermal enthalpy",
+        "source": "Active Thermochemical Tables (ATcT), Ruscic et al., Argonne National Laboratory (95% confidence, quadrature uncertainty)",
+        "status": "verified"
+      },
+      "reaction_enthalpy_298k_atct_kcal_mol": {
+        "value": -27.04,
+        "unit": "kcal/mol",
+        "uncertainty": 0.1,
+        "definition": "Standard gas-phase reaction enthalpy Delta_r H^0(298.15 K) converted from ATcT -113.13 +/- 0.40 kJ/mol via 1 kcal/mol = 4.184 kJ/mol; distinct from electronic Delta_E_rxn and 0 K Delta_H(0 K)",
+        "source": "Active Thermochemical Tables (ATcT), Ruscic et al., Argonne National Laboratory (95% confidence)",
+        "status": "verified"
+      },
+      "reaction_enthalpy_0k_atct_kcal_mol": {
+        "value": -27.52,
+        "unit": "kcal/mol",
+        "uncertainty": 0.1,
+        "definition": "0 K gas-phase reaction enthalpy Delta_r H^0(0 K) = Delta_f H^0_0(AA, -154.88 +/- 0.22) - Delta_f H^0_0(EO, -39.72 +/- 0.33) = -115.16 +/- 0.40 kJ/mol (electronic + ZPE only)",
+        "source": "Active Thermochemical Tables (ATcT), Ruscic et al., Argonne National Laboratory (95% confidence)",
+        "status": "verified"
+      },
+      "reaction_enthalpy_kcal_mol": {
+        "value": -27.2,
+        "unit": "kcal/mol",
+        "uncertainty": null,
+        "definition": "Legacy NIST WebBook gas-phase Delta_r H^0(298 K) compilation value (preserved for backward compatibility; prefer ATcT -27.04 +/- 0.10 kcal/mol)",
+        "source": "NIST Chemistry WebBook gas-phase enthalpies of formation at 298 K (EO ~ -52.6 kJ/mol, AA ~ -166.4 kJ/mol; no single uncertainty in compilation)",
+        "status": "sourced_no_uncertainty_in_compilation"
+      },
+      "activation_energy_forward_kcal_mol": {
+        "value": 57.2,
+        "unit": "kcal/mol",
+        "uncertainty": null,
+        "definition": "Experimental Arrhenius activation energy E_a for unimolecular gas-phase isomerization EO -> AA (rate-determining 1,2-H shift TS2, NOT ring-opening TS1); related to 298 K activation enthalpy via unimolecular RRHO E_a(T) = Delta_H_ddagger(T) + R*T (literature pyrolysis/shock-tube range 57-59 kcal/mol)",
+        "source": "K. H. Mueller & W. D. Walters, J. Am. Chem. Soc. 73, 1458 (1951) / 76, 330 (1954); A. Lifshitz & H. Ben-Hamou, J. Phys. Chem. 87, 1782 (1983) (no single consensus uncertainty in compilation)",
+        "status": "sourced_no_uncertainty_in_compilation"
+      }
+    }
+  },
+  "rungs": [
+    {
+      "rung_id": "lvb_sz",
+      "preset": "lvb_sz",
+      "basis": "SZ",
+      "deck_hash": "c8b64bc690e84e16f7c4845d9e604fe453f7ee5d546276c0613c75227828edfe",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 113
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": true,
+        "stationary_point_energies_ha": {
+          "EO": -152.28698809,
+          "TS1": -152.25021527,
+          "BIRAD": -152.25114983,
+          "TS2": -152.19815876,
+          "AA": -152.33048935
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 23.075,
+          "eo_to_birad": 22.489,
+          "eo_to_ts2": 55.741,
+          "birad_to_ts2": 33.252,
+          "eo_to_aa": -27.297
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -0.586,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 55.741,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 50.982,
+          "ea_rrho_298_kcal_mol": 51.575,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -5.625,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 23.075,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 20.456
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -27.297,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -27.645,
+          "delta_h_298_kcal_mol": -27.221,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -0.181
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 113
+            },
+            "noons": [
+              1.97973,
+              1.90405,
+              0.09583,
+              0.02038
+            ]
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 108
+            },
+            "noons": [
+              1.97704,
+              1.00001,
+              0.99974,
+              0.02321
+            ]
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 111
+            },
+            "noons": [
+              1.97675,
+              1.0,
+              0.99969,
+              0.02355
+            ]
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 73
+            },
+            "noons": [
+              1.93693,
+              1.46567,
+              0.53433,
+              0.06307
+            ]
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 86
+            },
+            "noons": [
+              1.97787,
+              1.8377,
+              0.1623,
+              0.02213
+            ]
+          }
+        }
+      },
+      "wall_time_s": 21.267,
+      "is_reference": false,
+      "method_summary": "Bond-local MaskedVB CAS(4,4) (SZ/STO-6G on DZ geometries)",
+      "notes": []
+    },
+    {
+      "rung_id": "lvb_dz",
+      "preset": "lvb_dz",
+      "basis": "DZ",
+      "deck_hash": "4e617ea53f22778d82e94f0c9dbeab3be7e09e31413dbab7568e2fb334fe3782",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 170
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": false,
+        "stationary_point_energies_ha": {
+          "EO": -152.68781655,
+          "TS1": -152.66071152,
+          "BIRAD": -152.66078302,
+          "TS2": -152.6164143,
+          "AA": -152.75139317
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 17.009,
+          "eo_to_birad": 16.964,
+          "eo_to_ts2": 44.806,
+          "birad_to_ts2": 27.842,
+          "eo_to_aa": -39.895
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -0.045,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 44.806,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 40.047,
+          "ea_rrho_298_kcal_mol": 40.639,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -16.561,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 17.009,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 14.39,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 37.496,
+          "delta_vs_same_basis_oo_cas_kcal_mol": -20.487
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -39.895,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -40.243,
+          "delta_h_298_kcal_mol": -39.818,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -12.778
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 170
+            },
+            "noons": [
+              1.97655,
+              1.91285,
+              0.08708,
+              0.02352
+            ]
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 155
+            },
+            "noons": [
+              1.97492,
+              1.00001,
+              0.99957,
+              0.0255
+            ]
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 136
+            },
+            "noons": [
+              1.97473,
+              1.0,
+              0.99953,
+              0.02574
+            ]
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 92
+            },
+            "noons": [
+              1.94077,
+              1.5769,
+              0.42385,
+              0.05847
+            ]
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 130
+            },
+            "noons": [
+              1.97599,
+              1.85769,
+              0.14231,
+              0.02401
+            ]
+          }
+        },
+        "priced_localization_vs_oo_cas_mha": {
+          "EO": 48.9685,
+          "TS1": 16.3202,
+          "BIRAD": 15.0445,
+          "TS2": 24.2613,
+          "AA": 54.9514
+        }
+      },
+      "wall_time_s": 61.517,
+      "is_reference": false,
+      "method_summary": "Bond-local MaskedVB CAS(4,4) (DZ/STO-6G, DZ-optimized stationary points)",
+      "notes": []
+    },
+    {
+      "rung_id": "lvb_dzp",
+      "preset": "lvb_dzp",
+      "basis": "DZP",
+      "deck_hash": "22f7f1c23927647111612c41415de502c90e82a9b9d6d61a304c0befccc520d1",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 187
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": true,
+        "stationary_point_energies_ha": {
+          "EO": -152.82474303,
+          "TS1": -152.77362074,
+          "BIRAD": -152.77565921,
+          "TS2": -152.74257061,
+          "AA": -152.88713436
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 32.08,
+          "eo_to_birad": 30.801,
+          "eo_to_ts2": 51.564,
+          "birad_to_ts2": 20.763,
+          "eo_to_aa": -39.151
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -1.279,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 51.564,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 46.805,
+          "ea_rrho_298_kcal_mol": 47.397,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -9.803,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 32.08,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 29.461,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
+          "delta_vs_same_basis_oo_cas_kcal_mol": -20.421
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -39.151,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -39.499,
+          "delta_h_298_kcal_mol": -39.075,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -12.035
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 187
+            },
+            "noons": [
+              1.98002,
+              1.92728,
+              0.07268,
+              0.02002
+            ]
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 164
+            },
+            "noons": [
+              1.97832,
+              1.17519,
+              0.82443,
+              0.02206
+            ]
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 159
+            },
+            "noons": [
+              1.9785,
+              1.0,
+              0.9996,
+              0.02191
+            ]
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 108
+            },
+            "noons": [
+              1.94858,
+              1.67522,
+              0.32614,
+              0.05005
+            ]
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 134
+            },
+            "noons": [
+              1.97948,
+              1.87861,
+              0.12139,
+              0.02052
+            ]
+          }
+        },
+        "priced_localization_vs_oo_cas_mha": {
+          "EO": 52.8618,
+          "TS1": 20.3183,
+          "BIRAD": 20.939,
+          "TS2": 34.3125,
+          "AA": 57.3955
+        }
+      },
+      "wall_time_s": 398.505,
+      "is_reference": false,
+      "method_summary": "Bond-local MaskedVB CAS(4,4) (DZP/STO-6G on DZ geometries; C2b geometry compromise)",
+      "notes": [
+        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6)."
+      ]
+    },
+    {
+      "rung_id": "oo_cas_dz",
+      "preset": "oo_cas_dzp",
+      "basis": "DZ",
+      "deck_hash": "957994c46582264f634cfd937ae8230f76fdef048e14428028eef1d6f8e9642d",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 162
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": false,
+        "stationary_point_energies_ha": {
+          "EO": -152.73678507,
+          "TS1": -152.67703172,
+          "BIRAD": -152.67582747,
+          "TS2": -152.64067563,
+          "AA": -152.80634459
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 37.496,
+          "eo_to_birad": 38.251,
+          "eo_to_ts2": 60.31,
+          "birad_to_ts2": 22.058,
+          "eo_to_aa": -43.649
+        },
+        "birad_below_ts1": false,
+        "birad_minus_ts1_kcal_mol": 0.756,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 60.31,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 55.551,
+          "ea_rrho_298_kcal_mol": 56.143,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -1.057,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 37.496,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 34.877,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 37.496,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 0.0
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -43.649,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -43.997,
+          "delta_h_298_kcal_mol": -43.573,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -16.533
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 99
+            },
+            "noons": [
+              1.95059,
+              1.92093,
+              0.0793,
+              0.04918
+            ]
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 153
+            },
+            "noons": [
+              1.97551,
+              1.0,
+              1.0,
+              0.0245
+            ]
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 162
+            },
+            "noons": [
+              1.97926,
+              1.00007,
+              0.99991,
+              0.02077
+            ]
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 134
+            },
+            "noons": [
+              1.97026,
+              1.70546,
+              0.29446,
+              0.02982
+            ]
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 110
+            },
+            "noons": [
+              1.97084,
+              1.89746,
+              0.1025,
+              0.02921
+            ]
+          }
+        },
+        "priced_localization_vs_oo_cas_mha": {
+          "EO": 0.0,
+          "TS1": 0.0,
+          "BIRAD": 0.0,
+          "TS2": 0.0,
+          "AA": 0.0
+        }
+      },
+      "wall_time_s": 64.343,
+      "is_reference": false,
+      "method_summary": "Delocalized OO-CAS(4,4) (DZ/STO-6G, unconstrained localization reference)",
+      "notes": []
+    },
+    {
+      "rung_id": "oo_cas_dzp",
+      "preset": "oo_cas_dzp",
+      "basis": "DZP",
+      "deck_hash": "a8f105f6b24209038d3a76fb1e8f6f9242b3bc3ddf0f51f20613ad82319558a4",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 213
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": true,
+        "stationary_point_energies_ha": {
+          "EO": -152.87760478,
+          "TS1": -152.79393902,
+          "BIRAD": -152.79659817,
+          "TS2": -152.77688315,
+          "AA": -152.94452982
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 52.501,
+          "eo_to_birad": 50.832,
+          "eo_to_ts2": 63.204,
+          "birad_to_ts2": 12.371,
+          "eo_to_aa": -41.996
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -1.669,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 63.204,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 58.445,
+          "ea_rrho_298_kcal_mol": 59.037,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": 1.837,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 52.501,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 49.882,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 0.0
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -41.996,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -42.344,
+          "delta_h_298_kcal_mol": -41.919,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -14.879
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 116
+            },
+            "noons": [
+              1.95774,
+              1.93418,
+              0.06597,
+              0.04211
+            ]
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 213
+            },
+            "noons": [
+              1.97924,
+              1.21985,
+              0.78015,
+              0.02076
+            ]
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 189
+            },
+            "noons": [
+              1.98076,
+              1.00005,
+              0.99992,
+              0.01927
+            ]
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 125
+            },
+            "noons": [
+              1.96716,
+              1.91334,
+              0.0864,
+              0.0331
+            ]
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 138
+            },
+            "noons": [
+              1.97319,
+              1.91351,
+              0.08636,
+              0.02694
+            ]
+          }
+        },
+        "priced_localization_vs_oo_cas_mha": {
+          "EO": 0.0,
+          "TS1": 0.0,
+          "BIRAD": 0.0,
+          "TS2": 0.0,
+          "AA": 0.0
+        }
+      },
+      "wall_time_s": 404.57,
+      "is_reference": false,
+      "method_summary": "Delocalized OO-CAS(4,4) (DZP/STO-6G on DZ geometries; unconstrained localization reference)",
+      "notes": [
+        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6)."
+      ]
+    },
+    {
+      "rung_id": "mc_pdft_dz",
+      "preset": "mc_pdft_dzp",
+      "basis": "DZ",
+      "deck_hash": "b920ce296357b1c3dcb829b9bd02e04531df55cd35e09687d4cabd460e6b975d",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 162
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": false,
+        "stationary_point_energies_ha": {
+          "EO": -153.45402092,
+          "TS1": -153.38538164,
+          "BIRAD": -153.38491152,
+          "TS2": -153.3654236,
+          "AA": -153.49305589
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 43.072,
+          "eo_to_birad": 43.367,
+          "eo_to_ts2": 55.596,
+          "birad_to_ts2": 12.229,
+          "eo_to_aa": -24.495
+        },
+        "birad_below_ts1": false,
+        "birad_minus_ts1_kcal_mol": 0.295,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 55.596,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 50.837,
+          "ea_rrho_298_kcal_mol": 51.429,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -5.771,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 43.072,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 40.453,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 37.496,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 5.576
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -24.495,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -24.842,
+          "delta_h_298_kcal_mol": -24.418,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": 2.622
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 162
+            },
+            "noons": [
+              1.97655,
+              1.91285,
+              0.08708,
+              0.02352
+            ]
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 154
+            },
+            "noons": [
+              1.97492,
+              1.00001,
+              0.99957,
+              0.0255
+            ]
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 135
+            },
+            "noons": [
+              1.97473,
+              1.0,
+              0.99953,
+              0.02574
+            ]
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 92
+            },
+            "noons": [
+              1.94077,
+              1.5769,
+              0.42385,
+              0.05847
+            ]
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 130
+            },
+            "noons": [
+              1.97599,
+              1.85769,
+              0.14231,
+              0.02401
+            ]
+          }
+        }
+      },
+      "wall_time_s": 96.792,
+      "is_reference": false,
+      "method_summary": "Unrelaxed MC-PDFT ftPBE (DZ/STO-6G, grid=4) atop bond-local MaskedVB",
+      "notes": []
+    },
+    {
+      "rung_id": "oo_mc_pdft_strict_dz",
+      "preset": "oo_mc_pdft_strict",
+      "basis": "DZ",
+      "deck_hash": "b2a263c4f0db3362f29335b7f864972e1d6cc747095dc250a68d7a4b8880f3d1",
+      "convergence": {
+        "converged": false,
+        "stop_reason": "interpretability_rotation_guard",
+        "grad_norm": 0.22856261,
+        "iterations": 17
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": false,
+        "stationary_point_energies_ha": {
+          "EO": -153.47089066,
+          "TS1": -153.39870987,
+          "BIRAD": -153.39798938,
+          "TS2": -153.38795781,
+          "AA": -153.50858826
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 45.294,
+          "eo_to_birad": 45.746,
+          "eo_to_ts2": 52.041,
+          "birad_to_ts2": 6.295,
+          "eo_to_aa": -23.656
+        },
+        "birad_below_ts1": false,
+        "birad_minus_ts1_kcal_mol": 0.452,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 52.041,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 47.282,
+          "ea_rrho_298_kcal_mol": 47.875,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -9.325,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 45.294,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 42.675,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 37.496,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 7.798
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -23.656,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -24.003,
+          "delta_h_298_kcal_mol": -23.579,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": 3.461
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.17438493,
+              "iterations": 15
+            },
+            "noons": [
+              1.97655,
+              1.91285,
+              0.08708,
+              0.02352
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499929,
+              "mask_leakage": 0.0
+            }
+          },
+          "TS1": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.04788657,
+              "iterations": 16
+            },
+            "noons": [
+              1.97492,
+              1.00001,
+              0.99957,
+              0.0255
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499976,
+              "mask_leakage": 0.0
+            }
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.05533636,
+              "iterations": 17
+            },
+            "noons": [
+              1.97473,
+              1.0,
+              0.99953,
+              0.02574
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499987,
+              "mask_leakage": 0.0
+            }
+          },
+          "TS2": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.20545537,
+              "iterations": 13
+            },
+            "noons": [
+              1.94077,
+              1.5769,
+              0.42385,
+              0.05847
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499983,
+              "mask_leakage": 0.0
+            }
+          },
+          "AA": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.22856261,
+              "iterations": 16
+            },
+            "noons": [
+              1.97599,
+              1.85769,
+              0.14231,
+              0.02401
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499998,
+              "mask_leakage": 0.0
+            }
+          }
+        },
+        "priced_localization_vs_oo_cas_mc_pdft_mha": {
+          "EO": 18.163,
+          "TS1": 29.0357,
+          "BIRAD": 24.4786,
+          "TS2": 38.4914,
+          "AA": 32.3896
+        }
+      },
+      "wall_time_s": 233.541,
+      "is_reference": false,
+      "method_summary": "OO-MC-PDFT ftPBE Strict (DZ/STO-6G, grid=4, mask_hops=0)",
+      "notes": []
+    },
+    {
+      "rung_id": "oo_mc_pdft_1hop_dz",
+      "preset": "oo_mc_pdft_1hop",
+      "basis": "DZ",
+      "deck_hash": "333f0aa4ab83545779a65e742e8433831d474dd95ca0b0c4b292212bc04a264e",
+      "convergence": {
+        "converged": false,
+        "stop_reason": "interpretability_rotation_guard",
+        "grad_norm": 0.21275896,
+        "iterations": 17
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": false,
+        "stationary_point_energies_ha": {
+          "EO": -153.50279023,
+          "TS1": -153.42342057,
+          "BIRAD": -153.42161359,
+          "TS2": -153.42947486,
+          "AA": -153.55034628
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 49.805,
+          "eo_to_birad": 50.939,
+          "eo_to_ts2": 46.006,
+          "birad_to_ts2": -4.933,
+          "eo_to_aa": -29.842
+        },
+        "birad_below_ts1": false,
+        "birad_minus_ts1_kcal_mol": 1.134,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 46.006,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 41.247,
+          "ea_rrho_298_kcal_mol": 41.84,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -15.36,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 49.805,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 47.186,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 37.496,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 12.309
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -29.842,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -30.189,
+          "delta_h_298_kcal_mol": -29.765,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -2.725
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.19076576,
+              "iterations": 15
+            },
+            "noons": [
+              1.97675,
+              1.90994,
+              0.08998,
+              0.02333
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499998,
+              "mask_leakage": 0.0
+            },
+            "tail_weights": {
+              "mask_hops": 1.0,
+              "mean_tail_weight_valence": 0.110087,
+              "max_tail_weight_valence": 0.422695,
+              "mean_tail_weight_active": 0.004584,
+              "max_tail_weight_active": 0.009521,
+              "locality_budget_threshold": 0.15,
+              "conjugated_pi_delocalization_warning": false,
+              "warning_message": null
+            }
+          },
+          "TS1": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.04786756,
+              "iterations": 14
+            },
+            "noons": [
+              1.97504,
+              1.00001,
+              0.99954,
+              0.02541
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499999,
+              "mask_leakage": 0.0
+            },
+            "tail_weights": {
+              "mask_hops": 1.0,
+              "mean_tail_weight_valence": 0.067003,
+              "max_tail_weight_valence": 0.254076,
+              "mean_tail_weight_active": 0.004075,
+              "max_tail_weight_active": 0.010162,
+              "locality_budget_threshold": 0.15,
+              "conjugated_pi_delocalization_warning": false,
+              "warning_message": null
+            }
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.05001476,
+              "iterations": 14
+            },
+            "noons": [
+              1.9748,
+              1.0,
+              0.99948,
+              0.02571
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499992,
+              "mask_leakage": 0.0
+            },
+            "tail_weights": {
+              "mask_hops": 1.0,
+              "mean_tail_weight_valence": 0.065715,
+              "max_tail_weight_valence": 0.227683,
+              "mean_tail_weight_active": 0.004754,
+              "max_tail_weight_active": 0.012414,
+              "locality_budget_threshold": 0.15,
+              "conjugated_pi_delocalization_warning": false,
+              "warning_message": null
+            }
+          },
+          "TS2": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.07524025,
+              "iterations": 14
+            },
+            "noons": [
+              1.94167,
+              1.59852,
+              0.40227,
+              0.05754
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499994,
+              "mask_leakage": 0.0
+            },
+            "tail_weights": {
+              "mask_hops": 1.0,
+              "mean_tail_weight_valence": 0.083822,
+              "max_tail_weight_valence": 0.417297,
+              "mean_tail_weight_active": 0.026685,
+              "max_tail_weight_active": 0.055783,
+              "locality_budget_threshold": 0.15,
+              "conjugated_pi_delocalization_warning": false,
+              "warning_message": null
+            }
+          },
+          "AA": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.21275896,
+              "iterations": 17
+            },
+            "noons": [
+              1.97591,
+              1.86409,
+              0.13591,
+              0.02409
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499973,
+              "mask_leakage": 0.0
+            },
+            "tail_weights": {
+              "mask_hops": 1.0,
+              "mean_tail_weight_valence": 0.171277,
+              "max_tail_weight_valence": 0.65725,
+              "mean_tail_weight_active": 0.007391,
+              "max_tail_weight_active": 0.013892,
+              "locality_budget_threshold": 0.15,
+              "conjugated_pi_delocalization_warning": false,
+              "warning_message": null
+            }
+          }
+        },
+        "tail_weights_summary": {
+          "mean_tail_weight_valence_across_sps": 0.099581,
+          "max_tail_weight_valence_across_sps": 0.65725,
+          "max_tail_weight_valence_sp": "AA",
+          "mean_tail_weight_active_across_sps": 0.009498,
+          "max_tail_weight_active_across_sps": 0.055783,
+          "max_tail_weight_active_sp": "TS2",
+          "audit_c3_confrontation_note": "1-hop OO-MC-PDFT (DZ) valence tail weight averages 0.100 across the 5 stationary points, with single-orbital peak 0.657 on AA (confronting Stage 0 audit C3 max=0.702 directly; active-orbital tails remain compact)."
+        },
+        "priced_localization_vs_oo_cas_mc_pdft_mha": {
+          "EO": -13.7365,
+          "TS1": 4.325,
+          "BIRAD": 0.8544,
+          "TS2": -3.0256,
+          "AA": -9.3684
+        }
+      },
+      "wall_time_s": 271.743,
+      "is_reference": false,
+      "method_summary": "OO-MC-PDFT ftPBE 1-Hop (DZ/STO-6G, grid=4, mask_hops=1, load-bearing)",
+      "notes": [
+        "1-hop OO-MC-PDFT is load-bearing for EO -> AA; both mean and max valence/active tail weights are reported explicitly per stationary point (confronting audit C3)."
+      ]
+    },
+    {
+      "rung_id": "oo_cas_mc_pdft_dz",
+      "preset": "oo_mc_pdft_strict",
+      "basis": "DZ",
+      "deck_hash": "3f0e0cffd81468a39d980a64e946e3c60a2d42b7d549936353292e69b57bd6a6",
+      "convergence": {
+        "converged": false,
+        "stop_reason": "interpretability_rotation_guard+max_iter",
+        "grad_norm": 0.3294247,
+        "iterations": 60
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": false,
+        "stationary_point_energies_ha": {
+          "EO": -153.48905369,
+          "TS1": -153.42774556,
+          "BIRAD": -153.42246798,
+          "TS2": -153.42644925,
+          "AA": -153.54097789
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 38.471,
+          "eo_to_birad": 41.783,
+          "eo_to_ts2": 39.285,
+          "birad_to_ts2": -2.498,
+          "eo_to_aa": -32.583
+        },
+        "birad_below_ts1": false,
+        "birad_minus_ts1_kcal_mol": 3.312,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 39.285,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 34.526,
+          "ea_rrho_298_kcal_mol": 35.118,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -22.082,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 38.471,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 35.852,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 37.496,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 0.975
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -32.583,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -32.931,
+          "delta_h_298_kcal_mol": -32.506,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -5.466
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.3294247,
+              "iterations": 20
+            },
+            "noons": [
+              1.95059,
+              1.92093,
+              0.0793,
+              0.04918
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499996,
+              "mask_leakage": 0.0
+            }
+          },
+          "TS1": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "max_iter",
+              "grad_norm": 0.00154103,
+              "iterations": 60
+            },
+            "noons": [
+              1.97551,
+              1.0,
+              1.0,
+              0.0245
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.48521,
+              "mask_leakage": 0.0
+            }
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.03446143,
+              "iterations": 15
+            },
+            "noons": [
+              1.97926,
+              1.00007,
+              0.99991,
+              0.02077
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499998,
+              "mask_leakage": 0.0
+            }
+          },
+          "TS2": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.14318163,
+              "iterations": 12
+            },
+            "noons": [
+              1.97026,
+              1.70546,
+              0.29446,
+              0.02982
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499992,
+              "mask_leakage": 0.0
+            }
+          },
+          "AA": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.14931621,
+              "iterations": 16
+            },
+            "noons": [
+              1.97084,
+              1.89746,
+              0.1025,
+              0.02921
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499994,
+              "mask_leakage": 0.0
+            }
+          }
+        },
+        "priced_localization_vs_oo_cas_mc_pdft_mha": {
+          "EO": 0.0,
+          "TS1": 0.0,
+          "BIRAD": 0.0,
+          "TS2": 0.0,
+          "AA": 0.0
+        }
+      },
+      "wall_time_s": 229.255,
+      "is_reference": false,
+      "method_summary": "Delocalized OO-CAS OO-MC-PDFT ftPBE (DZ/STO-6G, grid=4; priced-localization reference)",
+      "notes": []
+    },
+    {
+      "rung_id": "pt2_dz",
+      "preset": "pt2_dzp",
+      "basis": "DZ",
+      "deck_hash": "76a06c796d22344908a33913acbb11844eeef4374f2aff15c292797af6fb934d",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 165
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": false,
+        "stationary_point_energies_ha": {
+          "EO": -153.00657865,
+          "TS1": -152.94341111,
+          "BIRAD": -152.94321775,
+          "TS2": -152.9249181,
+          "AA": -153.06119388
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 39.638,
+          "eo_to_birad": 39.76,
+          "eo_to_ts2": 51.243,
+          "birad_to_ts2": 11.483,
+          "eo_to_aa": -34.272
+        },
+        "birad_below_ts1": false,
+        "birad_minus_ts1_kcal_mol": 0.121,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 51.243,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 46.484,
+          "ea_rrho_298_kcal_mol": 47.076,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -10.124,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 39.638,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 37.019,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 37.496,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 2.142
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -34.272,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -34.619,
+          "delta_h_298_kcal_mol": -34.195,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -7.155
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 165
+            },
+            "noons": [
+              1.97655,
+              1.91285,
+              0.08708,
+              0.02352
+            ]
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 152
+            },
+            "noons": [
+              1.97492,
+              1.00001,
+              0.99957,
+              0.0255
+            ]
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 135
+            },
+            "noons": [
+              1.97473,
+              1.0,
+              0.99953,
+              0.02574
+            ]
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 92
+            },
+            "noons": [
+              1.94077,
+              1.5769,
+              0.42385,
+              0.05847
+            ]
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 134
+            },
+            "noons": [
+              1.97599,
+              1.85769,
+              0.14231,
+              0.02401
+            ]
+          }
+        }
+      },
+      "wall_time_s": 75.893,
+      "is_reference": false,
+      "method_summary": "Unrelaxed pair-domain PT2 (tier_1, DZ/STO-6G) cross-check (Contract C1)",
+      "notes": [
+        "Contract C1 cross-check: pair-domain PT2 is mutually exclusive with MC-PDFT (never summed)."
+      ]
+    },
+    {
+      "rung_id": "oo_pt2_dz",
+      "preset": "oo_pt2",
+      "basis": "DZ",
+      "deck_hash": "d0c679d25520036d414daae52f4558cefa371afb7c1924c4131a301c760fec73",
+      "convergence": {
+        "converged": false,
+        "stop_reason": "ref_rise_guard",
+        "grad_norm": 0.45638633,
+        "iterations": 8
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": false,
+        "stationary_point_energies_ha": {
+          "EO": -153.034026,
+          "TS1": -152.96596628,
+          "BIRAD": -152.96570083,
+          "TS2": -152.95325168,
+          "AA": -153.08401084
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 42.708,
+          "eo_to_birad": 42.875,
+          "eo_to_ts2": 50.687,
+          "birad_to_ts2": 7.812,
+          "eo_to_aa": -31.366
+        },
+        "birad_below_ts1": false,
+        "birad_minus_ts1_kcal_mol": 0.167,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 50.687,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 45.928,
+          "ea_rrho_298_kcal_mol": 46.52,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -10.68,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 42.708,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 40.089,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 37.496,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 5.212
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -31.366,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -31.714,
+          "delta_h_298_kcal_mol": -31.289,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -4.249
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "ref_rise_guard",
+              "grad_norm": 0.45638633,
+              "iterations": 7
+            },
+            "noons": [
+              1.97655,
+              1.91285,
+              0.08708,
+              0.02352
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.104112,
+              "mask_leakage": 0.0
+            }
+          },
+          "TS1": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "ref_rise_guard",
+              "grad_norm": 0.35123389,
+              "iterations": 5
+            },
+            "noons": [
+              1.97492,
+              1.00001,
+              0.99957,
+              0.0255
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.099839,
+              "mask_leakage": 0.0
+            }
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "ref_rise_guard",
+              "grad_norm": 0.34968243,
+              "iterations": 4
+            },
+            "noons": [
+              1.97473,
+              1.0,
+              0.99953,
+              0.02574
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.112172,
+              "mask_leakage": 0.0
+            }
+          },
+          "TS2": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "ref_rise_guard",
+              "grad_norm": 0.39764003,
+              "iterations": 8
+            },
+            "noons": [
+              1.94077,
+              1.5769,
+              0.42385,
+              0.05847
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.142851,
+              "mask_leakage": 0.0
+            }
+          },
+          "AA": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "ref_rise_guard",
+              "grad_norm": 0.39437617,
+              "iterations": 6
+            },
+            "noons": [
+              1.97599,
+              1.85769,
+              0.14231,
+              0.02401
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.074089,
+              "mask_leakage": 0.0
+            }
+          }
+        }
+      },
+      "wall_time_s": 375.616,
+      "is_reference": false,
+      "method_summary": "OO-PT2 (tier_1, DZ/STO-6G, mask_hops=0) cross-check (Contract C1)",
+      "notes": [
+        "Contract C1 cross-check: pair-domain PT2 is mutually exclusive with MC-PDFT (never summed)."
+      ]
+    },
+    {
+      "rung_id": "mc_pdft_dzp",
+      "preset": "mc_pdft_dzp",
+      "basis": "DZP",
+      "deck_hash": "7b2743fdd76d3f33999fef36920042f660abf16dfaed6cff48df5683a0533fcf",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 187
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": true,
+        "stationary_point_energies_ha": {
+          "EO": -153.55183792,
+          "TS1": -153.46225777,
+          "BIRAD": -153.46388845,
+          "TS2": -153.46385621,
+          "AA": -153.5904847
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 56.212,
+          "eo_to_birad": 55.189,
+          "eo_to_ts2": 55.209,
+          "birad_to_ts2": 0.02,
+          "eo_to_aa": -24.251
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -1.023,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 55.209,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 50.45,
+          "ea_rrho_298_kcal_mol": 51.043,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -6.157,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 56.212,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 53.593,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 3.711
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -24.251,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -24.599,
+          "delta_h_298_kcal_mol": -24.175,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": 2.865
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 187
+            },
+            "noons": [
+              1.98002,
+              1.92728,
+              0.07268,
+              0.02002
+            ]
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 165
+            },
+            "noons": [
+              1.97832,
+              1.17519,
+              0.82443,
+              0.02206
+            ]
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 158
+            },
+            "noons": [
+              1.9785,
+              1.0,
+              0.9996,
+              0.02191
+            ]
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 111
+            },
+            "noons": [
+              1.94858,
+              1.67522,
+              0.32614,
+              0.05005
+            ]
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 134
+            },
+            "noons": [
+              1.97948,
+              1.87861,
+              0.12139,
+              0.02052
+            ]
+          }
+        }
+      },
+      "wall_time_s": 481.969,
+      "is_reference": false,
+      "method_summary": "Unrelaxed MC-PDFT ftPBE (DZP/STO-6G, grid=4, on DZ geometries; C2b)",
+      "notes": [
+        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6)."
+      ]
+    },
+    {
+      "rung_id": "oo_mc_pdft_strict_dzp",
+      "preset": "oo_mc_pdft_strict",
+      "basis": "DZP",
+      "deck_hash": "ec99a50ed41a96269f9fbc0ebe5b1e40c79227f2946c5788ee7b4aa6a3a76eb3",
+      "convergence": {
+        "converged": false,
+        "stop_reason": "interpretability_rotation_guard+root_flip_guard+max_iter",
+        "grad_norm": 0.20088612,
+        "iterations": 60
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": true,
+        "stationary_point_energies_ha": {
+          "EO": -153.57526551,
+          "TS1": -153.47891103,
+          "BIRAD": -153.48354425,
+          "TS2": -153.49266989,
+          "AA": -153.61163187
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 60.463,
+          "eo_to_birad": 57.556,
+          "eo_to_ts2": 51.83,
+          "birad_to_ts2": -5.726,
+          "eo_to_aa": -22.82
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -2.907,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 51.83,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 47.07,
+          "ea_rrho_298_kcal_mol": 47.663,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -9.537,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 60.463,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 57.844,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 7.962
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -22.82,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -23.168,
+          "delta_h_298_kcal_mol": -22.744,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": 4.296
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.13055363,
+              "iterations": 14
+            },
+            "noons": [
+              1.98002,
+              1.92728,
+              0.07268,
+              0.02002
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499957,
+              "mask_leakage": 0.0
+            }
+          },
+          "TS1": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "root_flip_guard",
+              "grad_norm": 0.20088612,
+              "iterations": 7
+            },
+            "noons": [
+              1.97832,
+              1.17519,
+              0.82443,
+              0.02206
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.03182,
+              "mask_leakage": 0.0
+            }
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "max_iter",
+              "grad_norm": 0.00181104,
+              "iterations": 60
+            },
+            "noons": [
+              1.9785,
+              1.0,
+              0.9996,
+              0.02191
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.442988,
+              "mask_leakage": 0.0
+            }
+          },
+          "TS2": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.12356666,
+              "iterations": 13
+            },
+            "noons": [
+              1.94858,
+              1.67522,
+              0.32614,
+              0.05005
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499989,
+              "mask_leakage": 0.0
+            }
+          },
+          "AA": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.16907628,
+              "iterations": 16
+            },
+            "noons": [
+              1.97948,
+              1.87861,
+              0.12139,
+              0.02052
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499995,
+              "mask_leakage": 0.0
+            }
+          }
+        }
+      },
+      "wall_time_s": 793.944,
+      "is_reference": false,
+      "method_summary": "OO-MC-PDFT ftPBE Strict (DZP/STO-6G, grid=4, mask_hops=0, on DZ geometries; C2b)",
+      "notes": [
+        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6)."
+      ]
+    },
+    {
+      "rung_id": "oo_mc_pdft_1hop_dzp",
+      "preset": "oo_mc_pdft_1hop",
+      "basis": "DZP",
+      "deck_hash": "a259623b46f7d05a268352dc772b626951f54abd144178935ebfddf9c3df1aec",
+      "convergence": {
+        "converged": false,
+        "stop_reason": "interpretability_rotation_guard",
+        "grad_norm": 0.2030805,
+        "iterations": 33
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": true,
+        "stationary_point_energies_ha": {
+          "EO": -153.61240385,
+          "TS1": -153.51183159,
+          "BIRAD": -153.51347408,
+          "TS2": -153.53752832,
+          "AA": -153.65979352
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 63.11,
+          "eo_to_birad": 62.079,
+          "eo_to_ts2": 46.985,
+          "birad_to_ts2": -15.094,
+          "eo_to_aa": -29.737
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -1.031,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 46.985,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 42.226,
+          "ea_rrho_298_kcal_mol": 42.819,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -14.381,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 63.11,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 60.491,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 10.609
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -29.737,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -30.085,
+          "delta_h_298_kcal_mol": -29.661,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -2.621
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.2030805,
+              "iterations": 15
+            },
+            "noons": [
+              1.98024,
+              1.92557,
+              0.07438,
+              0.01981
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.49999,
+              "mask_leakage": 0.0
+            },
+            "tail_weights": {
+              "mask_hops": 1.0,
+              "mean_tail_weight_valence": 0.246963,
+              "max_tail_weight_valence": 0.695579,
+              "mean_tail_weight_active": 0.047118,
+              "max_tail_weight_active": 0.092951,
+              "locality_budget_threshold": 0.15,
+              "conjugated_pi_delocalization_warning": false,
+              "warning_message": null
+            }
+          },
+          "TS1": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.01537643,
+              "iterations": 33
+            },
+            "noons": [
+              1.9778,
+              1.22684,
+              0.77298,
+              0.02239
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499997,
+              "mask_leakage": 0.0
+            },
+            "tail_weights": {
+              "mask_hops": 1.0,
+              "mean_tail_weight_valence": 0.161157,
+              "max_tail_weight_valence": 0.509207,
+              "mean_tail_weight_active": 0.050132,
+              "max_tail_weight_active": 0.116916,
+              "locality_budget_threshold": 0.15,
+              "conjugated_pi_delocalization_warning": false,
+              "warning_message": null
+            }
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.03133436,
+              "iterations": 30
+            },
+            "noons": [
+              1.97866,
+              1.0,
+              0.99957,
+              0.02177
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.5,
+              "mask_leakage": 0.0
+            },
+            "tail_weights": {
+              "mask_hops": 1.0,
+              "mean_tail_weight_valence": 0.15052,
+              "max_tail_weight_valence": 0.442154,
+              "mean_tail_weight_active": 0.048819,
+              "max_tail_weight_active": 0.130701,
+              "locality_budget_threshold": 0.15,
+              "conjugated_pi_delocalization_warning": false,
+              "warning_message": null
+            }
+          },
+          "TS2": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.05336156,
+              "iterations": 14
+            },
+            "noons": [
+              1.94956,
+              1.69599,
+              0.3054,
+              0.04905
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499997,
+              "mask_leakage": 0.0
+            },
+            "tail_weights": {
+              "mask_hops": 1.0,
+              "mean_tail_weight_valence": 0.149071,
+              "max_tail_weight_valence": 0.392586,
+              "mean_tail_weight_active": 0.063651,
+              "max_tail_weight_active": 0.101376,
+              "locality_budget_threshold": 0.15,
+              "conjugated_pi_delocalization_warning": false,
+              "warning_message": null
+            }
+          },
+          "AA": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "interpretability_rotation_guard",
+              "grad_norm": 0.07239097,
+              "iterations": 15
+            },
+            "noons": [
+              1.97949,
+              1.88644,
+              0.11356,
+              0.02051
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499975,
+              "mask_leakage": 0.0
+            },
+            "tail_weights": {
+              "mask_hops": 1.0,
+              "mean_tail_weight_valence": 0.143558,
+              "max_tail_weight_valence": 0.388096,
+              "mean_tail_weight_active": 0.038036,
+              "max_tail_weight_active": 0.074282,
+              "locality_budget_threshold": 0.15,
+              "conjugated_pi_delocalization_warning": false,
+              "warning_message": null
+            }
+          }
+        },
+        "tail_weights_summary": {
+          "mean_tail_weight_valence_across_sps": 0.170254,
+          "max_tail_weight_valence_across_sps": 0.695579,
+          "max_tail_weight_valence_sp": "EO",
+          "mean_tail_weight_active_across_sps": 0.049551,
+          "max_tail_weight_active_across_sps": 0.130701,
+          "max_tail_weight_active_sp": "BIRAD",
+          "audit_c3_confrontation_note": "1-hop OO-MC-PDFT (DZP) valence tail weight averages 0.170 across the 5 stationary points, with single-orbital peak 0.696 on EO (confronting Stage 0 audit C3 max=0.702 directly; active-orbital tails remain compact)."
+        }
+      },
+      "wall_time_s": 1527.126,
+      "is_reference": false,
+      "method_summary": "OO-MC-PDFT ftPBE 1-Hop (DZP/STO-6G, grid=4, mask_hops=1, on DZ geometries; C2b)",
+      "notes": [
+        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6).",
+        "1-hop OO-MC-PDFT is load-bearing for EO -> AA; both mean and max valence/active tail weights are reported explicitly per stationary point (confronting audit C3)."
+      ]
+    },
+    {
+      "rung_id": "pt2_dzp",
+      "preset": "pt2_dzp",
+      "basis": "DZP",
+      "deck_hash": "6952668ebf7ce463927c8579c2bcef664cccdcb1653ee983066e78040e58d4f9",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 188
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": true,
+        "stationary_point_energies_ha": {
+          "EO": -153.31077065,
+          "TS1": -153.21874685,
+          "BIRAD": -153.22228178,
+          "TS2": -153.22619117,
+          "AA": -153.35927195
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 57.746,
+          "eo_to_birad": 55.528,
+          "eo_to_ts2": 53.074,
+          "birad_to_ts2": -2.453,
+          "eo_to_aa": -30.435
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -2.218,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 53.074,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 48.315,
+          "ea_rrho_298_kcal_mol": 48.908,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -8.292,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 57.746,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 55.127,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 5.245
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -30.435,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -30.783,
+          "delta_h_298_kcal_mol": -30.358,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -3.318
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 188
+            },
+            "noons": [
+              1.98002,
+              1.92728,
+              0.07268,
+              0.02002
+            ]
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 163
+            },
+            "noons": [
+              1.97832,
+              1.17519,
+              0.82443,
+              0.02206
+            ]
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 161
+            },
+            "noons": [
+              1.9785,
+              1.0,
+              0.9996,
+              0.02191
+            ]
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 111
+            },
+            "noons": [
+              1.94858,
+              1.67522,
+              0.32614,
+              0.05005
+            ]
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 137
+            },
+            "noons": [
+              1.97948,
+              1.87861,
+              0.12139,
+              0.02052
+            ]
+          }
+        }
+      },
+      "wall_time_s": 540.628,
+      "is_reference": false,
+      "method_summary": "Unrelaxed pair-domain PT2 (tier_1, DZP/STO-6G, on DZ geometries; C2b, Contract C1)",
+      "notes": [
+        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6).",
+        "Contract C1 cross-check: pair-domain PT2 is mutually exclusive with MC-PDFT (never summed)."
+      ]
+    },
+    {
+      "rung_id": "oo_pt2_dzp",
+      "preset": "oo_pt2",
+      "basis": "DZP",
+      "deck_hash": "21a0b210e03d3baedf5bf132dca4f59b4b977524faa023124acaf7ed3592c983",
+      "convergence": {
+        "converged": false,
+        "stop_reason": "ref_rise_guard",
+        "grad_norm": 0.41584806,
+        "iterations": 8
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": true,
+        "stationary_point_energies_ha": {
+          "EO": -153.33841268,
+          "TS1": -153.24248699,
+          "BIRAD": -153.24602958,
+          "TS2": -153.25878222,
+          "AA": -153.38212456
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 60.194,
+          "eo_to_birad": 57.971,
+          "eo_to_ts2": 49.969,
+          "birad_to_ts2": -8.002,
+          "eo_to_aa": -27.43
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -2.223,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 49.969,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 45.21,
+          "ea_rrho_298_kcal_mol": 45.802,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -11.398,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 60.194,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 57.575,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 7.693
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -27.43,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -27.777,
+          "delta_h_298_kcal_mol": -27.353,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -0.313
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "ref_rise_guard",
+              "grad_norm": 0.41584806,
+              "iterations": 8
+            },
+            "noons": [
+              1.98002,
+              1.92728,
+              0.07268,
+              0.02002
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.107606,
+              "mask_leakage": 0.0
+            }
+          },
+          "TS1": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "ref_rise_guard",
+              "grad_norm": 0.3254288,
+              "iterations": 7
+            },
+            "noons": [
+              1.97832,
+              1.17519,
+              0.82443,
+              0.02206
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.086748,
+              "mask_leakage": 0.0
+            }
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "ref_rise_guard",
+              "grad_norm": 0.31946754,
+              "iterations": 7
+            },
+            "noons": [
+              1.9785,
+              1.0,
+              0.9996,
+              0.02191
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.093749,
+              "mask_leakage": 0.0
+            }
+          },
+          "TS2": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "ref_rise_guard",
+              "grad_norm": 0.39675197,
+              "iterations": 6
+            },
+            "noons": [
+              1.94858,
+              1.67522,
+              0.32614,
+              0.05005
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.12334,
+              "mask_leakage": 0.0
+            }
+          },
+          "AA": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "ref_rise_guard",
+              "grad_norm": 0.35515803,
+              "iterations": 6
+            },
+            "noons": [
+              1.97948,
+              1.87861,
+              0.12139,
+              0.02052
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.102889,
+              "mask_leakage": 0.0
+            }
+          }
+        }
+      },
+      "wall_time_s": 1601.257,
+      "is_reference": false,
+      "method_summary": "OO-PT2 (tier_1, DZP/STO-6G, mask_hops=0, on DZ geometries; C2b, Contract C1)",
+      "notes": [
+        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6).",
+        "Contract C1 cross-check: pair-domain PT2 is mutually exclusive with MC-PDFT (never summed)."
+      ]
+    },
+    {
+      "rung_id": "pyscf_casscf_dz",
+      "preset": "pyscf_reference",
+      "basis": "DZ",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": false,
+        "stop_reason": "max_iter",
+        "grad_norm": 0.001,
+        "iterations": 1
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": false,
+        "stationary_point_energies_ha": {
+          "EO": -152.73678507,
+          "TS1": -152.67061164,
+          "BIRAD": -152.67507679,
+          "TS2": -152.64067563,
+          "AA": -152.80634459
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 41.524,
+          "eo_to_birad": 38.723,
+          "eo_to_ts2": 60.31,
+          "birad_to_ts2": 21.587,
+          "eo_to_aa": -43.649
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -2.802,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 60.31,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 55.551,
+          "ea_rrho_298_kcal_mol": 56.143,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -1.057,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 41.524,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 38.905,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 37.496,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 4.028
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -43.649,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -43.997,
+          "delta_h_298_kcal_mol": -43.573,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -16.533
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "noons": [
+              2.43467,
+              2.10115,
+              1.71046,
+              1.56434
+            ]
+          },
+          "TS1": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "max_iter",
+              "grad_norm": 0.001,
+              "iterations": 1
+            },
+            "noons": [
+              2.23711,
+              1.9871,
+              1.71865,
+              1.64592
+            ]
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "noons": [
+              2.23018,
+              1.98175,
+              1.71591,
+              1.50044
+            ]
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "noons": [
+              2.12764,
+              1.99535,
+              1.71928,
+              1.60174
+            ]
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "noons": [
+              2.2794,
+              1.99586,
+              1.70353,
+              1.63651
+            ]
+          }
+        }
+      },
+      "wall_time_s": 20.505,
+      "is_reference": true,
+      "method_summary": "PySCF CASSCF(4,4) (DZ/STO-6G on DZ geometries, exact reference)",
+      "notes": [
+        "External PySCF oracle evaluated in identical DZ/STO-6G basis on DZ MaskedVB geometries."
+      ]
+    },
+    {
+      "rung_id": "pyscf_nevpt2_dz",
+      "preset": "pyscf_reference",
+      "basis": "DZ",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": false,
+        "stop_reason": "max_iter",
+        "grad_norm": 0.001,
+        "iterations": 1
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": false,
+        "stationary_point_energies_ha": {
+          "EO": -153.0085528,
+          "TS1": -152.94384286,
+          "BIRAD": -152.94541438,
+          "TS2": -152.93026309,
+          "AA": -153.06592132
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 40.606,
+          "eo_to_birad": 39.62,
+          "eo_to_ts2": 49.128,
+          "birad_to_ts2": 9.508,
+          "eo_to_aa": -35.999
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -0.986,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 49.128,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 44.368,
+          "ea_rrho_298_kcal_mol": 44.961,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -12.239,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 40.606,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 37.987,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 37.496,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 3.11
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -35.999,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -36.347,
+          "delta_h_298_kcal_mol": -35.923,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -8.883
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            }
+          },
+          "TS1": {
+            "convergence": {
+              "converged": false,
+              "stop_reason": "max_iter",
+              "grad_norm": 0.001,
+              "iterations": 1
+            }
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            }
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            }
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            }
+          }
+        }
+      },
+      "wall_time_s": 0.124,
+      "is_reference": true,
+      "method_summary": "PySCF SC-NEVPT2(4,4) (DZ/STO-6G on DZ geometries, multireference oracle)",
+      "notes": [
+        "External PySCF oracle evaluated in identical DZ/STO-6G basis on DZ MaskedVB geometries."
+      ]
+    },
+    {
+      "rung_id": "pyscf_ccsd_t_dz",
+      "preset": "pyscf_reference",
+      "basis": "DZ",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 1
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": false,
+        "stationary_point_energies_ha": {
+          "EO": -153.04460929,
+          "TS1": -153.10784769,
+          "BIRAD": -153.55728708,
+          "TS2": -152.97521869,
+          "AA": -153.10410555
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": -39.683,
+          "eo_to_birad": -321.71,
+          "eo_to_ts2": 43.543,
+          "birad_to_ts2": 365.253,
+          "eo_to_aa": -37.334
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -282.027,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 43.543,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 38.784,
+          "ea_rrho_298_kcal_mol": 39.377,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -17.823,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": -39.683,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": -42.302,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 37.496,
+          "delta_vs_same_basis_oo_cas_kcal_mol": -77.179
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -37.334,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -37.682,
+          "delta_h_298_kcal_mol": -37.258,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -10.218
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "t1_diagnostic": 0.01088
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "t1_diagnostic": 0.15129
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "t1_diagnostic": 0.22835
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "t1_diagnostic": 0.04504
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "t1_diagnostic": 0.01246
+          }
+        }
+      },
+      "wall_time_s": 7.271,
+      "is_reference": true,
+      "method_summary": "PySCF RHF-CCSD(T) (DZ/STO-6G on DZ geometries; T1 diagnostic reported for biradical/TS caveat)",
+      "notes": [
+        "External PySCF oracle evaluated in identical DZ/STO-6G basis on DZ MaskedVB geometries.",
+        "Closed-shell RHF-CCSD(T) is single-reference; inspect per-SP t1_diagnostic (>0.02 indicates multireference character on TS1/BIRAD/TS2)."
+      ]
+    },
+    {
+      "rung_id": "pyscf_casscf_dzp",
+      "preset": "pyscf_reference",
+      "basis": "DZP",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 1
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": true,
+        "stationary_point_energies_ha": {
+          "EO": -152.87760478,
+          "TS1": -152.80388599,
+          "BIRAD": -152.80433618,
+          "TS2": -152.77688315,
+          "AA": -152.94452982
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 46.259,
+          "eo_to_birad": 45.977,
+          "eo_to_ts2": 63.204,
+          "birad_to_ts2": 17.227,
+          "eo_to_aa": -41.996
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -0.282,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 63.204,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 58.445,
+          "ea_rrho_298_kcal_mol": 59.037,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": 1.837,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 46.259,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 43.64,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
+          "delta_vs_same_basis_oo_cas_kcal_mol": -6.242
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -41.996,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -42.344,
+          "delta_h_298_kcal_mol": -41.919,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -14.879
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "noons": [
+              2.56685,
+              2.10949,
+              1.68966,
+              1.65527
+            ]
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "noons": [
+              2.3963,
+              1.99955,
+              1.7353,
+              1.69433
+            ]
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "noons": [
+              2.4062,
+              1.98985,
+              1.6974,
+              1.55426
+            ]
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "noons": [
+              2.34803,
+              2.0212,
+              1.67619,
+              1.59326
+            ]
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "noons": [
+              2.50198,
+              1.96183,
+              1.67199,
+              1.6038
+            ]
+          }
+        }
+      },
+      "wall_time_s": 98.53,
+      "is_reference": true,
+      "method_summary": "PySCF CASSCF(4,4) (DZP/STO-6G on DZ geometries, exact reference)",
+      "notes": [
+        "External PySCF oracle evaluated in identical DZP/STO-6G basis on DZ MaskedVB geometries."
+      ]
+    },
+    {
+      "rung_id": "pyscf_nevpt2_dzp",
+      "preset": "pyscf_reference",
+      "basis": "DZP",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 1
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": true,
+        "stationary_point_energies_ha": {
+          "EO": -153.31786112,
+          "TS1": -153.22707277,
+          "BIRAD": -153.2277393,
+          "TS2": -153.22645082,
+          "AA": -153.36609434
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 56.971,
+          "eo_to_birad": 56.552,
+          "eo_to_ts2": 57.361,
+          "birad_to_ts2": 0.809,
+          "eo_to_aa": -30.267
+        },
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -0.418,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 57.361,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 52.602,
+          "ea_rrho_298_kcal_mol": 53.194,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -4.006,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 56.971,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 54.351,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 4.47
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -30.267,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -30.614,
+          "delta_h_298_kcal_mol": -30.19,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -3.15
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            }
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            }
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            }
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            }
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            }
+          }
+        }
+      },
+      "wall_time_s": 0.614,
+      "is_reference": true,
+      "method_summary": "PySCF SC-NEVPT2(4,4) (DZP/STO-6G on DZ geometries, multireference oracle)",
+      "notes": [
+        "External PySCF oracle evaluated in identical DZP/STO-6G basis on DZ MaskedVB geometries."
+      ]
+    },
+    {
+      "rung_id": "pyscf_ccsd_t_dzp",
+      "preset": "pyscf_reference",
+      "basis": "DZP",
+      "deck_hash": "reference",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 1
+      },
+      "observables": {
+        "geometry_basis": "DZ",
+        "geometry_compromise_c2b": true,
+        "stationary_point_energies_ha": {
+          "EO": -153.36859817,
+          "TS1": -153.35972406,
+          "BIRAD": -153.18104534,
+          "TS2": -153.2889764,
+          "AA": -153.42112828
+        },
+        "barriers_electronic_kcal_mol": {
+          "eo_to_ts1": 5.569,
+          "eo_to_birad": 117.691,
+          "eo_to_ts2": 49.963,
+          "birad_to_ts2": -67.728,
+          "eo_to_aa": -32.963
+        },
+        "birad_below_ts1": false,
+        "birad_minus_ts1_kcal_mol": 112.123,
+        "rate_determining_eo_to_ts2_vs_experiment": {
+          "observable_role": "rate_determining_barrier_vs_experiment",
+          "step": "EO -> TS2 (1,2-H shift)",
+          "delta_e_elec_kcal_mol": 49.963,
+          "delta_zpe_kcal_mol": -5.116,
+          "delta_h_corr_298_kcal_mol": -4.759,
+          "delta_h_298_kcal_mol": 45.204,
+          "ea_rrho_298_kcal_mol": 45.797,
+          "expt_ea_fwd_kcal_mol": 57.2,
+          "error_vs_expt_kcal_mol": -11.403,
+          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+        },
+        "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
+          "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
+          "step": "EO -> TS1 (C-O ring opening)",
+          "not_for_experiment_comparison": true,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
+          "delta_e_elec_kcal_mol": 5.569,
+          "delta_zpe_kcal_mol": -2.902,
+          "delta_h_298_kcal_mol": 2.95,
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
+          "delta_vs_same_basis_oo_cas_kcal_mol": -46.932
+        },
+        "reaction_enthalpy_eo_to_aa_vs_experiment": {
+          "observable_role": "reaction_enthalpy_vs_experiment",
+          "step": "EO -> AA",
+          "delta_e_elec_kcal_mol": -32.963,
+          "delta_zpe_kcal_mol": -0.348,
+          "delta_h_0k_kcal_mol": -33.311,
+          "delta_h_298_kcal_mol": -32.887,
+          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_uncertainty_kcal_mol": 0.1,
+          "error_vs_expt_atct_kcal_mol": -5.847
+        }
+      },
+      "interpretability": {
+        "per_stationary_point": {
+          "EO": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "t1_diagnostic": 0.01259
+          },
+          "TS1": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "t1_diagnostic": 0.13448
+          },
+          "BIRAD": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "t1_diagnostic": 0.10586
+          },
+          "TS2": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "t1_diagnostic": 0.04252
+          },
+          "AA": {
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 1
+            },
+            "t1_diagnostic": 0.01474
+          }
+        }
+      },
+      "wall_time_s": 57.764,
+      "is_reference": true,
+      "method_summary": "PySCF RHF-CCSD(T) (DZP/STO-6G on DZ geometries; T1 diagnostic reported for biradical/TS caveat)",
+      "notes": [
+        "External PySCF oracle evaluated in identical DZP/STO-6G basis on DZ MaskedVB geometries.",
+        "Closed-shell RHF-CCSD(T) is single-reference; inspect per-SP t1_diagnostic (>0.02 indicates multireference character on TS1/BIRAD/TS2)."
+      ]
+    }
+  ]
+}
