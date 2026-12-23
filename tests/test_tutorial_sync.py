@@ -20,7 +20,8 @@ def _stage_minimal_repo(tmp_path: Path) -> tuple[Path, Path]:
     rel_files = [
         "examples/N2_localized_vb.yaml",
         "examples/n2.yaml",
-        "data/diagnostics/notebook_01_n2_prestash.json",
+        "data/showcase/n2_showcase.json",
+        "data/validation_baselines/experimental_benchmarks.json",
         "phatpsy/api/app.py",
         "tools/build_jupyterlite.py",
         ".github/workflows/notebooks.yml",
@@ -87,8 +88,10 @@ def test_catches_deck_hash_and_basis_drift_without_rewriting(tmp_path: Path) -> 
     root, mpath = _stage_minimal_repo(tmp_path)
     deck_path = root / "examples" / "N2_localized_vb.yaml"
     original_text = deck_path.read_text(encoding="utf-8")
-    mutated_text = original_text.replace("default_basis: DZ", "default_basis: ADF-TZP", 1).replace(
-        "  id: N1\n", "  id: N1\n  basis: DZ\n", 1
+    mutated_text = original_text.replace(
+        "  spin_unrestricted: false\n",
+        "  spin_unrestricted: false\n  default_basis: ADF-TZP\n",
+        1,
     )
     deck_path.write_text(mutated_text, encoding="utf-8")
     manifest_before = mpath.read_text(encoding="utf-8")
@@ -97,8 +100,7 @@ def test_catches_deck_hash_and_basis_drift_without_rewriting(tmp_path: Path) -> 
     assert not report.ok
     checks = {f.check for f in report.findings}
     assert "canonical_deck_sha256" in checks
-    assert "deck_default_basis" in checks
-    assert "deck_atom_basis_consistency" in checks
+    assert "yaml_unallowlisted_level_key" in checks
 
     sha_finding = next(f for f in report.findings if f.check == "canonical_deck_sha256")
     assert sha_finding.rung == "Rung 1a (N2)"
@@ -114,16 +116,16 @@ def test_catches_dataset_tolerance_and_surface_number_drift(tmp_path: Path) -> N
     """Dataset value drift outside tolerance and stale docs numbers are reported."""
     root, mpath = _stage_minimal_repo(tmp_path)
 
-    # Drift dataset energy by 1e-3 Ha (>> 1e-5 Ha tolerance)
-    ds_path = root / "data" / "diagnostics" / "notebook_01_n2_prestash.json"
+    # Drift dataset D_0 by 0.05 eV (>> 1e-3 eV tolerance)
+    ds_path = root / "data" / "showcase" / "n2_showcase.json"
     ds = json.loads(ds_path.read_text(encoding="utf-8"))
-    ds["cells"]["3"]["total_energy_ha"] = -109.005000
+    ds["rungs"][6]["observables"]["d_0_ev"] = 9.5806
     ds_path.write_text(json.dumps(ds), encoding="utf-8")
 
-    # Introduce stale energy in docs page
+    # Introduce stale D_0 and a ROADMAP provenance leak in docs page
     docs_path = root / "docs" / "user" / "n2_co_diatomics.md"
     docs_path.write_text(
-        docs_path.read_text(encoding="utf-8").replace("-109.003840", "-109.8930"),
+        docs_path.read_text(encoding="utf-8").replace("9.6306", "9.1234") + "\nSee ROADMAP.md.\n",
         encoding="utf-8",
     )
 
@@ -132,7 +134,7 @@ def test_catches_dataset_tolerance_and_surface_number_drift(tmp_path: Path) -> N
     tol_findings = [f for f in report.findings if f.check.startswith("dataset_metric_tolerance")]
     assert len(tol_findings) == 1
     assert tol_findings[0].rung == "Rung 1a (N2)"
-    assert "1e-05" in tol_findings[0].expected
+    assert "0.001" in tol_findings[0].expected
 
     parity_findings = [
         f
@@ -140,7 +142,10 @@ def test_catches_dataset_tolerance_and_surface_number_drift(tmp_path: Path) -> N
         if f.check.startswith("surface_number_parity") and "n2_co_diatomics.md" in f.surface
     ]
     assert len(parity_findings) == 1
-    assert "-109.003840" in parity_findings[0].expected
+    assert "9.6306" in parity_findings[0].expected
+
+    checks = {f.check for f in report.findings}
+    assert "showcase_no_provenance_leak" in checks
 
 
 def test_catches_missing_console_registration_and_notebook_outputs(tmp_path: Path) -> None:

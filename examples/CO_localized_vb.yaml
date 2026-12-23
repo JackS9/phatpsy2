@@ -1,8 +1,7 @@
-title: Carbon Monoxide (CO) Localized VB (DZ, bond_local, R=2.132 Bohr)
+title: Carbon Monoxide (CO) Localized VB (R=2.132 Bohr)
 control:
-  method: localized_vb
+  method: masked_vb
   spin_unrestricted: false
-  default_basis: DZ
 geometry:
 - element: C
   xyz:

@@ -1,14 +1,8 @@
-title: Nitric Oxide (NO) Localized VB X^2Pi Doublet (DZP/STO-6G, R=2.1747 Bohr)
+title: Nitric Oxide (NO) Localized VB X^2Pi Doublet (R=2.1747 Bohr)
 net_spin: 1
 control:
   method: masked_vb
-  core_embedding: exact_backprojected
-  environment_embedding: none
-  integral_backend: sto_ng
   spin_unrestricted: false
-  max_cycles: 400
-  convergence: 1.0e-08
-  default_basis: DZP
 geometry:
 - element: N
   id: N1
