@@ -209,7 +209,11 @@ def test_active_space_logged_and_printed_at_setup(
     )
 
     caplog.clear()
-    eo_deck = CalculationDeck.from_yaml(EO_YAML)
+    eo_deck = apply_preset(
+        CalculationDeck.from_yaml(EO_YAML),
+        "lvb_sz",
+        extra_overrides={"core_embedding": "all_electron"},
+    ).deck
     with caplog.at_level(logging.INFO, logger="phatpsy.vb_driver"):
         run_localized_vb(eo_deck, quiet=False)
     out_loud = capsys.readouterr().out
