@@ -1,0 +1,91 @@
+# PHATPSY 2.0 macOS Accelerate Smoke CI
+#
+# Isolated from `ci.yml` so GitHub macOS runner queue congestion never blocks or cancels
+# the primary Ubuntu `CI / build-and-test` workflow, and docs-only PRs never queue a
+# macOS runner. Validates Fortran 2018 compilation, Apple Accelerate BLAS/LAPACK linking,
+# `_phatpsy_core` f2py import, and fast core/two-center smoke tests.
+
+name: macOS Smoke
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'phatpsy/**'
+      - 'src/**'
+      - 'legacy/**'
+      - 'tests/**'
+      - 'CMakeLists.txt'
+      - 'make_build_test.sh'
+      - 'pyproject.toml'
+      - '.f2py_f2cmap'
+      - '.github/workflows/macos-smoke.yml'
+  pull_request:
+    paths:
+      - 'phatpsy/**'
+      - 'src/**'
+      - 'legacy/**'
+      - 'tests/**'
+      - 'CMakeLists.txt'
+      - 'make_build_test.sh'
+      - 'pyproject.toml'
+      - '.f2py_f2cmap'
+      - '.github/workflows/macos-smoke.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos-smoke:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install gfortran and cmake (Homebrew)
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+        run: |
+          command -v gfortran >/dev/null || brew install gcc
+          command -v cmake >/dev/null || brew install cmake
+
+      - name: Cache pip wheels (macOS smoke)
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/pip
+          key: ${{ runner.os }}-${{ runner.arch }}-pip-3.12-smoke-v2-${{ hashFiles('.github/workflows/macos-smoke.yml', 'pyproject.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-pip-3.12-smoke-v2-
+
+      - name: Create venv and install core + smoke dependencies (without PySCF arm64 sdist)
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest meson ninja setuptools
+          .venv/bin/pip install --no-deps -e .
+
+      - name: Build Fortran core and _phatpsy_core on macOS
+        env:
+          PHATPSY_BUILD_ONLY: "1"
+          PHATPSY_BUILD_JOBS: "4"
+        run: |
+          bash make_build_test.sh
+
+      - name: Run macOS Accelerate Fortran & f2py smoke suite
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          VECLIB_MAXIMUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          OMP_STACKSIZE: "1G"
+          MPLBACKEND: "Agg"
+        run: |
+          PYTHONPATH=. .venv/bin/python -c "import phatpsy, _phatpsy_core; print('PHATPSY', phatpsy.__version__)"
+          PYTHONPATH=. .venv/bin/pytest tests/test_modelpot.py tests/test_builder.py tests/test_two_center_integrals.py -v --tb=short
