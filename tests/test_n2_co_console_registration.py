@@ -157,12 +157,12 @@ def test_n2_co_surface_parity_and_caveats() -> None:
     assert yaml_ex.index("examples/N2_localized_vb.yaml") < yaml_ex.index("examples/n2.yaml")
     assert yaml_ex.index("examples/CO_localized_vb.yaml") < yaml_ex.index("examples/CO.yaml")
 
-    # Tutorials index & notebooks README carry headline caveats
+    # Tutorials index & notebooks README carry headline unified showcase metrics
     t_idx = TUTORIALS_INDEX.read_text(encoding="utf-8")
     assert "n2_co_diatomics.md" in t_idx
-    assert "5.658" in t_idx and "8.231" in t_idx
+    assert "9.6306" in t_idx and "10.8273" in t_idx
     nb_readme = NB_README.read_text(encoding="utf-8")
-    for tok in ("9.91", "11.23", "dynamic correlation", "0.1271", "0.112", "ADF-TZP"):
+    for tok in ("9.6306", "10.8273", "9.75429", "11.11092", "0.4398", "0.10980"):
         assert tok in nb_readme, f"Missing {tok!r} in notebooks/README.md"
 
     # Both notebooks carry Console CTA, showcase framing, compromise card, and grid-4/C1 disclosures

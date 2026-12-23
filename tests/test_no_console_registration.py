@@ -146,10 +146,10 @@ def test_console_js_and_docs_wiring_for_no() -> None:
 
     t_idx = TUTORIALS_INDEX.read_text(encoding="utf-8")
     assert "no_open_shell_radical.md" in t_idx
-    assert "2.1747" in t_idx and "4.872" in t_idx and "6.61" in t_idx
+    assert "2.1747" in t_idx and "6.3770" in t_idx and "6.496391" in t_idx
 
     nb_readme = NB_README.read_text(encoding="utf-8")
-    for tok in ("13_NO_open_shell_radical.ipynb", "4.872", "6.61", "ADF-TZP", "0.6596", "0.3404"):
+    for tok in ("13_NO_open_shell_radical.ipynb", "6.3770", "6.496391", "0.6666", "0.3334"):
         assert tok in nb_readme, f"Missing {tok!r} in notebooks/README.md"
 
     nb = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8"))

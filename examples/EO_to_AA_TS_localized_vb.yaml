@@ -1,8 +1,6 @@
 title: EO -> AA Hydride-Transfer TS (Localized VB CAS(4,4) SZ/STO-6G Saddle)
 control:
   method: masked_vb
-  core_embedding: all_electron
-  integral_backend: sto_ng
   vb_orbital_specs:
   - role: inactive
     atoms:
@@ -64,9 +62,6 @@ control:
     - O1
     - H3
   spin_unrestricted: false
-  max_cycles: 400
-  convergence: 1.0e-08
-  default_basis: SZ
 geometry:
 - element: C
   xyz:

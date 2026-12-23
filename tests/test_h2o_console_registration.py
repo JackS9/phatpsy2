@@ -199,9 +199,9 @@ def test_h2o_oo_docs_and_notebook_surface_parity() -> None:
     t_idx = TUTORIALS_INDEX.read_text(encoding="utf-8")
     for tok in (
         "h2o_orbital_optimized_correlation.md",
-        "-75.959079",
-        "-76.253350",
-        "-76.084186",
+        "185.434",
+        "203.963",
+        "219.3",
         "never summed",
         "YAML-configured",
     ):
@@ -213,12 +213,10 @@ def test_h2o_oo_docs_and_notebook_surface_parity() -> None:
     nb_readme = NB_README.read_text(encoding="utf-8")
     for tok in (
         "03_H2O_water.ipynb",
-        "-75.959079",
-        "-76.253350",
-        "-76.253345",
-        "-76.084186",
-        "never summed",
-        "ADF-TZP",
+        "185.434",
+        "203.963",
+        "219.3",
+        "24.869",
     ):
         assert tok in nb_readme, f"Missing {tok!r} in {NB_README}"
 

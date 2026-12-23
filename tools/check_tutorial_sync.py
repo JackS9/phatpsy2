@@ -1172,12 +1172,7 @@ def check_tutorial_sync(
 
 # R4: Pre-rewrite showcase notebooks & user docs that still reference heritage
 # phatpsy_scf outside a dedicated Heritage section. Later stages burn this down to empty.
-HERITAGE_LINT_ALLOWLIST: frozenset[str] = frozenset(
-    {
-        "notebooks/04_EO_to_AA_isomerization.ipynb",
-        "docs/user/eo_to_aa.md",
-    }
-)
+HERITAGE_LINT_ALLOWLIST: frozenset[str] = frozenset()
 
 SHOWCASE_HERITAGE_SCAN_FILES: tuple[str, ...] = (
     "notebooks/01_N2_dinitrogen.ipynb",
@@ -1222,21 +1217,13 @@ YAML_LEVEL_KEY_ALLOWLIST: dict[str, frozenset[str]] = {
         {"method", "core_embedding", "integral_backend", "spin_unrestricted", "default_basis"}
     ),
     "examples/H2O_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
-    "examples/EO_localized_vb.yaml": frozenset(
-        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
-    ),
+    "examples/EO_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
     "examples/EO_to_Biradical_TS1_localized_vb.yaml": frozenset(
-        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
+        {"method", "spin_unrestricted", "default_basis"}
     ),
-    "examples/EO_Biradical_localized_vb.yaml": frozenset(
-        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
-    ),
-    "examples/EO_to_AA_TS_localized_vb.yaml": frozenset(
-        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
-    ),
-    "examples/AA_localized_vb.yaml": frozenset(
-        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
-    ),
+    "examples/EO_Biradical_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
+    "examples/EO_to_AA_TS_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
+    "examples/AA_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
 }
 
 # System-defining Category (ii) control keys permitted on canonical decks
@@ -1245,12 +1232,7 @@ YAML_SYSTEM_DEFINING_CONTROL_KEYS: frozenset[str] = frozenset(
 )
 
 # R5/R7: Pre-Stage-1 legacy datasets lacking primary electronic convergence records.
-CONVERGENCE_RECORD_ALLOWLIST: frozenset[str] = frozenset(
-    {
-        "data/diagnostics/notebook_11_dynamic_correlation_prestash.json",
-        "data/eo_to_aa_localized_vb/summary.json",
-    }
-)
+CONVERGENCE_RECORD_ALLOWLIST: frozenset[str] = frozenset()
 
 
 def _strip_heritage_sections_markdown(text: str) -> str:
@@ -1729,6 +1711,14 @@ SHOWCASE_PAGE_SYNC_REGISTRY: tuple[dict[str, Any], ...] = (
         "notebook": "notebooks/03_H2O_water.ipynb",
         "top_rung": "mc_pdft_dzp",
         "required_docs_tokens": ("grid level 4", "never summed", "Compromise Card", "mask_hops=1"),
+    },
+    {
+        "system": "EO_to_AA",
+        "dataset": "data/showcase/eo_to_aa_showcase.json",
+        "docs": "docs/user/eo_to_aa.md",
+        "notebook": "notebooks/04_EO_to_AA_isomerization.ipynb",
+        "top_rung": "mc_pdft_dzp",
+        "required_docs_tokens": ("grid level 4", "never summed", "Compromise Card", "pending", "-27.03", "-113.11"),
     },
 )
 

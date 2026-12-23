@@ -46,23 +46,36 @@ def test_manifest_covers_rungs_1_to_4_and_lif():
 
 
 def test_heavy_notebook_04_trimmed_for_browser_preview(tmp_path: Path):
-    """Heavy >5 MB WebGL HTML blobs in Notebook 04 are replaced in staged preview."""
+    """Rewritten Notebook 04 is lightweight; oversized >5 MB HTML blobs are replaced in staged preview."""
     src = NOTEBOOKS_DIR / "04_EO_to_AA_isomerization.ipynb"
     dst = tmp_path / src.name
     stats = prepare_notebook_for_lite(src, dst)
-
-    assert stats["src_bytes"] > 5_000_000
     assert stats["dst_bytes"] <= MAX_STAGED_NOTEBOOK_BYTES
-    assert stats["trimmed_outputs"] >= 2
     assert stats["populated_code_cells"] == stats["code_cells"]
 
-    staged_nb = json.loads(dst.read_text(encoding="utf-8"))
-    html_blobs = []
-    for cell in staged_nb["cells"]:
-        for out in cell.get("outputs", []):
-            html = out.get("data", {}).get("text/html")
-            if isinstance(html, str):
-                html_blobs.append(html)
+    # Synthetic >5 MB WebGL blob confirms trimming mechanism
+    huge_html = "<div>" + ("x" * 2_000_000) + "</div>"
+    synth_nb = {
+        "nbformat": 4,
+        "nbformat_minor": 5,
+        "metadata": {"kernelspec": {"name": "python3", "display_name": "Python 3", "language": "python"}, "language_info": {"name": "python"}},
+        "cells": [
+            {
+                "cell_type": "code",
+                "execution_count": 1,
+                "metadata": {},
+                "source": ["show_3d()"],
+                "outputs": [{"output_type": "display_data", "metadata": {}, "data": {"text/html": huge_html}}],
+            }
+        ],
+    }
+    synth_src = tmp_path / "heavy_in.ipynb"
+    synth_dst = tmp_path / "heavy_out.ipynb"
+    synth_src.write_text(json.dumps(synth_nb), encoding="utf-8")
+    s_stats = prepare_notebook_for_lite(synth_src, synth_dst)
+    assert s_stats["trimmed_outputs"] == 1
+    staged_nb = json.loads(synth_dst.read_text(encoding="utf-8"))
+    html_blobs = [out.get("data", {}).get("text/html") for c in staged_nb["cells"] for out in c.get("outputs", []) if isinstance(out.get("data", {}).get("text/html"), str)]
     assert any("Omitted in Browser Preview" in blob for blob in html_blobs)
 
 

@@ -52,24 +52,21 @@ def test_eo_to_aa_console_registration_lists_and_resolves_all_five_decks(tmp_pat
         assert entry["rung"] == "3"
         assert entry["default_deck"] == "EO_localized_vb.yaml"
         assert entry["reference_deck"] == "examples/EO_localized_vb.yaml"
-        assert entry["legacy_deck"] == "examples/EO.yaml"
-        assert entry["dataset"] == "data/eo_to_aa_localized_vb/summary.json"
+        assert entry["dataset"] == "data/showcase/eo_to_aa_showcase.json"
         assert entry["recommended_endpoint"] == "/api/v1/vb"
-        assert entry["basis"] == "SZ"
+        assert entry["basis"] == "DZP"
         assert set(entry["reference_decks"].keys()) == {"EO", "TS1", "BIRAD", "TS2", "AA"}
         for tok in (
             "CAS(4e,4o)",
-            "SZ/STO-6G",
-            "ADF-TZP",
-            "-152.295193",
-            "+25.64",
-            "+22.43",
-            "+55.88",
-            "49.50",
-            "-26.89",
-            "53.0",
-            "dynamic correlation",
-            "error cancellation",
+            "DZP",
+            "grid 4",
+            "51.04",
+            "57.2",
+            "-24.18",
+            "-27.03",
+            "-113.11",
+            "pending",
+            "never summed",
         ):
             assert tok in entry["spin_note"], f"Missing {tok!r} in EO->AA spin_note"
 
@@ -107,14 +104,11 @@ def test_eo_to_aa_five_decks_round_trip_and_match_summary() -> None:
         assert rt.control.method == "masked_vb"
         assert rt.control.vb_wavefunction == "cas"
         assert rt.control.domain_mode == "bond_local"
-        assert rt.control.core_embedding == "all_electron"
-        assert rt.control.integral_backend == "sto_ng"
-        assert rt.control.sto_ng_primitives == 6
-        assert rt.control.default_basis == "SZ"
         assert rt.control.spin_unrestricted is False
         assert rt.net_spin == 0
         assert [a.id for a in rt.geometry] == expected_atoms
-        assert all(rt.get_effective_basis_for_atom(a) == "SZ" for a in rt.geometry)
+        expected_eff_basis = "SZ" if label == "TS1" else "DZP"
+        assert all(rt.get_effective_basis_for_atom(a) == expected_eff_basis for a in rt.geometry)
         assert len(rt.control.vb_orbital_specs or []) == 14
 
         has_seed = any("seed" in s for s in (rt.control.vb_orbital_specs or []))
@@ -173,47 +167,38 @@ def test_console_js_docs_and_notebook_surface_parity_for_eo_to_aa() -> None:
         "phatpsy serve",
         "EO → AA Stepwise Isomerization",
         "CAS(4e, 4o)",
-        "SZ/STO-6G",
-        "ADF-TZP",
-        "-152.295193",
-        "+25.64",
-        "+22.43",
-        "+55.88",
-        "+49.50",
-        "-26.89",
-        "-318.24",
-        "-2261.53",
-        "53.0",
-        "error cancellation",
-        "dynamic correlation",
-        "1e-5 Ha",
-        "5e-4 Ha/Bohr",
-        "1e-6 Bohr",
+        "51.04",
+        "57.2",
+        "-24.18",
+        "-27.03",
+        "-113.11",
+        "grid level 4",
+        "never summed",
+        "pending",
+        "Compromise Card",
         "Check Your Understanding",
         '??? note "Answer"',
     ):
         assert tok in docs, f"Missing {tok!r} in {DOCS_PATH}"
 
     t_idx = TUTORIALS_INDEX.read_text(encoding="utf-8")
-    for tok in ("eo_to_aa.md", "+25.64", "+22.43", "+55.88", "-26.89", "Web Console"):
+    for tok in ("eo_to_aa.md", "51.04", "-24.18", "-27.03", "Web Console"):
         assert tok in t_idx, f"Missing {tok!r} in {TUTORIALS_INDEX}"
 
     nb_readme = NB_README.read_text(encoding="utf-8")
     for tok in (
         "04_EO_to_AA_isomerization.ipynb",
-        "25.64",
-        "22.43",
-        "55.88",
-        "-26.89",
-        "ADF-TZP",
-        "error cancellation",
+        "51.04",
+        "-24.18",
+        "-27.03",
+        "-113.11",
     ):
         assert tok in nb_readme, f"Missing {tok!r} in {NB_README}"
 
     nb = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8"))
     assert int(nb.get("nbformat", 0)) >= 4
     code_cells = [c for c in nb.get("cells", []) if c.get("cell_type") == "code"]
-    assert len(code_cells) == 9
+    assert len(code_cells) == 5
     assert all(len(c.get("outputs", [])) > 0 for c in code_cells)
 
     nb_md = "\n".join(
@@ -225,23 +210,13 @@ def test_console_js_docs_and_notebook_surface_parity_for_eo_to_aa() -> None:
     assert "d36cd5e" not in nb_md and "6bc8d010" not in nb_md
     for tok in (
         "phatpsy serve",
-        "CAS(4e, 4o)",
-        "SZ/STO-6G",
-        "ADF-TZP",
-        "+25.64",
-        "+22.43",
-        "+55.88",
-        "+49.50",
-        "-26.89",
-        "-318.24",
-        "-2261.53",
-        "68.91",
-        "53.0",
-        "error cancellation",
-        "dynamic correlation",
-        "1e-5 Ha",
-        "5e-4 Ha/Bohr",
-        "Check Your Understanding",
-        "<details>",
+        "eo_to_aa_showcase.json",
+        "57.2",
+        "-27.03",
+        "-113.11",
+        "grid level 4",
+        "never summed",
+        "pending",
+        "Compromise Card",
     ):
         assert tok in nb_md, f"Missing {tok!r} in {NOTEBOOK_PATH.name}"

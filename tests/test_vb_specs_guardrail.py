@@ -9,6 +9,7 @@ import pytest
 
 from phatpsy.api.routes_stage2 import VBRequest
 from phatpsy.cli import main as cli_main
+from phatpsy.presets import apply_preset
 from phatpsy.schema import AtomConfig, CalculationDeck, ControlConfig
 from phatpsy.vb_driver import (
     DEFAULT_MAX_AUTO_CAS_DETERMINANTS,
@@ -51,7 +52,11 @@ def _h2o_sz_deck(
 
 def test_eo_none_arg_uses_deck_cas44() -> None:
     """Passing vb_orbital_specs=None must keep EO's deck CAS(4e,4o) specs and be bit-identical."""
-    deck = CalculationDeck.from_yaml(EO_YAML)
+    deck = apply_preset(
+        CalculationDeck.from_yaml(EO_YAML),
+        "lvb_sz",
+        extra_overrides={"core_embedding": "all_electron"},
+    ).deck
     resolved_specs, source = resolve_vb_orbital_specs(deck, None)
     assert source == "deck"
     assert resolved_specs is not None
@@ -85,7 +90,11 @@ def test_eo_none_arg_uses_deck_cas44() -> None:
 
 def test_eo_no_deck_specs_raises_guardrail_before_ci(monkeypatch: pytest.MonkeyPatch) -> None:
     """Unset EO vb_orbital_specs infers CAS(14e,14o) (~11.78M dets) and stops before CI allocation."""
-    deck = CalculationDeck.from_yaml(EO_YAML)
+    deck = apply_preset(
+        CalculationDeck.from_yaml(EO_YAML),
+        "lvb_sz",
+        extra_overrides={"core_embedding": "all_electron"},
+    ).deck
     deck.control.vb_orbital_specs = None
 
     def _forbid_ci(*args, **kwargs):
@@ -200,7 +209,11 @@ def test_active_space_logged_and_printed_at_setup(
     )
 
     caplog.clear()
-    eo_deck = CalculationDeck.from_yaml(EO_YAML)
+    eo_deck = apply_preset(
+        CalculationDeck.from_yaml(EO_YAML),
+        "lvb_sz",
+        extra_overrides={"core_embedding": "all_electron"},
+    ).deck
     with caplog.at_level(logging.INFO, logger="phatpsy.vb_driver"):
         run_localized_vb(eo_deck, quiet=False)
     out_loud = capsys.readouterr().out

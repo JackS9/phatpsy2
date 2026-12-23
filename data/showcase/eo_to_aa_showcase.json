@@ -3,7 +3,7 @@
   "system": "EO_to_AA",
   "title": "Ethylene Oxide to Acetaldehyde (EO -> AA) Two-Step Isomerization Showcase Ladder",
   "canonical_deck": "examples/EO_localized_vb.yaml",
-  "deck_hash": "bccba37fe496f054210e87da31df5439d09476118d264b261b7014851ba63517",
+  "deck_hash": "7a787fc2f218044812c893808fac0fe9158c8ec720d91d87a16408b0d579b8f5",
   "code_version": "3053475",
   "generator": "tools/generate_eo_to_aa_showcase.py",
   "provenance": {
@@ -23,11 +23,11 @@
       "tail_weight": 0.001
     },
     "stationary_point_deck_hashes": {
-      "EO": "bccba37fe496f054210e87da31df5439d09476118d264b261b7014851ba63517",
-      "TS1": "5207b7840e76a3e5096c9588b1db4bc644990cf8b589fa83a971cf19e7bae396",
-      "BIRAD": "3802eb6fc09a025a9344e0b7749587253856c5df5b7769d6b7b2033691d10144",
-      "TS2": "5d58dcdc8daf698179c55a98f3fcb7506c7f5def04877a2a34f5222291b9bbed",
-      "AA": "cbcb5ec12b5c5122e9376d58df4ade4ece94b85ea0704cc7a40c83a882c9953c"
+      "EO": "7a787fc2f218044812c893808fac0fe9158c8ec720d91d87a16408b0d579b8f5",
+      "TS1": "6249a00dd5deb63b231554e5d865c070e77ab88150c9cb4fe7ea3e3afba1fc54",
+      "BIRAD": "27faaedbac43e22cf402f43ebb78b12c99b1194c6ecc1986729679a46b1e5049",
+      "TS2": "4d2bc02926306a1a7958115f1182b1bd8a8aac048091a1c0fff99e092c93b820",
+      "AA": "e47946fecc063618bfb64c643c47b0b4dc9d0bc0db8d6d6f44c157f399e774f7"
     },
     "geometry_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) re-optimized stationary points (EO, TS1, BIRAD, TS2, AA)",
     "dz_stationary_points": {
@@ -628,7 +628,7 @@
     },
     "ts1_seed_regeneration_r2": {
       "source_deck": "examples/EO_to_Biradical_TS1_localized_vb.yaml",
-      "source_deck_hash": "5207b7840e76a3e5096c9588b1db4bc644990cf8b589fa83a971cf19e7bae396",
+      "source_deck_hash": "6249a00dd5deb63b231554e5d865c070e77ab88150c9cb4fe7ea3e3afba1fc54",
       "basis_transition": "SZ -> DZ (and SZ -> DZP)",
       "stripped_seed_count": 14,
       "preset_notes": [
@@ -883,35 +883,35 @@
     "system_key": "EO_to_AA",
     "values": {
       "reaction_enthalpy_kcal_mol": -27.2,
-      "reaction_enthalpy_298k_atct_kj_mol": -113.13,
-      "reaction_enthalpy_298k_atct_kcal_mol": -27.04,
+      "reaction_enthalpy_298k_atct_kj_mol": -113.11,
+      "reaction_enthalpy_298k_atct_kcal_mol": -27.03,
       "reaction_enthalpy_0k_atct_kcal_mol": -27.52,
       "activation_energy_forward_kcal_mol": 57.2,
       "description": "Exothermic unimolecular isomerization of ethylene oxide (oxirane) to acetaldehyde via two-step C-O ring opening (TS1 -> biradical) and rate-determining 1,2-H shift (TS2)"
     },
     "observables": {
       "reaction_enthalpy_298k_atct_kj_mol": {
-        "value": -113.13,
+        "value": -113.11,
         "unit": "kJ/mol",
         "uncertainty": 0.4,
-        "definition": "Standard gas-phase reaction enthalpy Delta_r H^0(298.15 K) = Delta_f H^0(AA, -165.41 +/- 0.22) - Delta_f H^0(EO, -52.28 +/- 0.33) kJ/mol; includes ZPE and 298.15 K thermal enthalpy",
-        "source": "Active Thermochemical Tables (ATcT), Ruscic et al., Argonne National Laboratory (95% confidence, quadrature uncertainty)",
+        "definition": "Standard gas-phase reaction enthalpy Delta_r H^0(298.15 K) = Delta_f H^0(AA, -165.39 +/- 0.22) - Delta_f H^0(EO, -52.28 +/- 0.33) kJ/mol (ATcT TN ver. 1.228); includes ZPE and 298.15 K thermal enthalpy",
+        "source": "Active Thermochemical Tables (ATcT), TN ver. 1.228, Ruscic et al., Argonne National Laboratory (95% confidence, quadrature uncertainty)",
         "status": "verified"
       },
       "reaction_enthalpy_298k_atct_kcal_mol": {
-        "value": -27.04,
+        "value": -27.03,
         "unit": "kcal/mol",
         "uncertainty": 0.1,
-        "definition": "Standard gas-phase reaction enthalpy Delta_r H^0(298.15 K) converted from ATcT -113.13 +/- 0.40 kJ/mol via 1 kcal/mol = 4.184 kJ/mol; distinct from electronic Delta_E_rxn and 0 K Delta_H(0 K)",
-        "source": "Active Thermochemical Tables (ATcT), Ruscic et al., Argonne National Laboratory (95% confidence)",
+        "definition": "Standard gas-phase reaction enthalpy Delta_r H^0(298.15 K) converted from ATcT TN ver. 1.228 -113.11 +/- 0.40 kJ/mol via 1 kcal/mol = 4.184 kJ/mol; distinct from electronic Delta_E_rxn and 0 K Delta_H(0 K)",
+        "source": "Active Thermochemical Tables (ATcT), TN ver. 1.228, Ruscic et al., Argonne National Laboratory (95% confidence)",
         "status": "verified"
       },
       "reaction_enthalpy_0k_atct_kcal_mol": {
         "value": -27.52,
         "unit": "kcal/mol",
         "uncertainty": 0.1,
-        "definition": "0 K gas-phase reaction enthalpy Delta_r H^0(0 K) = Delta_f H^0_0(AA, -154.88 +/- 0.22) - Delta_f H^0_0(EO, -39.72 +/- 0.33) = -115.16 +/- 0.40 kJ/mol (electronic + ZPE only)",
-        "source": "Active Thermochemical Tables (ATcT), Ruscic et al., Argonne National Laboratory (95% confidence)",
+        "definition": "0 K gas-phase reaction enthalpy Delta_r H^0(0 K) = Delta_f H^0_0(AA, -154.86 +/- 0.22) - Delta_f H^0_0(EO, -39.72 +/- 0.33) = -115.14 +/- 0.40 kJ/mol (ATcT TN ver. 1.228; electronic + ZPE only)",
+        "source": "Active Thermochemical Tables (ATcT), TN ver. 1.228, Ruscic et al., Argonne National Laboratory (95% confidence)",
         "status": "verified"
       },
       "reaction_enthalpy_kcal_mol": {
@@ -991,9 +991,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -27.645,
           "delta_h_298_kcal_mol": -27.221,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -0.181
+          "error_vs_expt_atct_kcal_mol": -0.181,
+          "error_vs_expt_kcal_mol": -0.191
         }
       },
       "interpretability": {
@@ -1135,9 +1136,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -40.243,
           "delta_h_298_kcal_mol": -39.818,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -12.778
+          "error_vs_expt_atct_kcal_mol": -12.778,
+          "error_vs_expt_kcal_mol": -12.788
         }
       },
       "interpretability": {
@@ -1286,9 +1288,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -39.499,
           "delta_h_298_kcal_mol": -39.075,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -12.035
+          "error_vs_expt_atct_kcal_mol": -12.035,
+          "error_vs_expt_kcal_mol": -12.045
         }
       },
       "interpretability": {
@@ -1439,9 +1442,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -43.997,
           "delta_h_298_kcal_mol": -43.573,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -16.533
+          "error_vs_expt_atct_kcal_mol": -16.533,
+          "error_vs_expt_kcal_mol": -16.543
         }
       },
       "interpretability": {
@@ -1590,9 +1594,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -42.344,
           "delta_h_298_kcal_mol": -41.919,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -14.879
+          "error_vs_expt_atct_kcal_mol": -14.879,
+          "error_vs_expt_kcal_mol": -14.889
         }
       },
       "interpretability": {
@@ -1743,9 +1748,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -24.842,
           "delta_h_298_kcal_mol": -24.418,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": 2.622
+          "error_vs_expt_atct_kcal_mol": 2.622,
+          "error_vs_expt_kcal_mol": 2.612
         }
       },
       "interpretability": {
@@ -1887,9 +1893,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -24.003,
           "delta_h_298_kcal_mol": -23.579,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": 3.461
+          "error_vs_expt_atct_kcal_mol": 3.461,
+          "error_vs_expt_kcal_mol": 3.451
         }
       },
       "interpretability": {
@@ -2058,9 +2065,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -30.189,
           "delta_h_298_kcal_mol": -29.765,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -2.725
+          "error_vs_expt_atct_kcal_mol": -2.725,
+          "error_vs_expt_kcal_mol": -2.735
         }
       },
       "interpretability": {
@@ -2290,9 +2298,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -32.931,
           "delta_h_298_kcal_mol": -32.506,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -5.466
+          "error_vs_expt_atct_kcal_mol": -5.466,
+          "error_vs_expt_kcal_mol": -5.476
         }
       },
       "interpretability": {
@@ -2461,9 +2470,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -34.619,
           "delta_h_298_kcal_mol": -34.195,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -7.155
+          "error_vs_expt_atct_kcal_mol": -7.155,
+          "error_vs_expt_kcal_mol": -7.165
         }
       },
       "interpretability": {
@@ -2607,9 +2617,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -31.714,
           "delta_h_298_kcal_mol": -31.289,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -4.249
+          "error_vs_expt_atct_kcal_mol": -4.249,
+          "error_vs_expt_kcal_mol": -4.259
         }
       },
       "interpretability": {
@@ -2773,9 +2784,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -24.599,
           "delta_h_298_kcal_mol": -24.175,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": 2.865
+          "error_vs_expt_atct_kcal_mol": 2.865,
+          "error_vs_expt_kcal_mol": 2.855
         }
       },
       "interpretability": {
@@ -2919,9 +2931,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -23.168,
           "delta_h_298_kcal_mol": -22.744,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": 4.296
+          "error_vs_expt_atct_kcal_mol": 4.296,
+          "error_vs_expt_kcal_mol": 4.286
         }
       },
       "interpretability": {
@@ -3085,9 +3098,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -30.085,
           "delta_h_298_kcal_mol": -29.661,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -2.621
+          "error_vs_expt_atct_kcal_mol": -2.621,
+          "error_vs_expt_kcal_mol": -2.631
         }
       },
       "interpretability": {
@@ -3311,9 +3325,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -30.783,
           "delta_h_298_kcal_mol": -30.358,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -3.318
+          "error_vs_expt_atct_kcal_mol": -3.318,
+          "error_vs_expt_kcal_mol": -3.328
         }
       },
       "interpretability": {
@@ -3458,9 +3473,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -27.777,
           "delta_h_298_kcal_mol": -27.353,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -0.313
+          "error_vs_expt_atct_kcal_mol": -0.313,
+          "error_vs_expt_kcal_mol": -0.323
         }
       },
       "interpretability": {
@@ -3625,9 +3641,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -43.997,
           "delta_h_298_kcal_mol": -43.573,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -16.533
+          "error_vs_expt_atct_kcal_mol": -16.533,
+          "error_vs_expt_kcal_mol": -16.543
         }
       },
       "interpretability": {
@@ -3771,9 +3788,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -36.347,
           "delta_h_298_kcal_mol": -35.923,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -8.883
+          "error_vs_expt_atct_kcal_mol": -8.883,
+          "error_vs_expt_kcal_mol": -8.893
         }
       },
       "interpretability": {
@@ -3887,9 +3905,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -37.682,
           "delta_h_298_kcal_mol": -37.258,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -10.218
+          "error_vs_expt_atct_kcal_mol": -10.218,
+          "error_vs_expt_kcal_mol": -10.228
         }
       },
       "interpretability": {
@@ -4009,9 +4028,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -42.344,
           "delta_h_298_kcal_mol": -41.919,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -14.879
+          "error_vs_expt_atct_kcal_mol": -14.879,
+          "error_vs_expt_kcal_mol": -14.889
         }
       },
       "interpretability": {
@@ -4155,9 +4175,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -30.614,
           "delta_h_298_kcal_mol": -30.19,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -3.15
+          "error_vs_expt_atct_kcal_mol": -3.15,
+          "error_vs_expt_kcal_mol": -3.16
         }
       },
       "interpretability": {
@@ -4271,9 +4292,10 @@
           "delta_zpe_kcal_mol": -0.348,
           "delta_h_0k_kcal_mol": -33.311,
           "delta_h_298_kcal_mol": -32.887,
-          "expt_atct_delta_h_298_kcal_mol": -27.04,
+          "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -5.847
+          "error_vs_expt_atct_kcal_mol": -5.847,
+          "error_vs_expt_kcal_mol": -5.857
         }
       },
       "interpretability": {
