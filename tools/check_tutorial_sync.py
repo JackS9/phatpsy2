@@ -1154,6 +1154,11 @@ def check_tutorial_sync(
     checks_run += c11_checks
     findings.extend(c11_findings)
 
+    # C12. Unified showcase page & notebook sync lint (rewritten surfaces vs data/showcase/*.json)
+    c12_findings, c12_checks = lint_showcase_page_sync(root)
+    checks_run += c12_checks
+    findings.extend(c12_findings)
+
     return SyncReport(
         findings=findings,
         checks_run=checks_run,
@@ -1169,13 +1174,8 @@ def check_tutorial_sync(
 # phatpsy_scf outside a dedicated Heritage section. Later stages burn this down to empty.
 HERITAGE_LINT_ALLOWLIST: frozenset[str] = frozenset(
     {
-        "notebooks/01_N2_dinitrogen.ipynb",
-        "notebooks/02_CO_carbon_monoxide.ipynb",
         "notebooks/03_H2O_water.ipynb",
         "notebooks/04_EO_to_AA_isomerization.ipynb",
-        "notebooks/13_NO_open_shell_radical.ipynb",
-        "docs/user/n2_co_diatomics.md",
-        "docs/user/no_open_shell_radical.md",
         "docs/user/h2o_orbital_optimized_correlation.md",
         "docs/user/eo_to_aa.md",
     }
@@ -1214,11 +1214,9 @@ CANONICAL_SHOWCASE_DECKS: tuple[str, ...] = (
 )
 
 YAML_LEVEL_KEY_ALLOWLIST: dict[str, frozenset[str]] = {
-    "examples/N2_localized_vb.yaml": frozenset({"method", "spin_unrestricted", "default_basis"}),
-    "examples/CO_localized_vb.yaml": frozenset({"method", "spin_unrestricted", "default_basis"}),
-    "examples/NO_localized_vb.yaml": frozenset(
-        {"method", "core_embedding", "environment_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
-    ),
+    "examples/N2_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
+    "examples/CO_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
+    "examples/NO_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
     "examples/LiF_covalent_localized_vb.yaml": frozenset(
         {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "default_basis"}
     ),
@@ -1253,11 +1251,8 @@ YAML_SYSTEM_DEFINING_CONTROL_KEYS: frozenset[str] = frozenset(
 # R5/R7: Pre-Stage-1 legacy datasets lacking primary electronic convergence records.
 CONVERGENCE_RECORD_ALLOWLIST: frozenset[str] = frozenset(
     {
-        "data/diagnostics/notebook_01_n2_prestash.json",
-        "data/diagnostics/notebook_02_co_prestash.json",
         "data/diagnostics/notebook_03_h2o_prestash.json",
         "data/diagnostics/notebook_11_dynamic_correlation_prestash.json",
-        "data/no_ni100_dissociation/stage1_gas_benchmarks.json",
         "data/eo_to_aa_localized_vb/summary.json",
     }
 )
@@ -1694,6 +1689,155 @@ def lint_benchmark_traceability(root: Path) -> tuple[list[DriftFinding], int]:
                         rel,
                     )
                 )
+
+    return findings, checks
+
+
+# C12: Unified showcase page & notebook sync registry (extended per system group rewrite)
+SHOWCASE_PAGE_SYNC_REGISTRY: tuple[dict[str, Any], ...] = (
+    {
+        "system": "N2",
+        "dataset": "data/showcase/n2_showcase.json",
+        "docs": "docs/user/n2_co_diatomics.md",
+        "notebook": "notebooks/01_N2_dinitrogen.ipynb",
+        "top_rung": "mc_pdft_dzp",
+        "required_docs_tokens": ("grid level 4", "never summed", "Compromise Card"),
+    },
+    {
+        "system": "CO",
+        "dataset": "data/showcase/co_showcase.json",
+        "docs": "docs/user/n2_co_diatomics.md",
+        "notebook": "notebooks/02_CO_carbon_monoxide.ipynb",
+        "top_rung": "mc_pdft_dzp",
+        "required_docs_tokens": ("grid level 4", "never summed", "Compromise Card"),
+    },
+    {
+        "system": "NO",
+        "dataset": "data/showcase/no_showcase.json",
+        "docs": "docs/user/no_open_shell_radical.md",
+        "notebook": "notebooks/13_NO_open_shell_radical.ipynb",
+        "top_rung": "mc_pdft_dzp",
+        "required_docs_tokens": ("grid level 4", "never summed", "Compromise Card"),
+    },
+)
+
+_PROVENANCE_LEAK_RE = re.compile(r"\b(ROADMAP\.md|PR\s*#\d+)\b")
+
+
+def lint_showcase_page_sync(root: Path) -> tuple[list[DriftFinding], int]:
+    """C12: Verify rewritten showcase docs & notebooks trace directly to data/showcase/*.json."""
+    findings: list[DriftFinding] = []
+    checks = 0
+    cross = "Showcase Page Sync"
+
+    for entry in SHOWCASE_PAGE_SYNC_REGISTRY:
+        sys_name = entry["system"]
+        ds_rel = entry["dataset"]
+        docs_rel = entry["docs"]
+        nb_rel = entry["notebook"]
+        top_id = entry["top_rung"]
+
+        ds_path = root / ds_rel
+        docs_path = root / docs_rel
+        nb_path = root / nb_rel
+        if not (ds_path.is_file() and docs_path.is_file() and nb_path.is_file()):
+            continue
+
+        ds = json.loads(ds_path.read_text(encoding="utf-8"))
+        docs_text = docs_path.read_text(encoding="utf-8")
+        nb = json.loads(nb_path.read_text(encoding="utf-8"))
+        nb_md, nb_code, nb_out = _notebook_all_text(nb)
+        nb_text = nb_md + "\n" + nb_code + "\n" + nb_out
+
+        rungs_by_id = {r["rung_id"]: r for r in ds.get("rungs", [])}
+        top = rungs_by_id.get(top_id)
+        if not top:
+            continue
+
+        # 1. Verify top-rung headline observables from dataset appear in docs & notebook
+        obs = top.get("observables", {})
+        checks_to_tokens: list[tuple[str, str]] = []
+        if obs.get("r_e_bohr") is not None:
+            checks_to_tokens.append(("r_e_bohr", f"{float(obs['r_e_bohr']):.4f}"))
+        if obs.get("omega_e_cm") is not None:
+            checks_to_tokens.append(("omega_e_cm", f"{float(obs['omega_e_cm']):.2f}"))
+        if obs.get("d_0_ev") is not None:
+            checks_to_tokens.append(("d_0_ev", f"{float(obs['d_0_ev']):.4f}"))
+        if obs.get("d_e_ev") is not None:
+            checks_to_tokens.append(("d_e_ev", f"{float(obs['d_e_ev']):.4f}"))
+
+        for metric_name, tok in checks_to_tokens:
+            checks += 2
+            if tok not in docs_text:
+                findings.append(
+                    DriftFinding(
+                        cross,
+                        f"Docs ({docs_rel})",
+                        f"showcase_page_{sys_name}_{metric_name}",
+                        f"contains dataset {top_id}.{metric_name} token {tok!r}",
+                        f"{tok!r} not found in {docs_rel}",
+                        docs_rel,
+                    )
+                )
+            if tok not in nb_text:
+                findings.append(
+                    DriftFinding(
+                        cross,
+                        f"Notebook ({nb_rel})",
+                        f"showcase_nb_{sys_name}_{metric_name}",
+                        f"contains dataset {top_id}.{metric_name} token {tok!r}",
+                        f"{tok!r} not found in {nb_rel}",
+                        nb_rel,
+                    )
+                )
+
+        # 2. Verify required policy tokens (grid 4, C1 never summed, compromise card)
+        for req_tok in entry.get("required_docs_tokens", ()):
+            checks += 1
+            if req_tok.lower() not in docs_text.lower():
+                findings.append(
+                    DriftFinding(
+                        cross,
+                        f"Docs ({docs_rel})",
+                        "showcase_required_policy_token",
+                        f"contains {req_tok!r}",
+                        f"missing {req_tok!r}",
+                        docs_rel,
+                    )
+                )
+
+        # 3. Verify guard-stopped OO rungs have their stop_reason disclosed in docs
+        for r in ds.get("rungs", []):
+            conv = r.get("convergence") or {}
+            if conv.get("converged") is False and conv.get("stop_reason"):
+                sr = str(conv["stop_reason"])
+                checks += 1
+                if sr not in docs_text:
+                    findings.append(
+                        DriftFinding(
+                            cross,
+                            f"Docs ({docs_rel})",
+                            "showcase_guard_stop_disclosed",
+                            f"discloses guard stop_reason {sr!r} for {r['rung_id']}",
+                            f"{sr!r} not found in {docs_rel}",
+                            docs_rel,
+                        )
+                    )
+
+        # 4. No ROADMAP.md or PR # provenance leakage in user-facing showcase docs
+        checks += 1
+        leak = _PROVENANCE_LEAK_RE.search(docs_text)
+        if leak:
+            findings.append(
+                DriftFinding(
+                    cross,
+                    f"Docs ({docs_rel})",
+                    "showcase_no_provenance_leak",
+                    "no ROADMAP.md or PR # references in user-facing showcase docs",
+                    f"found {leak.group(1)!r}",
+                    docs_rel,
+                )
+            )
 
     return findings, checks
 

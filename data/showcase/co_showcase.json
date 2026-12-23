@@ -3,7 +3,7 @@
   "system": "CO",
   "title": "Carbon Monoxide (CO) Showcase Methodological Ladder (Strict 1c -> TZP -> OO-CAS -> OO-MC-PDFT / OO-PT2)",
   "canonical_deck": "examples/CO_localized_vb.yaml",
-  "deck_hash": "71ec2e2d09b3e17cb722491c3143b6cb196ddd5bbd1cd4604fe04d4277c7fd82",
+  "deck_hash": "1e11f3e2383ca7298bbcd65989504e88a12b27f62ddc7faf8e00dcc28bf5176b",
   "code_version": "76d49d9",
   "generator": "tools/generate_co_showcase.py",
   "provenance": {

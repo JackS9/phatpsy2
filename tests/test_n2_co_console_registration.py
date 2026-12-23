@@ -41,24 +41,24 @@ def test_n2_co_console_registration_lists_and_resolves_decks(tmp_path: Path) -> 
         assert n2["rung"] == "1a"
         assert n2["default_deck"] == "N2_localized_vb.yaml"
         assert n2["reference_deck"] == "examples/N2_localized_vb.yaml"
-        assert n2["legacy_deck"] == "examples/n2.yaml"
+        assert n2["dataset"] == "data/showcase/n2_showcase.json"
         assert n2["recommended_endpoint"] == "/api/v1/vb"
-        assert n2["basis"] == "DZ"
+        assert n2["basis"] == "DZP"
         assert n2["bond_length_bohr"] == 2.0744
         assert n2["docs_path"] == "docs/user/n2_co_diatomics.md"
-        for tok in ("-109.003840", "5.658", "9.91", "ADF-TZP", "dynamic correlation"):
+        for tok in ("2.0920", "2316.14", "9.6306", "9.75429", "grid 4", "never summed"):
             assert tok in n2["spin_note"], f"Missing {tok!r} in N2 spin_note"
 
         co = by_id["co_carbon_monoxide_lvb"]
         assert co["rung"] == "1b"
         assert co["default_deck"] == "CO_localized_vb.yaml"
         assert co["reference_deck"] == "examples/CO_localized_vb.yaml"
-        assert co["legacy_deck"] == "examples/CO.yaml"
+        assert co["dataset"] == "data/showcase/co_showcase.json"
         assert co["recommended_endpoint"] == "/api/v1/vb"
-        assert co["basis"] == "DZ"
+        assert co["basis"] == "DZP"
         assert co["bond_length_bohr"] == 2.132
         assert co["docs_path"] == "docs/user/n2_co_diatomics.md"
-        for tok in ("-112.793971", "0.1271", "0.112", "8.231", "11.23", "no formal charges", "ADF-TZP"):
+        for tok in ("2.1500", "10.8273", "11.11092", "0.4398", "0.10980", "zero formal charges", "grid 4", "never summed"):
             assert tok in co["spin_note"], f"Missing {tok!r} in CO spin_note"
 
         # Detail endpoints and /api/v1/examples resolution
@@ -130,19 +130,19 @@ def test_n2_co_surface_parity_and_caveats() -> None:
         "CO Carbon Monoxide Dative-π Bond (Localized VB)",
         "2.0744",
         "2.132",
-        "-109.003840",
-        "1.9923",
-        "5.658",
-        "9.91",
-        "-112.793971",
-        "1.9928",
-        "0.1271",
-        "0.112",
-        "8.231",
-        "11.23",
-        "ADF-TZP",
-        "dynamic correlation",
+        "2.0920",
+        "2316.14",
+        "9.6306",
+        "9.75429",
+        "2.1500",
+        "10.8273",
+        "11.11092",
+        "0.4398",
+        "0.10980",
+        "grid level 4",
+        "never summed",
         "zero formal charges",
+        "Compromise Card",
         "1e-5",
         "1e-4",
         "1.0",
@@ -165,13 +165,13 @@ def test_n2_co_surface_parity_and_caveats() -> None:
     for tok in ("9.91", "11.23", "dynamic correlation", "0.1271", "0.112", "ADF-TZP"):
         assert tok in nb_readme, f"Missing {tok!r} in notebooks/README.md"
 
-    # Both notebooks carry Console CTA, caveats, tolerances, and exercises
+    # Both notebooks carry Console CTA, showcase framing, compromise card, and grid-4/C1 disclosures
     n2_md = _nb_markdown(N2_NB)
     assert "follow-up" not in n2_md.lower()
-    for tok in ("phatpsy serve", "2.0744", "-109.003840", "5.658", "9.91", "ADF-TZP", "1e-5", "1e-4", "<details>"):
+    for tok in ("phatpsy serve", "2.0744", "9.6306", "n2_showcase.json", "grid level 4", "never summed", "Compromise Card"):
         assert tok in n2_md, f"Missing {tok!r} in {N2_NB.name}"
 
     co_md = _nb_markdown(CO_NB)
     assert "follow-up" not in co_md.lower()
-    for tok in ("phatpsy serve", "2.132", "-112.793971", "0.1271", "0.112", "8.231", "11.23", "0.380", "-7.573", "ADF-TZP", "1e-5", "1e-4", "<details>"):
+    for tok in ("phatpsy serve", "2.132", "10.8273", "0.4398", "0.10980", "co_showcase.json", "grid level 4", "never summed", "Compromise Card"):
         assert tok in co_md, f"Missing {tok!r} in {CO_NB.name}"

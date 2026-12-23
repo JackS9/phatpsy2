@@ -9,12 +9,12 @@
         {
           "path": "examples/N2_localized_vb.yaml",
           "role": "primary",
-          "sha256": "91c95a3b0af365b905b10c7b0f12c1c0a4305cef31ad13d63ead600d5bf2c2c9",
-          "expected_method": "localized_vb",
-          "expected_basis": "DZ",
+          "sha256": "ffba4336a49b5a8d1a87c85031afc62a4c026fcad8e8bc823e0b15107665bf3f",
+          "expected_method": "masked_vb",
+          "expected_basis": null,
           "expected_net_spin": 0,
           "expected_physical_net_spin": 0,
-          "check_atom_basis_matches_default": true
+          "check_atom_basis_matches_default": false
         },
         {
           "path": "examples/n2.yaml",
@@ -28,69 +28,68 @@
         }
       ],
       "dataset": {
-        "path": "data/diagnostics/notebook_01_n2_prestash.json",
+        "path": "data/showcase/n2_showcase.json",
         "synthetic_must_be_false": false,
         "require_provenance": true,
         "metrics": [
           {
-            "name": "N2 LVB total_energy_ha",
+            "name": "N2 mc_pdft_dzp r_e_bohr",
             "json_path": [
-              "cells",
-              "3",
-              "total_energy_ha"
+              "rungs",
+              6,
+              "observables",
+              "r_e_bohr"
             ],
-            "expected": -109.00384003314471,
-            "tol": 1e-05,
-            "unit": "Ha",
-            "display_tokens": [
-              "-109.003840"
-            ],
-            "surfaces": [
-              "docs",
-              "console",
-              "notebook",
-              "notebooks_readme"
-            ]
-          },
-          {
-            "name": "N2 LVB virial_ratio",
-            "json_path": [
-              "cells",
-              "3",
-              "virial_ratio"
-            ],
-            "expected": 1.9922678190565857,
+            "expected": 2.09202,
             "tol": 0.0001,
-            "unit": "-V/T",
+            "unit": "Bohr",
             "display_tokens": [
-              "1.9923"
+              "2.0920"
             ],
             "surfaces": [
               "docs",
               "console",
-              "notebook",
-              "notebooks_readme"
+              "notebook"
             ]
           },
           {
-            "name": "N2 LVB binding_energy_ev",
+            "name": "N2 mc_pdft_dzp omega_e_cm",
             "json_path": [
-              "cells",
-              "3",
-              "binding_energy_ev"
+              "rungs",
+              6,
+              "observables",
+              "omega_e_cm"
             ],
-            "expected": 5.658305780616274,
+            "expected": 2316.14,
+            "tol": 1.0,
+            "unit": "cm^-1",
+            "display_tokens": [
+              "2316.14"
+            ],
+            "surfaces": [
+              "docs",
+              "console",
+              "notebook"
+            ]
+          },
+          {
+            "name": "N2 mc_pdft_dzp d_0_ev",
+            "json_path": [
+              "rungs",
+              6,
+              "observables",
+              "d_0_ev"
+            ],
+            "expected": 9.6306,
             "tol": 0.001,
             "unit": "eV",
             "display_tokens": [
-              "5.658"
+              "9.6306"
             ],
             "surfaces": [
               "docs",
               "console",
-              "notebook",
-              "tutorials_index",
-              "notebooks_readme"
+              "notebook"
             ]
           }
         ]
@@ -102,15 +101,15 @@
         "expected_reference_decks": [
           "examples/N2_localized_vb.yaml"
         ],
-        "expected_legacy_deck": "examples/n2.yaml",
-        "expected_dataset": null,
-        "expected_basis": "DZ",
+        "expected_legacy_deck": null,
+        "expected_dataset": "data/showcase/n2_showcase.json",
+        "expected_basis": "DZP",
         "expected_docs_path": "docs/user/n2_co_diatomics.md",
         "oo_yaml_only": null,
         "required_caveat_tokens": [
-          "ADF-TZP",
-          "dynamic correlation",
-          "9.91"
+          "grid 4",
+          "never summed",
+          "9.75429"
         ]
       },
       "notebook": {
@@ -128,8 +127,8 @@
         "required_in_tutorials_index": true,
         "required_in_user_index": true,
         "required_caveat_tokens": [
-          "ADF-TZP",
-          "dynamic correlation",
+          "grid level 4",
+          "never summed",
           "phatpsy serve"
         ]
       }
@@ -141,12 +140,12 @@
         {
           "path": "examples/CO_localized_vb.yaml",
           "role": "primary",
-          "sha256": "979380d5f5576bdc167682012849478698d51d1e1cb4503a2d7a642888baa428",
-          "expected_method": "localized_vb",
-          "expected_basis": "DZ",
+          "sha256": "6ef50de54ad32d96e0e15ad9962174b2f70236716b9797e60b560f33b7cd990f",
+          "expected_method": "masked_vb",
+          "expected_basis": null,
           "expected_net_spin": 0,
           "expected_physical_net_spin": 0,
-          "check_atom_basis_matches_default": true
+          "check_atom_basis_matches_default": false
         },
         {
           "path": "examples/CO.yaml",
@@ -160,90 +159,68 @@
         }
       ],
       "dataset": {
-        "path": "data/diagnostics/notebook_02_co_prestash.json",
+        "path": "data/showcase/co_showcase.json",
         "synthetic_must_be_false": false,
         "require_provenance": true,
         "metrics": [
           {
-            "name": "CO LVB total_energy_ha",
+            "name": "CO mc_pdft_dzp r_e_bohr",
             "json_path": [
-              "cells",
-              "3",
-              "total_energy_ha"
+              "rungs",
+              6,
+              "observables",
+              "r_e_bohr"
             ],
-            "expected": -112.79397120642932,
-            "tol": 1e-05,
-            "unit": "Ha",
-            "display_tokens": [
-              "-112.793971"
-            ],
-            "surfaces": [
-              "docs",
-              "console",
-              "notebook",
-              "notebooks_readme"
-            ]
-          },
-          {
-            "name": "CO LVB virial_ratio",
-            "json_path": [
-              "cells",
-              "3",
-              "virial_ratio"
-            ],
-            "expected": 1.9928311964386092,
+            "expected": 2.14998,
             "tol": 0.0001,
-            "unit": "-V/T",
+            "unit": "Bohr",
             "display_tokens": [
-              "1.9928"
+              "2.1500"
             ],
             "surfaces": [
               "docs",
               "console",
-              "notebook",
-              "notebooks_readme"
+              "notebook"
             ]
           },
           {
-            "name": "CO LVB dipole_moment_debye",
+            "name": "CO mc_pdft_dzp d_0_ev",
             "json_path": [
-              "cells",
-              "3",
-              "dipole_moment_debye"
+              "rungs",
+              6,
+              "observables",
+              "d_0_ev"
             ],
-            "expected": 0.1270863517560083,
-            "tol": 0.0001,
-            "unit": "D",
-            "display_tokens": [
-              "0.1271"
-            ],
-            "surfaces": [
-              "docs",
-              "console",
-              "notebook",
-              "tutorials_index",
-              "notebooks_readme"
-            ]
-          },
-          {
-            "name": "CO LVB binding_energy_ev",
-            "json_path": [
-              "cells",
-              "3",
-              "binding_energy_ev"
-            ],
-            "expected": 8.231000172776504,
+            "expected": 10.8273,
             "tol": 0.001,
             "unit": "eV",
             "display_tokens": [
-              "8.231"
+              "10.8273"
             ],
             "surfaces": [
               "docs",
               "console",
-              "notebook",
-              "tutorials_index",
-              "notebooks_readme"
+              "notebook"
+            ]
+          },
+          {
+            "name": "CO mc_pdft_dzp dipole_debye",
+            "json_path": [
+              "rungs",
+              6,
+              "observables",
+              "dipole_debye"
+            ],
+            "expected": 0.4398,
+            "tol": 0.0001,
+            "unit": "D",
+            "display_tokens": [
+              "0.4398"
+            ],
+            "surfaces": [
+              "docs",
+              "console",
+              "notebook"
             ]
           }
         ]
@@ -255,16 +232,16 @@
         "expected_reference_decks": [
           "examples/CO_localized_vb.yaml"
         ],
-        "expected_legacy_deck": "examples/CO.yaml",
-        "expected_dataset": null,
-        "expected_basis": "DZ",
+        "expected_legacy_deck": null,
+        "expected_dataset": "data/showcase/co_showcase.json",
+        "expected_basis": "DZP",
         "expected_docs_path": "docs/user/n2_co_diatomics.md",
         "oo_yaml_only": null,
         "required_caveat_tokens": [
-          "ADF-TZP",
-          "dynamic correlation",
-          "11.23",
-          "0.112"
+          "grid 4",
+          "never summed",
+          "11.11092",
+          "0.10980"
         ]
       },
       "notebook": {
@@ -282,9 +259,9 @@
         "required_in_tutorials_index": true,
         "required_in_user_index": true,
         "required_caveat_tokens": [
-          "ADF-TZP",
-          "dynamic correlation",
-          "0.112"
+          "grid level 4",
+          "never summed",
+          "0.10980"
         ]
       }
     },
@@ -295,12 +272,12 @@
         {
           "path": "examples/NO_localized_vb.yaml",
           "role": "primary",
-          "sha256": "3a8b74327bda0cedbb2fd3ddd469a584ab49ec762285823e05d08ba5e759a7ef",
+          "sha256": "d0a90f44920b47164b6720d63cdecdb3141918912e5e61d32727708b1191c913",
           "expected_method": "masked_vb",
-          "expected_basis": "DZP",
+          "expected_basis": null,
           "expected_net_spin": 1,
           "expected_physical_net_spin": 1,
-          "check_atom_basis_matches_default": true
+          "check_atom_basis_matches_default": false
         },
         {
           "path": "examples/NO.yaml",
@@ -314,52 +291,68 @@
         }
       ],
       "dataset": {
-        "path": "data/no_ni100_dissociation/stage1_gas_benchmarks.json",
+        "path": "data/showcase/no_showcase.json",
         "synthetic_must_be_false": false,
-        "require_provenance": false,
+        "require_provenance": true,
         "metrics": [
           {
-            "name": "NO DZP R=2.1747 energy_ha",
+            "name": "NO mc_pdft_dzp r_e_bohr",
             "json_path": [
-              "no_pec",
-              "DZP",
-              3,
-              "energy_ha"
+              "rungs",
+              6,
+              "observables",
+              "r_e_bohr"
             ],
-            "expected": -129.34388382,
-            "tol": 1e-05,
-            "unit": "Ha",
+            "expected": 2.20709,
+            "tol": 0.0001,
+            "unit": "Bohr",
             "display_tokens": [
-              "-129.343884"
+              "2.2071"
             ],
             "surfaces": [
               "docs",
               "console",
-              "notebook",
-              "tutorials_index",
-              "notebooks_readme"
+              "notebook"
             ]
           },
           {
-            "name": "NO DZP opt binding_energy_ev",
+            "name": "NO mc_pdft_dzp d_0_ev",
             "json_path": [
-              "species",
-              "NO",
-              "DZP",
-              "de_ev"
+              "rungs",
+              6,
+              "observables",
+              "d_0_ev"
             ],
-            "expected": 4.8723,
+            "expected": 6.377,
             "tol": 0.001,
             "unit": "eV",
             "display_tokens": [
-              "4.872"
+              "6.3770"
             ],
             "surfaces": [
               "docs",
               "console",
-              "notebook",
-              "tutorials_index",
-              "notebooks_readme"
+              "notebook"
+            ]
+          },
+          {
+            "name": "NO mc_pdft_dzp dipole_debye",
+            "json_path": [
+              "rungs",
+              6,
+              "observables",
+              "dipole_debye"
+            ],
+            "expected": 0.2436,
+            "tol": 0.0001,
+            "unit": "D",
+            "display_tokens": [
+              "0.2436"
+            ],
+            "surfaces": [
+              "docs",
+              "console",
+              "notebook"
             ]
           }
         ]
@@ -371,17 +364,17 @@
         "expected_reference_decks": [
           "examples/NO_localized_vb.yaml"
         ],
-        "expected_legacy_deck": "examples/NO.yaml",
-        "expected_dataset": null,
+        "expected_legacy_deck": null,
+        "expected_dataset": "data/showcase/no_showcase.json",
         "expected_basis": "DZP",
         "expected_docs_path": "docs/user/no_open_shell_radical.md",
         "oo_yaml_only": null,
         "required_caveat_tokens": [
           "net_spin=1",
           "physical_net_spin=1",
-          "ADF-TZP",
-          "dynamic correlation",
-          "6.61"
+          "grid 4",
+          "never summed",
+          "6.496391"
         ]
       },
       "notebook": {
@@ -401,8 +394,8 @@
         "required_caveat_tokens": [
           "net_spin",
           "physical_net_spin",
-          "ADF-TZP",
-          "dynamic correlation",
+          "grid level 4",
+          "never summed",
           "phatpsy serve"
         ]
       }

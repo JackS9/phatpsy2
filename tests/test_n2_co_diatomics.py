@@ -27,6 +27,7 @@ from pathlib import Path
 import pytest
 
 from phatpsy import CalculationDeck, run_localized_vb
+from phatpsy.presets import apply_preset
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 N2_VB_DECK = REPO_ROOT / "examples" / "N2_localized_vb.yaml"
@@ -79,21 +80,16 @@ def test_n2_co_reference_decks_round_trip_and_match_legacy_geometry(
 
     assert deck.net_spin == 0
     assert deck.physical_net_spin == 0
-    assert deck.control.method == "localized_vb"
+    assert deck.control.method == "masked_vb"
     assert deck.control.vb_wavefunction == "cas"
     assert deck.control.domain_mode == "bond_local"
-    assert deck.control.core_embedding == "unprojected_eri"
-    assert deck.control.environment_embedding == "exact_joint_pk"
-    assert deck.control.integral_backend == "prolate"
     assert deck.control.spin_unrestricted is False
-    assert deck.control.default_basis == "DZ"
-    assert deck.control.convergence == pytest.approx(1.0e-6, rel=0.0, abs=0.0)
-    assert deck.control.max_cycles == 200
+    assert deck.control.default_basis is None
 
     assert len(deck.geometry) == 2
     assert tuple(a.id for a in deck.geometry) == expected_ids
     for atom in deck.geometry:
-        assert deck.get_effective_basis_for_atom(atom) == "DZ"
+        assert deck.get_effective_basis_for_atom(atom) == "DZP"
         assert atom.is_active is True
 
     assert _bond_length(deck) == pytest.approx(expected_r, abs=1.0e-12)
@@ -177,27 +173,23 @@ def test_n2_co_prestash_metadata_and_algebraic_invariants(
 
 
 @pytest.mark.parametrize(
-    ("deck_path", "stash_path"),
+    ("deck_path", "expected_e_ha", "expected_mu_d"),
     [
-        (N2_VB_DECK, N2_STASH),
-        (CO_VB_DECK, CO_STASH),
+        (N2_VB_DECK, -108.661059, 0.0),
+        (CO_VB_DECK, -112.403064, 1.1091),
     ],
 )
-def test_n2_co_live_single_point_matches_committed_prestash(
-    deck_path: Path, stash_path: Path
+def test_n2_co_live_compromise_preset_matches_showcase_lane(
+    deck_path: Path, expected_e_ha: float, expected_mu_d: float
 ) -> None:
     deck = CalculationDeck.from_yaml(deck_path.read_text(encoding="utf-8"))
-    ref = json.loads(stash_path.read_text(encoding="utf-8"))["cells"]["3"]
-    state = run_localized_vb(deck, quiet=True)
+    applied = apply_preset(deck, "lvb_sz", extra_overrides={"core_embedding": "all_electron"})
+    state = run_localized_vb(applied.deck, quiet=True)
 
-    assert state["total_energy"] == pytest.approx(ref["total_energy_ha"], abs=_REGEN_ENERGY_TOL_HA)
-    assert state["virial_ratio"] == pytest.approx(ref["virial_ratio"], abs=_REGEN_VIRIAL_TOL)
-    assert state["dipole_moment_debye"] == pytest.approx(
-        ref["dipole_moment_debye"], abs=_REGEN_DIPOLE_TOL_D
-    )
-    assert state["binding_energy_ev"] == pytest.approx(
-        ref["binding_energy_ev"], abs=_REGEN_DE_TOL_EV
-    )
+    assert state["converged"] is True
+    assert state["total_energy"] == pytest.approx(expected_e_ha, abs=_REGEN_ENERGY_TOL_HA)
+    assert abs(state["virial_ratio"] - 2.0) <= 0.05
+    assert state["dipole_moment_debye"] == pytest.approx(expected_mu_d, abs=_REGEN_DIPOLE_TOL_D)
 
 
 @pytest.mark.parametrize("nb_path", [N2_NB, CO_NB])
@@ -210,7 +202,7 @@ def test_n2_co_notebooks_valid_and_populated(nb_path: Path) -> None:
     nb = json.loads(raw)
     assert nb.get("nbformat", 0) >= 4
     cells = nb.get("cells", [])
-    assert len(cells) == 24
+    assert len(cells) == 11
     for idx, cell in enumerate(cells):
         if cell.get("cell_type") == "code":
             assert cell.get("outputs"), f"{nb_path.name} cell {idx} has empty outputs"

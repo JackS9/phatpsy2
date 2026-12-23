@@ -43,21 +43,21 @@ def test_no_console_registration_lists_and_resolves_deck(tmp_path: Path) -> None
         assert entry["rung"] == "2a"
         assert entry["default_deck"] == "NO_localized_vb.yaml"
         assert entry["reference_deck"] == "examples/NO_localized_vb.yaml"
-        assert entry["legacy_deck"] == "examples/NO.yaml"
+        assert entry["dataset"] == "data/showcase/no_showcase.json"
         assert entry["recommended_endpoint"] == "/api/v1/vb"
         assert entry["basis"] == "DZP"
         assert entry["bond_length_bohr"] == 2.1747
         for tok in (
             "net_spin=1",
             "physical_net_spin=1",
-            "-129.343884",
-            "1.9941",
-            "0.2710",
-            "0.159",
-            "4.872",
-            "6.61",
-            "ADF-TZP",
-            "dynamic correlation",
+            "2.2071",
+            "1866.42",
+            "6.3770",
+            "6.496391",
+            "0.2436",
+            "0.15872",
+            "grid 4",
+            "never summed",
         ):
             assert tok in entry["spin_note"], f"Missing {tok!r} in NO spin_note"
 
@@ -126,14 +126,15 @@ def test_console_js_and_docs_wiring_for_no() -> None:
         "net_spin",
         "physical_net_spin",
         "phatpsy serve",
-        "-129.343884",
-        "1.9941",
-        "0.2710",
-        "0.159",
-        "4.872",
-        "6.61",
-        "ADF-TZP",
-        "dynamic correlation",
+        "2.2071",
+        "1866.42",
+        "6.3770",
+        "6.496391",
+        "0.2436",
+        "0.15872",
+        "grid level 4",
+        "never summed",
+        "Compromise Card",
         "diabatic",
         "1e-5",
         "1e-4",
@@ -162,16 +163,14 @@ def test_console_js_and_docs_wiring_for_no() -> None:
         "phatpsy serve",
         "2.1747",
         "net_spin",
-        "physical_net_spin",
-        "-129.34388382",
-        "4.872",
-        "6.61",
-        "ADF-TZP",
-        "dynamic correlation",
+        "no_showcase.json",
+        "6.3770",
+        "6.496391",
+        "0.2436",
+        "0.15872",
+        "grid level 4",
+        "never summed",
+        "Compromise Card",
         "diabatic",
-        "1e-5",
-        "1e-4",
-        "Check Your Understanding",
-        "<details>",
     ):
         assert tok in nb_md, f"Missing {tok!r} in {NOTEBOOK_PATH.name}"

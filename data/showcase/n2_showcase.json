@@ -3,7 +3,7 @@
   "system": "N2",
   "title": "Dinitrogen (N2) Showcase Methodological Ladder (Strict 1c -> TZP -> OO-CAS -> OO-MC-PDFT / OO-PT2)",
   "canonical_deck": "examples/N2_localized_vb.yaml",
-  "deck_hash": "e015f521ca4d027ff064200e6f2920763149ecaad812f3d5c191a5d5abe00a20",
+  "deck_hash": "87f864d75f1388fbecac6f1300342d3ae022ba2bf22ff6bcc28f6c7211ecdc9c",
   "code_version": "76d49d9",
   "generator": "tools/generate_n2_showcase.py",
   "provenance": {

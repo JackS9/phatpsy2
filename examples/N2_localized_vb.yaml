@@ -1,8 +1,7 @@
-title: Dinitrogen (N2) Localized VB (DZ, bond_local, R=2.0744 Bohr)
+title: Dinitrogen (N2) Localized VB (R=2.0744 Bohr)
 control:
-  method: localized_vb
+  method: masked_vb
   spin_unrestricted: false
-  default_basis: DZ
 geometry:
 - element: N
   xyz:

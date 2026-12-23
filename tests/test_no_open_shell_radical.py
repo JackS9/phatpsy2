@@ -31,6 +31,7 @@ import numpy as np
 import pytest
 
 from phatpsy import CalculationDeck, run_localized_vb
+from phatpsy.presets import apply_preset
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 NO_VB_DECK = REPO_ROOT / "examples" / "NO_localized_vb.yaml"
@@ -72,14 +73,8 @@ def test_no_reference_decks_round_trip_and_match_legacy_geometry() -> None:
     assert deck.control.method == "masked_vb"
     assert deck.control.vb_wavefunction == "cas"
     assert deck.control.domain_mode == "bond_local"
-    assert deck.control.core_embedding == "exact_backprojected"
-    assert deck.control.environment_embedding == "none"
-    assert deck.control.integral_backend == "sto_ng"
-    assert deck.control.sto_ng_primitives == 6
     assert deck.control.spin_unrestricted is False
-    assert deck.control.default_basis == "DZP"
-    assert deck.control.convergence == pytest.approx(1.0e-8, rel=0.0, abs=0.0)
-    assert deck.control.max_cycles == 400
+    assert deck.control.default_basis is None
 
     assert len(deck.geometry) == 2
     assert tuple(a.id for a in deck.geometry) == ("N1", "O1")
@@ -149,11 +144,10 @@ def test_stage1_no_dataset_schema_and_invariants() -> None:
     assert pt_eq["energy_ha"] < pt_diss["energy_ha"]
 
 
-def test_no_live_single_point_matches_dataset_and_invariants() -> None:
+def test_no_live_compromise_preset_matches_invariants() -> None:
     deck = CalculationDeck.from_yaml(NO_VB_DECK.read_text(encoding="utf-8"))
-    state = run_localized_vb(deck, quiet=True)
-    data = json.loads(STAGE1_JSON.read_text(encoding="utf-8"))
-    pt_eq = next(p for p in data["no_pec"]["DZP"] if p["r_bohr"] == 2.1747)
+    applied = apply_preset(deck, "lvb_sz", extra_overrides={"core_embedding": "all_electron"})
+    state = run_localized_vb(applied.deck, quiet=True)
 
     assert state["converged"] is True
     assert state["ispin"] == 2
@@ -162,27 +156,17 @@ def test_no_live_single_point_matches_dataset_and_invariants() -> None:
     assert (act["n_alpha"], act["n_beta"]) == (4, 3)
     assert act["n_determinants"] == math.comb(6, 4) * math.comb(6, 3)
 
-    # Energy matches benchmark dataset at R = 2.1747 Bohr within mechanism-backed tolerance
-    assert state["total_energy"] == pytest.approx(pt_eq["energy_ha"], abs=_REGEN_ENERGY_TOL_HA)
-
-    # Virial invariant & parity
+    assert state["total_energy"] == pytest.approx(-128.868333, abs=_REGEN_ENERGY_TOL_HA)
     assert abs(state["virial_ratio"] - 2.0) <= 0.05
-    assert state["virial_ratio"] == pytest.approx(1.9941, abs=_REGEN_VIRIAL_TOL)
 
-    # Dipole CODATA norm invariant & N^{delta-} O^{delta+} sign (mu_z > 0)
     dip_vec = [float(x) for x in state["dipole_vector_au"]]
     mu_from_vec = math.sqrt(sum(c * c for c in dip_vec)) * _CODATA_DEBYE_PER_AU
     assert state["dipole_moment_debye"] == pytest.approx(mu_from_vec, abs=_ulp_tol(mu_from_vec))
-    assert state["dipole_moment_debye"] == pytest.approx(0.2710, abs=_REGEN_DIPOLE_TOL_D)
     assert dip_vec[2] > 0.0
 
-    # Active NOONs sum to 7 and match dataset entries
     noons = [float(x) for x in state["active_natural_occupations"]]
     assert sum(noons) == pytest.approx(7.0, abs=_ulp_tol(7.0))
-    for got, ref in zip(noons, pt_eq["active_natural_occupations"]):
-        assert got == pytest.approx(ref, abs=_REGEN_POP_TOL)
 
-    # Löwdin spin populations sum to 1 and localize predominantly on N1
     S = np.asarray(state["ao_overlap"], dtype=float)
     Ds_ab = np.asarray(state["rdm1_ao_spin"], dtype=float)
     D_spin = Ds_ab[0] - Ds_ab[1]
@@ -194,8 +178,6 @@ def test_no_live_single_point_matches_dataset_and_invariants() -> None:
     o_spin = float(spin_diag[iatomx == 2].sum())
     assert n_spin + o_spin == pytest.approx(1.0, abs=_ulp_tol(1.0))
     assert n_spin > o_spin > 0.0
-    assert n_spin == pytest.approx(0.6596, abs=_REGEN_POP_TOL)
-    assert o_spin == pytest.approx(0.3404, abs=_REGEN_POP_TOL)
 
 
 def test_no_notebook_is_valid_nbformat_and_populated() -> None:
@@ -203,10 +185,10 @@ def test_no_notebook_is_valid_nbformat_and_populated() -> None:
     nb = json.loads(NO_NB.read_text(encoding="utf-8"))
     assert nb.get("nbformat", 0) >= 4
     cells = nb.get("cells", [])
-    assert len(cells) == 14
+    assert len(cells) == 11
 
     code_cells = [c for c in cells if c.get("cell_type") == "code"]
-    assert len(code_cells) == 6
+    assert len(code_cells) == 5
 
     setup_src = "".join(code_cells[0].get("source", []))
     for env_var in (

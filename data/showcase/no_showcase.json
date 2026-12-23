@@ -3,7 +3,7 @@
   "system": "NO",
   "title": "Nitric Oxide (NO, X^2Pi) Showcase Methodological Ladder (Strict 1c -> TZP -> OO-CAS -> OO-MC-PDFT / OO-PT2)",
   "canonical_deck": "examples/NO_localized_vb.yaml",
-  "deck_hash": "9bc027ebcd9d8d592337fd0545d9be849718bfabaf04e38ca093ba143da9d773",
+  "deck_hash": "f75de27af404ada1e046c5e22421fb1d0561073d0cacd556842a396c712f6f31",
   "code_version": "76d49d9",
   "generator": "tools/generate_no_showcase.py",
   "provenance": {
