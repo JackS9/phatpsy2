@@ -2,8 +2,6 @@ title: Ring-Opened CH2-CH2-O Singlet Biradical Intermediate (Localized VB CAS(4,
   SZ/STO-6G Minimum)
 control:
   method: masked_vb
-  core_embedding: all_electron
-  integral_backend: sto_ng
   vb_orbital_specs:
   - role: inactive
     atoms:
@@ -65,9 +63,6 @@ control:
     - O1
     - H3
   spin_unrestricted: false
-  max_cycles: 400
-  convergence: 1.0e-08
-  default_basis: SZ
 geometry:
 - element: C
   xyz:

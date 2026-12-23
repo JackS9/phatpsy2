@@ -517,52 +517,52 @@
         {
           "path": "examples/EO_localized_vb.yaml",
           "role": "primary",
-          "sha256": "45b038b1b8a864f9625ed660dd93072fbae71d476b212a292c7e41476c216413",
+          "sha256": "f66e965e04fafd1b05b9977c376cdbdae696c8a7260fed2a03a51e0cb1f8a390",
           "expected_method": "masked_vb",
-          "expected_basis": "SZ",
+          "expected_basis": null,
           "expected_net_spin": 0,
           "expected_physical_net_spin": null,
-          "check_atom_basis_matches_default": true
+          "check_atom_basis_matches_default": false
         },
         {
           "path": "examples/EO_to_Biradical_TS1_localized_vb.yaml",
           "role": "primary",
-          "sha256": "7a33c85ddbb3443e8ff50267b017d301fdcd2c7d700e287cda1987f4fb57d755",
+          "sha256": "161a0c39ef510fd2cdd77dcb4a4ceec1c240b4af9b6893f5fae5baad3683f356",
           "expected_method": "masked_vb",
           "expected_basis": "SZ",
           "expected_net_spin": 0,
           "expected_physical_net_spin": null,
-          "check_atom_basis_matches_default": true
+          "check_atom_basis_matches_default": false
         },
         {
           "path": "examples/EO_Biradical_localized_vb.yaml",
           "role": "primary",
-          "sha256": "866abf786161ff8de8121c4788c8b503f6fcc0618b27a239195441c5d4dfaaea",
+          "sha256": "4a481e96c9fc314142d6693ebc134c725f0ca31f5901898d71748d0c8c2bbcd5",
           "expected_method": "masked_vb",
-          "expected_basis": "SZ",
+          "expected_basis": null,
           "expected_net_spin": 0,
           "expected_physical_net_spin": null,
-          "check_atom_basis_matches_default": true
+          "check_atom_basis_matches_default": false
         },
         {
           "path": "examples/EO_to_AA_TS_localized_vb.yaml",
           "role": "primary",
-          "sha256": "c01c46a051d976c5b6d5cea8dc162d47200958acd226b24a8abceced04a43fe3",
+          "sha256": "a1ca53113775bb4c65b6c3055df4cc7a663ee4ce133cf5adde0750c2e992b063",
           "expected_method": "masked_vb",
-          "expected_basis": "SZ",
+          "expected_basis": null,
           "expected_net_spin": 0,
           "expected_physical_net_spin": null,
-          "check_atom_basis_matches_default": true
+          "check_atom_basis_matches_default": false
         },
         {
           "path": "examples/AA_localized_vb.yaml",
           "role": "primary",
-          "sha256": "b41dfecd94f78c4cb67a533811680d41024efcb1aaa4bee3ec795e5a922b41c0",
+          "sha256": "30897df09574826b5895bd95925633ce56dd8b1d077ee3dc0f53d7c77d5a1eb8",
           "expected_method": "masked_vb",
-          "expected_basis": "SZ",
+          "expected_basis": null,
           "expected_net_spin": 0,
           "expected_physical_net_spin": null,
-          "check_atom_basis_matches_default": true
+          "check_atom_basis_matches_default": false
         },
         {
           "path": "examples/EO.yaml",
@@ -576,43 +576,24 @@
         }
       ],
       "dataset": {
-        "path": "data/eo_to_aa_localized_vb/summary.json",
+        "path": "data/showcase/eo_to_aa_showcase.json",
         "synthetic_must_be_false": false,
-        "require_provenance": false,
+        "require_provenance": true,
         "metrics": [
           {
-            "name": "EO SZ total_energy_ha",
+            "name": "EO -> TS2 mc_pdft_dzp Ea(298 K)",
             "json_path": [
-              "stationary_points",
-              "EO",
-              "energy_ha"
+              "rungs",
+              11,
+              "observables",
+              "rate_determining_eo_to_ts2_vs_experiment",
+              "ea_rrho_298_kcal_mol"
             ],
-            "expected": -152.29519282,
-            "tol": 1e-05,
-            "unit": "Ha",
-            "display_tokens": [
-              "-152.295193",
-              "-152.29519282"
-            ],
-            "surfaces": [
-              "docs",
-              "console",
-              "notebook",
-              "notebooks_readme"
-            ]
-          },
-          {
-            "name": "EO -> TS1 barrier_kcal_mol",
-            "json_path": [
-              "energetics",
-              "delta_E_dagger_step1_TS1_minus_EO",
-              "kcal_mol"
-            ],
-            "expected": 25.64,
-            "tol": 0.02,
+            "expected": 51.044,
+            "tol": 0.05,
             "unit": "kcal/mol",
             "display_tokens": [
-              "25.64"
+              "51.04"
             ],
             "surfaces": [
               "docs",
@@ -623,59 +604,19 @@
             ]
           },
           {
-            "name": "EO -> BIRAD energy_kcal_mol",
+            "name": "EO -> AA mc_pdft_dzp Delta_r H(298 K)",
             "json_path": [
-              "energetics",
-              "delta_E_birad_minus_EO",
-              "kcal_mol"
+              "rungs",
+              11,
+              "observables",
+              "reaction_enthalpy_eo_to_aa_vs_experiment",
+              "delta_h_298_kcal_mol"
             ],
-            "expected": 22.43,
-            "tol": 0.02,
+            "expected": -24.175,
+            "tol": 0.05,
             "unit": "kcal/mol",
             "display_tokens": [
-              "22.43"
-            ],
-            "surfaces": [
-              "docs",
-              "console",
-              "notebook",
-              "tutorials_index",
-              "notebooks_readme"
-            ]
-          },
-          {
-            "name": "EO -> TS2 barrier_kcal_mol",
-            "json_path": [
-              "energetics",
-              "delta_E_dagger_fwd",
-              "kcal_mol"
-            ],
-            "expected": 55.884,
-            "tol": 0.02,
-            "unit": "kcal/mol",
-            "display_tokens": [
-              "55.88"
-            ],
-            "surfaces": [
-              "docs",
-              "console",
-              "notebook",
-              "tutorials_index",
-              "notebooks_readme"
-            ]
-          },
-          {
-            "name": "EO -> AA reaction_energy_kcal_mol",
-            "json_path": [
-              "energetics",
-              "delta_E_rxn_AA_minus_EO",
-              "kcal_mol"
-            ],
-            "expected": -26.892,
-            "tol": 0.02,
-            "unit": "kcal/mol",
-            "display_tokens": [
-              "-26.89"
+              "-24.18"
             ],
             "surfaces": [
               "docs",
@@ -698,16 +639,16 @@
           "examples/EO_to_AA_TS_localized_vb.yaml",
           "examples/AA_localized_vb.yaml"
         ],
-        "expected_legacy_deck": "examples/EO.yaml",
-        "expected_dataset": "data/eo_to_aa_localized_vb/summary.json",
-        "expected_basis": "SZ",
+        "expected_legacy_deck": null,
+        "expected_dataset": "data/showcase/eo_to_aa_showcase.json",
+        "expected_basis": "DZP",
         "expected_docs_path": "docs/user/eo_to_aa.md",
         "oo_yaml_only": null,
         "required_caveat_tokens": [
-          "SZ/STO-6G",
-          "ADF-TZP",
-          "dynamic correlation",
-          "49.50"
+          "grid 4",
+          "never summed",
+          "-27.03",
+          "pending"
         ]
       },
       "notebook": {
@@ -725,9 +666,10 @@
         "required_in_tutorials_index": true,
         "required_in_user_index": true,
         "required_caveat_tokens": [
-          "SZ/STO-6G",
-          "ADF-TZP",
-          "dynamic correlation",
+          "grid level 4",
+          "never summed",
+          "-27.03",
+          "pending",
           "phatpsy serve"
         ]
       }
@@ -871,74 +813,27 @@
       "label": "Rung 3/4 Companion (Notebook 11 OO on EO)",
       "decks": [],
       "dataset": {
-        "path": "data/diagnostics/notebook_11_dynamic_correlation_prestash.json",
+        "path": "data/showcase/eo_to_aa_showcase.json",
         "synthetic_must_be_false": false,
         "require_provenance": true,
         "metrics": [
           {
-            "name": "EO DZ MaskedVB e_vb_ha",
+            "name": "NB11 oo_mc_pdft_1hop_dzp TS2 Ea(298 K)",
             "json_path": [
-              "cells",
-              "5",
-              "e_vb_ha"
+              "rungs",
+              13,
+              "observables",
+              "rate_determining_eo_to_ts2_vs_experiment",
+              "ea_rrho_298_kcal_mol"
             ],
-            "expected": -152.68136150892747,
-            "tol": 1e-05,
-            "unit": "Ha",
+            "expected": 42.818,
+            "tol": 0.05,
+            "unit": "kcal/mol",
             "display_tokens": [
-              "24.91"
+              "42.82"
             ],
             "surfaces": [
-              "notebooks_readme"
-            ]
-          },
-          {
-            "name": "EO DZ OO-PT2 e_tot_ha",
-            "json_path": [
-              "cells",
-              "7",
-              "e_tot_ha"
-            ],
-            "expected": -153.03244341270033,
-            "tol": 1e-05,
-            "unit": "Ha",
-            "display_tokens": [],
-            "surfaces": []
-          },
-          {
-            "name": "EO DZ OO-MC-PDFT strict e_pdft_final_ha",
-            "json_path": [
-              "cells",
-              "9",
-              "strict",
-              "e_pdft_final_ha"
-            ],
-            "expected": -153.4687452157774,
-            "tol": 1e-05,
-            "unit": "Ha",
-            "display_tokens": [
-              "9.48"
-            ],
-            "surfaces": [
-              "notebooks_readme"
-            ]
-          },
-          {
-            "name": "EO DZ OO-MC-PDFT 1-hop e_pdft_final_ha",
-            "json_path": [
-              "cells",
-              "9",
-              "one_hop",
-              "e_pdft_final_ha"
-            ],
-            "expected": -153.50401374347746,
-            "tol": 1e-05,
-            "unit": "Ha",
-            "display_tokens": [
-              "-1.11"
-            ],
-            "surfaces": [
-              "notebooks_readme"
+              "notebook"
             ]
           }
         ]

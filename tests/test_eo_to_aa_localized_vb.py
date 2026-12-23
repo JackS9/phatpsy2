@@ -15,6 +15,7 @@ from phatpsy.multicenter_integrals import (
     molecular_ao_integrals,
     sto_ng_ao_integrals,
 )
+from phatpsy.presets import apply_preset
 from phatpsy.schema import AtomConfig, CalculationDeck, ControlConfig
 from phatpsy.vb_driver import LocalizedVBDriver, _build_general_vb_setup, _resolve_atom_stos
 
@@ -302,7 +303,11 @@ def test_eo_to_aa_stationary_decks_live_anti_circular():
         ("TS", "EO_to_AA_TS_localized_vb.yaml"),
         ("AA", "AA_localized_vb.yaml"),
     ]:
-        deck = CalculationDeck.from_yaml(REPO_ROOT / "examples" / fname)
+        deck = apply_preset(
+            CalculationDeck.from_yaml(REPO_ROOT / "examples" / fname),
+            "lvb_sz",
+            extra_overrides={"core_embedding": "all_electron"},
+        ).deck
         st, g = drv.energy_and_gradient(deck)
         assert st.converged is True
         assert float(np.linalg.norm(g)) < 5.0e-4
@@ -336,7 +341,11 @@ def test_eo_to_aa_two_step_ts1_biradical_and_irc1_live():
         ("TS1", "EO_to_Biradical_TS1_localized_vb.yaml"),
         ("BIRAD", "EO_Biradical_localized_vb.yaml"),
     ]:
-        deck = CalculationDeck.from_yaml(REPO_ROOT / "examples" / fname)
+        deck = apply_preset(
+            CalculationDeck.from_yaml(REPO_ROOT / "examples" / fname),
+            "lvb_sz",
+            extra_overrides={"core_embedding": "all_electron"},
+        ).deck
         st, g = drv.energy_and_gradient(deck)
         assert st.converged is True
         assert float(np.linalg.norm(g)) < 5.0e-4
@@ -375,7 +384,11 @@ def test_eo_to_aa_two_step_ts1_biradical_and_irc1_live():
     ]
     assert interior_pts
     sample_pt = interior_pts[len(interior_pts) // 2]
-    eo_deck = CalculationDeck.from_yaml(REPO_ROOT / "examples" / "EO_localized_vb.yaml")
+    eo_deck = apply_preset(
+        CalculationDeck.from_yaml(REPO_ROOT / "examples" / "EO_localized_vb.yaml"),
+        "lvb_sz",
+        extra_overrides={"core_embedding": "all_electron"},
+    ).deck
     sample_deck = copy.deepcopy(eo_deck)
     for atom, xyz in zip(sample_deck.geometry, sample_pt["coordinates"]):
         atom.xyz = [float(c) for c in xyz]

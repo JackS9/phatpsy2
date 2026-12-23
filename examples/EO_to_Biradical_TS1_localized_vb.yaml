@@ -1,8 +1,6 @@
 title: EO -> CH2-CH2-O Ring-Opening TS1 (Localized VB CAS(4,4) SZ/STO-6G Saddle)
 control:
   method: masked_vb
-  core_embedding: all_electron
-  integral_backend: sto_ng
   vb_orbital_specs:
   - role: inactive
     atoms:
@@ -205,8 +203,6 @@ control:
     - 0.04182038
     - 1.2809905
   spin_unrestricted: false
-  max_cycles: 400
-  convergence: 1.0e-08
   default_basis: SZ
 geometry:
 - element: C

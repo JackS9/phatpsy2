@@ -117,7 +117,7 @@ def test_eo_to_aa_showcase_dataset_schema_ladder_and_invariants() -> None:
         assert s1["observable_role"] == "step1_ring_opening_vs_same_basis_ref_only"
         assert s1["not_for_experiment_comparison"] is True
         assert rxn["observable_role"] == "reaction_enthalpy_vs_experiment"
-        assert rxn["expt_atct_delta_h_298_kcal_mol"] == -27.04
+        assert rxn["expt_atct_delta_h_298_kcal_mol"] == -27.03
         # DZP geometry compromise explicitly flagged
         if r["basis"] == "DZP":
             assert obs["geometry_compromise_c2b"] is True
@@ -182,9 +182,9 @@ def test_eo_to_aa_benchmark_burndown_sourced_uncertainties() -> None:
             f"EO_to_AA.{key} still unverified: {entry['status']}"
         )
         assert entry.get("definition"), f"EO_to_AA.{key} missing explicit definition"
-    assert eo_obs["reaction_enthalpy_298k_atct_kj_mol"]["value"] == -113.13
+    assert eo_obs["reaction_enthalpy_298k_atct_kj_mol"]["value"] == -113.11
     assert eo_obs["reaction_enthalpy_298k_atct_kj_mol"]["uncertainty"] == 0.4
-    assert eo_obs["reaction_enthalpy_298k_atct_kcal_mol"]["value"] == -27.04
+    assert eo_obs["reaction_enthalpy_298k_atct_kcal_mol"]["value"] == -27.03
     assert eo_obs["reaction_enthalpy_298k_atct_kcal_mol"]["uncertainty"] == 0.1
     assert eo_obs["activation_energy_forward_kcal_mol"]["value"] == 57.2
 

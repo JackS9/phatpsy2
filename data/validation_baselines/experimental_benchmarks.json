@@ -486,34 +486,34 @@
     },
     "EO_to_AA": {
       "reaction_enthalpy_kcal_mol": -27.2,
-      "reaction_enthalpy_298k_atct_kj_mol": -113.13,
-      "reaction_enthalpy_298k_atct_kcal_mol": -27.04,
+      "reaction_enthalpy_298k_atct_kj_mol": -113.11,
+      "reaction_enthalpy_298k_atct_kcal_mol": -27.03,
       "reaction_enthalpy_0k_atct_kcal_mol": -27.52,
       "activation_energy_forward_kcal_mol": 57.2,
       "description": "Exothermic unimolecular isomerization of ethylene oxide (oxirane) to acetaldehyde via two-step C-O ring opening (TS1 -> biradical) and rate-determining 1,2-H shift (TS2)",
       "observables": {
         "reaction_enthalpy_298k_atct_kj_mol": {
-          "value": -113.13,
+          "value": -113.11,
           "unit": "kJ/mol",
           "uncertainty": 0.4,
-          "definition": "Standard gas-phase reaction enthalpy Delta_r H^0(298.15 K) = Delta_f H^0(AA, -165.41 +/- 0.22) - Delta_f H^0(EO, -52.28 +/- 0.33) kJ/mol; includes ZPE and 298.15 K thermal enthalpy",
-          "source": "Active Thermochemical Tables (ATcT), Ruscic et al., Argonne National Laboratory (95% confidence, quadrature uncertainty)",
+          "definition": "Standard gas-phase reaction enthalpy Delta_r H^0(298.15 K) = Delta_f H^0(AA, -165.39 +/- 0.22) - Delta_f H^0(EO, -52.28 +/- 0.33) kJ/mol (ATcT TN ver. 1.228); includes ZPE and 298.15 K thermal enthalpy",
+          "source": "Active Thermochemical Tables (ATcT), TN ver. 1.228, Ruscic et al., Argonne National Laboratory (95% confidence, quadrature uncertainty)",
           "status": "verified"
         },
         "reaction_enthalpy_298k_atct_kcal_mol": {
-          "value": -27.04,
+          "value": -27.03,
           "unit": "kcal/mol",
           "uncertainty": 0.1,
-          "definition": "Standard gas-phase reaction enthalpy Delta_r H^0(298.15 K) converted from ATcT -113.13 +/- 0.40 kJ/mol via 1 kcal/mol = 4.184 kJ/mol; distinct from electronic Delta_E_rxn and 0 K Delta_H(0 K)",
-          "source": "Active Thermochemical Tables (ATcT), Ruscic et al., Argonne National Laboratory (95% confidence)",
+          "definition": "Standard gas-phase reaction enthalpy Delta_r H^0(298.15 K) converted from ATcT TN ver. 1.228 -113.11 +/- 0.40 kJ/mol via 1 kcal/mol = 4.184 kJ/mol; distinct from electronic Delta_E_rxn and 0 K Delta_H(0 K)",
+          "source": "Active Thermochemical Tables (ATcT), TN ver. 1.228, Ruscic et al., Argonne National Laboratory (95% confidence)",
           "status": "verified"
         },
         "reaction_enthalpy_0k_atct_kcal_mol": {
           "value": -27.52,
           "unit": "kcal/mol",
           "uncertainty": 0.1,
-          "definition": "0 K gas-phase reaction enthalpy Delta_r H^0(0 K) = Delta_f H^0_0(AA, -154.88 +/- 0.22) - Delta_f H^0_0(EO, -39.72 +/- 0.33) = -115.16 +/- 0.40 kJ/mol (electronic + ZPE only)",
-          "source": "Active Thermochemical Tables (ATcT), Ruscic et al., Argonne National Laboratory (95% confidence)",
+          "definition": "0 K gas-phase reaction enthalpy Delta_r H^0(0 K) = Delta_f H^0_0(AA, -154.86 +/- 0.22) - Delta_f H^0_0(EO, -39.72 +/- 0.33) = -115.14 +/- 0.40 kJ/mol (ATcT TN ver. 1.228; electronic + ZPE only)",
+          "source": "Active Thermochemical Tables (ATcT), TN ver. 1.228, Ruscic et al., Argonne National Laboratory (95% confidence)",
           "status": "verified"
         },
         "reaction_enthalpy_kcal_mol": {
