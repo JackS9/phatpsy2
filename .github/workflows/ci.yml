@@ -323,25 +323,28 @@ jobs:
 
       - name: Install gfortran and cmake (Homebrew)
         if: steps.mode.outputs.run_code == 'true'
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
         run: |
-          brew install gcc cmake
+          command -v gfortran >/dev/null || brew install gcc
+          command -v cmake >/dev/null || brew install cmake
 
       - name: Cache pip wheels (macOS smoke)
         if: steps.mode.outputs.run_code == 'true'
         uses: actions/cache@v4
         with:
           path: ~/Library/Caches/pip
-          key: ${{ runner.os }}-${{ runner.arch }}-pip-3.12-smoke-${{ hashFiles('.github/workflows/ci.yml', 'pyproject.toml') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-pip-3.12-smoke-v2-${{ hashFiles('.github/workflows/ci.yml', 'pyproject.toml') }}
           restore-keys: |
-            ${{ runner.os }}-${{ runner.arch }}-pip-3.12-smoke-
+            ${{ runner.os }}-${{ runner.arch }}-pip-3.12-smoke-v2-
 
-      - name: Create venv and install core + smoke dependencies
+      - name: Create venv and install core + smoke dependencies (without PySCF arm64 sdist)
         if: steps.mode.outputs.run_code == 'true'
         run: |
           python3 -m venv .venv
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install -e .
-          .venv/bin/pip install pytest meson ninja setuptools
+          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest meson ninja setuptools
+          .venv/bin/pip install --no-deps -e .
 
       - name: Build Fortran core and _phatpsy_core on macOS
         if: steps.mode.outputs.run_code == 'true'
@@ -351,7 +354,7 @@ jobs:
         run: |
           bash make_build_test.sh
 
-      - name: Run macOS Accelerate localized-VB & f2py smoke suite
+      - name: Run macOS Accelerate Fortran & f2py smoke suite
         if: steps.mode.outputs.run_code == 'true'
         env:
           OPENBLAS_NUM_THREADS: "1"
@@ -362,4 +365,4 @@ jobs:
           MPLBACKEND: "Agg"
         run: |
           PYTHONPATH=. .venv/bin/python -c "import phatpsy, _phatpsy_core; print('PHATPSY', phatpsy.__version__)"
-          PYTHONPATH=. .venv/bin/pytest tests/test_modelpot.py tests/test_lif_diabatic_crossing.py tests/test_n2_co_diatomics.py -v --tb=short
+          PYTHONPATH=. .venv/bin/pytest tests/test_modelpot.py tests/test_builder.py tests/test_two_center_integrals.py -v --tb=short

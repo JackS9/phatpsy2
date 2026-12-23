@@ -44,6 +44,9 @@ pip install --upgrade pip
 pip install -e ".[dev]"
 ```
 
+!!! note "Apple Silicon (`arm64`) macOS & PySCF"
+    If PyPI does not provide a prebuilt `pyscf` binary wheel for your macOS `arm64` Python version, install `pyscf` via `conda-forge` (or use `pip install --no-deps -e .` for Fortran/prolate-STO workflows that do not invoke `pyscf`).
+
 ### 2. Configure and Compile Native Fortran Targets (CMake)
 
 Fortran 2018 compilation and `f2py` extension generation remain CMake-driven:
