@@ -181,14 +181,26 @@ def test_dynamic_exponents_deck():
     from phatpsy.driver import PhatpsyDriver
 
     driver = PhatpsyDriver(quiet=True)
-    deck = build_diatomic("N", "N", 2.0744, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr")
-    deck.control.use_dynamic_exponents = True
-    deck.control.max_cycles = 10
 
-    stdin_text = deck.to_stdin_text()
+    # Neutral homonuclear N2 has q_net = 0, so QDYNEX=T must converge honestly
+    # under Stage 5 free_2exp defaults (63 cycles; old max_cycles=10 cap was a
+    # pre-Stage-5 false-convergence artifact) and match QDYNEX=F at convergence.
+    deck_dyn = build_diatomic("N", "N", 2.0744, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr")
+    deck_dyn.control.use_dynamic_exponents = True
+    deck_dyn.control.max_cycles = 200
+
+    stdin_text = deck_dyn.to_stdin_text()
     assert "QDYNEX=T" in stdin_text
 
-    res = driver.run_deck(deck)
-    assert res.converged is True
-    assert abs(res.virial_ratio - 2.0) < 0.05
-    assert math.isclose(res.total_energy, -109.03, abs_tol=0.2)
+    res_dyn = driver.run_deck(deck_dyn)
+    assert res_dyn.converged is True
+    assert res_dyn.stop_reason == "converged"
+    assert abs(res_dyn.virial_ratio - 2.0) < 0.05
+    assert -109.5 < res_dyn.total_energy < -108.5
+
+    deck_ref = build_diatomic("N", "N", 2.0744, basis="DZ", spins=["up", "down"], net_spin=0, units="bohr")
+    deck_ref.control.use_dynamic_exponents = False
+    deck_ref.control.max_cycles = 200
+    res_ref = driver.run_deck(deck_ref)
+    assert res_ref.converged is True
+    assert abs(res_dyn.total_energy - res_ref.total_energy) < 1e-6

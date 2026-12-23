@@ -1,0 +1,30 @@
+cff-version: 1.2.0
+message: "If you use PHATPSY 2.0 in your research, please cite it using the metadata below."
+type: software
+title: "PHATPSY 2.0: Exact-Integral Localized Valence-Bond Quantum Chemistry with Active-Site Embedding"
+version: 2.0.0
+authors:
+  - family-names: Smith
+    given-names: Jack A.
+    affiliation: "Independent Researcher"
+    orcid: "https://orcid.org/0000-0003-0488-7326"
+license: MIT
+repository-code: "https://github.com/JackS9/phatpsy2"
+url: "https://jacks9.github.io/phatpsy2/"
+abstract: >-
+  PHATPSY 2.0 is a localized valence-bond (LVB) quantum chemistry package built
+  on exact one- and two-center Slater-Type Orbital (STO) integrals, explicit
+  per-orbital spin and occupation declarations (valence_config), and
+  exact-integral active-site embedding via the joint environment projector.
+  Implemented with a Fortran 2018 / LAPACK computational core and a typed
+  Python API, YAML-first CalculationDeck interface, FastAPI REST/Web Console,
+  and Three.js 3D visualization.
+keywords:
+  - quantum chemistry
+  - valence bond theory
+  - electronic structure
+  - slater-type orbitals
+  - active-site embedding
+  - mc-pdft
+  - Fortran
+  - Python

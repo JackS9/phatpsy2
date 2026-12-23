@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: GitHub Discussions (Questions & Scientific Help)
+    url: https://github.com/JackS9/phatpsy2/discussions
+    about: Ask usage questions, share ideas, or discuss localized valence-bond workflows.
+  - name: PHATPSY 2.0 User Manual & Tutorials
+    url: https://jacks9.github.io/phatpsy2/
+    about: Browse installation guides, worked tutorials, YAML/CLI/API references, and methodology docs.

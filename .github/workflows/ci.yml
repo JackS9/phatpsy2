@@ -145,7 +145,7 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest pytest-xdist meson ninja pypdf setuptools pyscf ase fastapi uvicorn httpx
+          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest pytest-xdist pytest-cov meson ninja pypdf setuptools pyscf ase fastapi uvicorn httpx
           if [ "${{ steps.mode.outputs.run_docs }}" = "true" ]; then
             .venv/bin/pip install -r docs/requirements.txt
           fi
@@ -214,7 +214,14 @@ jobs:
           MPLBACKEND: "Agg"
           PHATPSY_SKIP_BUILD: ${{ steps.verify_build.outputs.skip_build }}
         run: |
-          PHATPSY_BUILD_JOBS=$(nproc) bash make_build_test.sh -n 4 --dist worksteal
+          set -o pipefail
+          PHATPSY_BUILD_JOBS=$(nproc) bash make_build_test.sh -n 4 --dist worksteal --cov=phatpsy --cov-report=term-missing:skip-covered --cov-report=xml:coverage.xml | tee pytest_cov.log
+          {
+            echo "## Informational Coverage Summary (pytest-cov)"
+            echo '```text'
+            tail -n 30 pytest_cov.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stamp compiled Fortran build artifacts for cache (B1)
         if: steps.mode.outputs.run_code == 'true' && steps.verify_build.outputs.skip_build != '1'

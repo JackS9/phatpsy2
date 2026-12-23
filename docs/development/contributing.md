@@ -37,7 +37,7 @@ Design notes, multi-stage implementation plans, and audit reports live in `docs/
   PYTHONPATH=. .venv/bin/pytest tests/ -v
   ```
 - **Pin `THREADS=1`** (`OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1`) for deterministic local reproduction.
-- **Do not edit the bug-demonstrating test mid-fix:** When fixing a bug, keep the failing regression test intact. (The sole temporary exception is quarantined entries listed in `BASELINE_QUARANTINE` in `tests/conftest.py` while baseline re-establishment is open; see `AGENTS.md` §6.)
+- **Do not edit the bug-demonstrating test mid-fix:** When fixing a bug, keep the failing regression test intact. If a test appears to be wrong, stop and flag it for review rather than changing it mid-fix.
 
 ### Exact `==` vs. Mechanism-Backed Tolerances
 
