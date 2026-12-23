@@ -4,6 +4,8 @@ PHATPSY: A Projected Hamiltonian Approach to Polyatomic Systems.
 Modernized Python API and driver.
 """
 
+__version__ = "2.0.0"
+
 from phatpsy.driver import PhatpsyDriver, silence_stdout
 from phatpsy.energy_decomposition import decompose_corrected_vb_energy
 from phatpsy.mecp import HarveyMECPConfig, MECPResult, find_mecp, harvey_projected_gradient, trace_steepest_descent_path
@@ -626,6 +628,7 @@ __all__ = [
     "run_masked_trust_region",
     "evaluate_pair_domain_pt2_and_grad",
     "optimize_pair_domain_pt2_orbitals",
+    "__version__",
 ]
 
 

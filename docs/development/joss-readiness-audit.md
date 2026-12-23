@@ -1,8 +1,8 @@
 # JOSS-Readiness Audit: PHATPSY 2.0
 
 !!! info "Audit Status"
-    - **Status:** Draft — Report-Only Audit for Jack's Ruling (2026-12-23; no `paper.md` prose drafted, no code/docs/config changes, no submission)
-    - **Branch / Base:** `joss_readiness_audit` at `184aa35` (`origin/master`, Merge PR #135 `showcase_pages_pr3_eo_hub`)
+    - **Status:** Ruled (2026-12-23) — Jack's Dec 23, 2026 rulings R1–R8 recorded below; hygiene PR implemented on `chore/joss-hygiene` (no `paper.md`, no submission, no release tag/Zenodo per R2 & R8)
+    - **Audit PR / Base:** Merged as PR #136 (`b49c58b`), audited against `184aa35` (Merge PR #135 `showcase_pages_pr3_eo_hub`)
     - **Scope:** Readiness of `github.com/JackS9/phatpsy2` (PHATPSY 2.0) for submission to the *Journal of Open Source Software* (JOSS) across eligibility, repository hygiene, `paper.md`/`paper.bib` & AI disclosure, documentation, tests/CI, functionality claims, and community/maintenance.
     - **MkDocs Nav:** Intentionally excluded from `mkdocs.yml` navigation per `docs/development/contributing.md` §2.
 
@@ -213,3 +213,18 @@ Per prompt instructions, JOSS submission timing is a **ruling for Jack**, not as
 6. **Ruling 6 — Exact AI Usage Disclosure Inventory:** Approve the exact list of AI tools/models and versions used across PHATPSY 2.0 development (e.g., Google Antigravity with Gemini / Claude model families) and the human-verification wording to record in `paper.md`'s mandatory `AI usage disclosure` section.
 7. **Ruling 7 — `AGENTS.md` §6 Quarantine Closeout & CI Scope:** Decide whether to close the single remaining `BASELINE_QUARANTINE` entry (`tests/test_modelpot.py::test_dynamic_exponents_deck`) before tagging `v2.0.0`, and whether to add informational `pytest-cov` reporting and/or a macOS smoke-test job to `.github/workflows/ci.yml`.
 8. **Ruling 8 — Release Tag & Zenodo Preparation:** Confirm the initial JOSS release tag (`v2.0.0`) and whether to connect `JackS9/phatpsy2` to Zenodo + add `CITATION.cff` and `.zenodo.json` in the pre-submission hygiene PR.
+
+---
+
+## §8. Recorded Rulings (Jack A. Smith, 2026-12-23)
+
+| Ruling | Decision | Implementation Disposition |
+| :-: | :--- | :--- |
+| **R1** | Sole author **Jack A. Smith**, affiliation **Independent Researcher**, ORCID `0000-0003-0488-7326`. | Recorded in `CITATION.cff` and `pyproject.toml`. |
+| **R2** | **Option C** — wait for flagship before JOSS submission. | No `paper.md` drafted and no JOSS submission in the hygiene PR. |
+| **R3** | Remove `data/1-s2.0-S0092640X74800161-main.pdf` from `HEAD` only (no git history rewrite); keep `PhD_Thesis/projectedhamilto00smit.pdf`. | Executed via `git rm` on `chore/joss-hygiene`. |
+| **R4** | Add PEP 621 `pyproject.toml` (CMake Fortran build unchanged), `__version__`, and fix `README.md` (localized-VB lead & quickstart) + `docs/user/getting-started/install.md` defects. | Implemented on `chore/joss-hygiene`. |
+| **R5** | Add root `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `.github/ISSUE_TEMPLATE/`, `.github/PULL_REQUEST_TEMPLATE.md`, and document GitHub Discussions link (enablement in GitHub Settings remains Jack's action). | Implemented on `chore/joss-hygiene`. |
+| **R6** | Mandatory `AI usage disclosure` (when `paper.md` is authored): disclose **Antigravity / Gemini / Claude + Lux**, with human direction and independent human verification. | Recorded here as governing specification for future `paper.md`. |
+| **R7** | Close `BASELINE_QUARANTINE` (`tests/test_modelpot.py::test_dynamic_exponents_deck`) via root-cause fix (not blind deletion); add informational `pytest-cov` and macOS smoke CI. | Root-cause fixed (`max_cycles=10` false-convergence cap + pre-Stage-5 `TFEXP` assertion), `AGENTS.md` §6 removed, and `pytest-cov` + `macos-smoke` added to `.github/workflows/ci.yml`. |
+| **R8** | Defer release tag and Zenodo archival deposit until submission; `CITATION.cff` metadata-only allowed now (no Zenodo DOI). | Metadata-only `CITATION.cff` added; no git tag or `.zenodo.json` created. |

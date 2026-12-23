@@ -145,7 +145,7 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest pytest-xdist meson ninja pypdf setuptools pyscf ase fastapi uvicorn httpx
+          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest pytest-xdist pytest-cov meson ninja pypdf setuptools pyscf ase fastapi uvicorn httpx
           if [ "${{ steps.mode.outputs.run_docs }}" = "true" ]; then
             .venv/bin/pip install -r docs/requirements.txt
           fi
@@ -214,7 +214,14 @@ jobs:
           MPLBACKEND: "Agg"
           PHATPSY_SKIP_BUILD: ${{ steps.verify_build.outputs.skip_build }}
         run: |
-          PHATPSY_BUILD_JOBS=$(nproc) bash make_build_test.sh -n 4 --dist worksteal
+          set -o pipefail
+          PHATPSY_BUILD_JOBS=$(nproc) bash make_build_test.sh -n 4 --dist worksteal --cov=phatpsy --cov-report=term-missing:skip-covered --cov-report=xml:coverage.xml | tee pytest_cov.log
+          {
+            echo "## Informational Coverage Summary (pytest-cov)"
+            echo '```text'
+            tail -n 30 pytest_cov.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Stamp compiled Fortran build artifacts for cache (B1)
         if: steps.mode.outputs.run_code == 'true' && steps.verify_build.outputs.skip_build != '1'
@@ -256,3 +263,103 @@ jobs:
             echo "- \`run_code=false\`, \`run_docs=true\` — Fortran build and physics tests skipped with \`success\`."
             echo "- Executed: \`tools/lint_docs.py\`, \`tools/check_tutorial_sync.py\`, \`tests/test_docs_examples.py\`, \`tests/test_jupyterlite_tutorial.py\`, \`tests/test_tutorial_sync.py\`, \`mkdocs build --strict\`, and \`tools/build_jupyterlite.py --verify\`."
           } >> "$GITHUB_STEP_SUMMARY"
+
+  macos-smoke:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the repo
+        uses: actions/checkout@v4
+
+      - name: Detect changed paths (pull_request)
+        if: github.event_name == 'pull_request'
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            code:
+              - 'phatpsy/**'
+              - 'src/**'
+              - 'legacy/**'
+              - 'tests/**'
+              - 'tools/**'
+              - 'examples/**'
+              - 'data/**'
+              - 'CMakeLists.txt'
+              - 'make_build_test.sh'
+              - 'pyproject.toml'
+              - 'pytest.ini'
+              - '.f2py_f2cmap'
+              - 'AGENTS.md'
+              - '.agents/**'
+              - '.github/workflows/ci.yml'
+
+      - name: Determine execution mode (skip on docs-only PRs)
+        id: mode
+        shell: bash
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.dry_run_docs_only }}" = "true" ]; then
+            echo "run_code=false" >> "$GITHUB_OUTPUT"
+          elif [ "${{ github.event_name }}" = "pull_request" ]; then
+            if [ "${{ steps.filter.outputs.code }}" = "true" ]; then
+              echo "run_code=true" >> "$GITHUB_OUTPUT"
+            else
+              echo "run_code=false" >> "$GITHUB_OUTPUT"
+            fi
+          else
+            echo "run_code=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report skipped macOS smoke on docs-only PR
+        if: steps.mode.outputs.run_code != 'true'
+        run: |
+          echo "Docs-only PR — skipping macOS smoke build." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Python
+        if: steps.mode.outputs.run_code == 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install gfortran and cmake (Homebrew)
+        if: steps.mode.outputs.run_code == 'true'
+        run: |
+          brew install gcc cmake
+
+      - name: Cache pip wheels (macOS smoke)
+        if: steps.mode.outputs.run_code == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/pip
+          key: ${{ runner.os }}-${{ runner.arch }}-pip-3.12-smoke-${{ hashFiles('.github/workflows/ci.yml', 'pyproject.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-pip-3.12-smoke-
+
+      - name: Create venv and install core + smoke dependencies
+        if: steps.mode.outputs.run_code == 'true'
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -e .
+          .venv/bin/pip install pytest meson ninja setuptools
+
+      - name: Build Fortran core and _phatpsy_core on macOS
+        if: steps.mode.outputs.run_code == 'true'
+        env:
+          PHATPSY_BUILD_ONLY: "1"
+          PHATPSY_BUILD_JOBS: "4"
+        run: |
+          bash make_build_test.sh
+
+      - name: Run macOS Accelerate localized-VB & f2py smoke suite
+        if: steps.mode.outputs.run_code == 'true'
+        env:
+          OPENBLAS_NUM_THREADS: "1"
+          OMP_NUM_THREADS: "1"
+          VECLIB_MAXIMUM_THREADS: "1"
+          MKL_NUM_THREADS: "1"
+          OMP_STACKSIZE: "1G"
+          MPLBACKEND: "Agg"
+        run: |
+          PYTHONPATH=. .venv/bin/python -c "import phatpsy, _phatpsy_core; print('PHATPSY', phatpsy.__version__)"
+          PYTHONPATH=. .venv/bin/pytest tests/test_modelpot.py tests/test_lif_diabatic_crossing.py tests/test_n2_co_diatomics.py -v --tb=short
