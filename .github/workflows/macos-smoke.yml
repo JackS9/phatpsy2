@@ -70,6 +70,7 @@ jobs:
           .venv/bin/pip install --upgrade pip
           .venv/bin/pip install numpy scipy matplotlib pyyaml pytest meson ninja setuptools
           .venv/bin/pip install --no-deps -e .
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
       - name: Build Fortran core and _phatpsy_core on macOS
         env:
