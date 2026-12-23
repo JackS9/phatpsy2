@@ -1,14 +1,7 @@
-title: Water (H2O) Localized VB Bond-Local MaskedVB (DZ/STO-6G, yz-plane, R=1.810
-  Bohr, theta=104.48 deg)
+title: Water (H2O) Localized VB (yz-plane, R=1.810 Bohr, theta=104.48 deg)
 control:
   method: masked_vb
-  core_embedding: all_electron
-  environment_embedding: none
-  integral_backend: sto_ng
   spin_unrestricted: false
-  max_cycles: 400
-  convergence: 1.0e-08
-  default_basis: DZ
 geometry:
 - element: O
   id: O1

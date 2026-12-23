@@ -5,7 +5,6 @@ control:
   core_embedding: all_electron
   integral_backend: sto_ng
   spin_unrestricted: false
-  max_cycles: 400
   default_basis: ADF-DZ
   vb_orbital_specs:
   - role: inactive
