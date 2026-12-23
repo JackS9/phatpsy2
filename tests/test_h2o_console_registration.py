@@ -47,10 +47,7 @@ def test_h2o_canonical_deck_geometry_and_basis() -> None:
     assert rt.control.method == "masked_vb"
     assert rt.control.vb_wavefunction == "cas"
     assert rt.control.domain_mode == "bond_local"
-    assert rt.control.core_embedding == "all_electron"
-    assert rt.control.integral_backend == "sto_ng"
-    assert rt.control.sto_ng_primitives == 6
-    assert rt.control.default_basis == "DZ"
+    assert rt.control.default_basis is None
     assert rt.control.spin_unrestricted is False
 
     # Standardized yz-plane geometry matches examples/H2O.yaml (R=1.810 Bohr, theta=104.48 deg)
@@ -58,7 +55,7 @@ def test_h2o_canonical_deck_geometry_and_basis() -> None:
     for a, b in zip(rt.geometry, legacy.geometry):
         assert a.element == b.element
         assert a.id == b.id
-        assert rt.get_effective_basis_for_atom(a) == "DZ"
+        assert rt.get_effective_basis_for_atom(a) == "DZP"
         assert a.xyz[0] == 0.0  # yz-plane
         for c1, c2 in zip(a.xyz, b.xyz):
             assert abs(c1 - c2) < 1e-6
@@ -90,10 +87,9 @@ def test_h2o_console_registration_lists_and_resolves_deck(tmp_path: Path) -> Non
         assert entry["rung"] == "4"
         assert entry["default_deck"] == "H2O_localized_vb.yaml"
         assert entry["reference_deck"] == "examples/H2O_localized_vb.yaml"
-        assert entry["legacy_deck"] == "examples/H2O.yaml"
-        assert entry["dataset"] == "data/diagnostics/notebook_03_h2o_prestash.json"
+        assert entry["dataset"] == "data/showcase/h2o_showcase.json"
         assert entry["recommended_endpoint"] == "/api/v1/vb"
-        assert entry["basis"] == "DZ"
+        assert entry["basis"] == "DZP"
         assert entry["bond_length_bohr"] == 1.810
         assert entry["bond_angle_deg"] == 104.48
         assert entry["molecular_plane"] == "yz"
@@ -101,13 +97,12 @@ def test_h2o_console_registration_lists_and_resolves_deck(tmp_path: Path) -> Non
         assert entry["docs_path"] == "docs/user/h2o_orbital_optimized_correlation.md"
         for tok in (
             "YAML",
-            "DZ/STO-6G",
-            "ADF-TZP",
-            "-75.959079",
-            "-76.253350",
-            "-76.253345",
-            "-76.084186",
-            "-76.438",
+            "DZP",
+            "grid 4",
+            "1.9188",
+            "185.434",
+            "203.963",
+            "219.3",
             "never summed",
             "OO-MC-PDFT",
             "OO-PT2",
@@ -179,26 +174,22 @@ def test_h2o_oo_docs_and_notebook_surface_parity() -> None:
         "phatpsy serve",
         "H2O Orbital-Optimized Dynamic Correlation",
         "examples/H2O_localized_vb.yaml",
-        "DZ/STO-6G",
-        "ADF-TZP",
+        "DZP/STO-6G",
         "CAS(4e, 4o)",
         "yz",
         "1.810",
         "104.48",
-        "-75.959079",
-        "-75.959480",
-        "-76.240363",
-        "-76.253350",
-        "-76.253345",
-        "-76.051717",
-        "-76.084186",
-        "-76.438",
-        "0.0071",
-        "ref_rise_guard",
+        "1.9188",
+        "185.434",
+        "203.963",
+        "219.3",
+        "232.5",
+        "1.85498",
+        "grid level 4",
         "never summed",
-        "on-top pair density",
-        "natural orbital",
+        "mask_hops=1",
         "mask_leakage = 0.0",
+        "Compromise Card",
         "1e-5 Ha",
         "Check Your Understanding",
         '??? note "Answer"',
@@ -233,7 +224,7 @@ def test_h2o_oo_docs_and_notebook_surface_parity() -> None:
 
     nb = json.loads(NOTEBOOK_PATH.read_text(encoding="utf-8"))
     assert int(nb.get("nbformat", 0)) >= 4
-    assert len(nb.get("cells", [])) == 23
+    assert len(nb.get("cells", [])) == 11
     code_cells = [c for c in nb.get("cells", []) if c.get("cell_type") == "code"]
     assert all(len(c.get("outputs", [])) > 0 for c in code_cells)
 
@@ -245,19 +236,13 @@ def test_h2o_oo_docs_and_notebook_surface_parity() -> None:
     assert "follow-up" not in nb_md.lower()
     for tok in (
         "phatpsy serve",
-        "DZ/STO-6G",
-        "ADF-TZP",
-        "on-top pair density",
-        "natural orbital",
+        "h2o_showcase.json",
+        "grid level 4",
         "never summed",
-        "YAML-configured",
-        "-76.253350",
-        "-76.253345",
-        "-76.084186",
-        "-76.438",
-        "1e-5 Ha",
-        "Check Your Understanding",
-        "<details>",
+        "mask_hops=1",
+        "219.3",
+        "232.5",
+        "Compromise Card",
     ):
         assert tok in nb_md, f"Missing {tok!r} in {NOTEBOOK_PATH.name}"
 

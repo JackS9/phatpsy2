@@ -19,6 +19,7 @@ from pathlib import Path
 
 import pytest
 
+from phatpsy.presets import apply_preset
 from phatpsy.schema import CalculationDeck, ControlConfig
 from phatpsy.vb_driver import run_localized_vb
 
@@ -97,7 +98,8 @@ def test_h2o_c1_mutual_exclusion_and_oo_pt2_one_hop_guardrail() -> None:
 
 def test_h2o_live_bare_and_unrelaxed_mcpdft_reproduce_prestash() -> None:
     stash = json.loads(PRESTASH_PATH.read_text(encoding="utf-8"))["cells"]["19"]
-    deck = CalculationDeck.from_yaml(DECK_PATH)
+    base_deck = CalculationDeck.from_yaml(DECK_PATH)
+    deck = apply_preset(base_deck, "lvb_dz", extra_overrides={"core_embedding": "all_electron"}).deck
 
     # 1. Bare MaskedVB (bond_local, DZ/STO-6G)
     st_bare = run_localized_vb(deck, quiet=True)
@@ -126,7 +128,8 @@ def test_h2o_live_oo_pt2_reproduces_prestash() -> None:
     stash = json.loads(PRESTASH_PATH.read_text(encoding="utf-8"))["cells"]["19"]
     q1 = stash["oo_pt2_tier1"]
 
-    deck = CalculationDeck.from_yaml(DECK_PATH)
+    base_deck = CalculationDeck.from_yaml(DECK_PATH)
+    deck = apply_preset(base_deck, "lvb_dz", extra_overrides={"core_embedding": "all_electron"}).deck
     deck.control.pt2_method = "pair_domain_pt2"
     deck.control.pt2_orbital_feedback = True
     deck.control.pt2_max_ref_rise_ha = 0.05

@@ -1174,9 +1174,7 @@ def check_tutorial_sync(
 # phatpsy_scf outside a dedicated Heritage section. Later stages burn this down to empty.
 HERITAGE_LINT_ALLOWLIST: frozenset[str] = frozenset(
     {
-        "notebooks/03_H2O_water.ipynb",
         "notebooks/04_EO_to_AA_isomerization.ipynb",
-        "docs/user/h2o_orbital_optimized_correlation.md",
         "docs/user/eo_to_aa.md",
     }
 )
@@ -1218,14 +1216,12 @@ YAML_LEVEL_KEY_ALLOWLIST: dict[str, frozenset[str]] = {
     "examples/CO_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
     "examples/NO_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
     "examples/LiF_covalent_localized_vb.yaml": frozenset(
-        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "default_basis"}
+        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "default_basis"}
     ),
     "examples/LiF_ionic_localized_vb.yaml": frozenset(
-        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "default_basis"}
+        {"method", "core_embedding", "integral_backend", "spin_unrestricted", "default_basis"}
     ),
-    "examples/H2O_localized_vb.yaml": frozenset(
-        {"method", "core_embedding", "environment_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
-    ),
+    "examples/H2O_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
     "examples/EO_localized_vb.yaml": frozenset(
         {"method", "core_embedding", "integral_backend", "spin_unrestricted", "max_cycles", "convergence", "default_basis"}
     ),
@@ -1251,7 +1247,6 @@ YAML_SYSTEM_DEFINING_CONTROL_KEYS: frozenset[str] = frozenset(
 # R5/R7: Pre-Stage-1 legacy datasets lacking primary electronic convergence records.
 CONVERGENCE_RECORD_ALLOWLIST: frozenset[str] = frozenset(
     {
-        "data/diagnostics/notebook_03_h2o_prestash.json",
         "data/diagnostics/notebook_11_dynamic_correlation_prestash.json",
         "data/eo_to_aa_localized_vb/summary.json",
     }
@@ -1718,6 +1713,22 @@ SHOWCASE_PAGE_SYNC_REGISTRY: tuple[dict[str, Any], ...] = (
         "notebook": "notebooks/13_NO_open_shell_radical.ipynb",
         "top_rung": "mc_pdft_dzp",
         "required_docs_tokens": ("grid level 4", "never summed", "Compromise Card"),
+    },
+    {
+        "system": "LiF",
+        "dataset": "data/showcase/lif_showcase.json",
+        "docs": "docs/user/lif_diabatic_crossing.md",
+        "notebook": "notebooks/12_LiF_Diabatic_Crossing.ipynb",
+        "top_rung": "lif_mc_pdft_adf_tzp",
+        "required_docs_tokens": ("grid level 4", "never summed", "Compromise Card", "character-swap", "null"),
+    },
+    {
+        "system": "H2O",
+        "dataset": "data/showcase/h2o_showcase.json",
+        "docs": "docs/user/h2o_orbital_optimized_correlation.md",
+        "notebook": "notebooks/03_H2O_water.ipynb",
+        "top_rung": "mc_pdft_dzp",
+        "required_docs_tokens": ("grid level 4", "never summed", "Compromise Card", "mask_hops=1"),
     },
 )
 

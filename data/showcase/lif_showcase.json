@@ -3,7 +3,7 @@
   "system": "LiF",
   "title": "Lithium Fluoride (LiF) Ionic-Covalent Diabatic Crossing & Correlation Showcase Ladder",
   "canonical_deck": "examples/LiF_ionic_localized_vb.yaml",
-  "deck_hash": "39964d613dd991ad8a909c60cf5ce461ef73b5b39da68def3c43f1422e7f7030",
+  "deck_hash": "790539d74b3254a3bb29977df2962537bda4dced2a3f6c1d3b9087bb1c9c3af0",
   "code_version": "f8b5ab9",
   "generator": "tools/generate_lif_showcase.py",
   "provenance": {
@@ -27,11 +27,11 @@
     "reference_decks": {
       "ionic": {
         "path": "examples/LiF_ionic_localized_vb.yaml",
-        "deck_hash": "39964d613dd991ad8a909c60cf5ce461ef73b5b39da68def3c43f1422e7f7030"
+        "deck_hash": "790539d74b3254a3bb29977df2962537bda4dced2a3f6c1d3b9087bb1c9c3af0"
       },
       "covalent": {
         "path": "examples/LiF_covalent_localized_vb.yaml",
-        "deck_hash": "8c7af9b8d9ea91e3ef41081e44580bbfdeb63f9eb764255516666ef15a44d8fc"
+        "deck_hash": "0d90b88477933133e9beb37df4b0c78b44f6710978c9a0ee1789ec7c8df1e925"
       }
     },
     "atomic_ip_ea_ladder": {

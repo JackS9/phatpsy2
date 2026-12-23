@@ -407,22 +407,22 @@
         {
           "path": "examples/LiF_ionic_localized_vb.yaml",
           "role": "primary",
-          "sha256": "637a0bb3db5523c8910c0d70250eb08246394cf2cea330d7814cf9a3d24b0580",
+          "sha256": "948f1d0bd1372866d45e9b4c1fbdb9573825b7b109f040753057ce6934582b22",
           "expected_method": "masked_vb",
           "expected_basis": "ADF-DZ",
           "expected_net_spin": 0,
           "expected_physical_net_spin": null,
-          "check_atom_basis_matches_default": true
+          "check_atom_basis_matches_default": false
         },
         {
           "path": "examples/LiF_covalent_localized_vb.yaml",
           "role": "primary",
-          "sha256": "f4397520731ca9223faa9a1eb15dea7fd9e34ca8713045162d893f6ea348a312",
+          "sha256": "02a4af0a39214e5e0ebec4183997783f63953dc1066e9c820350ad6334b4f380",
           "expected_method": "masked_vb",
           "expected_basis": "ADF-DZ",
           "expected_net_spin": 0,
           "expected_physical_net_spin": null,
-          "check_atom_basis_matches_default": true
+          "check_atom_basis_matches_default": false
         }
       ],
       "dataset": {
@@ -503,9 +503,9 @@
         "required_in_tutorials_index": true,
         "required_in_user_index": true,
         "required_caveat_tokens": [
-          "13.7",
+          "13.67",
           "ADF-DZ",
-          "2.1",
+          "2.15",
           "phatpsy serve"
         ]
       }
@@ -739,12 +739,12 @@
         {
           "path": "examples/H2O_localized_vb.yaml",
           "role": "primary",
-          "sha256": "d88e317117f9826903eec6a7072095ec019c75734460a0961f95305ff0dc3f6d",
+          "sha256": "06e83c3803efdde10e8791611deab39dc670bf132a10ec8ee1c29258d172ac72",
           "expected_method": "masked_vb",
-          "expected_basis": "DZ",
+          "expected_basis": null,
           "expected_net_spin": 0,
           "expected_physical_net_spin": 0,
-          "check_atom_basis_matches_default": true
+          "check_atom_basis_matches_default": false
         },
         {
           "path": "examples/H2O.yaml",
@@ -758,96 +758,69 @@
         }
       ],
       "dataset": {
-        "path": "data/diagnostics/notebook_03_h2o_prestash.json",
+        "path": "data/showcase/h2o_showcase.json",
         "synthetic_must_be_false": false,
         "require_provenance": true,
         "metrics": [
           {
-            "name": "H2O bare MaskedVB energy_ha",
+            "name": "H2O mc_pdft_dzp r_oh_bohr",
             "json_path": [
-              "cells",
-              "19",
-              "bare_masked_vb",
-              "energy_ha"
+              "rungs",
+              6,
+              "observables",
+              "r_oh_bohr"
             ],
-            "expected": -75.95907886748596,
-            "tol": 1e-05,
-            "unit": "Ha",
+            "expected": 1.91875,
+            "tol": 0.0001,
+            "unit": "Bohr",
             "display_tokens": [
-              "-75.959079"
+              "1.9188",
+              "1.91875"
             ],
             "surfaces": [
               "docs",
               "console",
-              "notebook",
-              "tutorials_index",
-              "notebooks_readme"
+              "notebook"
             ]
           },
           {
-            "name": "H2O OO-MC-PDFT strict energy_ha",
+            "name": "H2O mc_pdft_dzp atomization_d0_kcal_mol",
             "json_path": [
-              "cells",
-              "19",
-              "oo_mc_pdft_strict",
-              "energy_ha"
+              "rungs",
+              6,
+              "observables",
+              "atomization_d0_kcal_mol"
             ],
-            "expected": -76.25334999086282,
-            "tol": 1e-05,
-            "unit": "Ha",
+            "expected": 185.434,
+            "tol": 0.05,
+            "unit": "kcal/mol",
             "display_tokens": [
-              "-76.253350"
+              "185.434"
             ],
             "surfaces": [
               "docs",
               "console",
-              "notebook",
-              "tutorials_index",
-              "notebooks_readme"
+              "notebook"
             ]
           },
           {
-            "name": "H2O OO-MC-PDFT 1-hop energy_ha",
+            "name": "H2O oo_mc_pdft_1hop atomization_d0_kcal_mol",
             "json_path": [
-              "cells",
-              "19",
-              "oo_mc_pdft_one_hop",
-              "energy_ha"
+              "rungs",
+              8,
+              "observables",
+              "atomization_d0_kcal_mol"
             ],
-            "expected": -76.25334529890654,
-            "tol": 1e-05,
-            "unit": "Ha",
+            "expected": 203.963,
+            "tol": 0.05,
+            "unit": "kcal/mol",
             "display_tokens": [
-              "-76.253345"
+              "203.963"
             ],
             "surfaces": [
               "docs",
               "console",
-              "notebook",
-              "tutorials_index",
-              "notebooks_readme"
-            ]
-          },
-          {
-            "name": "H2O OO-PT2 energy_ha",
-            "json_path": [
-              "cells",
-              "19",
-              "oo_pt2_tier1",
-              "e_tot_ha"
-            ],
-            "expected": -76.08418586458892,
-            "tol": 1e-05,
-            "unit": "Ha",
-            "display_tokens": [
-              "-76.084186"
-            ],
-            "surfaces": [
-              "docs",
-              "console",
-              "notebook",
-              "tutorials_index",
-              "notebooks_readme"
+              "notebook"
             ]
           }
         ]
@@ -859,17 +832,16 @@
         "expected_reference_decks": [
           "examples/H2O_localized_vb.yaml"
         ],
-        "expected_legacy_deck": "examples/H2O.yaml",
-        "expected_dataset": "data/diagnostics/notebook_03_h2o_prestash.json",
-        "expected_basis": "DZ",
+        "expected_legacy_deck": null,
+        "expected_dataset": "data/showcase/h2o_showcase.json",
+        "expected_basis": "DZP",
         "expected_docs_path": "docs/user/h2o_orbital_optimized_correlation.md",
         "oo_yaml_only": true,
         "required_caveat_tokens": [
           "YAML",
-          "DZ/STO-6G",
-          "ADF-TZP",
+          "grid 4",
           "never summed",
-          "-76.438"
+          "219.3"
         ]
       },
       "notebook": {
@@ -887,10 +859,9 @@
         "required_in_tutorials_index": true,
         "required_in_user_index": true,
         "required_caveat_tokens": [
-          "DZ/STO-6G",
-          "ADF-TZP",
+          "grid level 4",
           "never summed",
-          "-76.438",
+          "219.3",
           "phatpsy serve"
         ]
       }

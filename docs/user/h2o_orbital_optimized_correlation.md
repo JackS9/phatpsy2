@@ -1,9 +1,9 @@
-# Water ($\mathrm{H}_2\mathrm{O}$): Orbital-Optimized Dynamic Correlation (`OO-MC-PDFT` & `OO-PT2`)
+# Water ($\mathrm{H}_2\mathrm{O}$): Orbital-Optimized Correlation & Priced Localization
 
-Bent gas-phase water ($\mathrm{H}_2\mathrm{O}$, $C_{2v}$ symmetry, canonical `yz`-plane geometry $R_{\mathrm{OH}} = 1.810\text{ Bohr} = 0.9578\text{ Å}$, $\theta_{\mathrm{HOH}} = 104.48^\circ$) is the **Rung 4 orbital-optimized dynamic correlation tutorial** in PHATPSY 2.0. Starting from an exact-integral, bond-local `MaskedVB` `CAS(4e, 4o)` reference (`examples/H2O_localized_vb.yaml`, `DZ/STO-6G`), it demonstrates how to add dynamic electron correlation while preserving chemically interpretable localized orbitals via two **mutually exclusive** post-VB routes: **orbital-optimized MC-PDFT (`OO-MC-PDFT`)** and **orbital-optimized local pair-domain PT2 (`OO-PT2`)**.
+Water ($\mathrm{H}_2\mathrm{O}$, $10$ electrons, $C_{2v}$ in the $yz$-plane, experimental $r_e = 1.810\text{ Bohr}$, $\theta_e = 104.48^\circ$) is the first **polyatomic** showcase in PHATPSY 2.0 and the smallest molecule where **1-hop mask expansion (`mask_hops=1`)** is non-trivial (allowing an $\mathrm{O}\text{–}\mathrm{H}_1$ bond orbital to borrow basis functions on $\mathrm{H}_2$). Starting from a single science-only YAML deck (`examples/H2O_localized_vb.yaml`, inheriting the authoritative **`DZP`** default), the unified showcase ladder steps one variable at a time across basis (`SZ → DZ → DZP → ADF-TZP`), localization regime (`strict_1c → bond_local → delocalized OO-CAS`), and mutually exclusive dynamic correlation (`MC-PDFT` / `OO-MC-PDFT` vs. `PT2` / `OO-PT2`), with full 2D $(R_{\text{OH}}, \theta_{\text{HOH}})$ optimization and harmonic frequencies at every rung.
 
 !!! tip "Open in the PHATPSY Console"
-    Launch the local server with `phatpsy serve --host 127.0.0.1 --port 8000`, open `http://127.0.0.1:8000/`, choose **H2O Orbital-Optimized Dynamic Correlation (OO-MC-PDFT / OO-PT2)** under **Tutorial Examples** in the **1. Deck Editor** dropdown, and click **Load Example**. The Console loads `examples/H2O_localized_vb.yaml` and selects `POST /api/v1/vb`. **Console OO controls are YAML-configured:** enable `OO-MC-PDFT` (`mc_pdft_functional: ftpbe`, `mc_pdft_optimize_orbitals: true`) **or** `OO-PT2` (`pt2_method: pair_domain_pt2`, `pt2_orbital_feedback: true`) directly in the YAML Deck Editor — never both at once. Live execution runs locally; the Fortran 2018 computational core never runs inside the browser.
+    Launch the local server with `phatpsy serve --host 127.0.0.1 --port 8000`, open `http://127.0.0.1:8000/`, choose **H2O Orbital-Optimized Dynamic Correlation (OO-MC-PDFT / OO-PT2)** under **Tutorial Examples** in the **1. Deck Editor** dropdown, select a named preset (such as `lvb_dzp`, `mc_pdft_dzp`, `oo_mc_pdft_strict`, or `oo_mc_pdft_1hop` — which displays the exact YAML diff), and run on `POST /api/v1/vb`. Console OO options remain explicitly configured in the YAML Deck Editor (`oo_yaml_only: true`). The Fortran 2018 computational core runs locally, never in the browser.
 
 ---
 
@@ -11,134 +11,199 @@ Bent gas-phase water ($\mathrm{H}_2\mathrm{O}$, $C_{2v}$ symmetry, canonical `yz
 
 | Role | Path |
 | :--- | :--- |
-| Canonical localized-VB deck (`DZ/STO-6G`, `yz`-plane, `bond_local`, `CAS(4e, 4o)`) | `examples/H2O_localized_vb.yaml` |
-| Heritage comparison deck (`phatpsy_scf`, `DZP`, `yz`-plane, non-variational baseline) | `examples/H2O.yaml` |
-| Pre-baked notebook demonstration stash (`artifact_role: "notebook_demonstration_stash"`) | `data/diagnostics/notebook_03_h2o_prestash.json` |
-| Read-first tutorial notebook (23 cells, committed outputs; §8–§11 cover `MaskedVB` & OO) | `notebooks/03_H2O_water.ipynb` · [Open in JupyterLite (Read-First)](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=03_H2O_water.ipynb) |
-| Companion polyatomic OO study (`EO` / `TS1`, `DZ`/`DZP`, 1-hop localization-price reduction) | `notebooks/11_Dynamic_Correlation_OO_PT2_and_OO_MCPDFT.ipynb` · [Open in JupyterLite (Read-First)](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=11_Dynamic_Correlation_OO_PT2_and_OO_MCPDFT.ipynb) |
-| Method reference: MC-PDFT & OO-MC-PDFT | [MC-PDFT & OO-MC-PDFT](mc_pdft.md) |
-| Method reference: Local Pair-Domain PT2 & OO-PT2 | [Local Pair-Domain PT2](pair_domain_pt2.md) |
-| Automated scientific, C1 guardrail & live regeneration tests | `tests/test_h2o_oo_tutorial.py` |
-| Console registration, deck round-trip & surface-parity tests | `tests/test_h2o_console_registration.py` |
+| Science-only canonical YAML deck (`yz`-plane, `DZP` default) | `examples/H2O_localized_vb.yaml` |
+| Unified showcase ladder dataset (14 rungs + $r = 3.2\text{ Bohr}$ branch resolution) | `data/showcase/h2o_showcase.json` |
+| Standalone showcase dataset generator | `tools/generate_h2o_showcase.py` |
+| Sourced experimental benchmarks (schema 2.0) | `data/validation_baselines/experimental_benchmarks.json` |
+| Read-first Jupyter notebook (JupyterLite, no Pyodide) | `notebooks/03_H2O_water.ipynb` · [Open in JupyterLite](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=03_H2O_water.ipynb) |
+| Automated dataset, OO & console regression tests | `tests/test_h2o_showcase_dataset.py`, `tests/test_h2o_oo_tutorial.py`, `tests/test_h2o_console_registration.py` |
 
 ---
 
-## Why Orbital-Optimized Localized VB Works Here
+## Why Polyatomic Localized VB & 1-Hop OO-MC-PDFT Matter Here
 
-If you are coming from HF, DFT, CASSCF, NEVPT2/CASPT2, or CC, five core concepts govern post-VB dynamic correlation and explain why PHATPSY optimizes orbitals **inside localized atomic-orbital masks** rather than letting them delocalize freely:
+If you are fluent in MO-based quantum chemistry (HF, DFT, CASSCF, NEVPT2, CCSD(T)), the polyatomic VB concepts introduced on $\mathrm{H}_2\mathrm{O}$ map directly onto familiar ideas:
 
-| Concept | Plain-Language Meaning (HF/DFT/CI/PT Comparison) |
+| VB / PHATPSY Concept | Plain-Language Meaning (MO/CI Comparison) |
 | :--- | :--- |
-| **Orbital optimization interpretability** | In canonical CASSCF or orbital-optimized DFT/MP2, unconstrained orbital rotations freely mix bonds and lone pairs into canonical delocalized molecular orbitals. PHATPSY optimizes orbitals inside explicit **atomic-orbital support masks** (`domain_mode: bond_local`, keeping `O1` core/lone pairs on `{O1}` and each $\mathrm{O}\text{–}\mathrm{H}$ bond pair on `{O1, H_i}`), enforcing **`mask_leakage = 0.0`**. Diagnostics (`max_orb_rotation_rad`, Löwdin neighbor tail weights in 1-hop `OO-MC-PDFT`, and $\Delta E_{\mathrm{ref}}$ in `OO-PT2`) report directly how much the localized orbitals relaxed without losing their chemical identity. |
-| **Static vs. dynamic correlation** | **Static (nondynamical) correlation** arises from near-degenerate electronic configurations — left–right correlation inside the two covalent $\mathrm{O}\text{–}\mathrm{H}$ bonds (and dominates during bond stretching or in diradicals such as $\mathrm{EO} \to \mathrm{AA}$). Bare `MaskedVB` (`CAS(4e, 4o)`) captures this static correlation directly. **Dynamic (short-range) correlation** describes instantaneous electron–electron Coulomb cusp avoidance across the outer virtual space; a compact valence CAS omits it, leaving total energies too high and underestimating bond energies. |
-| **On-top pair density $\Pi(\mathbf{r})$ & ratio $R(\mathbf{r})$** | Familiar Kohn–Sham DFT functionals depend on spin densities $(\rho_\alpha(\mathbf{r}), \rho_\beta(\mathbf{r}))$, which cannot distinguish a spin-pure open-shell singlet from a closed shell without breaking spin symmetry. The **on-top pair density** $\Pi(\mathbf{r})$ is the probability density of finding two opposite-spin electrons at the same spatial point $\mathbf{r}$, computed directly from the multiconfigurational 2-RDM. Its dimensionless ratio $R(\mathbf{r}) = 4\Pi(\mathbf{r}) / \rho(\mathbf{r})^2$ approaches **`1`** in closed-shell doubly occupied regions and **`0`** in unpaired or diradicaloid regions. `ftPBE` smoothly translates $(\rho, \Pi)$ into effective spin densities to evaluate $E_{\mathrm{ot}}[\rho, \Pi]$ with zero double counting of exchange-correlation. |
-| **Natural orbitals & NOONs** | **Natural orbitals** are the eigenvectors of the spin-summed active one-particle reduced density matrix (1-RDM), and their eigenvalues are the **natural orbital occupation numbers (NOONs)** (summing to the active electron count, $4.000$ here). Occupations near `2` and `0` (`[1.977, 1.975, 0.024, 0.024]` for equilibrium $\mathrm{H}_2\mathrm{O}$) confirm closed-shell covalent $\mathrm{O}\text{–}\mathrm{H}$ bonds with modest static left–right correlation — contrasting with `[1.973, 1.000, 1.000, 0.027]` in a pure singlet biradical. |
-| **`OO-MC-PDFT` vs. `OO-PT2` (C1 contract — never summed)** | PHATPSY provides two **mutually exclusive** post-VB dynamic-correlation methods (the **C1 combination contract**): **`OO-MC-PDFT`** (`mc_pdft_functional: ftpbe`, `mc_pdft_optimize_orbitals: true`) replaces wavefunction exchange-correlation with a real-space on-top pair-density functional (yielding **spatial** $R(\mathbf{r})$ and $\rho\varepsilon_{\mathrm{ot}}$ diagnostics, default `mask_hops = 1` with Löwdin tail-weight budget $\le 0.15$); **`OO-PT2`** (`pt2_method: pair_domain_pt2`, `pt2_orbital_feedback: true`) adds a Dyall-type second-order perturbation correction across `tier_1` local projected-atomic-orbital (PAO) virtual domains (yielding **per-pair** Nesbet-compatible correlation energies, strictly `mask_hops = 0` with anti-collapse reference-rise guard `pt2_max_ref_rise_ha: 0.05 Ha`). **Never sum them:** both target dynamic correlation, and enabling both raises `ValueError` (HTTP `400` `C1_COMBINATION_CONFLICT`). |
+| **`CAS(4e, 4o)` active space** | $10$ electrons partition into $3$ doubly occupied `inactive` orbitals ($1s^2$ core + $2$ oxygen lone pairs, $6e$) and $4$ active electrons in $4$ active $\mathrm{O}\text{–}\mathrm{H}$ bonding/antibonding orbitals ($n_\alpha = 2, n_\beta = 2$, $36$ determinants). |
+| **Priced localization (`strict_1c` → `bond_local` → `delocalized`)** | In `strict_1c`, every orbital is restricted to a single atom; in `bond_local`, each $\mathrm{O}\text{–}\mathrm{H}$ bond spans its 2-atom pair while lone pairs remain on $\mathrm{O}$; in `delocalized` (`oo_cas_dzp`), orbitals mix freely across all 3 atoms (identical to canonical `CASSCF(4,4)`). Comparing the three in the exact same `DZP/STO-6G` basis directly prices the energy cost of localization. |
+| **1-hop mask expansion (`mask_hops=1`)** | In `OO-MC-PDFT` (`mc_pdft_functional: ftpbe`, **grid level 4**), `mask_hops=0` keeps strict `bond_local` domains during orbital optimization, while `mask_hops=1` lets each active bond orbital expand by one bond hop onto the neighboring $\mathrm{H}$ atom, recovering delocalization stabilization while staying interpretable. **`mask_hops=1` is forbidden with `OO-PT2`** (raises a validation error). |
+| **Mutually exclusive dynamic correlation (never summed)** | On-top pair-density functional theory (**MC-PDFT** / **OO-MC-PDFT**) and **local pair-domain PT2** (`tier_1`) are mutually exclusive post-VB alternatives and are **never summed**. |
 
 ---
 
-## Basis Set & Method Framing
+## See It: Pre-Baked Top Rungs vs. Experiment
 
-The canonical Rung 4 deck (`examples/H2O_localized_vb.yaml`) uses `method: masked_vb`, `vb_wavefunction: cas` (`CAS(4e, 4o)`), `domain_mode: bond_local`, `core_embedding: all_electron`, `environment_embedding: none`, `integral_backend: sto_ng` (`sto_ng_primitives: 6`), `spin_unrestricted: false`, `net_spin: 0`, `physical_net_spin: 0`, `max_cycles: 400`, `convergence: 1.0e-8`, and an explicit **`DZ`** basis (`control.default_basis: DZ` and per-atom `basis: DZ`) on the standardized **`yz`-plane** geometry (`O1` at `[0, 0, 0]`, `H1`/`H2` at `[0, ±1.430955, 1.108363] Bohr`, matching `examples/H2O.yaml`).
+All numbers below are traced directly to `data/showcase/h2o_showcase.json` and `data/validation_baselines/experimental_benchmarks.json`.
 
-| Deck | Role | Method | Basis | Geometry & Spin Framing |
-| :--- | :--- | :--- | :--- | :--- |
-| `examples/H2O_localized_vb.yaml` | **Primary (Rung 4)** | `masked_vb` (`CAS(4e, 4o)`, `bond_local`, `STO-6G`) + opt-in `OO-MC-PDFT` or `OO-PT2` | **`DZ`** *(explicit)* | `yz`-plane ($1.810\text{ Bohr}$, $104.48^\circ$), explicit singlet (`net_spin: 0`, `physical_net_spin: 0`) |
-| `examples/H2O.yaml` | Heritage comparison | `phatpsy_scf` (`PhatpsyDriver`) | `DZP` *(driver default)* | `yz`-plane ($1.810\text{ Bohr}$, $104.48^\circ$), atom-label `net_spin: -1` (non-variational baseline) |
+- **Highest defensible converged level:** **`mc_pdft_dzp`** (2D-optimized `DZP/STO-6G`, unrelaxed `ftPBE` MC-PDFT, **grid level 4**, `converged = True`, $\|\mathbf{g}\| = 9.9 \times 10^{-9}$).
+- **Pre-baked 1-hop OO-MC-PDFT (`oo_mc_pdft_1hop`):** 2D-optimized `DZP/STO-6G`, `ftPBE` (grid level 4), `mask_hops = 1` — **guard-stopped** (`interpretability_rotation_guard`, $\|\mathbf{g}\| = 0.306$, `max_orb_rotation_rad = 0.5000`, `mask_leakage = 0.0`, `converged = False`). Moves $D_0$ (`203.963 kcal/mol`) and $\theta_e$ (`101.60°`) closer to experiment than unrelaxed `mc_pdft_dzp` (`185.434 kcal/mol`, `100.82°`), while honestly reporting its guard stop.
+- **Definitions kept strictly separate:**
+  - $D_0(0\text{ K}) \neq D_e$: verified ATcT $D_0(0\text{ K}) = 219.3 \pm 0.01\text{ kcal/mol}$ (`917.83 ± 0.03 kJ/mol`) vs. verified $D_e = 232.5 \pm 0.1\text{ kcal/mol}$ (ZPE $\approx 13.2\text{ kcal/mol}$).
+  - $\mu_e \neq \mu(v=0)$: computed equilibrium $\mu_e$ vs. Clough et al. (1973) equilibrium $\mu_e \approx 1.847\text{ D}$ (no compilation uncertainty), distinct from verified Shostak et al. (1991) $\mu(v=0) = 1.85498 \pm 0.00009\text{ D}$ (and Clough et al. $1.8546 \pm 0.0006\text{ D}$).
+  - Harmonic $\omega_i \neq$ experimental fundamentals $\nu_i$: computed harmonic $\omega_i$ are compared against Benedict, Gailar & Plyler (1956) harmonic $\omega = (3832.0, 1648.5, 3942.5)\text{ cm}^{-1}$, distinct from fundamentals $\nu = (3657.05, 1594.75, 3755.93)\text{ cm}^{-1}$ (`+175, +54, +187 cm^-1` anharmonicity).
 
-!!! info "Method Limits, Basis Choice & Dynamic-Correlation Framing"
-    - **Explicit `DZ` vs. API default `ADF-TZP`:** `ControlConfig.localized_vb()` defaults to `ADF-TZP` when a basis is omitted. `examples/H2O_localized_vb.yaml` sets **`DZ/STO-6G`** explicitly to match `examples/N2_localized_vb.yaml`, `examples/CO_localized_vb.yaml`, and the polyatomic `EO` dynamic-correlation study (Notebook 11).
-    - **Basis-set & exact-energy offset:** Exact non-relativistic water sits near $E_{\mathrm{exact}} \approx -76.438\text{ Ha}$ (HF/CBS $\approx -76.068\text{ Ha}$, experimental dipole $\mu = 1.855\text{ D}$). Bare `MaskedVB` `CAS(4e, 4o)` in unpolarized `DZ/STO-6G` gives $E = -75.959079\text{ Ha}$ ($-V/T = 1.9984$) and $\mu = 2.166\text{ D}$ (the $+0.31\text{ D}$ dipole overestimate reflects missing $d$/$p$ polarization functions and dynamic correlation). `OO-MC-PDFT` (`ftPBE`, `-76.253350 Ha` strict / `-76.253345 Ha` 1-hop) and `OO-PT2` (`tier_1`, `-76.084186 Ha`) recover dynamic correlation within `DZ`, with the remaining offset vs. $-76.438\text{ Ha}$ dominated by the unpolarized `DZ/STO-6G` basis.
-    - **Why strict (`mask_hops=0`) and 1-hop (`mask_hops=1`) `OO-MC-PDFT` nearly coincide on $\mathrm{H}_2\mathrm{O}$:** Because both $\mathrm{O}\text{–}\mathrm{H}$ bonds already share atom `O1` and `H1`/`H2` are terminal atoms, expanding the mask by 1 bonded hop adds only small $\mathrm{H}_1 \leftrightarrow \mathrm{H}_2$ and lone-pair-to-$\mathrm{H}$ tails (`mean_tail_weight_active = 0.0071`, `mean_tail_weight_valence = 0.0191`, budget $\le 0.15$). Strict and 1-hop energies therefore differ by only `0.005 mHa` at `max_iter = 60`. In larger polyatomics with non-bonded neighbors (such as `EO` in Notebook 11), 1-hop cuts the `OO-CAS` localization price by `103.3%` while staying well below the `0.15` locality budget.
-    - **Why `OO-PT2` stays strictly `mask_hops=0` with `ref_rise_guard`:** Non-variational second-order perturbation energy can artificially lower $E_{\mathrm{tot}}$ by distorting the reference wavefunction (`delta_e_ref_mha > 0`). PHATPSY therefore enforces `pt2_max_ref_rise_ha = 0.05 Ha` (`50 mHa`) — halting $\mathrm{H}_2\mathrm{O}$ cleanly at iteration 6 ($\Delta E_{\mathrm{ref}} = +49.96\text{ mHa}$, `max_orb_rotation_rad = 0.0766`) — and rejects `mask_hops: 1` paired with `pt2_orbital_feedback: true` (`ValueError` / HTTP `400` `MASK_HOPS_PT2_CONFLICT`).
-    - **Console OO remains YAML-configured:** Dedicated form widgets for `OO-MC-PDFT`, `OO-PT2`, and `mask_hops` are intentionally omitted from the Web Console form; edit the YAML block in the Deck Editor or pass flags via the CLI / Python API.
+### Headline Table — $\mathrm{H}_2\mathrm{O}$ ($X\,{}^1A_1$, 2D-Optimized `DZP/STO-6G`)
 
-### Headline Computed Quantities (`DZ/STO-6G`, `yz`-plane, `CAS(4e, 4o)`, `THREADS=1`)
+| Observable | Definition | `mc_pdft_dzp` (Top Converged, Grid 4) | `oo_mc_pdft_1hop` (Guard-Stopped, Grid 4) | Experiment / Reference | Uncertainty & Status |
+| :--- | :--- | ---: | ---: | ---: | :--- |
+| $r_{\text{OH}}$ (Bohr) | Equilibrium $\mathrm{O}\text{–}\mathrm{H}$ bond length ($r_e$) | $1.9188$ | $1.9078$ | $1.810$ | No uncertainty in compilation (Hoy & Bunker 1979) |
+| $\theta_{\text{HOH}}$ (deg) | Equilibrium $\mathrm{H}\text{–}\mathrm{O}\text{–}\mathrm{H}$ angle ($\theta_e$) | $100.82$ | $101.60$ | $104.48$ | No uncertainty in compilation (Hoy & Bunker 1979) |
+| $\mu_e$ (Debye) | Equilibrium dipole at $(r_e, \theta_e)$ (distinct from $\mu(v=0)$) | $1.6871$ | $1.5859$ | $1.847$ | No compilation uncertainty (Clough 1973; $\mu(v=0) = 1.85498 \pm 0.00009\text{ D}$, **verified**) |
+| $\omega_1, \omega_2, \omega_3$ ($\text{cm}^{-1}$) | Harmonic sym. stretch, bend, asym. stretch | `3234.9 / 1621.9 / 3334.3` | `3229.8 / 1413.9 / 3293.5` | `3832.0 / 1648.5 / 3942.5` | No compilation uncertainty (Benedict 1956; $\nu = 3657.1 / 1594.8 / 3755.9$) |
+| $D_0(0\text{ K})$ (kcal/mol) | Total atomization to $\mathrm{O}({}^3P) + 2\,\mathrm{H}({}^2S)$ | $185.434$ | $203.963$ | $219.3$ | $\pm 0.01\text{ kcal/mol}$ (**verified**, ATcT $917.83 \pm 0.03\text{ kJ/mol}$) |
+| $D_e$ (kcal/mol) | Equilibrium atomization ($D_0 + \text{ZPE}$, distinct from $D_0$) | $197.143$ | $215.310$ | $232.5$ | $\pm 0.1\text{ kcal/mol}$ (**verified**, Feller / ATcT) |
 
-All values below match `data/diagnostics/notebook_03_h2o_prestash.json` (cell 19) to every displayed decimal place:
+---
 
-| Method | `mask_hops` | $E_{\mathrm{total}}$ (Ha) | $\Delta E_{\mathrm{OO}}$ (mHa) | Max Rot (rad) | Stop / Diagnostics |
-| :--- | :---: | ---: | ---: | ---: | :--- |
-| **Bare `MaskedVB` (`bond_local`)** | `0` | $-75.959079$ | — | `0.0000` | converged (`-V/T = 1.9984`, $\mu = 2.166\text{ D}$) |
-| **Bare `CAS(4e, 4o)` (`delocalized`)** | — | $-75.959480$ | — | `0.0000` | $\Delta E_{\mathrm{loc}} = +0.402\text{ mHa}$ (localization price) |
-| **Unrelaxed `MC-PDFT` (`ftPBE`, `grid_level=4`)** | `0` | $-76.240363$ | — | `0.0000` | $E_{\mathrm{ot}} = -9.2550\text{ Ha}$ ($\Delta E = -281.284\text{ mHa}$ vs. bare) |
-| **`OO-MC-PDFT` strict (`ftPBE`, `grid_level=4`)** | `0` | $-76.253350$ | $-12.987$ | `0.4614` | `max_iter` (60 iters, `mask_leakage = 0.0`) |
-| **`OO-MC-PDFT` 1-hop (`ftPBE`, auto default)** | `1` | $-76.253345$ | $-12.712$ | `0.4666` | `max_iter` (60 iters, `mask_leakage = 0.0`, `mean_act = 0.0071`) |
-| **Unrelaxed `PT2` (`tier_1`)** | `0` | $-76.051717$ | — | `0.0000` | $\Delta E_{\mathrm{corr}} = -92.639\text{ mHa}$ (iter-0 reference) |
-| **`OO-PT2` (`tier_1`, strict)** | `0` | $-76.084186$ | $-32.468$ | `0.0766` | `ref_rise_guard` (6 iters, $\Delta E_{\mathrm{ref}} = +49.96\text{ mHa}$, `mask_leakage = 0.0`) |
+### Full One-Variable-at-a-Time 2D-Optimized Ladder (`data/showcase/h2o_showcase.json`)
 
-- **Active natural orbital occupations (bare `MaskedVB`):** `[1.977054, 1.975120, 0.024213, 0.023613]` (sum $= 4.000000$).
-- **Variational domain ordering:** `strict_1c` ($-75.950468\text{ Ha}$) $>$ `bond_local` ($-75.959079\text{ Ha}$) $>$ `delocalized` ($-75.959480\text{ Ha}$), with a tiny `+0.402 mHa` localization price.
-- **1-hop `OO-MC-PDFT` Löwdin neighbor tail weights:** `mean_tail_weight_active = 0.0071`, `max_tail_weight_active = 0.0138`, `mean_tail_weight_valence = 0.0191`, `max_tail_weight_valence = 0.0864` (all well within the `0.15` locality budget; `conjugated_pi_delocalization_warning = false`).
+| Rung | Basis / Method | Status (`stop_reason`) | $r_{\text{OH}}$ (Bohr) | $\theta_{\text{HOH}}$ (°) | $\mu_e$ (D) | $D_e$ (kcal/mol) | $D_0$ (kcal/mol) | Wall Time (s) |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `lvb_sz` | `SZ`, `bond_local` | converged | $2.0799$ | $93.96$ | $1.1470$ | $121.064$ | $110.020$ | $3.9$ |
+| `lvb_dz` | `DZ`, `bond_local` | converged | $2.0508$ | $99.18$ | $2.0721$ | $124.055$ | $113.132$ | $11.6$ |
+| `l0_strict_1c_dzp` | `DZP`, `strict_1c` | converged | $1.9255$ | $99.44$ | $1.7579$ | $146.992$ | $135.054$ | $20.8$ |
+| `lvb_dzp` | `DZP`, `bond_local` | converged | $1.9198$ | $99.18$ | $1.7128$ | $153.682$ | $141.787$ | $82.7$ |
+| `lvb_tzp` | `ADF-TZP`, `bond_local` | **guard-stopped** (`max_cycles_reached`, $\|\mathbf{g}\|=0.191$) | $1.8289$ | $102.81$ | $2.1320$ | $183.536$ | $172.336$ | $235.5$ |
+| `oo_cas_dzp` | `DZP`, delocalized OO-CAS | converged | $1.9045$ | $99.67$ | $1.6155$ | $162.597$ | $150.476$ | $31.7$ |
+| **`mc_pdft_dzp`** | `DZP`, `ftPBE` (grid 4) | **converged** | **$1.9188$** | **$100.82$** | **$1.6871$** | **$197.143$** | **$185.434$** | **$116.8$** |
+| `oo_mc_pdft_strict` | `DZP`, OO-`ftPBE` strict (grid 4) | **guard-stopped** (`max_iter`, $\|\mathbf{g}\|=0.0064$) | $1.9177$ | $99.07$ | $1.7150$ | $205.603$ | $198.616$ | $557.3$ |
+| `oo_mc_pdft_1hop` | `DZP`, OO-`ftPBE` 1-hop (grid 4) | **guard-stopped** (`interpretability_rotation_guard`, $\|\mathbf{g}\|=0.306$) | $1.9078$ | $101.60$ | $1.5859$ | $215.310$ | $203.963$ | $305.8$ |
+| `pt2_dzp` | `DZP`, pair-domain PT2 | converged *(non-smooth PES; see compromises)* | $1.8902$ | $98.17$ | $1.7338$ | $364.814^*$ | $268.507^*$ | $130.0$ |
+| `oo_pt2` | `DZP`, OO-PT2 | **guard-stopped** (`energy_increase`, $\|\mathbf{g}\|=9.32$) | $1.7830$ | $103.13$ | $1.6744$ | $589.226^*$ | $394.081^*$ | $253.8$ |
+| `pyscf_casscf_dzp` | `DZP`, PySCF CASSCF(4,4) | ref converged | $1.9042$ | $99.67$ | $1.6155$ | $162.597$ | $150.343$ | $32.0$ |
+| `pyscf_nevpt2_dzp` | `DZP`, PySCF SC-NEVPT2 | ref converged | $1.9042$ | $99.46$ | $1.6186$ | $192.992$ | $180.663$ | $31.3$ |
+| `pyscf_ccsd_t_dzp` | `DZP`, PySCF CCSD(T) | ref converged | $1.9055$ | $99.85$ | $1.5702$ | $191.170$ | $178.840$ | $14.9$ |
+
+*$^*$ `pt2_dzp` and `oo_pt2` exhibit intruder/non-smooth pair-domain denominators on $\mathrm{H}_2\mathrm{O}$ `DZP`, over-correlating atomization energies and distorting finite-difference harmonic frequencies; `mc_pdft_dzp` and `oo_mc_pdft_1hop` are the physically sound correlated rungs.*
+
+---
+
+## Try It: Live Compromise Lane (`lvb_dzp`)
+
+For interactive runs in a terminal, notebook, or the Console, apply the **`lvb_dzp`** preset to the science-only canonical deck.
+
+!!! warning "Compromise Card — `lvb_dzp` Live Lane vs. `oo_mc_pdft_1hop` Pre-Baked Best"
+    - **What is dropped:** Dynamic correlation (`ftPBE` MC-PDFT, grid level 4) and 1-hop orbital optimization (`mask_hops=1`); live single point also omits 2D geometry relaxation (evaluated at experimental $(1.810\text{ Bohr}, 104.48^\circ)$).
+    - **Expected error direction & size vs. `oo_mc_pdft_1hop`:** Underbinds atomization $D_e$ by $-61.63\text{ kcal/mol}$ (`153.682` vs. `215.310 kcal/mol`), narrows $\theta_{\text{HOH}}$ by $-2.42^\circ$ (`99.18°` vs. `101.60°`), lengthens $r_{\text{OH}}$ by $+0.0121\text{ Bohr}$, and raises $\mu_e$ by $+0.1269\text{ D}$.
+    - **Runtime & memory:** $\sim 3.1\text{ s}$ single point (`82.7 s` full 2D optimization + Hessian), $< 120\text{ MB}$ RAM (`THREADS=1`).
+    - **Supported claim:** Verifies the `CAS(4e, 4o)` bond-local electronic structure, virial ratio ($-V/T = 1.9982$), oxygen lone-pair locality, and active NOONs in three seconds — **not** quantitative atomization energy.
+
+Run the live compromise lane in Python (~3 s at `THREADS=1`):
+
+```python
+from pathlib import Path
+from phatpsy import CalculationDeck, run_localized_vb
+from phatpsy.presets import apply_preset
+
+deck = CalculationDeck.from_yaml(
+    Path("examples/H2O_localized_vb.yaml").read_text(encoding="utf-8")
+)
+applied = apply_preset(deck, "lvb_dzp", extra_overrides={"core_embedding": "all_electron"})
+state = run_localized_vb(applied.deck, quiet=True)
+print(
+    f"H2O [lvb_dzp]: E = {state['total_energy']:.6f} Ha | "
+    f"-V/T = {state['virial_ratio']:.4f} | "
+    f"mu = {state['dipole_moment_debye']:.4f} D | "
+    f"converged = {state['converged']}"
+)
+```
+
+---
+
+## Interpretability: Priced Localization, 1-Hop Tails & Structure Weights
+
+$\mathrm{H}_2\mathrm{O}$ lets us price localization across all three domain regimes (`strict_1c`, `bond_local`, `delocalized OO-CAS`) in `DZP/STO-6G`, and compare strict (`mask_hops=0`) vs. 1-hop (`mask_hops=1`) under `OO-MC-PDFT`:
+
+| Regime (`DZP/STO-6G`) | $E_{\text{total}}$ (Ha) | Localization Price vs. `oo_cas_dzp` (mHa) | Mean Own-Atom Character | Leading Paired-Bond Weight | Active NOONs (sum $= 4.0000$) |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| `l0_strict_1c_dzp` (`strict_1c`) | $-76.018708$ | **$+24.869\text{ mHa}$** | $0.6840$ | $0.9755$ | `[1.9781, 1.9725, 0.0262, 0.0232]` |
+| `lvb_dzp` (`bond_local`) | $-76.029370$ | **$+14.207\text{ mHa}$** | $0.6860$ | $0.9741$ | `[1.9744, 1.9735, 0.0266, 0.0255]` |
+| `oo_cas_dzp` (`delocalized` = PySCF CASSCF) | $-76.043577$ | $0.000\text{ mHa}$ | $0.6969$ | $0.9750$ | `[1.9750, 1.9748, 0.0255, 0.0247]` |
+| `mc_pdft_dzp` (`bond_local` + `ftPBE`, grid 4) | $-76.305432$ | — | $0.6853$ | $0.9743$ | `[1.9747, 1.9736, 0.0266, 0.0251]` |
+| `oo_mc_pdft_strict` (`mask_hops=0`, guard `max_iter`) | $-76.320970$ | — | $0.6864$ | $0.9742$ | `[1.9745, 1.9736, 0.0265, 0.0254]` |
+| `oo_mc_pdft_1hop` (`mask_hops=1`, guard `rotation`) | $-76.336440$ | — | $0.6953$ | $0.9751$ | `[1.9751, 1.9747, 0.0257, 0.0245]` |
+
+`oo_cas_dzp` reproduces PySCF `CASSCF(4,4)` to `0.00015 mHa` in total energy and `0.0003 Bohr` in $r_{\text{OH}}$. Under `OO-MC-PDFT`, expanding from strict (`mask_hops=0`) to 1-hop (`mask_hops=1`) lowers the energy by `-15.47 mHa` with zero mask leakage (`mask_leakage = 0.0`) while keeping oxygen lone-pair atom character above `93.4%`.
+
+---
+
+## Compromises Stated & Justified (Including $r = 3.2\text{ Bohr}$ Branch Resolution)
+
+1. **Resolved $r = 3.2\text{ Bohr}$ `DZP` symmetric-stretch branch mismatch (`84.1 mHa`):** Cold-started `CAS(4,4)` optimization at stretched $r \ge 3.2\text{ Bohr}$ could rotate the $\mathrm{O}\;2p_z$ orbital into the inactive core (`inact_O_pz` jumping from `~0.00` to `~0.67`), landing on an excited single-bond-breaking branch (`-75.773394 Ha`). Warm-start continuation from equilibrium keeps both $\mathrm{O}\;2p_y$ and $\mathrm{O}\;2p_z$ in the active space (`-75.857395 Ha`, monotonic rising, `no_inactive_pz_swap = True`), smoothly dissociating to $\mathrm{O}({}^3P) + 2\,\mathrm{H}({}^2S)$.
+2. **Guard-stopped OO rungs & `lvb_tzp`:** `oo_mc_pdft_strict` (`max_iter`, $\|\mathbf{g}\|=0.0064$), `oo_mc_pdft_1hop` (`interpretability_rotation_guard`, $\|\mathbf{g}\|=0.306$), `oo_pt2` (`energy_increase`, $\|\mathbf{g}\|=9.32$), and `lvb_tzp` (`max_cycles_reached`, $\|\mathbf{g}\|=0.191$) all record `converged = False` with explicit stop reasons.
+3. **Explicit `grid_level: 4` and PT2 intruder pathology:** All MC-PDFT presets set `mc_pdft_grid_level: 4`. Pair-domain PT2 (`pt2_dzp`, `oo_pt2`) suffers small-denominator over-correlation on $\mathrm{H}_2\mathrm{O}$ `DZP` and is reported transparently as a cross-check rather than a production headline.
+
+---
+
+## Canonical Science-Only YAML & Visible Preset Diff
+
+`examples/H2O_localized_vb.yaml` declares only the molecule, spin-restricted VB method (`method: masked_vb`, `spin_unrestricted: false`), $yz$-plane geometry ($r_{\text{OH}} = 1.810\text{ Bohr}$, $\theta_{\text{HOH}} = 104.48^\circ$), `sp3_bent` hybridization, and neutral `valence_config`. Omitting `default_basis` inherits the authoritative **`DZP`** default.
+
+```yaml
+title: Water (H2O) Localized VB (yz-plane, R=1.810 Bohr, theta=104.48 deg)
+control:
+  method: masked_vb
+  spin_unrestricted: false
+geometry:
+- element: O
+  id: O1
+  xyz: [0.0, 0.0, 0.0]
+  spin: up
+  hybridization: sp3_bent
+  valence_config:
+  - {spin: up, occupation: 1, orbital_type: sigma, connect_to: H1}
+  - {spin: up, occupation: 1, orbital_type: sigma, connect_to: H2}
+  - {spin: none, occupation: 2, orbital_type: lone_pair}
+  - {spin: none, occupation: 2, orbital_type: lone_pair}
+- element: H
+  id: H1
+  xyz: [0.0, 1.430955, 1.108363]
+  spin: down
+  valence_config:
+  - {spin: down, occupation: 1, orbital_type: sigma, connect_to: O1}
+- element: H
+  id: H2
+  xyz: [0.0, -1.430955, 1.108363]
+  spin: down
+  valence_config:
+  - {spin: down, occupation: 1, orbital_type: sigma, connect_to: O1}
+```
+
+Applying named presets via `phatpsy.presets.apply_preset()` or the Console selector produces an explicit diff:
+
+| Preset | Explicit `control` Overrides Applied over Canonical Deck |
+| :--- | :--- |
+| **`lvb_dzp`** *(live compromise)* | `integral_backend: sto_ng`, `default_basis: DZP`, `max_cycles: 400`, `convergence: 1.0e-8` |
+| **`mc_pdft_dzp`** *(top converged)* | `lvb_dzp` + `mc_pdft_functional: ftpbe`, `mc_pdft_grid_level: 4`, `mc_pdft_optimize_orbitals: false` |
+| **`oo_mc_pdft_strict`** | `mc_pdft_dzp` + `mc_pdft_optimize_orbitals: true`, `mask_hops: 0` |
+| **`oo_mc_pdft_1hop`** *(pre-baked best)* | `mc_pdft_dzp` + `mc_pdft_optimize_orbitals: true`, `mask_hops: 1` |
 
 ---
 
 ## Numerical Reproducibility & Tolerances
 
-Cross-platform verification in `tests/test_h2o_oo_tutorial.py` and `tests/test_h2o_console_registration.py` pairs every check with its numerical mechanism rather than asserting exact floating-point equality (`==`):
-
-| Check | Tolerance | Numerical Mechanism |
-| :--- | :--- | :--- |
-| **Live single-point energy** (bare `MaskedVB`, unrelaxed `MC-PDFT`, `OO-PT2` vs. stash) | `1e-5 Ha` | Iterative orbital-optimization stopping precision (`convergence = 1e-8`, gauge-invariant spectral block-Fock preconditioner) and cross-BLAS (Accelerate vs. OpenBLAS) floating-point rounding at `THREADS=1`. |
-| **Virial ratio `-V/T` & dipole moment $\mu$** | `1e-4` / `1e-4 D` | Propagated orbital-rotation convergence tolerance (`1e-8` energy $\implies \mathcal{O}(10^{-4})$ orbital-coefficient/expectation-value sensitivity) across BLAS eigensolvers. |
-| **Active NOON trace conservation** ($\sum n_i = 4.0$) & individual NOONs | `1e-10` (trace) / `1e-4` (per-NOON) | Exact 1-RDM trace conservation (magnitude-scaled ULP floor $\max(10^{-12}, 128\,\varepsilon\,\lvert 4\rvert)$) and cross-BLAS eigensolver rounding on active 1-RDM eigenvalues. |
-| **Orbital rotation norm (`max_orb_rotation_rad`)** | `1e-4 rad` | Optimizer step stopping precision across BLAS backends at `THREADS=1`. |
-| **Mask integrity (`mask_leakage`)** | `0.0` (exact) | Structural zero enforced by AO-mask projection on every Riemannian / L-BFGS orbital step. |
-| **Deck-to-heritage geometry parity** (`examples/H2O_localized_vb.yaml` vs. `examples/H2O.yaml`) | `< 1e-6 Bohr` | 6-decimal YAML coordinate serialization on the canonical `yz`-plane geometry. |
-
-Pin `OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1` (`THREADS=1`) when regenerating locally.
-
----
-
-## Quick Usage
-
-Run the canonical bare `MaskedVB` deck, or select **one** opt-in dynamic-correlation alternative (`OO-MC-PDFT` **or** `OO-PT2`, never both) from the CLI:
-
-```bash
-# 1. Bare localized VB reference (CAS(4e,4o), DZ/STO-6G)
-PYTHONPATH=. .venv/bin/python -m phatpsy vb examples/H2O_localized_vb.yaml -o h2o_vb.json
-
-# 2a. Alternative A: OO-MC-PDFT (ftPBE, auto 1-hop mask_hops=1)
-PYTHONPATH=. .venv/bin/python -m phatpsy vb examples/H2O_localized_vb.yaml \
-  --mc-pdft ftpbe --mc-pdft-optimize-orbitals --mc-pdft-grid-level 4 -o h2o_oo_mcpdft.json
-
-# 2b. Alternative B: OO-PT2 (tier_1, strict mask_hops=0, anti-collapse ref_rise_guard=0.05 Ha)
-PYTHONPATH=. .venv/bin/python -m phatpsy vb examples/H2O_localized_vb.yaml \
-  --pt2 pair_domain_pt2 --pt2-orbital-feedback -o h2o_oo_pt2.json
-```
-
-Or inspect the pre-baked Rung 4 comparison stash directly in Python:
-
-```python
-import json
-from pathlib import Path
-
-stash = json.loads(Path("data/diagnostics/notebook_03_h2o_prestash.json").read_text(encoding="utf-8"))
-c19 = stash["cells"]["19"]
-print("Bare MaskedVB:", f"{c19['bare_masked_vb']['energy_ha']:.6f} Ha", "NOONs:", c19["bare_masked_vb"]["active_noons"])
-print("OO-MC-PDFT strict:", f"{c19['oo_mc_pdft_strict']['energy_ha']:.6f} Ha", f"dE_OO={c19['oo_mc_pdft_strict']['delta_e_oo_mha']:+.3f} mHa")
-print("OO-MC-PDFT 1-hop :", f"{c19['oo_mc_pdft_one_hop']['energy_ha']:.6f} Ha", f"mean_act={c19['oo_mc_pdft_one_hop']['tail_weights']['mean_tail_weight_active']:.4f}")
-print("OO-PT2 (tier_1)  :", f"{c19['oo_pt2_tier1']['e_tot_ha']:.6f} Ha", f"stop={c19['oo_pt2_tier1']['stop_reason']}")
-```
-
-For the full walkthrough — including the labeled heritage `phatpsy_scf` comparison (`examples/H2O.yaml`, `DZP`), CPHF vibrations, BFGS optimization, exact `MaskedVB` regime ordering, and interactive exercises — open [`notebooks/03_H2O_water.ipynb`](https://github.com/JackS9/phatpsy2/blob/master/notebooks/03_H2O_water.ipynb).
+Cross-BLAS tolerances recorded in `data/showcase/h2o_showcase.json` (`THREADS=1`): energy `1e-5 Ha`, dipole `1e-4 D`, virial ratio `1e-4`, harmonic frequency `1.0 cm^-1`, bond length `1e-4 Bohr`, angle `0.05 deg`, and atomization energy `0.05 kcal/mol`.
 
 ---
 
 ## Check Your Understanding
 
-1. **Why does PHATPSY enforce the C1 combination contract (forbidding `mc_pdft_functional` and `pt2_method` in the same calculation)?**
+1. **Why is $\mathrm{H}_2\mathrm{O}$ the first showcase system where `oo_mc_pdft_1hop` (`mask_hops=1`) differs from `oo_mc_pdft_strict` (`mask_hops=0`)?**
    ??? note "Answer"
-       Both `OO-MC-PDFT` and `OO-PT2` target **short-range dynamic electron correlation** missing from the bare `CAS(4e, 4o)` reference. Summing a density-functional on-top correlation energy with a second-order perturbation energy would **double-count** dynamic correlation and break physical interpretability. Choose `OO-MC-PDFT` for real-space on-top density diagnostics or `OO-PT2` for per-pair wavefunction perturbation diagnostics — never both.
+       On diatomics, only two atoms exist so 1-hop is identical to `bond_local`. On triatomic $\mathrm{H}_2\mathrm{O}$, 1-hop lets an $\mathrm{O}\text{–}\mathrm{H}_1$ bonding orbital borrow basis functions from the neighboring $\mathrm{H}_2$ atom, lowering the `OO-MC-PDFT` energy by `15.47 mHa` (`-76.336440` vs. `-76.320970 Ha`) with zero mask leakage.
 
-2. **What do the active NOONs `[1.977, 1.975, 0.024, 0.024]` tell you about equilibrium $\mathrm{H}_2\mathrm{O}$ compared with a diradical like `BIRAD` (`[1.973, 1.000, 1.000, 0.027]`), and how does that show up in the on-top ratio $R(\mathbf{r})$?**
+2. **Why must computed harmonic frequencies $\omega_i$ not be compared directly to experimental fundamentals $\nu_i$ without noting anharmonicity?**
    ??? note "Answer"
-       Occupations close to `2` and `0` (`1.977`, `1.975` and `0.024`, `0.024`) show that equilibrium water is predominantly closed-shell with only modest left–right static correlation in its two covalent $\mathrm{O}\text{–}\mathrm{H}$ bonds (whereas two occupations of `1.000` diagnose two unpaired electrons in a singlet biradical). Correspondingly, the on-top pair-density ratio $R(\mathbf{r}) = 4\Pi(\mathbf{r}) / \rho(\mathbf{r})^2$ stays close to **`1`** across the paired bonding and lone-pair regions of water, rather than dropping toward **`0`** as it does on radical centers.
+       For $\mathrm{H}_2\mathrm{O}$, O–H stretch anharmonicity is $+175\text{ cm}^{-1}$ ($\omega_1 = 3832.0$ vs. $\nu_1 = 3657.05\text{ cm}^{-1}$) and $+187\text{ cm}^{-1}$ ($\omega_3 = 3942.5$ vs. $\nu_3 = 3755.93\text{ cm}^{-1}$). Comparing harmonic $\omega_i$ against experimental $\omega_i$ avoids a spurious $\sim 180\text{ cm}^{-1}$ discrepancy.
 
-3. **How do `mask_leakage = 0.0`, 1-hop tail weights (`mean_tail_weight_active = 0.0071`), and `ref_rise_guard` (`+49.96 mHa`) protect orbital-optimization interpretability?**
+3. **Why did cold-started `DZP` stretches at $r = 3.2\text{ Bohr}$ previously disagree by $84.1\text{ mHa}$?**
    ??? note "Answer"
-       Enforcing `mask_leakage = 0.0` guarantees that every orbital stays strictly within its assigned atomic-orbital support mask during optimization, preventing canonical delocalization across the molecule. When 1-hop relaxation is enabled for `OO-MC-PDFT`, Löwdin neighbor tail weights measure the exact delocalization into bonded neighbors (`0.0071` active mean, far below the `0.15` budget). For non-variational `OO-PT2`, `pt2_max_ref_rise_ha = 0.05 Ha` stops optimization at iteration 6 (`+49.96 mHa`) before reference distortion can cause perturbative collapse.
+       Cold-starting rotated the $\mathrm{O}\;2p_z$ orbital into the doubly occupied inactive core, trapping the wavefunction on a higher-energy single-bond-breaking branch. Warm-starting sequentially from equilibrium keeps both $\mathrm{O}\;2p_y$ and $\mathrm{O}\;2p_z$ active across the dissociation curve.
 
-4. **Even after adding `OO-MC-PDFT` (`-76.253350 Ha`) or `OO-PT2` (`-76.084186 Ha`), the total energy sits above exact non-relativistic water (`-76.438 Ha`). Why?**
-   ??? note "Answer"
-       The canonical tutorial deck uses an explicit unpolarized **`DZ/STO-6G`** basis (no $d$ functions on O or $p$ functions on H, and a compact 6-Gaussian contraction of Slater functions). Reaching the complete-basis-set (CBS) limit requires polarized/triple-zeta bases (`DZP`, `ADF-TZP`, `ADF-TZ2P`) in addition to dynamic correlation.
+---
+
+## Heritage (1978 PHATPSY)
+
+The 1978 single-center spherical model-potential engine (`phatpsy_scf`, preserved in `examples/H2O.yaml` for historical reference only) is **non-variational** at covalent bond lengths and is excluded from the variational localized-VB ladder. See [Heritage (1978 PHATPSY)](../science/heritage/index.md) for historical background.
