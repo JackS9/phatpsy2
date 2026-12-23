@@ -22,6 +22,7 @@ from scipy.linalg import eigh, expm
 from phatpsy.builder import build_diatomic, build_molecule
 from phatpsy.localized_vb import MaskedVB, atom_basis, cas_rdm1_and_natural_orbitals
 from phatpsy.multicenter_integrals import sto_ng_ao_integrals
+from phatpsy.presets import apply_preset
 from phatpsy.schema import CalculationDeck
 from phatpsy.vb_driver import LocalizedVBDriver, _atomic_num, _build_general_vb_setup
 
@@ -231,8 +232,12 @@ def test_stage3_seed_independence_polyatomic_h2o_and_eo_driver_reporting():
     for mode in ("strict_1c", "bond_local"):
         _assert_seed_independence_and_lowering("H2O_DZ", atoms_w, ints_w, mode)
 
-    # 2. Polyatomic ethylene oxide (examples/EO_localized_vb.yaml) through LocalizedVBDriver
-    dk_eo = CalculationDeck.from_yaml(REPO_ROOT / "examples" / "EO_localized_vb.yaml")
+    # 2. Polyatomic ethylene oxide (examples/EO_localized_vb.yaml) through LocalizedVBDriver (SZ/STO-6G)
+    dk_eo = apply_preset(
+        CalculationDeck.from_yaml(REPO_ROOT / "examples" / "EO_localized_vb.yaml"),
+        "lvb_sz",
+        extra_overrides={"core_embedding": "all_electron"},
+    ).deck
     drv = LocalizedVBDriver(quiet=True)
     st_a = drv.run_deck(dk_eo)
     assert st_a["converged"] is True
@@ -432,7 +437,11 @@ def test_stage5_distorted_eo_analytical_nuclear_gradient_fd_parity():
     enforce the tightened stationarity floor gtol_grad <= 1e-7 inside energy_and_gradient."""
     import copy
 
-    dk_eo = CalculationDeck.from_yaml(REPO_ROOT / "examples" / "EO_localized_vb.yaml")
+    dk_eo = apply_preset(
+        CalculationDeck.from_yaml(REPO_ROOT / "examples" / "EO_localized_vb.yaml"),
+        "lvb_sz",
+        extra_overrides={"core_embedding": "all_electron"},
+    ).deck
     # Distort away from equilibrium so forces are large and non-trivial
     dk_eo.geometry[0].xyz[0] += 0.12   # C1
     dk_eo.geometry[2].xyz[2] += 0.15   # O1 (stretching ring C-O bond)
@@ -481,7 +490,11 @@ def test_stage5_zero_iteration_casci_analytical_gradient_guard():
     """Stage 5 gate 3 (Decision D1): energy_and_gradient(..., method='analytical')
     raises ValueError in zero-iteration CASCI mode (both optimize_orbitals=False and
     max_cycles=0), while method='finite_difference' remains callable."""
-    dk_eo = CalculationDeck.from_yaml(REPO_ROOT / "examples" / "EO_localized_vb.yaml")
+    dk_eo = apply_preset(
+        CalculationDeck.from_yaml(REPO_ROOT / "examples" / "EO_localized_vb.yaml"),
+        "lvb_sz",
+        extra_overrides={"core_embedding": "all_electron"},
+    ).deck
     drv = LocalizedVBDriver(quiet=True)
 
     # 1. optimize_orbitals = False
