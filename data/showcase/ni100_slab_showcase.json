@@ -1,0 +1,1621 @@
+{
+  "schema_version": "1.0",
+  "system": "Ni100_Slab",
+  "title": "Clean Ni(100) Surface Plaquette (Ni4/Ni9 Embedded Cluster) Showcase Methodological Ladder",
+  "canonical_deck": "examples/Ni100_slab_localized_vb.yaml",
+  "deck_hash": "71226c5bab32370a9d9155bdf79d61b383e050ebe1a331707707d17f9b98ee05",
+  "code_version": "a643512",
+  "generator": "tools/generate_ni100_slab_showcase.py",
+  "provenance": {
+    "generated_utc": "2026-12-24T00:03:46+00:00",
+    "python_version": "3.12.2",
+    "platform": "macOS-15.8.1-x86_64-i386-64bit",
+    "blas_threads": 1,
+    "total_wall_time_s": 205.946,
+    "tolerances": {
+      "energy_ha": 1e-05,
+      "binding_energy_ev": 0.001,
+      "virial_ratio": 0.0001,
+      "spin_gap_mha": 0.05,
+      "localization_price_mha": 0.05,
+      "eda_sum_rule_ha": 1e-08,
+      "tail_weight": 0.001,
+      "lattice_constant_bohr": 0.001,
+      "relaxation_percent": 0.1
+    },
+    "rulings": "Stage A Rulings 1-8 all Option A; Compromises TM-C1 through TM-C7 approved.",
+    "embedding_architecture": "exact_backprojected (sto_ng STO-6G, inherits NO/Ni(100) flagship plaquette)",
+    "isolated_ni_references": {
+      "Ni_iso|SZ|none|sto6g": {
+        "basis": "SZ",
+        "correlation": "none",
+        "sto_ng_primitives": 6,
+        "asymptote_method": "separated_Ni2_R25_bohr_over_2",
+        "energy_ha": -1501.71682253,
+        "e_vb_ha": -1501.71682253,
+        "virial_ratio": 2.000134,
+        "convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 0.0,
+          "iterations": 0
+        },
+        "wall_time_s": 2.98
+      },
+      "Ni_iso|SZ|mc_pdft|sto6g": {
+        "basis": "SZ",
+        "correlation": "mc_pdft",
+        "sto_ng_primitives": 6,
+        "asymptote_method": "separated_Ni2_R25_bohr_over_2",
+        "energy_ha": -1503.49688245,
+        "e_vb_ha": -1501.71682253,
+        "virial_ratio": 2.000134,
+        "convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 0.0,
+          "iterations": 0
+        },
+        "wall_time_s": 2.321
+      },
+      "Ni_iso|SZ|oo_mc_pdft|sto6g": {
+        "basis": "SZ",
+        "correlation": "oo_mc_pdft",
+        "sto_ng_primitives": 6,
+        "asymptote_method": "separated_Ni2_R25_bohr_over_2",
+        "energy_ha": -1503.49688262,
+        "e_vb_ha": -1501.71682253,
+        "virial_ratio": 2.000134,
+        "convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 1e-08,
+          "iterations": 2
+        },
+        "wall_time_s": 3.088
+      },
+      "Ni_iso|SZ|pt2|sto6g": {
+        "basis": "SZ",
+        "correlation": "pt2",
+        "sto_ng_primitives": 6,
+        "asymptote_method": "separated_Ni2_R25_bohr_over_2",
+        "energy_ha": -1501.71682253,
+        "e_vb_ha": -1501.71682253,
+        "virial_ratio": 2.000134,
+        "convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 0.0,
+          "iterations": 0
+        },
+        "wall_time_s": 1.023
+      },
+      "Ni_iso|SZ|oo_pt2|sto6g": {
+        "basis": "SZ",
+        "correlation": "oo_pt2",
+        "sto_ng_primitives": 6,
+        "asymptote_method": "separated_Ni2_R25_bohr_over_2",
+        "energy_ha": -1501.71682253,
+        "e_vb_ha": -1501.71682253,
+        "virial_ratio": 2.000134,
+        "convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 0.0,
+          "iterations": 0
+        },
+        "wall_time_s": 1.267
+      },
+      "Ni_iso|SZP|none|sto6g": {
+        "basis": "SZP",
+        "correlation": "none",
+        "sto_ng_primitives": 6,
+        "asymptote_method": "separated_Ni2_R25_bohr_over_2",
+        "energy_ha": -1501.86853875,
+        "e_vb_ha": -1501.86853875,
+        "virial_ratio": 2.006548,
+        "convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 0.0,
+          "iterations": 127
+        },
+        "wall_time_s": 4.121
+      },
+      "Ni_iso|SZP|mc_pdft|sto6g": {
+        "basis": "SZP",
+        "correlation": "mc_pdft",
+        "sto_ng_primitives": 6,
+        "asymptote_method": "separated_Ni2_R25_bohr_over_2",
+        "energy_ha": -1503.40807639,
+        "e_vb_ha": -1501.86853875,
+        "virial_ratio": 2.006548,
+        "convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 0.0,
+          "iterations": 135
+        },
+        "wall_time_s": 4.102
+      },
+      "Ni_iso|DZP|none|sto6g": {
+        "basis": "DZP",
+        "correlation": "none",
+        "sto_ng_primitives": 6,
+        "asymptote_method": "separated_Ni2_R25_bohr_over_2",
+        "energy_ha": -1505.84943823,
+        "e_vb_ha": -1505.84943823,
+        "virial_ratio": 1.998636,
+        "convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 0.0,
+          "iterations": 112
+        },
+        "wall_time_s": 40.699
+      },
+      "Ni_iso|SZP|pt2|sto6g": {
+        "basis": "SZP",
+        "correlation": "pt2",
+        "sto_ng_primitives": 6,
+        "asymptote_method": "separated_Ni2_R25_bohr_over_2",
+        "energy_ha": -1501.88479067,
+        "e_vb_ha": -1501.86853875,
+        "virial_ratio": 2.006548,
+        "convergence": {
+          "converged": true,
+          "stop_reason": "converged",
+          "grad_norm": 1e-08,
+          "iterations": 137
+        },
+        "wall_time_s": 4.298
+      }
+    },
+    "priced_localization_ni4_ni9_sz": {
+      "basis": "SZ",
+      "reference_rung": "oo_cas_sz",
+      "strict_1c_price_mha": 2.4279,
+      "bond_local_price_mha": 2.4279,
+      "strict_1c_own_atom_char": null,
+      "bond_local_own_atom_char": null,
+      "oo_cas_own_atom_char": null,
+      "oo_mc_pdft_1hop_minus_strict_mha": -4.6317,
+      "oo_mc_pdft_1hop_tail_weights": {
+        "mean_tail_weight_valence": 0.007585,
+        "max_tail_weight_valence": 0.045076,
+        "mean_tail_weight_active": 4.3e-05,
+        "max_tail_weight_active": 5e-05,
+        "exceeds_015_budget": false
+      }
+    },
+    "spin_ordering_fm_vs_afm": {
+      "ni4_ni9_sz_cas88": {
+        "none": {
+          "fm": {
+            "net_spin": 8,
+            "energy_ha": -19498.72763576,
+            "n_determinants": 1,
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 105
+            },
+            "wall_time_s": 108.071
+          },
+          "afm": {
+            "net_spin": 0,
+            "energy_ha": -19498.72770138,
+            "n_determinants": 4900,
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 98
+            },
+            "wall_time_s": 71.563
+          },
+          "delta_e_afm_minus_fm_mha": -0.0656,
+          "delta_e_afm_minus_fm_ev": -0.00179,
+          "preferred_ordering": "afm"
+        },
+        "mc_pdft": {
+          "fm": {
+            "net_spin": 8,
+            "energy_ha": -19512.60972805,
+            "n_determinants": 1,
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.0,
+              "iterations": 105
+            },
+            "wall_time_s": 84.556
+          },
+          "afm": {
+            "net_spin": 0,
+            "energy_ha": -19512.60984902,
+            "n_determinants": 4900,
+            "convergence": {
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 1e-08,
+              "iterations": 97
+            },
+            "wall_time_s": 131.496
+          },
+          "delta_e_afm_minus_fm_mha": -0.121,
+          "delta_e_afm_minus_fm_ev": -0.00329,
+          "preferred_ordering": "afm"
+        }
+      },
+      "ni2_szp_cas44": {
+        "fm": {
+          "net_spin": 4,
+          "energy_ha": -3003.66170598,
+          "n_determinants": 1,
+          "convergence": {
+            "converged": true,
+            "stop_reason": "converged",
+            "grad_norm": 1e-08,
+            "iterations": 187
+          },
+          "wall_time_s": 4.071
+        },
+        "afm": {
+          "net_spin": 0,
+          "energy_ha": -3003.7139847,
+          "n_determinants": 36,
+          "convergence": {
+            "converged": true,
+            "stop_reason": "converged",
+            "grad_norm": 1e-08,
+            "iterations": 229
+          },
+          "wall_time_s": 7.214
+        },
+        "delta_e_afm_minus_fm_mha": -52.2787,
+        "preferred_ordering": "afm"
+      }
+    },
+    "size_series_sz": [
+      {
+        "cluster": "Ni1_isolated",
+        "n_active": 1,
+        "n_spectator": 0,
+        "nao_full": 15,
+        "energy_ha": -1501.71682253,
+        "binding_energy_per_atom_ev": 0.0,
+        "virial_ratio": 2.000134,
+        "wall_time_s": 2.98
+      },
+      {
+        "cluster": "Ni2",
+        "n_active": 2,
+        "n_spectator": 0,
+        "nao_full": 30,
+        "energy_ha": -3003.35314144,
+        "binding_energy_per_atom_ev": -1.0953,
+        "virial_ratio": 2.000059,
+        "converged": true,
+        "wall_time_s": 2.142
+      },
+      {
+        "cluster": "Ni5_1978",
+        "n_active": 5,
+        "n_spectator": 0,
+        "nao_full": 75,
+        "energy_ha": -7508.00273988,
+        "binding_energy_per_atom_ev": -3.164,
+        "virial_ratio": 1.999927,
+        "converged": true,
+        "wall_time_s": 20.479
+      },
+      {
+        "cluster": "Ni4_Ni9_100",
+        "n_active": 4,
+        "n_spectator": 9,
+        "nao_full": 195,
+        "energy_ha": -19498.72763576,
+        "binding_energy_per_atom_ev": -49.3804,
+        "virial_ratio": 4.24609,
+        "converged": true,
+        "wall_time_s": 135.49
+      }
+    ],
+    "top_layer_z_relaxation_scan_sz": {
+      "bulk_d12_bohr": 3.330473,
+      "experimental_delta_d12_percent": -1.0,
+      "experimental_uncertainty_percent": 1.0,
+      "points": [
+        {
+          "delta_d12_percent": -6.0,
+          "dz_bohr": -0.199828,
+          "d12_bohr": 3.130645,
+          "energy_vb_ha": -19498.71851354,
+          "energy_mc_pdft_ha": -19512.60187122,
+          "converged": true,
+          "wall_time_s": 161.709
+        },
+        {
+          "delta_d12_percent": -3.0,
+          "dz_bohr": -0.099914,
+          "d12_bohr": 3.230559,
+          "energy_vb_ha": -19498.72291314,
+          "energy_mc_pdft_ha": -19512.60569224,
+          "converged": true,
+          "wall_time_s": 181.209
+        },
+        {
+          "delta_d12_percent": 0.0,
+          "dz_bohr": 0.0,
+          "d12_bohr": 3.330473,
+          "energy_vb_ha": -19498.72763576,
+          "energy_mc_pdft_ha": -19512.60972805,
+          "converged": true,
+          "wall_time_s": 155.957
+        },
+        {
+          "delta_d12_percent": 3.0,
+          "dz_bohr": 0.099914,
+          "d12_bohr": 3.430387,
+          "energy_vb_ha": -19498.73267795,
+          "energy_mc_pdft_ha": -19512.61398206,
+          "converged": true,
+          "wall_time_s": 177.013
+        },
+        {
+          "delta_d12_percent": 6.0,
+          "dz_bohr": 0.199828,
+          "d12_bohr": 3.530301,
+          "energy_vb_ha": -19498.73803414,
+          "energy_mc_pdft_ha": -19512.61845255,
+          "converged": true,
+          "wall_time_s": 149.967
+        }
+      ],
+      "parabolic_fit_vb_percent": {
+        "x_min": 6.0,
+        "y_min_ha": -19498.73803414,
+        "curvature_a": -1.8e-05,
+        "convex": false,
+        "minimum_in_bracket": false
+      },
+      "parabolic_fit_mc_pdft_percent": {
+        "x_min": 6.0,
+        "y_min_ha": -19512.61845255,
+        "curvature_a": -1.2e-05,
+        "convex": false,
+        "minimum_in_bracket": false
+      },
+      "caveat": "Shifts only the 4 active surface Ni atoms vertically while holding the 8 lateral surface spectators and subsurface Ni5 fixed at bulk positions (TM-C2, TM-C5)."
+    },
+    "vertical_cluster_ip_sz": {
+      "basis": "SZ",
+      "neutral_energy_vb_ha": -19498.72763576,
+      "cation_energy_vb_ha": -19498.56810737,
+      "neutral_energy_mc_pdft_ha": -19512.60972805,
+      "cation_energy_mc_pdft_ha": -19512.51779917,
+      "vertical_cluster_ip_vb_ev": 4.341,
+      "vertical_cluster_ip_mc_pdft_ev": 2.5015,
+      "experimental_periodic_work_function_ev": 5.22,
+      "experimental_uncertainty_ev": 0.04,
+      "converged_neutral": true,
+      "converged_cation": true,
+      "wall_time_s": 205.918,
+      "finite_cluster_caveat": "Finite-cluster vertical ionization potential IP(N) is NOT equal to the periodic single-crystal work function Phi_(100) = 5.22 +/- 0.04 eV due to the classical ~e^2/(2R) image-charge offset (Ruling 3 Option A / TM-C2)."
+    },
+    "compromise_register": [
+      {
+        "id": "TM-C1",
+        "status": "approved",
+        "system": "Ni100_Slab",
+        "compromise": "Basis truncation: local ladders run SZ -> SZP -> DZP_mixed (DZP on active Ni, SZ on frozen spectator Ni); full DZ (390 AOs memmap) and full DZP (429 AOs) are gated on GCP or overnight Track B memmap runs.",
+        "expected_error_direction": "SZ lacks Ni 4p polarization; DZP_mixed restores active 4p/3d flexibility while retaining minimal SZ spectator tails.",
+        "bound_in_dataset": "SZ -> SZP -> DZP_mixed basis ladder recorded directly in rungs."
+      },
+      {
+        "id": "TM-C2",
+        "status": "approved",
+        "system": "Ni100_Slab",
+        "compromise": "Finite embedded cluster (open boundary conditions, exact_backprojected) rather than periodic PBC bulk/slab with k-point sampling or Ewald summation.",
+        "expected_error_direction": "Omits metallic band dispersion and long-range screening; finite-cluster binding energy < periodic E_coh (N^(-1/3) deficit) and cluster IP differs from periodic work function Phi_(100) by the classical image-charge offset.",
+        "bound_in_dataset": "Empirical size series Ni1 -> Ni2 -> Ni5 -> embedded 13-atom cluster."
+      },
+      {
+        "id": "TM-C3",
+        "status": "approved",
+        "system": "Ni100_Slab",
+        "compromise": "Active-space truncation: 2 active frontier orbitals + 4 localized inactive valence orbitals per active Ni (3d^8 4s^2), with [Ar] cores frozen via exact_backprojected.",
+        "expected_error_direction": "Omits intra-atomic 3d-3d double-shell correlation and 3s/3p core-valence correlation in bare VB (partially recovered by MC-PDFT / PT2).",
+        "bound_in_dataset": "Bare VB vs MC-PDFT (ftPBE) vs mutually exclusive PT2 cross-check."
+      },
+      {
+        "id": "TM-C4",
+        "status": "approved",
+        "system": "Ni100_Slab",
+        "compromise": "Correlation level and R5 guard-labeled OO: unrelaxed MC-PDFT (ftPBE, grid 4) alongside OO-MC-PDFT (strict & 1-hop) and mutually exclusive strict PT2/OO-PT2 (g=0.05; Contract C1 never summed).",
+        "expected_error_direction": "Guard-stopped OO energies are non-stationary upper bounds to unconstrained OO; every guard-stopped rung records converged=False, stop_reason, and numeric grad_norm.",
+        "bound_in_dataset": "Side-by-side bare VB, MC-PDFT, OO-MC-PDFT, and PT2/OO-PT2 rungs."
+      },
+      {
+        "id": "TM-C5",
+        "status": "approved",
+        "system": "Ni100_Slab",
+        "compromise": "Frozen FCC bulk substrate coordinates (R_NN = 4.710 Bohr, a_0 = 6.661 Bohr) on primary ladder rungs, bounded by 1D isotropic lattice scan (Bulk Ni) and 1D top-layer z-relaxation scan (Ni(100)).",
+        "expected_error_direction": "Freezing spectators omits full multi-layer elastic relaxation.",
+        "bound_in_dataset": "1D lattice scan (Bulk Ni) and 1D top-layer z-scan (Ni(100)) in provenance."
+      },
+      {
+        "id": "TM-C6",
+        "status": "approved",
+        "system": "Ni100_Slab",
+        "compromise": "Localized integer-spin FM 3d^8 4s^2 model (2.0 mu_B/active Ni) vs itinerant bulk FCC Ni ferromagnet (0.616 +/- 0.002 mu_B/atom) and AFM singlet (net_spin=0).",
+        "expected_error_direction": "Overestimates local magnetic moment by ~3.2x; high-spin exchange stabilization biases Ni-Ni bonding.",
+        "bound_in_dataset": "Explicit FM vs AFM spin-coupling rungs on Ni2 (CAS(4,4)) and Ni4/Ni9 (CAS(8,8))."
+      },
+      {
+        "id": "TM-C7",
+        "status": "approved",
+        "system": "Ni100_Slab",
+        "compromise": "STO-6G Gaussian expansion for multicenter integrals and non-relativistic Hamiltonian (no scalar relativistic ZORA/DKH or spin-orbit coupling).",
+        "expected_error_direction": "Omitting scalar relativity slightly expands Ni 4s and contracts 3d (~0.1-0.2 eV on 3d-4s promotion); STO-6G total energy shift largely cancels in energy differences.",
+        "bound_in_dataset": "STO-6G vs STO-8G check on Ni2 (SZP) recorded in provenance."
+      }
+    ],
+    "compromise_cards": {
+      "pre_baked_best": {
+        "rung_id": "mc_pdft_szp_mixed",
+        "basis": "SZP_mixed",
+        "wall_time_s": 495.584,
+        "description": "Unrelaxed MC-PDFT ftPBE (SZP_mixed/STO-6G, grid=4) atop Ni4/Ni9(100) (exact_backprojected, STO-6G, approved TM-C1..TM-C7)."
+      },
+      "live_local_compromise": {
+        "rung_id": "l0_strict_1c_sz",
+        "basis": "SZ",
+        "wall_time_s": 211.905,
+        "fast_interactive_companion": "Ni2 SZ FM/AFM (< 5 s local)",
+        "what_dropped": [
+          "Active Ni 4p/3d polarization (SZ -> DZP_mixed)",
+          "Dynamic correlation (MC-PDFT ftPBE, grid=4)"
+        ]
+      },
+      "live_cloud_lane": {
+        "status": "gated_on_gcp_or_overnight_memmap",
+        "target_task": "Full DZ (390 AOs) Track B memmap single point on Ni4/Ni9(100)",
+        "estimated_wall_time_threads1": "1.5-2.5 hr via Track B memmap (<= 4 GB RSS)"
+      }
+    },
+    "notes": [
+      "Finite embedded Ni4/Ni9(100) plaquette (open boundary conditions \u2014 not periodic PBC).",
+      "Surface energy gamma_(100) and periodic work function Phi_(100) are not directly equated to finite-cluster energies or cluster IP (Ruling 3 Option A / TM-C2).",
+      "MC-PDFT / OO-MC-PDFT and pair-domain PT2 / OO-PT2 are mutually exclusive (Contract C1) and never summed.",
+      "Full DZ (390 AOs) runs are gated on GCP/overnight Track B memmap (Ruling 5 Option A)."
+    ]
+  },
+  "experimental_reference": {
+    "source_file": "data/validation_baselines/experimental_benchmarks.json",
+    "schema_version": "2.0",
+    "system_key": "Ni100_Slab",
+    "values": {
+      "crystal_structure": "FCC(100)",
+      "bulk_interlayer_spacing_angstrom": 1.762,
+      "bulk_interlayer_spacing_bohr": 3.33,
+      "surface_energy_100_j_m2": 2.45,
+      "surface_energy_polycrystalline_expt_j_m2": 2.38,
+      "work_function_ev": 5.22,
+      "interlayer_relaxation_d12_percent": -1.0
+    },
+    "observables": {
+      "surface_energy_100_j_m2": {
+        "value": 2.45,
+        "unit": "J/m^2",
+        "uncertainty": null,
+        "temperature_k": 0.0,
+        "definition": "Periodic DFT (FCD-LMTO, 0 K) facet-specific surface energy gamma_(100) = (E_slab - N*E_bulk)/(2A) of clean Ni(100) (0.153 eV/A^2; experimental liquid-tension extrapolations give polycrystalline average 2.00-2.38 J/m^2, de Boer et al. 1988 / Tyson & Miller 1977). Finite clusters cannot directly yield periodic gamma_(100) without edge-atom energy cancellation (TM-C2).",
+        "source": "L. Vitos, A. V. Ruban, H. L. Skriver, and J. Kollar, Surf. Sci. 411, 186-202 (1998) (theoretical DFT oracle; no experimental facet-specific uncertainty)",
+        "status": "sourced_no_uncertainty_in_compilation"
+      },
+      "work_function_ev": {
+        "value": 5.22,
+        "unit": "eV",
+        "uncertainty": 0.04,
+        "temperature_k": 298.0,
+        "definition": "UHV photoelectric / Kelvin-probe work function Phi_(100) of clean single-crystal Ni(100) at T ~ 298 K (Derry et al. 2015 compilation spans 4.89-5.53 eV across techniques; Baker et al. 1971 photoelectric value 5.22 +/- 0.04 eV). Finite-cluster vertical ionization potential IP(N) differs from periodic Phi_(100) by the classical ~e^2/(2R) electrostatic image-charge offset (TM-C2).",
+        "source": "B. G. Baker, B. B. Johnson, and G. L. C. Maire, Surf. Sci. 24, 572-586 (1971); H. B. Michaelson, J. Appl. Phys. 48, 4729-4733 (1977); G. N. Derry, M. E. Kern, and E. H. Worth, J. Vac. Sci. Technol. A 33, 060801 (2015)",
+        "status": "verified"
+      },
+      "interlayer_relaxation_d12_percent": {
+        "value": -1.0,
+        "unit": "%",
+        "uncertainty": 1.0,
+        "temperature_k": 300.0,
+        "definition": "First-to-second interlayer spacing change Delta d_12/d_0 (%) of clean Ni(100) at T ~ 300 K (bulk d_0 = a_0/2 = 1.762 A = 3.330 Bohr) from quantitative LEED and MEIS (slight inward contraction, literature consensus -1% to -3%; second-to-third layer Delta d_23 ~ +1%). Requires top-layer relaxation rather than frozen bulk substrate (TM-C5).",
+        "source": "W. Oed et al., Surf. Sci. 224, 179-196 (1989); J. W. M. Frenken, R. G. Smeenk, and J. F. van der Veen, Surf. Sci. 135, 147-163 (1983); J. E. Demuth, D. W. Jepsen, and P. M. Marcus, Phys. Rev. B 11, 1460-1474 (1975)",
+        "status": "verified"
+      }
+    }
+  },
+  "rungs": [
+    {
+      "rung_id": "l0_strict_1c_sz",
+      "preset": "l0_strict_1c",
+      "basis": "SZ",
+      "deck_hash": "1693b12b45252601c669faa18c6c7d17358e4e2d887e20683c1f08a7be759455",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 105
+      },
+      "observables": {
+        "total_energy_ha": -19498.72763576,
+        "vb_reference_energy_ha": -19498.72763576,
+        "correlation_shift_mha": 0.0,
+        "isolated_active_ni_energy_ha": -1501.71682253,
+        "virial_ratio": 4.24609,
+        "domain_variant": "strict_1c",
+        "correlation_family": "none",
+        "frozen_spectator_offset_note": "Embedded Ni4/Ni9 total energies include a constant frozen-spectator atomic offset (~+2.57 Ha/spectator in exact_backprojected); relative energies (spin gaps, localization prices, z-relaxation scan, vertical IP) cancel this constant exactly.",
+        "eda": {
+          "method": "bare_vb",
+          "total_ha": -19498.72763576,
+          "reconstructed_ha": -19498.72763576,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "kinetic_energy",
+              "label_ascii": "T (kinetic energy)",
+              "value_ha": 6006.83562476
+            },
+            {
+              "key": "potential_energy",
+              "label_ascii": "V (potential energy)",
+              "value_ha": -25505.56326052
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (Bare MaskedVB)",
+              "value_ha": -19498.72763576
+            }
+          ]
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 4,
+        "n_spectator_ni": 9,
+        "net_spin_2s": 8,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "active_natural_occupations": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "wall_time_s": 211.905,
+      "is_reference": false,
+      "method_summary": "Embedded Ni4/Ni9(100) FM MaskedVB (SZ/STO-6G, strict 1-center, 1 det)",
+      "notes": [
+        "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; inherits NO/Ni(100) flagship geometry).",
+        "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed."
+      ]
+    },
+    {
+      "rung_id": "lvb_bond_local_sz",
+      "preset": "lvb_sz",
+      "basis": "SZ",
+      "deck_hash": "60da544325ca846cccfa8fb57ed15d72ce1097b70332f6e632081c4f74f8f9d8",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 35
+      },
+      "observables": {
+        "total_energy_ha": -19498.72763576,
+        "vb_reference_energy_ha": -19498.72763576,
+        "correlation_shift_mha": 0.0,
+        "isolated_active_ni_energy_ha": -1501.71682253,
+        "virial_ratio": 4.24609,
+        "domain_variant": "bond_local",
+        "correlation_family": "none",
+        "frozen_spectator_offset_note": "Embedded Ni4/Ni9 total energies include a constant frozen-spectator atomic offset (~+2.57 Ha/spectator in exact_backprojected); relative energies (spin gaps, localization prices, z-relaxation scan, vertical IP) cancel this constant exactly.",
+        "eda": {
+          "method": "bare_vb",
+          "total_ha": -19498.72763576,
+          "reconstructed_ha": -19498.72763576,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "kinetic_energy",
+              "label_ascii": "T (kinetic energy)",
+              "value_ha": 6006.83562476
+            },
+            {
+              "key": "potential_energy",
+              "label_ascii": "V (potential energy)",
+              "value_ha": -25505.56326052
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (Bare MaskedVB)",
+              "value_ha": -19498.72763576
+            }
+          ]
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 4,
+        "n_spectator_ni": 9,
+        "net_spin_2s": 8,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "active_natural_occupations": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "wall_time_s": 72.809,
+      "is_reference": false,
+      "method_summary": "Embedded Ni4/Ni9(100) FM MaskedVB (SZ/STO-6G, surface bond-local active domains)",
+      "notes": [
+        "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; inherits NO/Ni(100) flagship geometry).",
+        "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed."
+      ]
+    },
+    {
+      "rung_id": "oo_cas_sz",
+      "preset": "oo_cas_sz",
+      "basis": "SZ",
+      "deck_hash": "14d7be4680fc706340db7b0a88011a6ddcc25f62371569bb24c117059355a58d",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 15
+      },
+      "observables": {
+        "total_energy_ha": -19498.73006362,
+        "vb_reference_energy_ha": -19498.73006362,
+        "correlation_shift_mha": 0.0,
+        "isolated_active_ni_energy_ha": -1501.71682253,
+        "virial_ratio": 4.246081,
+        "domain_variant": "delocalized",
+        "correlation_family": "none",
+        "frozen_spectator_offset_note": "Embedded Ni4/Ni9 total energies include a constant frozen-spectator atomic offset (~+2.57 Ha/spectator in exact_backprojected); relative energies (spin gaps, localization prices, z-relaxation scan, vertical IP) cancel this constant exactly.",
+        "eda": {
+          "method": "bare_vb",
+          "total_ha": -19498.73006362,
+          "reconstructed_ha": -19498.73006362,
+          "sum_rule_residual_ha": 3.637978807091713e-12,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "kinetic_energy",
+              "label_ascii": "T (kinetic energy)",
+              "value_ha": 6006.85347851
+            },
+            {
+              "key": "potential_energy",
+              "label_ascii": "V (potential energy)",
+              "value_ha": -25505.58354213
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (Bare MaskedVB)",
+              "value_ha": -19498.73006362
+            }
+          ]
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 4,
+        "n_spectator_ni": 9,
+        "net_spin_2s": 8,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "active_natural_occupations": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "wall_time_s": 66.93,
+      "is_reference": false,
+      "method_summary": "Embedded Ni4/Ni9(100) FM Delocalized OO-CAS (SZ/STO-6G, localization reference)",
+      "notes": [
+        "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; inherits NO/Ni(100) flagship geometry).",
+        "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed."
+      ]
+    },
+    {
+      "rung_id": "mc_pdft_sz",
+      "preset": "mc_pdft_sz",
+      "basis": "SZ",
+      "deck_hash": "9ac4448afc1aae349881b7db733bf46940bbd1037047a84f83bf5da211a56c34",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 105
+      },
+      "observables": {
+        "total_energy_ha": -19512.60972805,
+        "vb_reference_energy_ha": -19498.72763576,
+        "correlation_shift_mha": -13882.0923,
+        "isolated_active_ni_energy_ha": -1503.49688245,
+        "virial_ratio": 4.24609,
+        "domain_variant": "strict_1c",
+        "correlation_family": "mc_pdft",
+        "frozen_spectator_offset_note": "Embedded Ni4/Ni9 total energies include a constant frozen-spectator atomic offset (~+2.57 Ha/spectator in exact_backprojected); relative energies (spin gaps, localization prices, z-relaxation scan, vertical IP) cancel this constant exactly.",
+        "eda": {
+          "method": "mc_pdft_ftpbe_strict",
+          "total_ha": -19512.60972805,
+          "reconstructed_ha": -19512.60972805,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "e_vnn_ha",
+              "label_ascii": "V_nn (nuclear repulsion)",
+              "value_ha": 8270.47967337
+            },
+            {
+              "key": "e_1e_ha",
+              "label_ascii": "E_1e (kinetic + nuclear attraction)",
+              "value_ha": -44143.21343378
+            },
+            {
+              "key": "e_coulomb_ha",
+              "label_ascii": "E_J (classical Coulomb)",
+              "value_ha": 17211.59186823
+            },
+            {
+              "key": "e_classical_ha",
+              "label_ascii": "E_classical = V_nn + E_1e + E_J",
+              "value_ha": -18661.14189218
+            },
+            {
+              "key": "e_ot_ha",
+              "label_ascii": "E_ot (ftpbe on-top XC)",
+              "value_ha": -851.46783587
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (MC-PDFT)",
+              "value_ha": -19512.60972805
+            }
+          ]
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 4,
+        "n_spectator_ni": 9,
+        "net_spin_2s": 8,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "active_natural_occupations": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "wall_time_s": 256.192,
+      "is_reference": false,
+      "method_summary": "Unrelaxed MC-PDFT ftPBE (SZ/STO-6G, grid=4) atop embedded Ni4/Ni9(100)",
+      "notes": [
+        "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; inherits NO/Ni(100) flagship geometry).",
+        "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed."
+      ]
+    },
+    {
+      "rung_id": "oo_mc_pdft_strict_sz",
+      "preset": "oo_mc_pdft_strict",
+      "basis": "SZ",
+      "deck_hash": "103e7a9054ae1335545ae1d613f2a67147002af7f48b07d9fcdefecd71522b25",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 7.447e-05,
+        "iterations": 2
+      },
+      "observables": {
+        "total_energy_ha": -19512.60978973,
+        "vb_reference_energy_ha": -19498.72763576,
+        "correlation_shift_mha": -13882.154,
+        "isolated_active_ni_energy_ha": -1503.49688262,
+        "virial_ratio": 4.24609,
+        "domain_variant": "strict_1c",
+        "correlation_family": "mc_pdft",
+        "frozen_spectator_offset_note": "Embedded Ni4/Ni9 total energies include a constant frozen-spectator atomic offset (~+2.57 Ha/spectator in exact_backprojected); relative energies (spin gaps, localization prices, z-relaxation scan, vertical IP) cancel this constant exactly.",
+        "eda": {
+          "method": "oo_mc_pdft_ftpbe_strict",
+          "total_ha": -19512.60978973,
+          "reconstructed_ha": -19512.60978973,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "e_vnn_ha",
+              "label_ascii": "V_nn (nuclear repulsion)",
+              "value_ha": -18446.1753395
+            },
+            {
+              "key": "e_1e_ha",
+              "label_ascii": "E_1e (kinetic + nuclear attraction)",
+              "value_ha": -489.53027735
+            },
+            {
+              "key": "e_coulomb_ha",
+              "label_ascii": "E_J (classical Coulomb)",
+              "value_ha": 274.56420655
+            },
+            {
+              "key": "e_classical_ha",
+              "label_ascii": "E_classical = V_nn + E_1e + E_J",
+              "value_ha": -18661.14141031
+            },
+            {
+              "key": "e_ot_ha",
+              "label_ascii": "E_ot (ftpbe on-top XC)",
+              "value_ha": -851.46837942
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (MC-PDFT)",
+              "value_ha": -19512.60978973
+            },
+            {
+              "key": "e_pdft_0_ha",
+              "label_ascii": "E_MC-PDFT(0) (unrelaxed VB orbitals)",
+              "value_ha": -19512.60972805
+            },
+            {
+              "key": "delta_e_oo_ha",
+              "label_ascii": "dE_OO (orbital relaxation lowering)",
+              "value_ha": -6.167e-05
+            },
+            {
+              "key": "delta_e_vb_relax_ha",
+              "label_ascii": "dE_VB_ref (CAS reference shift)",
+              "value_ha": 9.116e-05
+            }
+          ],
+          "e_ot_active_ha": -255.11286873,
+          "e_ot_spectator_ha": -596.35551068,
+          "e_ot_by_atom_ha": {
+            "Ni1": -63.77821718,
+            "Ni2": -63.77821719,
+            "Ni3": -63.77821718,
+            "Ni4": -63.77821718,
+            "Ni5": -66.31122553,
+            "Ni6": -66.25553564,
+            "Ni7": -66.25553564,
+            "Ni8": -66.25553564,
+            "Ni9": -66.25553564,
+            "Ni10": -66.25553564,
+            "Ni11": -66.25553564,
+            "Ni12": -66.25553564,
+            "Ni13": -66.25553564
+          }
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 4,
+        "n_spectator_ni": 9,
+        "net_spin_2s": 8,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "active_natural_occupations": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "oo_drift": {
+          "max_orb_rotation_rad": 0.0041,
+          "mask_leakage": 0.0
+        }
+      },
+      "wall_time_s": 109.114,
+      "is_reference": false,
+      "method_summary": "OO-MC-PDFT ftPBE Strict (SZ/STO-6G, grid=4, mask_hops=0) on Ni4/Ni9(100)",
+      "notes": [
+        "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; inherits NO/Ni(100) flagship geometry).",
+        "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed."
+      ]
+    },
+    {
+      "rung_id": "oo_mc_pdft_1hop_sz",
+      "preset": "oo_mc_pdft_1hop",
+      "basis": "SZ",
+      "deck_hash": "c70a578b876e8073dfd51a157598023b97af1831108655d6d1b5d20b3ed29313",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.00015183,
+        "iterations": 6
+      },
+      "observables": {
+        "total_energy_ha": -19512.61442142,
+        "vb_reference_energy_ha": -19498.73006362,
+        "correlation_shift_mha": -13884.3578,
+        "isolated_active_ni_energy_ha": -1503.49688262,
+        "virial_ratio": 4.246081,
+        "domain_variant": "strict_1c",
+        "correlation_family": "mc_pdft",
+        "frozen_spectator_offset_note": "Embedded Ni4/Ni9 total energies include a constant frozen-spectator atomic offset (~+2.57 Ha/spectator in exact_backprojected); relative energies (spin gaps, localization prices, z-relaxation scan, vertical IP) cancel this constant exactly.",
+        "eda": {
+          "method": "oo_mc_pdft_ftpbe_1hop",
+          "total_ha": -19512.61442142,
+          "reconstructed_ha": -19512.61442142,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "e_vnn_ha",
+              "label_ascii": "V_nn (nuclear repulsion)",
+              "value_ha": -18446.1753395
+            },
+            {
+              "key": "e_1e_ha",
+              "label_ascii": "E_1e (kinetic + nuclear attraction)",
+              "value_ha": -489.60121438
+            },
+            {
+              "key": "e_coulomb_ha",
+              "label_ascii": "E_J (classical Coulomb)",
+              "value_ha": 274.63966258
+            },
+            {
+              "key": "e_classical_ha",
+              "label_ascii": "E_classical = V_nn + E_1e + E_J",
+              "value_ha": -18661.13689131
+            },
+            {
+              "key": "e_ot_ha",
+              "label_ascii": "E_ot (ftpbe on-top XC)",
+              "value_ha": -851.47753012
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (MC-PDFT)",
+              "value_ha": -19512.61442142
+            },
+            {
+              "key": "e_pdft_0_ha",
+              "label_ascii": "E_MC-PDFT(0) (unrelaxed VB orbitals)",
+              "value_ha": -19512.61343147
+            },
+            {
+              "key": "delta_e_oo_ha",
+              "label_ascii": "dE_OO (orbital relaxation lowering)",
+              "value_ha": -0.00098996
+            },
+            {
+              "key": "delta_e_vb_relax_ha",
+              "label_ascii": "dE_VB_ref (CAS reference shift)",
+              "value_ha": 0.00220418
+            }
+          ],
+          "e_ot_active_ha": -255.12330094,
+          "e_ot_spectator_ha": -596.35422918,
+          "e_ot_by_atom_ha": {
+            "Ni1": -63.78082524,
+            "Ni2": -63.78082522,
+            "Ni3": -63.78082523,
+            "Ni4": -63.78082524,
+            "Ni5": -66.31105448,
+            "Ni6": -66.25539684,
+            "Ni7": -66.25539684,
+            "Ni8": -66.25539684,
+            "Ni9": -66.25539684,
+            "Ni10": -66.25539684,
+            "Ni11": -66.25539684,
+            "Ni12": -66.25539684,
+            "Ni13": -66.25539684
+          }
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 4,
+        "n_spectator_ni": 9,
+        "net_spin_2s": 8,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 1,
+        "active_natural_occupations": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "tail_weights": {
+          "mean_tail_weight_valence": 0.007585,
+          "max_tail_weight_valence": 0.045076,
+          "mean_tail_weight_active": 4.3e-05,
+          "max_tail_weight_active": 5e-05,
+          "exceeds_015_budget": false
+        },
+        "oo_drift": {
+          "max_orb_rotation_rad": 0.017907,
+          "mask_leakage": 0.0
+        }
+      },
+      "wall_time_s": 128.012,
+      "is_reference": false,
+      "method_summary": "OO-MC-PDFT ftPBE 1-Hop (SZ/STO-6G, grid=4, mask_hops=1) on Ni4/Ni9(100)",
+      "notes": [
+        "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; inherits NO/Ni(100) flagship geometry).",
+        "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed."
+      ]
+    },
+    {
+      "rung_id": "pt2_sz",
+      "preset": "pt2_sz",
+      "basis": "SZ",
+      "deck_hash": "c478be4d9a7bfa412d916f63cd6fcca0587a0ed31ff7c2e19e2c48854ab3de19",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 105
+      },
+      "observables": {
+        "total_energy_ha": -19498.72970514,
+        "vb_reference_energy_ha": -19498.72763576,
+        "correlation_shift_mha": -2.0694,
+        "isolated_active_ni_energy_ha": -1501.71682253,
+        "virial_ratio": 4.24609,
+        "domain_variant": "strict_1c",
+        "correlation_family": "pt2",
+        "frozen_spectator_offset_note": "Embedded Ni4/Ni9 total energies include a constant frozen-spectator atomic offset (~+2.57 Ha/spectator in exact_backprojected); relative energies (spin gaps, localization prices, z-relaxation scan, vertical IP) cancel this constant exactly.",
+        "eda": {
+          "method": "pair_domain_pt2_strict",
+          "total_ha": -19498.72970514,
+          "reconstructed_ha": -19498.72970514,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "e_ref_ha",
+              "label_ascii": "E_VB (reference CAS)",
+              "value_ha": -19498.72763576
+            },
+            {
+              "key": "e_singles_ha",
+              "label_ascii": "E_PT2(singles) [non-Brillouin]",
+              "value_ha": -0.00206909
+            },
+            {
+              "key": "e_doubles_ha",
+              "label_ascii": "E_PT2(doubles) [pair correlation]",
+              "value_ha": -2.9e-07
+            },
+            {
+              "key": "e_pt2_corr_ha",
+              "label_ascii": "E_PT2(total) = sum_{I<=J} dE_IJ",
+              "value_ha": -0.00206938
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (PT2)",
+              "value_ha": -19498.72970514
+            }
+          ],
+          "pair_energies_mha": {
+            "Ni1-Ni1": -0.51733,
+            "Ni1-Ni2": -1e-05,
+            "Ni1-Ni3": -0.0,
+            "Ni1-Ni4": -1e-05,
+            "Ni2-Ni2": -0.51733,
+            "Ni2-Ni3": -1e-05,
+            "Ni2-Ni4": -0.0,
+            "Ni3-Ni3": -0.51733,
+            "Ni3-Ni4": -1e-05,
+            "Ni4-Ni4": -0.51733
+          }
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 4,
+        "n_spectator_ni": 9,
+        "net_spin_2s": 8,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "active_natural_occupations": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "wall_time_s": 57.95,
+      "is_reference": false,
+      "method_summary": "Unrelaxed pair-domain PT2 (tier_1, SZ/STO-6G) cross-check (Contract C1)",
+      "notes": [
+        "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; inherits NO/Ni(100) flagship geometry).",
+        "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed."
+      ]
+    },
+    {
+      "rung_id": "oo_pt2_sz",
+      "preset": "oo_pt2",
+      "basis": "SZ",
+      "deck_hash": "68577789b0ad62288c8462bcac519aff75fac214a85ed6e95a89a628a5c90d62",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.00098265,
+        "iterations": 2
+      },
+      "observables": {
+        "total_energy_ha": -19498.72970666,
+        "vb_reference_energy_ha": -19498.72763576,
+        "correlation_shift_mha": -2.0709,
+        "isolated_active_ni_energy_ha": -1501.71682253,
+        "virial_ratio": 4.24609,
+        "domain_variant": "strict_1c",
+        "correlation_family": "pt2",
+        "frozen_spectator_offset_note": "Embedded Ni4/Ni9 total energies include a constant frozen-spectator atomic offset (~+2.57 Ha/spectator in exact_backprojected); relative energies (spin gaps, localization prices, z-relaxation scan, vertical IP) cancel this constant exactly.",
+        "eda": {
+          "method": "oo_pt2_strict",
+          "total_ha": -19498.72970666,
+          "reconstructed_ha": -19498.72970666,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "e_ref_0_ha",
+              "label_ascii": "E_VB(0) (unrelaxed reference)",
+              "value_ha": -19498.72763576
+            },
+            {
+              "key": "delta_e_ref_ha",
+              "label_ascii": "dE_ref (feedback reference shift)",
+              "value_ha": 1.52e-06
+            },
+            {
+              "key": "e_singles_ha",
+              "label_ascii": "E_PT2(singles) [non-Brillouin]",
+              "value_ha": -0.00207214
+            },
+            {
+              "key": "e_doubles_ha",
+              "label_ascii": "E_PT2(doubles) [pair correlation]",
+              "value_ha": -2.9e-07
+            },
+            {
+              "key": "e_pt2_corr_ha",
+              "label_ascii": "E_PT2(total) = sum_{I<=J} dE_IJ",
+              "value_ha": -0.00207242
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (OO-PT2)",
+              "value_ha": -19498.72970666
+            }
+          ],
+          "pair_energies_mha": {
+            "Ni1-Ni1": -0.51809,
+            "Ni1-Ni2": -1e-05,
+            "Ni1-Ni3": -0.0,
+            "Ni1-Ni4": -1e-05,
+            "Ni2-Ni2": -0.51809,
+            "Ni2-Ni3": -1e-05,
+            "Ni2-Ni4": -0.0,
+            "Ni3-Ni3": -0.51809,
+            "Ni3-Ni4": -1e-05,
+            "Ni4-Ni4": -0.51809
+          }
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 4,
+        "n_spectator_ni": 9,
+        "net_spin_2s": 8,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "active_natural_occupations": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "oo_drift": {
+          "max_orb_rotation_rad": 0.00053,
+          "mask_leakage": 0.0
+        }
+      },
+      "wall_time_s": 155.394,
+      "is_reference": false,
+      "method_summary": "OO-PT2 (tier_1, SZ/STO-6G, mask_hops=0, g=0.05) cross-check (Contract C1)",
+      "notes": [
+        "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; inherits NO/Ni(100) flagship geometry).",
+        "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed."
+      ]
+    },
+    {
+      "rung_id": "lvb_szp_mixed",
+      "preset": "lvb_szp_mixed",
+      "basis": "SZP_mixed",
+      "deck_hash": "1a63ea035531aa92764c7f2a270a247c2c1dc016be13f9f5645b3100d1ece6b1",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 270
+      },
+      "observables": {
+        "total_energy_ha": -19499.44153866,
+        "vb_reference_energy_ha": -19499.44153866,
+        "correlation_shift_mha": 0.0,
+        "isolated_active_ni_energy_ha": -1501.86853875,
+        "virial_ratio": 4.265668,
+        "domain_variant": "strict_1c",
+        "correlation_family": "none",
+        "frozen_spectator_offset_note": "Embedded Ni4/Ni9 total energies include a constant frozen-spectator atomic offset (~+2.57 Ha/spectator in exact_backprojected); relative energies (spin gaps, localization prices, z-relaxation scan, vertical IP) cancel this constant exactly.",
+        "eda": {
+          "method": "bare_vb",
+          "total_ha": -19499.44153866,
+          "reconstructed_ha": -19499.44153866,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "kinetic_energy",
+              "label_ascii": "T (kinetic energy)",
+              "value_ha": 5971.04288726
+            },
+            {
+              "key": "potential_energy",
+              "label_ascii": "V (potential energy)",
+              "value_ha": -25470.48442592
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (Bare MaskedVB)",
+              "value_ha": -19499.44153866
+            }
+          ]
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 4,
+        "n_spectator_ni": 9,
+        "net_spin_2s": 8,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "active_natural_occupations": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "wall_time_s": 364.63,
+      "is_reference": false,
+      "method_summary": "Embedded Ni4/Ni9(100) FM MaskedVB (SZP active Ni4 / SZ spectators, 207 AOs, adds Ni 4p)",
+      "notes": [
+        "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; inherits NO/Ni(100) flagship geometry).",
+        "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed."
+      ]
+    },
+    {
+      "rung_id": "mc_pdft_szp_mixed",
+      "preset": "mc_pdft_szp_mixed",
+      "basis": "SZP_mixed",
+      "deck_hash": "5592c30bb88a71d8d181b564a58eee95ef3e438c97a24efc575ada8c56d61cdc",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 271
+      },
+      "observables": {
+        "total_energy_ha": -19513.45144316,
+        "vb_reference_energy_ha": -19499.44153866,
+        "correlation_shift_mha": -14009.9045,
+        "isolated_active_ni_energy_ha": -1503.40807639,
+        "virial_ratio": 4.265668,
+        "domain_variant": "strict_1c",
+        "correlation_family": "mc_pdft",
+        "frozen_spectator_offset_note": "Embedded Ni4/Ni9 total energies include a constant frozen-spectator atomic offset (~+2.57 Ha/spectator in exact_backprojected); relative energies (spin gaps, localization prices, z-relaxation scan, vertical IP) cancel this constant exactly.",
+        "eda": {
+          "method": "mc_pdft_ftpbe_strict",
+          "total_ha": -19513.45144316,
+          "reconstructed_ha": -19513.45144316,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "e_vnn_ha",
+              "label_ascii": "V_nn (nuclear repulsion)",
+              "value_ha": 8270.47967337
+            },
+            {
+              "key": "e_1e_ha",
+              "label_ascii": "E_1e (kinetic + nuclear attraction)",
+              "value_ha": -44066.50048795
+            },
+            {
+              "key": "e_coulomb_ha",
+              "label_ascii": "E_J (classical Coulomb)",
+              "value_ha": 17129.59819388
+            },
+            {
+              "key": "e_classical_ha",
+              "label_ascii": "E_classical = V_nn + E_1e + E_J",
+              "value_ha": -18666.4226207
+            },
+            {
+              "key": "e_ot_ha",
+              "label_ascii": "E_ot (ftpbe on-top XC)",
+              "value_ha": -847.02882246
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (MC-PDFT)",
+              "value_ha": -19513.45144316
+            }
+          ]
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 4,
+        "n_spectator_ni": 9,
+        "net_spin_2s": 8,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "active_natural_occupations": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "wall_time_s": 495.584,
+      "is_reference": false,
+      "method_summary": "Unrelaxed MC-PDFT ftPBE (SZP_mixed/STO-6G, grid=4) atop Ni4/Ni9(100)",
+      "notes": [
+        "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; inherits NO/Ni(100) flagship geometry).",
+        "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed."
+      ]
+    },
+    {
+      "rung_id": "pt2_szp_mixed",
+      "preset": "pt2_szp_mixed",
+      "basis": "SZP_mixed",
+      "deck_hash": "c31594a010f06b632000f084eea8d04405b3f7d72a0ecc8fdacb44c0a49bf6bd",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 267
+      },
+      "observables": {
+        "total_energy_ha": -19499.4929178,
+        "vb_reference_energy_ha": -19499.44153866,
+        "correlation_shift_mha": -51.3791,
+        "isolated_active_ni_energy_ha": -1501.88479067,
+        "virial_ratio": 4.265668,
+        "domain_variant": "strict_1c",
+        "correlation_family": "pt2",
+        "frozen_spectator_offset_note": "Embedded Ni4/Ni9 total energies include a constant frozen-spectator atomic offset (~+2.57 Ha/spectator in exact_backprojected); relative energies (spin gaps, localization prices, z-relaxation scan, vertical IP) cancel this constant exactly.",
+        "eda": {
+          "method": "pair_domain_pt2_strict",
+          "total_ha": -19499.4929178,
+          "reconstructed_ha": -19499.4929178,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "e_ref_ha",
+              "label_ascii": "E_VB (reference CAS)",
+              "value_ha": -19499.44153866
+            },
+            {
+              "key": "e_singles_ha",
+              "label_ascii": "E_PT2(singles) [non-Brillouin]",
+              "value_ha": -0.0113809
+            },
+            {
+              "key": "e_doubles_ha",
+              "label_ascii": "E_PT2(doubles) [pair correlation]",
+              "value_ha": -0.03999824
+            },
+            {
+              "key": "e_pt2_corr_ha",
+              "label_ascii": "E_PT2(total) = sum_{I<=J} dE_IJ",
+              "value_ha": -0.05137914
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (PT2)",
+              "value_ha": -19499.4929178
+            }
+          ],
+          "pair_energies_mha": {
+            "Ni1-Ni1": -11.11555,
+            "Ni1-Ni2": -1.53205,
+            "Ni1-Ni3": -0.39437,
+            "Ni1-Ni4": -1.53205,
+            "Ni2-Ni2": -11.11555,
+            "Ni2-Ni3": -1.53205,
+            "Ni2-Ni4": -0.39437,
+            "Ni3-Ni3": -11.11555,
+            "Ni3-Ni4": -1.53205,
+            "Ni4-Ni4": -11.11555
+          }
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 4,
+        "n_spectator_ni": 9,
+        "net_spin_2s": 8,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "active_natural_occupations": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "n_determinants": 1
+      },
+      "wall_time_s": 245.484,
+      "is_reference": false,
+      "method_summary": "Unrelaxed pair-domain PT2 (tier_1, SZP_mixed/STO-6G) cross-check (Contract C1)",
+      "notes": [
+        "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; inherits NO/Ni(100) flagship geometry).",
+        "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed."
+      ]
+    },
+    {
+      "rung_id": "lvb_dzp_mixed",
+      "preset": "lvb_dzp_mixed",
+      "basis": "DZP_mixed",
+      "deck_hash": "015372dfbe163cef098028a505fc4cf93877b65a6f39dd5eee65f3b2757c8111",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 192
+      },
+      "observables": {
+        "total_energy_ha": -19515.78974778,
+        "vb_reference_energy_ha": -19515.78974778,
+        "correlation_shift_mha": 0.0,
+        "isolated_active_ni_energy_ha": -1505.84943823,
+        "virial_ratio": 4.23481,
+        "domain_variant": "strict_1c",
+        "correlation_family": "none",
+        "frozen_spectator_offset_note": "Embedded Ni4/Ni9 total energies include a constant frozen-spectator atomic offset (~+2.57 Ha/spectator in exact_backprojected); relative energies (spin gaps, localization prices, z-relaxation scan, vertical IP) cancel this constant exactly.",
+        "eda": {
+          "method": "bare_vb",
+          "total_ha": -19515.78974778,
+          "reconstructed_ha": -19515.78974778,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "kinetic_energy",
+              "label_ascii": "T (kinetic energy)",
+              "value_ha": 6033.0563419
+            },
+            {
+              "key": "potential_energy",
+              "label_ascii": "V (potential energy)",
+              "value_ha": -25548.84608968
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (Bare MaskedVB)",
+              "value_ha": -19515.78974778
+            }
+          ]
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 4,
+        "n_spectator_ni": 9,
+        "net_spin_2s": 8,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "active_natural_occupations": [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      },
+      "wall_time_s": 2945.338,
+      "is_reference": false,
+      "method_summary": "Embedded Ni4/Ni9(100) FM MaskedVB (DZP active Ni4 / SZ spectators, 267 AOs)",
+      "notes": [
+        "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; inherits NO/Ni(100) flagship geometry).",
+        "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed.",
+        "TM-C1 mixed basis: DZP on active Ni4, SZ on 9 frozen spectator Ni (267 AOs)."
+      ]
+    }
+  ]
+}
