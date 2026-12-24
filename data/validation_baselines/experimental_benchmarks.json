@@ -639,8 +639,9 @@
       }
     },
     "CO_on_Ni100": {
-      "adsorption_site": "top (on-top)",
-      "preferred_site_low_coverage": "atop (1-fold on-top, theta <= 0.5 ML c(2x2))",
+      "adsorption_site": "atop + bridge coexistence (bridge at low T; atop ordered c(2x2) at theta = 0.50 ML); hollow not assumed populated",
+      "preferred_site_low_coverage": "atop + bridge coexist at low T (T <= 150-175 K) and low coverage; atop forms the ordered c(2x2) phase at theta = 0.50 ML; hollow is not assumed populated",
+      "site_coexistence_note": "Experimental HREELS/IRAS/LEED (Andersson 1977; Lauterbach et al. 1992; Stuckless et al. 1993) show atop and 2-fold bridge CO coexist at low temperature (bridge populated at T <= 150-175 K and again in compressed overlayers above theta = 0.50 ML), while atop dominates the ordered c(2x2) overlayer at theta = 0.50 ML. Four-fold hollow is not assumed populated on clean UHV Ni(100). Multi-site calculations must evaluate top, bridge, and hollow on the same methodological ladder and report relative site energies Delta E honestly.",
       "adsorption_energy_kcal_mol": -30.0,
       "adsorption_energy_ev": -1.30,
       "adsorption_energy_scac_kj_mol": -124.0,
@@ -658,11 +659,20 @@
       "co_stretch_frequency_bridge_cm": 1900.0,
       "co_frequency_shift_bridge_cm": -243.0,
       "co_stretch_frequency_hollow_cm": 1750.0,
+      "thermochemical_definitions": {
+        "coverage_theta_ml": "Fractional monolayer coverage theta (CO molecules per surface Ni atom): finite-cluster calculations model the isolated singleton limit (theta -> 0); ordered c(2x2)-CO/Ni(100) corresponds to theta = 0.50 ML; compressed overlayers correspond to theta > 0.50 ML.",
+        "temperature_t_k": "Low-T UHV spectroscopy (T ~ 80-175 K) resolves atop + bridge coexistence; room-temperature calorimetry/isosteres (T ~ 300 K) probe c(2x2) atop-dominated adsorption up to theta = 0.50 ML.",
+        "differential_heat_q_diff": "Incremental heat released per mole of CO adsorbed at coverage theta and temperature T: q_diff(theta, T) = -(d Delta H_ads / d n)_{T,A}, measured directly by Single-Crystal Adsorption Calorimetry (Stuckless et al. 1993: q_diff(theta -> 0, 300 K) = 123-125 +/- 3 kJ/mol = 29.6 +/- 0.7 kcal/mol) and equal (to within small PV/ideal-gas terms) to the Clausius-Clapeyron isosteric heat q_st(theta, T) (Tracy 1972: 1.30 eV = 30.0 kcal/mol across theta <= 0.50 ML).",
+        "integral_heat_q_int": "Coverage-averaged heat per mole adsorbed from 0 to theta: q_int(theta, T) = (1/theta) * integral_0^theta q_diff(theta', T) d theta'. Equals q_diff only in the theta -> 0 limit or on a flat coverage plateau (theta <= 0.50 ML); above theta = 0.50 ML lateral repulsion lowers q_diff sharply while q_int declines more gradually.",
+        "electronic_vs_calorimetric_relation": "Static 0 K electronic adsorption energy Delta E_ads = E(CO/slab) - E(slab) - E(CO_gas) (negative = exothermic) and ZPE-corrected Delta E_ads,0 = Delta E_ads + Delta ZPE relate to finite-T differential enthalpy via Delta H_ads^diff(T) = Delta E_ads + Delta ZPE + Delta E_therm(T) - R*T = -q_diff(T)."
+      },
       "sites": {
         "atop": {
           "coordination": 1,
-          "coverage_regime": "theta <= 0.5 ML (isolated singleton theta -> 0 and ordered c(2x2) at theta = 0.5 ML, T <= 300 K)",
+          "coverage_regime": "coexists with bridge at low T (T <= 150-175 K) and low coverage; forms the ordered c(2x2) overlayer at theta = 0.50 ML (T <= 300 K)",
           "preferred_experimentally": true,
+          "coexists_at_low_t": true,
+          "assumed_populated": true,
           "orientation": "upright C-down",
           "d_ni_c_angstrom": 1.75,
           "d_ni_c_uncertainty_angstrom": 0.05,
@@ -674,17 +684,21 @@
         },
         "bridge": {
           "coordination": 2,
-          "coverage_regime": "theta > 0.5 ML (populates alongside atop in compressed overlayers above c(2x2) saturation, T <= 300 K)",
+          "coverage_regime": "coexists with atop at low T (T <= 150-175 K, even at low coverage theta < 0.50 ML) and populates alongside atop in compressed overlayers at theta > 0.50 ML (T <= 300 K)",
           "preferred_experimentally": false,
+          "coexists_at_low_t": true,
+          "assumed_populated": true,
           "orientation": "upright C-down bridging two nearest-neighbor surface Ni",
           "nu_co_cm": 1900.0,
           "nu_co_range_cm": [1865.0, 1935.0],
-          "source": "S. Andersson, Solid State Commun. 21, 75-81 (1977); J. Lauterbach et al., Surf. Sci. 279, 287-296 (1992)"
+          "source": "S. Andersson, Solid State Commun. 21, 75-81 (1977); J. Lauterbach et al., Surf. Sci. 279, 287-296 (1992); J. T. Stuckless et al., J. Chem. Phys. 99, 2202-2210 (1993)"
         },
         "hollow": {
           "coordination": 4,
-          "coverage_regime": "not populated on clean UHV Ni(100) (only observed with coadsorbed alkali promoters or high-coordination defects); critical diagnostic for the DFT CO/metal hollow-site overbinding puzzle",
+          "coverage_regime": "not assumed populated on clean UHV Ni(100) (only observed with coadsorbed alkali promoters or high-coordination defects); evaluated on the same ladder as atop and bridge as an honest diagnostic for the DFT CO/metal hollow-site overbinding puzzle",
           "preferred_experimentally": false,
+          "coexists_at_low_t": false,
+          "assumed_populated": false,
           "orientation": "upright C-down centered above 4-fold hollow",
           "nu_co_diagnostic_cm": 1750.0,
           "nu_co_range_cm": [1700.0, 1800.0],
@@ -699,7 +713,8 @@
           "coverage_ml": 0.0,
           "temperature_k": 300.0,
           "site": "atop",
-          "definition": "Low-coverage (theta -> 0 to 0.5 ML, T ~ 300 K) exothermic adsorption enthalpy (-q_st) for CO on Ni(100) atop site: Tracy (1972) isosteric heat q_st = 1.30 eV (30.0 kcal/mol = 125.5 kJ/mol, nearly constant up to theta = 0.5 ML); Stuckless et al. (1993) SCAC initial heat at theta -> 0, T = 300 K is 123-125 +/- 3 kJ/mol (-29.6 +/- 0.7 kcal/mol, -1.285 +/- 0.031 eV). Finite cluster models the theta -> 0 limit; static 0 K electronic Delta E_ads differs from Delta H_ads(300 K) by Delta ZPE + Delta E_therm - RT.",
+          "heat_type": "differential_isosteric_vs_integral",
+          "definition": "Low-coverage (theta -> 0 to 0.50 ML, T ~ 300 K) exothermic differential adsorption enthalpy (-q_diff ~ -q_st) for CO on Ni(100) (atop+bridge coexist at low T; atop dominates ordered c(2x2) at theta = 0.50 ML): Tracy (1972) Clausius-Clapeyron isosteric heat q_st = 1.30 eV (30.0 kcal/mol = 125.5 kJ/mol, nearly constant up to theta = 0.50 ML); Stuckless et al. (1993) SCAC differential heat q_diff(theta -> 0, T = 300 K) = 123-125 +/- 3 kJ/mol (-29.6 +/- 0.7 kcal/mol, -1.285 +/- 0.031 eV). Distinct from integral heat q_int(theta) = (1/theta)*int_0^theta q_diff(theta') d theta' (which diverges from q_diff above theta = 0.50 ML where lateral repulsion sets in). Finite cluster models the theta -> 0 limit; static 0 K electronic Delta E_ads relates via Delta H_ads^diff(T) = Delta E_ads + Delta ZPE + Delta E_therm(T) - R*T.",
           "source": "J. C. Tracy, J. Chem. Phys. 56, 2736-2747 (1972); J. T. Stuckless, N. Al-Sarraf, C. Wartnaby, and D. A. King, J. Chem. Phys. 99, 2202-2210 (1993); G. A. Somorjai & Y. Li (2nd Ed., 2010)",
           "status": "verified"
         },
