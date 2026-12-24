@@ -306,6 +306,7 @@ def _job_summary_dict(rec: JobRecord) -> Dict[str, Any]:
         "error": rec.error,
         "deck_yaml": rec.deck_yaml,
         "request_json": rec.request_json,
+        "owner_subject": rec.owner_subject,
     }
 
 
@@ -323,7 +324,7 @@ def get_jobs(
     principal: Principal = Depends(require_principal),
 ):
     mgr = _get_job_manager(request)
-    records = mgr.store.list(limit=limit, offset=offset)
+    records = mgr.store.list(limit=limit, offset=offset, owner_subject=principal.subject)
     payload = {
         "count": len(records),
         "jobs": [_job_summary_dict(r) for r in records],
@@ -341,7 +342,7 @@ def get_job_detail(
 ):
     mgr = _get_job_manager(request)
     rec = mgr.store.get(job_id)
-    if rec is None:
+    if rec is None or rec.owner_subject != principal.subject:
         raise APIError(
             status_code=404,
             code="JOB_NOT_FOUND",
@@ -370,7 +371,7 @@ def delete_job(
     principal: Principal = Depends(require_principal),
 ):
     mgr = _get_job_manager(request)
-    existed, action = mgr.cancel_or_delete(job_id)
+    existed, action = mgr.cancel_or_delete(job_id, owner_subject=principal.subject)
     if not existed:
         raise APIError(
             status_code=404,
@@ -446,6 +447,7 @@ async def post_calculations(
         runner=_run,
         background_tasks=background_tasks,
         request_json={"deck": deck_yaml, "input_format": "yaml"},
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)
 
@@ -624,6 +626,7 @@ def post_vb(
         runner=_run,
         background_tasks=background_tasks,
         request_json=body.model_dump(),
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)
 
@@ -720,6 +723,7 @@ def post_scan(
         runner=_run,
         background_tasks=background_tasks,
         request_json=body.model_dump(),
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)
 
@@ -769,5 +773,6 @@ def post_opt(
         runner=_run,
         background_tasks=background_tasks,
         request_json=body.model_dump(),
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)
