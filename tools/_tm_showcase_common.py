@@ -174,6 +174,8 @@ def configure_tm_deck(
     sto_ng_primitives: int = 6,
     mc_pdft_opt_max_iter: int = 25,
     pt2_opt_max_iter: int = 20,
+    convergence: float = 1.0e-8,
+    max_cycles: int = 400,
 ) -> CalculationDeck:
     """Return a configured copy of ``base_deck`` enforcing Contract C1 and Option A rulings."""
     d = apply_basis_label(base_deck, basis_label)
@@ -184,8 +186,8 @@ def configure_tm_deck(
     c.integral_backend = "sto_ng"
     c.sto_ng_primitives = int(sto_ng_primitives)
     c.spin_unrestricted = False
-    c.max_cycles = max(int(getattr(c, "max_cycles", 400) or 400), 400)
-    c.convergence = 1.0e-8
+    c.max_cycles = max(int(getattr(c, "max_cycles", max_cycles) or max_cycles), int(max_cycles))
+    c.convergence = float(convergence)
 
     if domain_mode is not None:
         c.domain_mode = domain_mode
@@ -361,7 +363,17 @@ def extract_interpretability(
 
     if res.get("own_atom_character") is not None:
         oac = res["own_atom_character"]
-        if isinstance(oac, (list, tuple, np.ndarray)):
+        if isinstance(oac, Mapping):
+            arr = []
+            for vals in oac.values():
+                if isinstance(vals, (list, tuple, np.ndarray)):
+                    arr.extend(float(x) for x in vals)
+                elif isinstance(vals, (int, float)):
+                    arr.append(float(vals))
+            if arr:
+                interp["own_atom_character_mean"] = round(float(np.mean(arr)), 6)
+                interp["own_atom_character_min"] = round(float(np.min(arr)), 6)
+        elif isinstance(oac, (list, tuple, np.ndarray)):
             arr = [float(x) for x in oac]
             interp["own_atom_character_mean"] = round(float(np.mean(arr)), 6) if arr else None
             interp["own_atom_character_min"] = round(float(np.min(arr)), 6) if arr else None
@@ -371,7 +383,15 @@ def extract_interpretability(
     if res.get("active_natural_occupations") is not None:
         interp["active_natural_occupations"] = [round(float(x), 5) for x in res["active_natural_occupations"]]
 
-    interp["n_determinants"] = int(res.get("n_determinants") or compute_cas_determinants(deck))
+    vb_as = res.get("vb_active_space")
+    n_det_val = None
+    if isinstance(vb_as, Mapping) and vb_as.get("n_determinants") is not None:
+        n_det_val = int(vb_as["n_determinants"])
+    elif res.get("n_determinants") is not None:
+        n_det_val = int(res["n_determinants"])
+    else:
+        n_det_val = compute_cas_determinants(deck)
+    interp["n_determinants"] = n_det_val
 
     tw = res.get("tail_weights")
     if isinstance(tw, Mapping):
