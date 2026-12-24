@@ -22,6 +22,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
+from phatpsy.provenance import validate_where_ran
+
 SHOWCASE_DATASET_SCHEMA_VERSION: str = "1.0"
 
 DEFAULT_SHOWCASE_TOLERANCES: Dict[str, float] = {
@@ -199,6 +201,8 @@ def validate_showcase_dataset(data: Mapping[str, Any]) -> List[str]:
             for tk, tv in tols.items():
                 if isinstance(tv, bool) or not isinstance(tv, (int, float)) or tv < 0:
                     errors.append(f"provenance.tolerances.{tk}: must be a non-negative number, got {tv!r}")
+        if "where_ran" in prov and prov["where_ran"] is not None:
+            errors.extend(validate_where_ran(prov["where_ran"], prefix="provenance.where_ran"))
 
     expt = data.get("experimental_reference")
     if not isinstance(expt, Mapping):

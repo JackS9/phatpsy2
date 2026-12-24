@@ -1105,12 +1105,21 @@ def main(argv=None):
             prog="phatpsy serve",
             description="Launch the PHATPSY 2.0 REST API server (FastAPI + uvicorn).",
         )
-        parser.add_argument("--host", default="127.0.0.1", help="Bind host (default: 127.0.0.1)")
-        parser.add_argument("--port", type=int, default=8000, help="Bind port (default: 8000)")
+        parser.add_argument(
+            "--host",
+            default=None,
+            help="Bind host (default: PHATPSY_HOST, or 0.0.0.0 when PORT is set, else 127.0.0.1)",
+        )
+        parser.add_argument(
+            "--port",
+            type=int,
+            default=None,
+            help="Bind port (default: PHATPSY_PORT / PORT / 8000)",
+        )
         parser.add_argument(
             "--data-dir",
             default=None,
-            help="Directory for jobs.db and result files (default: ~/.phatpsy)",
+            help="Directory for jobs.db and result files (default: PHATPSY_DATA_DIR or ~/.phatpsy)",
         )
         args = parser.parse_args(argv[1:])
         from phatpsy.api.app import run_server

@@ -15,9 +15,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
 from phatpsy.api.auth import AuthProvider, LocalAllowAllAuthProvider, Principal, require_principal
+from phatpsy.api.config import APIConfig
 from phatpsy.api.jobs import DEFAULT_DATA_DIR, JobManager
 from phatpsy.api.responses import API_VERSION, ENGINE_VERSION, APIError, error_response
-from phatpsy.api.routes import router as v1_router
+from phatpsy.api.routes import _check_fortran_core, router as v1_router
+from phatpsy.provenance import detect_venue, get_build_commit
 from phatpsy.api.routes_stage2 import router as v1_stage2_router
 from phatpsy.api.routes_stage3 import router as v1_stage3_router
 from phatpsy.api.storage import InMemoryJobStore, JobStore, SQLiteJobStore
@@ -278,6 +280,17 @@ def create_app(
     app.include_router(v1_router)
     app.include_router(v1_stage2_router)
     app.include_router(v1_stage3_router)
+
+    @app.get("/healthz", include_in_schema=False)
+    async def _healthz():
+        """Unauthenticated liveness/readiness probe for Cloud Run, Docker, and LB."""
+        core_ok = _check_fortran_core()
+        return {
+            "status": "ok" if core_ok else "degraded",
+            "fortran_core_available": core_ok,
+            "build_commit": get_build_commit(),
+            "venue": detect_venue(),
+        }
 
     # Stage 4: Phase 1 Test Console (page + static assets; excluded from OpenAPI schema)
     repo_root = Path(__file__).resolve().parents[2]
@@ -700,19 +713,27 @@ def create_app(
 
 
 def run_server(
-    host: str = "127.0.0.1",
-    port: int = 8000,
+    host: Optional[str] = None,
+    port: Optional[int] = None,
     data_dir: Optional[Union[str, Path]] = None,
+    config: Optional[APIConfig] = None,
 ) -> int:
     """Launch uvicorn serving the PHATPSY 2.0 REST API with SQLite job persistence."""
     _pin_single_thread_env()
     import uvicorn
 
-    resolved_dir = Path(data_dir).expanduser() if data_dir is not None else DEFAULT_DATA_DIR
+    cfg = config if config is not None else APIConfig.from_env()
+    resolved_host = host if host is not None else cfg.host
+    resolved_port = port if port is not None else cfg.port
+    resolved_dir = (
+        Path(data_dir).expanduser()
+        if data_dir is not None
+        else (cfg.data_dir if cfg.data_dir is not None else DEFAULT_DATA_DIR)
+    )
     store = SQLiteJobStore(resolved_dir / "jobs.db")
     app = create_app(job_store=store, data_dir=resolved_dir)
     try:
-        uvicorn.run(app, host=host, port=port)
+        uvicorn.run(app, host=resolved_host, port=resolved_port)
     finally:
         store.close()
     return 0

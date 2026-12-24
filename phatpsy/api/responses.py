@@ -2,26 +2,22 @@
 
 from __future__ import annotations
 
-import functools
 import hashlib
 import html
 import json
-import subprocess
-from pathlib import Path
 from typing import Any, Dict, Literal, Optional
 
 import yaml
 from fastapi import Request
 from fastapi.responses import JSONResponse, Response
 
+from phatpsy.provenance import build_where_ran, get_build_commit
 from phatpsy.schema import CalculationDeck
 
 API_VERSION = "0.1.0"
 ENGINE_VERSION = "2.0.0-dev"
 
 ResponseFormat = Literal["json", "yaml", "html"]
-
-_REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class APIError(Exception):
@@ -40,21 +36,6 @@ class APIError(Exception):
         self.code = code
         self.message = message
         self.field = field
-
-
-@functools.lru_cache(maxsize=1)
-def get_build_commit() -> str:
-    """Return short git SHA of the build checkout, or ``'unknown'`` if unavailable."""
-    try:
-        out = subprocess.check_output(
-            ["git", "-C", str(_REPO_ROOT), "rev-parse", "--short", "HEAD"],
-            stderr=subprocess.DEVNULL,
-            text=True,
-            timeout=2.0,
-        ).strip()
-        return out or "unknown"
-    except Exception:
-        return "unknown"
 
 
 def compute_deck_hash(deck: CalculationDeck) -> str:
@@ -88,16 +69,24 @@ def build_provenance(
     method: Optional[str] = None,
     basis: Optional[str] = None,
     deck_hash: Optional[str] = None,
+    eri_storage: Optional[str] = None,
+    wall_time_s: Optional[float] = None,
+    include_peak_rss: bool = False,
 ) -> Dict[str, Any]:
     """Build the standard response provenance block.
 
-    Always includes ``engine_version`` and ``build_commit``. ``method``,
-    ``basis``, and ``deck_hash`` are included whenever they apply to the
-    endpoint and omitted when they have no meaning (e.g. ``/health``).
+    Always includes ``engine_version``, ``build_commit``, and ``where_ran``.
+    ``method``, ``basis``, and ``deck_hash`` are included whenever they apply
+    to the endpoint and omitted when they have no meaning (e.g. ``/health``).
     """
     prov: Dict[str, Any] = {
         "engine_version": ENGINE_VERSION,
         "build_commit": get_build_commit(),
+        "where_ran": build_where_ran(
+            eri_storage=eri_storage,
+            wall_time_s=wall_time_s,
+            include_peak_rss=include_peak_rss,
+        ),
     }
     if method is not None:
         prov["method"] = method
