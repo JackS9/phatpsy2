@@ -77,6 +77,7 @@ RUN apt-get update \
         libopenblas0 \
         liblapack3 \
         libgfortran5 \
+        libgomp1 \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 phatpsy \
     && useradd --uid 10001 --gid 10001 --home-dir /var/lib/phatpsy --shell /usr/sbin/nologin phatpsy \
