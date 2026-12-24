@@ -126,6 +126,25 @@ def _is_nonempty_str(val: Any) -> bool:
     return isinstance(val, str) and bool(val.strip())
 
 
+def _validate_where_ran_block(where_ran: Any, *, prefix: str = "provenance.where_ran") -> List[str]:
+    """Validate optional ``where_ran`` provenance block (self-contained for standalone import)."""
+    errors: List[str] = []
+    if not isinstance(where_ran, Mapping):
+        return [f"{prefix}: must be an object/dict, got {type(where_ran).__name__}"]
+    for req_str in ("venue", "platform", "arch", "blas_backend", "build_commit"):
+        val = where_ran.get(req_str)
+        if not _is_nonempty_str(val):
+            errors.append(f"{prefix}.{req_str}: must be a non-empty string, got {val!r}")
+    threads = where_ran.get("threads_env")
+    if threads is not None and not isinstance(threads, Mapping):
+        errors.append(f"{prefix}.threads_env: must be an object/dict")
+    for num_key in ("peak_rss_mb", "wall_time_s"):
+        nv = where_ran.get(num_key)
+        if nv is not None and (isinstance(nv, bool) or not isinstance(nv, (int, float)) or nv < 0):
+            errors.append(f"{prefix}.{num_key}: must be a non-negative number, got {nv!r}")
+    return errors
+
+
 def validate_convergence_record(conv: Any, *, prefix: str = "convergence") -> List[str]:
     """Validate an electronic convergence record dict against R5 rules."""
     errors: List[str] = []
@@ -199,6 +218,8 @@ def validate_showcase_dataset(data: Mapping[str, Any]) -> List[str]:
             for tk, tv in tols.items():
                 if isinstance(tv, bool) or not isinstance(tv, (int, float)) or tv < 0:
                     errors.append(f"provenance.tolerances.{tk}: must be a non-negative number, got {tv!r}")
+        if "where_ran" in prov and prov["where_ran"] is not None:
+            errors.extend(_validate_where_ran_block(prov["where_ran"], prefix="provenance.where_ran"))
 
     expt = data.get("experimental_reference")
     if not isinstance(expt, Mapping):

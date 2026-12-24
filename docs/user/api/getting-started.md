@@ -20,6 +20,12 @@ directory:
 phatpsy serve --host 127.0.0.1 --port 8000 --data-dir ~/.phatpsy
 ```
 
+In container and cloud deployments, `phatpsy serve` also honors `PORT` (binding
+`0.0.0.0:$PORT` automatically when `PORT` is set), `PHATPSY_HOST`,
+`PHATPSY_PORT`, and `PHATPSY_DATA_DIR`, and exposes an unauthenticated
+liveness probe at `GET /healthz` alongside the authenticated `/api/v1/health`
+endpoint.
+
 Once running:
 
 - **Interactive Test Console & Phase-2 Builders:** `http://127.0.0.1:8000/`
