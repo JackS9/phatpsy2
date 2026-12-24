@@ -1179,16 +1179,25 @@ SHOWCASE_HERITAGE_SCAN_FILES: tuple[str, ...] = (
     "notebooks/02_CO_carbon_monoxide.ipynb",
     "notebooks/03_H2O_water.ipynb",
     "notebooks/04_EO_to_AA_isomerization.ipynb",
+    "notebooks/05_Bulk_Ni13_cluster.ipynb",
+    "notebooks/06_Ni100_clean_slab.ipynb",
     "notebooks/12_LiF_Diabatic_Crossing.ipynb",
     "notebooks/13_NO_open_shell_radical.ipynb",
+    "notebooks/14_CO_on_Ni100_chemisorption.ipynb",
     "docs/user/n2_co_diatomics.md",
     "docs/user/no_open_shell_radical.md",
     "docs/user/lif_diabatic_crossing.md",
     "docs/user/h2o_orbital_optimized_correlation.md",
     "docs/user/eo_to_aa.md",
+    "docs/user/bulk_ni.md",
+    "docs/user/ni100_slab.md",
+    "docs/user/co_ni100.md",
 )
 
-_HERITAGE_DECK_RE = re.compile(r"\b(phatpsy_scf|n2\.yaml|CO\.yaml|NO\.yaml|H2O\.yaml|EO\.yaml|AA\.yaml)\b")
+_HERITAGE_DECK_RE = re.compile(
+    r"\b(phatpsy_scf|n2\.yaml|CO\.yaml|NO\.yaml|H2O\.yaml|EO\.yaml|AA\.yaml|"
+    r"ni13\.yaml|ni16_100\.yaml|ni_100_slab\.yaml|ni9\.yaml|ni9_100\.yaml|CO_ni_100\.yaml)\b"
+)
 
 # R2 Option A: Category (iii) non-default level/method keys explicitly allowlisted
 # on canonical decks until each system's showcase rewrite migrates them to named presets.
@@ -1204,6 +1213,11 @@ CANONICAL_SHOWCASE_DECKS: tuple[str, ...] = (
     "examples/EO_Biradical_localized_vb.yaml",
     "examples/EO_to_AA_TS_localized_vb.yaml",
     "examples/AA_localized_vb.yaml",
+    "examples/Ni13_bulk_localized_vb.yaml",
+    "examples/Ni100_slab_localized_vb.yaml",
+    "examples/CO_Ni100_top_localized_vb.yaml",
+    "examples/CO_Ni100_bridge_localized_vb.yaml",
+    "examples/CO_Ni100_hollow_localized_vb.yaml",
 )
 
 YAML_LEVEL_KEY_ALLOWLIST: dict[str, frozenset[str]] = {
@@ -1224,6 +1238,21 @@ YAML_LEVEL_KEY_ALLOWLIST: dict[str, frozenset[str]] = {
     "examples/EO_Biradical_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
     "examples/EO_to_AA_TS_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
     "examples/AA_localized_vb.yaml": frozenset({"method", "spin_unrestricted"}),
+    "examples/Ni13_bulk_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "environment_embedding", "integral_backend", "spin_unrestricted"}
+    ),
+    "examples/Ni100_slab_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "environment_embedding", "integral_backend", "spin_unrestricted"}
+    ),
+    "examples/CO_Ni100_top_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "environment_embedding", "integral_backend", "spin_unrestricted"}
+    ),
+    "examples/CO_Ni100_bridge_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "environment_embedding", "integral_backend", "spin_unrestricted"}
+    ),
+    "examples/CO_Ni100_hollow_localized_vb.yaml": frozenset(
+        {"method", "core_embedding", "environment_embedding", "integral_backend", "spin_unrestricted"}
+    ),
 }
 
 # System-defining Category (ii) control keys permitted on canonical decks
@@ -1469,12 +1498,13 @@ def lint_yaml_hygiene(root: Path) -> tuple[list[DriftFinding], int]:
                     )
                 )
 
-        # Per-atom redundant active: true and basis == eff_basis
-        for atom in parsed.get("geometry") or []:
-            if not isinstance(atom, dict):
-                continue
+        # Per-atom redundant active: true (exempt embedded clusters that also have active: false spectators)
+        # and redundant basis == eff_basis
+        geom_atoms = [a for a in (parsed.get("geometry") or []) if isinstance(a, dict)]
+        has_spectators = any(a.get("active") is False for a in geom_atoms)
+        for atom in geom_atoms:
             aid = atom.get("id", atom.get("element", "?"))
-            if atom.get("active") is True:
+            if atom.get("active") is True and not has_spectators:
                 findings.append(
                     DriftFinding(
                         rung=cross,
@@ -1720,6 +1750,30 @@ SHOWCASE_PAGE_SYNC_REGISTRY: tuple[dict[str, Any], ...] = (
         "top_rung": "mc_pdft_dzp",
         "required_docs_tokens": ("grid level 4", "never summed", "Compromise Card", "pending", "-27.03", "-113.11"),
     },
+    {
+        "system": "Bulk_Ni",
+        "dataset": "data/showcase/bulk_ni_showcase.json",
+        "docs": "docs/user/bulk_ni.md",
+        "notebook": "notebooks/05_Bulk_Ni13_cluster.ipynb",
+        "top_rung": "oo_mc_pdft_strict_dzp_mixed",
+        "required_docs_tokens": ("grid level 4", "never summed", "Compromise Card", "TM-C1", "exact_backprojected", "0.616"),
+    },
+    {
+        "system": "Ni100_Slab",
+        "dataset": "data/showcase/ni100_slab_showcase.json",
+        "docs": "docs/user/ni100_slab.md",
+        "notebook": "notebooks/06_Ni100_clean_slab.ipynb",
+        "top_rung": "mc_pdft_szp_mixed",
+        "required_docs_tokens": ("grid level 4", "never summed", "Compromise Card", "TM-C1", "exact_backprojected", "5.22"),
+    },
+    {
+        "system": "CO_on_Ni100",
+        "dataset": "data/showcase/co_ni100_showcase.json",
+        "docs": "docs/user/co_ni100.md",
+        "notebook": "notebooks/14_CO_on_Ni100_chemisorption.ipynb",
+        "top_rung": "mc_pdft_szp_mixed_top",
+        "required_docs_tokens": ("grid level 4", "never summed", "Compromise Card", "TM-C1", "exact_backprojected", "singleton", "-29.6"),
+    },
 )
 
 _PROVENANCE_LEAK_RE = re.compile(r"\b(ROADMAP\.md|PR\s*#\d+)\b")
@@ -1766,6 +1820,11 @@ def lint_showcase_page_sync(root: Path) -> tuple[list[DriftFinding], int]:
             checks_to_tokens.append(("d_0_ev", f"{float(obs['d_0_ev']):.4f}"))
         if obs.get("d_e_ev") is not None:
             checks_to_tokens.append(("d_e_ev", f"{float(obs['d_e_ev']):.4f}"))
+        if not checks_to_tokens and obs.get("total_energy_ha") is not None:
+            if obs.get("e_ads_kcal_mol") is not None:
+                checks_to_tokens.append(("e_ads_kcal_mol", f"{float(obs['e_ads_kcal_mol']):.3f}"))
+            else:
+                checks_to_tokens.append(("total_energy_ha", f"{float(obs['total_energy_ha']):.6f}"))
 
         for metric_name, tok in checks_to_tokens:
             checks += 2
