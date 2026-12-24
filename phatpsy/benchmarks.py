@@ -235,7 +235,13 @@ def evaluate_bulk_ni_benchmark(
     control: Optional[ControlConfig] = None,
 ) -> Dict[str, Any]:
     """
-    Evaluates Bulk Ni13 FCC cluster stability under theoretical PKSCAL=1.0.
+    HERITAGE (1978 phatpsy_scf) — QUARANTINED.
+
+    Evaluates the historical Bulk Ni13 FCC cluster deck (``examples/ni13.yaml``)
+    under the heritage single-center ``phatpsy_scf`` engine (``PKSCAL = 1.0``).
+    Retained solely for heritage regression checks; for the current localized-VB
+    showcase see ``data/showcase/bulk_ni_showcase.json`` and
+    ``tools/generate_bulk_ni_showcase.py``.
     """
     d = driver or PhatpsyDriver(quiet=True)
     repo_root = Path(__file__).resolve().parent.parent
@@ -250,6 +256,8 @@ def evaluate_bulk_ni_benchmark(
 
     return {
         "system": "Bulk_Ni13",
+        "heritage_quarantined": True,
+        "heritage_engine": "phatpsy_scf",
         "total_energy_hartree": float(res.total_energy),
         "cohesive_energy_per_atom_hartree": e_per_atom,
         "virial_ratio": float(res.virial_ratio),
@@ -267,8 +275,13 @@ def evaluate_co_ni100_benchmark(
     control: Optional[ControlConfig] = None,
 ) -> Dict[str, Any]:
     """
-    Evaluates CO on Ni(100) chemisorption binding energy against Somorjai & Li:
-    E_ads_expt = -30.0 kcal/mol (-1.30 eV).
+    HERITAGE (1978 phatpsy_scf) — QUARANTINED.
+
+    Evaluates the historical ``examples/CO_ni_100.yaml`` deck under the heritage
+    single-center ``phatpsy_scf`` engine. Retained solely for heritage regression
+    checks; for the current localized-VB multi-site showcase see
+    ``data/showcase/co_ni100_showcase.json`` and
+    ``tools/generate_co_ni100_showcase.py``.
     """
     d = driver or PhatpsyDriver(quiet=True)
     repo_root = Path(__file__).resolve().parent.parent
@@ -283,6 +296,8 @@ def evaluate_co_ni100_benchmark(
 
     return {
         "system": "CO_on_Ni100",
+        "heritage_quarantined": True,
+        "heritage_engine": "phatpsy_scf",
         "total_energy_hartree": float(res.total_energy),
         "virial_ratio": float(res.virial_ratio),
         "energy_cluster": float(decomp.energy_cluster),
@@ -351,8 +366,14 @@ def evaluate_ni100_slab_benchmark(
     control: Optional[ControlConfig] = None,
 ) -> Dict[str, Any]:
     """
-    Evaluates 3-layer embedded Ni(100) surface slab producing reusable surface
-    and subsurface (second layer) atoms with the third layer fixed as bulk atoms.
+    HERITAGE (1978 phatpsy_scf) — QUARANTINED.
+
+    Evaluates the historical 3-layer embedded Ni(100) deck
+    (``examples/ni_100_slab.yaml``) under the heritage single-center
+    ``phatpsy_scf`` engine. Retained solely for heritage regression checks;
+    for the current localized-VB showcase see
+    ``data/showcase/ni100_slab_showcase.json`` and
+    ``tools/generate_ni100_slab_showcase.py``.
     """
     d = driver or PhatpsyDriver(quiet=True)
     repo_root = Path(__file__).resolve().parent.parent
@@ -361,11 +382,13 @@ def evaluate_ni100_slab_benchmark(
         deck.control = control
 
     res = d.run_deck(deck)
-    surf_atom = res.get_embedded_atom("Ni1")
-    sub_atom = res.get_embedded_atom("Ni2")
+    surf_atom = res.get_embedded_atom("Ni_surf_1") or res.get_embedded_atom("Ni1")
+    sub_atom = res.get_embedded_atom("Ni_sub_1") or res.get_embedded_atom("Ni2")
 
     return {
         "system": "Ni100_Slab",
+        "heritage_quarantined": True,
+        "heritage_engine": "phatpsy_scf",
         "total_energy_hartree": float(res.total_energy),
         "virial_ratio": float(res.virial_ratio),
         "converged": bool(res.converged),

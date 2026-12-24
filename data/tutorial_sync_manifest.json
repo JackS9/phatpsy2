@@ -849,6 +849,301 @@
         "required_in_notebooks_readme": true
       },
       "docs": null
+    },
+    {
+      "id": "rung_5a_bulk_ni",
+      "label": "Rung 5a (Bulk FCC Ni1/Ni12)",
+      "decks": [
+        {
+          "path": "examples/Ni13_bulk_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "3ca3f38144c147df9b9fca7360a3974a6677b93bdd4a296c401d06cd5e3d7330",
+          "expected_method": "masked_vb",
+          "expected_basis": null,
+          "expected_net_spin": 2,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": false
+        }
+      ],
+      "dataset": {
+        "path": "data/showcase/bulk_ni_showcase.json",
+        "synthetic_must_be_false": false,
+        "require_provenance": true,
+        "metrics": [
+          {
+            "name": "Bulk Ni oo_mc_pdft_strict_dzp_mixed total_energy_ha",
+            "json_path": [
+              "rungs",
+              8,
+              "observables",
+              "total_energy_ha"
+            ],
+            "expected": -19510.02864656,
+            "tol": 0.0001,
+            "unit": "Ha",
+            "display_tokens": [
+              "-19510.028647"
+            ],
+            "surfaces": [
+              "docs",
+              "console",
+              "notebook"
+            ]
+          }
+        ]
+      },
+      "console": {
+        "registry": "CONSOLE_TUTORIAL_EXAMPLES",
+        "id": "bulk_ni_lvb",
+        "expected_default_deck": "Ni13_bulk_localized_vb.yaml",
+        "expected_reference_decks": [
+          "examples/Ni13_bulk_localized_vb.yaml"
+        ],
+        "expected_legacy_deck": null,
+        "expected_dataset": "data/showcase/bulk_ni_showcase.json",
+        "expected_basis": "DZP_mixed",
+        "expected_docs_path": "docs/user/bulk_ni.md",
+        "oo_yaml_only": null,
+        "required_caveat_tokens": [
+          "grid 4",
+          "never summed",
+          "0.616",
+          "TM-C1..TM-C7"
+        ]
+      },
+      "notebook": {
+        "path": "notebooks/05_Bulk_Ni13_cluster.ipynb",
+        "required_loaded_decks": [
+          "Ni13_bulk_localized_vb.yaml"
+        ],
+        "required_in_jupyterlite": true,
+        "required_in_notebooks_workflow": true,
+        "required_in_notebooks_readme": true
+      },
+      "docs": {
+        "path": "docs/user/bulk_ni.md",
+        "required_in_mkdocs_nav": true,
+        "required_in_tutorials_index": true,
+        "required_in_user_index": true,
+        "required_caveat_tokens": [
+          "grid level 4",
+          "never summed",
+          "0.616",
+          "phatpsy serve"
+        ]
+      }
+    },
+    {
+      "id": "rung_5b_ni100_slab",
+      "label": "Rung 5b (Clean Ni4/Ni9(100) Plaquette)",
+      "decks": [
+        {
+          "path": "examples/Ni100_slab_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "1b857ec154f6ce85463b1fb56029ca1b392c6fb0ac3a9c2595b816c9dca015c6",
+          "expected_method": "masked_vb",
+          "expected_basis": null,
+          "expected_net_spin": 8,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": false
+        }
+      ],
+      "dataset": {
+        "path": "data/showcase/ni100_slab_showcase.json",
+        "synthetic_must_be_false": false,
+        "require_provenance": true,
+        "metrics": [
+          {
+            "name": "Ni(100) mc_pdft_szp_mixed total_energy_ha",
+            "json_path": [
+              "rungs",
+              9,
+              "observables",
+              "total_energy_ha"
+            ],
+            "expected": -19513.45144316,
+            "tol": 0.0001,
+            "unit": "Ha",
+            "display_tokens": [
+              "-19513.451443"
+            ],
+            "surfaces": [
+              "docs",
+              "console",
+              "notebook"
+            ]
+          }
+        ]
+      },
+      "console": {
+        "registry": "CONSOLE_TUTORIAL_EXAMPLES",
+        "id": "ni100_slab_lvb",
+        "expected_default_deck": "Ni100_slab_localized_vb.yaml",
+        "expected_reference_decks": [
+          "examples/Ni100_slab_localized_vb.yaml"
+        ],
+        "expected_legacy_deck": null,
+        "expected_dataset": "data/showcase/ni100_slab_showcase.json",
+        "expected_basis": "SZP_mixed",
+        "expected_docs_path": "docs/user/ni100_slab.md",
+        "oo_yaml_only": null,
+        "required_caveat_tokens": [
+          "grid 4",
+          "never summed",
+          "5.22",
+          "TM-C1..TM-C7"
+        ]
+      },
+      "notebook": {
+        "path": "notebooks/06_Ni100_clean_slab.ipynb",
+        "required_loaded_decks": [
+          "Ni100_slab_localized_vb.yaml"
+        ],
+        "required_in_jupyterlite": true,
+        "required_in_notebooks_workflow": true,
+        "required_in_notebooks_readme": true
+      },
+      "docs": {
+        "path": "docs/user/ni100_slab.md",
+        "required_in_mkdocs_nav": true,
+        "required_in_tutorials_index": true,
+        "required_in_user_index": true,
+        "required_caveat_tokens": [
+          "grid level 4",
+          "never summed",
+          "5.22",
+          "phatpsy serve"
+        ]
+      }
+    },
+    {
+      "id": "rung_5c_co_ni100",
+      "label": "Rung 5c (CO/Ni(100) Chemisorption)",
+      "decks": [
+        {
+          "path": "examples/CO_Ni100_top_localized_vb.yaml",
+          "role": "primary",
+          "sha256": "8eba722f8cb298a1f294e072804d1ef52bf1c5d8193f980083d1741667db06de",
+          "expected_method": "masked_vb",
+          "expected_basis": null,
+          "expected_net_spin": 8,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": false
+        },
+        {
+          "path": "examples/CO_Ni100_bridge_localized_vb.yaml",
+          "role": "secondary",
+          "sha256": "79b38c55d725b3e71d2701bab417aa7d03de24c3ac7a1887433ea2021da27c54",
+          "expected_method": "masked_vb",
+          "expected_basis": null,
+          "expected_net_spin": 8,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": false
+        },
+        {
+          "path": "examples/CO_Ni100_hollow_localized_vb.yaml",
+          "role": "secondary",
+          "sha256": "dbf513d197595c67d80dc52b62b6e37d5371ab74f66ec48a927078f82fc7dc5c",
+          "expected_method": "masked_vb",
+          "expected_basis": null,
+          "expected_net_spin": 8,
+          "expected_physical_net_spin": null,
+          "check_atom_basis_matches_default": false
+        }
+      ],
+      "dataset": {
+        "path": "data/showcase/co_ni100_showcase.json",
+        "synthetic_must_be_false": false,
+        "require_provenance": true,
+        "metrics": [
+          {
+            "name": "CO/Ni1/Ni8 lvb_dzp_mixed e_ads_kcal_mol",
+            "json_path": [
+              "rungs",
+              29,
+              "observables",
+              "e_ads_kcal_mol"
+            ],
+            "expected": -47.68,
+            "tol": 0.05,
+            "unit": "kcal/mol",
+            "display_tokens": [
+              "-47.680"
+            ],
+            "surfaces": [
+              "docs",
+              "console",
+              "notebook"
+            ]
+          },
+          {
+            "name": "CO/Ni4/Ni9 mc_pdft_szp_mixed_top e_ads_kcal_mol",
+            "json_path": [
+              "rungs",
+              16,
+              "observables",
+              "e_ads_kcal_mol"
+            ],
+            "expected": 6.77,
+            "tol": 0.05,
+            "unit": "kcal/mol",
+            "display_tokens": [
+              "6.770",
+              "6.77"
+            ],
+            "surfaces": [
+              "docs",
+              "notebook"
+            ]
+          }
+        ]
+      },
+      "console": {
+        "registry": "CONSOLE_TUTORIAL_EXAMPLES",
+        "id": "co_ni100_chemisorption",
+        "expected_default_deck": "CO_Ni100_top_localized_vb.yaml",
+        "expected_reference_decks": [
+          "examples/CO_Ni100_top_localized_vb.yaml",
+          "examples/CO_Ni100_bridge_localized_vb.yaml",
+          "examples/CO_Ni100_hollow_localized_vb.yaml"
+        ],
+        "expected_legacy_deck": null,
+        "expected_dataset": "data/showcase/co_ni100_showcase.json",
+        "expected_basis": "SZP_mixed",
+        "expected_docs_path": "docs/user/co_ni100.md",
+        "oo_yaml_only": null,
+        "required_caveat_tokens": [
+          "theta -> 0",
+          "grid 4",
+          "never summed",
+          "-29.6",
+          "TM-C1..TM-C7"
+        ]
+      },
+      "notebook": {
+        "path": "notebooks/14_CO_on_Ni100_chemisorption.ipynb",
+        "required_loaded_decks": [
+          "CO_Ni100_top_localized_vb.yaml",
+          "CO_Ni100_bridge_localized_vb.yaml",
+          "CO_Ni100_hollow_localized_vb.yaml"
+        ],
+        "required_in_jupyterlite": true,
+        "required_in_notebooks_workflow": true,
+        "required_in_notebooks_readme": true
+      },
+      "docs": {
+        "path": "docs/user/co_ni100.md",
+        "required_in_mkdocs_nav": true,
+        "required_in_tutorials_index": true,
+        "required_in_user_index": true,
+        "required_caveat_tokens": [
+          "grid level 4",
+          "never summed",
+          "-29.6",
+          "singleton",
+          "phatpsy serve"
+        ]
+      }
     }
   ]
 }
