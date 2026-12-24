@@ -94,10 +94,37 @@ HTTP `Accept` header:
 curl "http://127.0.0.1:8000/api/v1/version?format=yaml"
 ```
 
-## Local Execution & Authentication
+## Local Execution, Authentication, Storage & Worker Mode
 
-!!! note "Local Allow-All Seam"
-    Under the default local execution mode, every `/api/v1` route and console server
-    endpoint routes through `phatpsy.api.auth.require_principal` backed by
-    `LocalAllowAllAuthProvider`, so local requests require no credentials while
-    keeping a single auth seam for future OAuth2 providers.
+Under the default local execution mode (`PHATPSY_AUTH_MODE=local`,
+`PHATPSY_STORAGE_BACKEND=sqlite`, `PHATPSY_ARTIFACT_BACKEND=local`), every
+`/api/v1` route and console endpoint routes through
+`phatpsy.api.auth.require_principal` backed by `LocalAllowAllAuthProvider`, so
+local requests require no credentials.
+
+For cloud deployments (Cloud Run Services + Cloud Run Jobs, Firestore + GCS),
+the same server and worker honor environment configuration via `APIConfig.from_env()`:
+
+- **Authentication (`PHATPSY_AUTH_MODE`):** `local` (default), `iap`
+  (`IAPAuthProvider` validating `X-Goog-IAP-JWT-Assertion` against
+  `PHATPSY_IAP_AUDIENCE` and optional `PHATPSY_ALLOWED_EMAILS`), `api_key`
+  (`APIKeyAuthProvider` via `X-API-Key` or `Authorization: Bearer`), or
+  `iap_or_api_key` (`CompositeAuthProvider`). Every job is scoped to its
+  authenticated `owner_subject`.
+- **Job & Artifact Storage:** `JobStore` (`InMemoryJobStore`, `SQLiteJobStore`,
+  `FirestoreJobStore`) and `ArtifactStore` (`InMemoryArtifactStore`,
+  `LocalArtifactStore`, `GCSArtifactStore`).
+- **Quotas & Real Cancellation:** `PHATPSY_MAX_CONCURRENT_JOBS`,
+  `PHATPSY_DAILY_JOB_LIMIT`, `PHATPSY_MAX_DECK_BYTES`, and
+  `PHATPSY_MAX_JOB_WALL_S` enforce active concurrency, per-owner daily limits,
+  deck size ceilings, and worker wall-time bounds; `DELETE /api/v1/jobs/{id}`
+  cancels active worker subprocesses (`SIGTERM`/`SIGKILL`) or Cloud Run Job
+  executions.
+- **Headless Worker Subcommand:** Execute a single persisted job by ID via:
+
+```bash
+phatpsy worker --job-id <job_id> --data-dir ~/.phatpsy
+```
+
+When `--job-id` is omitted, `phatpsy worker` reads `PHATPSY_JOB_ID` from the
+environment.

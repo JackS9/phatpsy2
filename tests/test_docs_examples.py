@@ -232,6 +232,9 @@ def test_docs_cli_flags():
         "serve": {
             "-h", "--help", "--host", "--port", "--data-dir",
         },
+        "worker": {
+            "-h", "--help", "--job-id", "--data-dir",
+        },
         "root": {
             "-h", "--help", "-o", "--output", "--json-stdout",
         },

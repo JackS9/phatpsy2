@@ -1,0 +1,295 @@
+"""Headless worker entry point for ``phatpsy worker --job-id <id>``.
+
+Executes a single persisted ``JobRecord`` from ``JobStore`` (SQLite or
+Firestore), persists its result JSON (and optional cube artifacts) into
+``ArtifactStore`` (local or GCS), and handles ``SIGTERM`` for real
+cancellation in both local subprocesses and Cloud Run Jobs (ROADMAP:246).
+"""
+
+from __future__ import annotations
+
+import os
+import signal
+import sys
+import threading
+from pathlib import Path
+from typing import Any, Dict, Optional, Union
+
+from phatpsy.api.artifacts import ArtifactStore, build_artifact_store
+from phatpsy.api.config import APIConfig
+from phatpsy.api.responses import (
+    build_provenance,
+    compute_deck_hash,
+    infer_deck_basis,
+    infer_deck_method,
+)
+from phatpsy.api.storage import JobRecord, JobStore, build_job_store
+from phatpsy.schema import CalculationDeck
+
+
+def _pin_single_thread_env() -> None:
+    os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+    os.environ.setdefault("OMP_NUM_THREADS", "1")
+    os.environ.setdefault("VECLIB_MAXIMUM_THREADS", "1")
+
+
+def run_job_record(
+    rec: JobRecord,
+    *,
+    artifact_store: Optional[ArtifactStore] = None,
+) -> Dict[str, Any]:
+    """Execute a persisted ``JobRecord`` and return its JSON-serializable result payload."""
+    from phatpsy.api.routes_stage2 import (
+        OptRequest,
+        ScanRequest,
+        VBRequest,
+        _parse_bond_or_angle,
+        _parse_range_str,
+        _serialize_via_save_json,
+        _serialize_via_save_results,
+    )
+
+    req = rec.request_json if isinstance(rec.request_json, dict) else {}
+    deck = CalculationDeck.from_yaml(rec.deck_yaml)
+    deck_hash = rec.deck_hash or compute_deck_hash(deck)
+    basis = infer_deck_basis(deck)
+    endpoint = rec.endpoint
+
+    if endpoint == "/api/v1/calculations":
+        from phatpsy.driver import PhatpsyDriver
+
+        driver = PhatpsyDriver(quiet=True)
+        res = driver.run_deck(deck, quiet=True)
+        data = _serialize_via_save_results(res)
+        data["provenance"] = build_provenance(
+            method="phatpsy_scf (legacy)",
+            basis=basis,
+            deck_hash=deck_hash,
+            include_peak_rss=True,
+        )
+        return data
+
+    if endpoint == "/api/v1/vb":
+        from phatpsy.vb_driver import run_localized_vb
+
+        body = VBRequest.model_validate(
+            {**req, "deck": rec.deck_yaml, "input_format": "yaml"}
+        )
+        state = run_localized_vb(deck, quiet=True, compare_regimes=body.compare_regimes)
+        data = _serialize_via_save_results(state)
+        if body.cube:
+            import tempfile
+            from phatpsy.volumetric import compute_grid
+
+            grid = compute_grid(state, grid_type="density")
+            with tempfile.NamedTemporaryFile("w+", suffix=".cube", encoding="utf-8", delete=True) as tf:
+                grid.to_cube(tf.name)
+                tf.seek(0)
+                cube_text = tf.read()
+            if artifact_store is not None:
+                cube_ref = artifact_store.put_text(
+                    f"results/{rec.job_id}.cube",
+                    cube_text,
+                    content_type="text/plain; charset=utf-8",
+                )
+                data["cube_file"] = cube_ref
+        data["provenance"] = build_provenance(
+            method=str(state.get("method", deck.control.method)),
+            basis=basis or body.basis,
+            deck_hash=deck_hash,
+            eri_storage=getattr(deck.control, "eri_storage", None),
+            include_peak_rss=True,
+        )
+        return data
+
+    if endpoint == "/api/v1/opt":
+        from phatpsy.optimize import optimize_geometry
+
+        body = OptRequest.model_validate(
+            {**req, "deck": rec.deck_yaml, "input_format": "yaml"}
+        )
+        opt = optimize_geometry(
+            deck,
+            max_steps=body.max_steps,
+            grad_tol=body.grad_tol,
+            energy_tol=body.energy_tol,
+            warm_restart=body.warm_restart,
+        )
+        data = _serialize_via_save_json(opt)
+        data.setdefault("total_energy", float(opt.final_energy))
+        data["optimized_deck"] = opt.optimized_deck.to_dict()
+        data["provenance"] = build_provenance(
+            method=infer_deck_method(deck),
+            basis=basis,
+            deck_hash=deck_hash,
+            include_peak_rss=True,
+        )
+        return data
+
+    if endpoint == "/api/v1/scan":
+        from phatpsy.pes import scan_1d, scan_2d
+
+        body = ScanRequest.model_validate(
+            {**req, "deck": rec.deck_yaml, "input_format": "yaml"}
+        )
+        if body.bond:
+            coord1: Any = _parse_bond_or_angle(body.bond, "bond", "bond")
+        elif body.angle:
+            coord1 = _parse_bond_or_angle(body.angle, "angle", "angle")
+        else:
+            coord1 = tuple(body.coord) if isinstance(body.coord, list) else body.coord
+        values1 = (
+            [float(v) for v in body.values]
+            if body.values is not None
+            else _parse_range_str(str(body.range), "range")
+        )
+        if body.bond2 or body.coord2 is not None:
+            coord2: Any = (
+                _parse_bond_or_angle(body.bond2, "bond", "bond2")
+                if body.bond2
+                else (tuple(body.coord2) if isinstance(body.coord2, list) else body.coord2)
+            )
+            values2 = (
+                [float(v) for v in body.values2]
+                if body.values2 is not None
+                else _parse_range_str(str(body.range2), "range2")
+            )
+            res = scan_2d(
+                deck, coord1, values1, coord2, values2, warm_restart=body.warm_restart, quiet=True
+            )
+        else:
+            res = scan_1d(deck, coord1, values1, warm_restart=body.warm_restart, quiet=True)
+        data = _serialize_via_save_json(res)
+        data.setdefault("total_energy", float(res.min_energy))
+        data["provenance"] = build_provenance(
+            method=infer_deck_method(deck),
+            basis=basis,
+            deck_hash=deck_hash,
+            include_peak_rss=True,
+        )
+        return data
+
+    if endpoint == "/api/v1/freq":
+        from phatpsy.vibrations import compute_frequencies
+
+        step_size = float(req.get("step_size", 0.01))
+        temp_k = float(req.get("temperature_k", 298.15))
+        pressure_atm = float(req.get("pressure_atm", 1.0))
+        res = compute_frequencies(
+            deck,
+            step_size=step_size,
+            temperature_k=temp_k,
+            pressure_atm=pressure_atm,
+            quiet=True,
+        )
+        data = _serialize_via_save_json(res)
+        data["provenance"] = build_provenance(
+            method=infer_deck_method(deck),
+            basis=basis,
+            deck_hash=deck_hash,
+            include_peak_rss=True,
+        )
+        return data
+
+    raise ValueError(f"Unsupported worker endpoint: {endpoint!r}")
+
+
+def run_worker(
+    job_id: str,
+    *,
+    store: JobStore,
+    artifact_store: ArtifactStore,
+    executor: Optional[Any] = None,
+) -> int:
+    """Execute one persisted job by ``job_id``.
+
+    Returns ``0`` on completion or prior cancellation, ``1`` on job failure,
+    ``2`` if ``job_id`` is not found, and ``143`` if terminated by ``SIGTERM``.
+    """
+    _pin_single_thread_env()
+
+    rec = store.get(job_id)
+    if rec is None:
+        print(f"ERROR: Job '{job_id}' not found in job store.", file=sys.stderr)
+        return 2
+    if rec.status == "cancelled":
+        return 0
+
+    terminated = False
+    prev_sigterm = None
+    is_main_thread = threading.current_thread() is threading.main_thread()
+
+    def _handle_sigterm(signum: int, _frame: Any) -> None:
+        nonlocal terminated
+        terminated = True
+        cur = store.get(job_id)
+        if cur is not None and cur.status not in ("done", "failed", "cancelled"):
+            store.update(
+                job_id,
+                status="cancelled",
+                progress={"stage": "cancelled"},
+                result_path=None,
+            )
+        raise SystemExit(128 + signum)
+
+    if is_main_thread:
+        prev_sigterm = signal.signal(signal.SIGTERM, _handle_sigterm)
+
+    try:
+        store.update(job_id, status="running", progress={"stage": "running"})
+        run_fn = executor if executor is not None else run_job_record
+        result_payload = run_fn(rec, artifact_store=artifact_store)
+    except SystemExit as exc:
+        code = exc.code if isinstance(exc.code, int) else 143
+        return code
+    except Exception as exc:
+        cur = store.get(job_id)
+        if terminated or cur is None or cur.status == "cancelled":
+            return 0
+        store.update(
+            job_id,
+            status="failed",
+            progress={"stage": "failed"},
+            error={"code": type(exc).__name__.upper(), "message": str(exc)},
+        )
+        return 1
+    finally:
+        if is_main_thread and prev_sigterm is not None:
+            signal.signal(signal.SIGTERM, prev_sigterm)
+
+    cur = store.get(job_id)
+    if terminated or cur is None or cur.status == "cancelled":
+        return 0
+
+    result_uri = artifact_store.put_json(f"results/{job_id}.json", result_payload)
+    store.update(
+        job_id,
+        status="done",
+        progress={"stage": "done"},
+        result_path=result_uri,
+    )
+    return 0
+
+
+def run_worker_from_env(
+    job_id: Optional[str] = None,
+    *,
+    data_dir: Optional[Union[str, Path]] = None,
+    config: Optional[APIConfig] = None,
+) -> int:
+    """Resolve config from environment/flags and execute a single job."""
+    resolved_job_id = (job_id or os.environ.get("PHATPSY_JOB_ID", "")).strip()
+    if not resolved_job_id:
+        print(
+            "ERROR: --job-id or PHATPSY_JOB_ID is required for 'phatpsy worker'.",
+            file=sys.stderr,
+        )
+        return 2
+
+    cfg = config if config is not None else APIConfig.from_env()
+    store = build_job_store(cfg, data_dir=data_dir)
+    artifact_store = build_artifact_store(cfg, data_dir=data_dir)
+    try:
+        return run_worker(resolved_job_id, store=store, artifact_store=artifact_store)
+    finally:
+        store.close()

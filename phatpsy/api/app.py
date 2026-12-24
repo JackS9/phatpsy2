@@ -14,15 +14,22 @@ from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
 
-from phatpsy.api.auth import AuthProvider, LocalAllowAllAuthProvider, Principal, require_principal
+from phatpsy.api.artifacts import ArtifactStore, build_artifact_store
+from phatpsy.api.auth import (
+    AuthProvider,
+    LocalAllowAllAuthProvider,
+    Principal,
+    build_auth_provider,
+    require_principal,
+)
 from phatpsy.api.config import APIConfig
-from phatpsy.api.jobs import DEFAULT_DATA_DIR, JobManager
+from phatpsy.api.jobs import DEFAULT_DATA_DIR, JobDispatcher, JobManager
 from phatpsy.api.responses import API_VERSION, ENGINE_VERSION, APIError, error_response
 from phatpsy.api.routes import _check_fortran_core, router as v1_router
 from phatpsy.provenance import detect_venue, get_build_commit
 from phatpsy.api.routes_stage2 import router as v1_stage2_router
 from phatpsy.api.routes_stage3 import router as v1_stage3_router
-from phatpsy.api.storage import InMemoryJobStore, JobStore, SQLiteJobStore
+from phatpsy.api.storage import InMemoryJobStore, JobStore, SQLiteJobStore, build_job_store
 
 
 CONSOLE_DIABATIC_EXAMPLES: tuple[Dict[str, Any], ...] = (
@@ -219,6 +226,9 @@ def create_app(
     job_store: Optional[JobStore] = None,
     auth_provider: Optional[AuthProvider] = None,
     data_dir: Optional[Union[str, Path]] = None,
+    artifact_store: Optional[ArtifactStore] = None,
+    config: Optional[APIConfig] = None,
+    dispatcher: Optional[JobDispatcher] = None,
 ) -> FastAPI:
     """Construct the PHATPSY 2.0 FastAPI application."""
     _pin_single_thread_env()
@@ -237,12 +247,36 @@ def create_app(
 
     app = FastAPI(**fastapi_kwargs)
 
-    store = job_store if job_store is not None else InMemoryJobStore()
+    resolved_data_dir = data_dir if data_dir is not None else (config.data_dir if config is not None else None)
+    if job_store is not None:
+        store = job_store
+    elif config is not None:
+        store = build_job_store(config, data_dir=resolved_data_dir)
+    else:
+        store = InMemoryJobStore()
+
+    resolved_artifacts = artifact_store
+    if resolved_artifacts is None and config is not None:
+        resolved_artifacts = build_artifact_store(config, data_dir=resolved_data_dir)
+
+    if auth_provider is not None:
+        resolved_auth = auth_provider
+    elif config is not None:
+        resolved_auth = build_auth_provider(config)
+    else:
+        resolved_auth = LocalAllowAllAuthProvider()
+
+    app.state.config = config if config is not None else APIConfig()
     app.state.job_store = store
-    app.state.job_manager = JobManager(store, data_dir=data_dir)
-    app.state.auth_provider = (
-        auth_provider if auth_provider is not None else LocalAllowAllAuthProvider()
+    app.state.job_manager = JobManager(
+        store,
+        data_dir=resolved_data_dir,
+        artifact_store=resolved_artifacts,
+        config=app.state.config,
+        dispatcher=dispatcher,
     )
+    app.state.artifact_store = app.state.job_manager.artifact_store
+    app.state.auth_provider = resolved_auth
 
     @app.exception_handler(APIError)
     async def _handle_api_error(request: Request, exc: APIError):
@@ -549,7 +583,7 @@ def create_app(
 
             mgr: JobManager = app.state.job_manager
             rec = mgr.store.get(job_id)
-            if rec is None:
+            if rec is None or rec.owner_subject != principal.subject:
                 raise APIError(
                     status_code=404,
                     code="JOB_NOT_FOUND",
@@ -718,7 +752,7 @@ def run_server(
     data_dir: Optional[Union[str, Path]] = None,
     config: Optional[APIConfig] = None,
 ) -> int:
-    """Launch uvicorn serving the PHATPSY 2.0 REST API with SQLite job persistence."""
+    """Launch uvicorn serving the PHATPSY 2.0 REST API with configured storage & auth."""
     _pin_single_thread_env()
     import uvicorn
 
@@ -730,8 +764,16 @@ def run_server(
         if data_dir is not None
         else (cfg.data_dir if cfg.data_dir is not None else DEFAULT_DATA_DIR)
     )
-    store = SQLiteJobStore(resolved_dir / "jobs.db")
-    app = create_app(job_store=store, data_dir=resolved_dir)
+    store = build_job_store(cfg, data_dir=resolved_dir)
+    artifacts = build_artifact_store(cfg, data_dir=resolved_dir)
+    auth_provider = build_auth_provider(cfg)
+    app = create_app(
+        job_store=store,
+        artifact_store=artifacts,
+        auth_provider=auth_provider,
+        data_dir=resolved_dir,
+        config=cfg,
+    )
     try:
         uvicorn.run(app, host=resolved_host, port=resolved_port)
     finally:

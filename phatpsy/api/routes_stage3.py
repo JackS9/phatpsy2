@@ -232,6 +232,7 @@ def post_neb(
         runner=_run,
         background_tasks=background_tasks,
         request_json=body.model_dump(),
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)
 
@@ -281,6 +282,7 @@ def post_md(
         runner=_run,
         background_tasks=background_tasks,
         request_json=body.model_dump(),
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)
 
@@ -331,6 +333,7 @@ def post_freq(
         runner=_run,
         background_tasks=background_tasks,
         request_json=body.model_dump(),
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)
 
@@ -381,6 +384,7 @@ def post_irc(
         runner=_run,
         background_tasks=background_tasks,
         request_json=body.model_dump(),
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)
 
@@ -408,7 +412,7 @@ def post_dimer(
 
     if body.neb_job_id is not None:
         neb_rec = mgr.store.get(body.neb_job_id)
-        if neb_rec is None:
+        if neb_rec is None or neb_rec.owner_subject != principal.subject:
             raise APIError(
                 status_code=404,
                 code="JOB_NOT_FOUND",
@@ -467,6 +471,7 @@ def post_dimer(
         runner=_run,
         background_tasks=background_tasks,
         request_json=body.model_dump(),
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)
 
@@ -532,6 +537,7 @@ def post_eom(
         runner=_run,
         background_tasks=background_tasks,
         request_json=body.model_dump(),
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)
 
@@ -595,6 +601,7 @@ def post_chemisorption(
         runner=_run,
         background_tasks=background_tasks,
         request_json=body.model_dump(),
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)
 
@@ -639,7 +646,7 @@ def post_cube(
     # Form A: Synchronous serve of a stored .cube from a completed /vb or /cube job
     if body.job_id is not None:
         rec = mgr.store.get(body.job_id)
-        if rec is None:
+        if rec is None or rec.owner_subject != principal.subject:
             raise APIError(
                 status_code=404,
                 code="JOB_NOT_FOUND",
@@ -802,6 +809,7 @@ def post_cube(
         runner=_run,
         background_tasks=background_tasks,
         request_json=body.model_dump(),
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)
 
@@ -1058,5 +1066,6 @@ def post_decompose(
         runner=_run,
         background_tasks=background_tasks,
         request_json=body.model_dump(),
+        owner_subject=principal.subject,
     )
     return _accepted_202(rec)

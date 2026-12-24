@@ -1126,6 +1126,27 @@ def main(argv=None):
 
         return run_server(host=args.host, port=args.port, data_dir=args.data_dir)
 
+    # Handle 'worker' command (headless single-job executor for Cloud Run Jobs / subprocesses)
+    if argv and argv[0] == "worker":
+        parser = argparse.ArgumentParser(
+            prog="phatpsy worker",
+            description="Execute a single persisted PHATPSY 2.0 job by ID (Cloud Run Job / local worker).",
+        )
+        parser.add_argument(
+            "--job-id",
+            default=None,
+            help="Job ID to execute (default: PHATPSY_JOB_ID environment variable)",
+        )
+        parser.add_argument(
+            "--data-dir",
+            default=None,
+            help="Directory for jobs.db and local artifacts (default: PHATPSY_DATA_DIR or ~/.phatpsy)",
+        )
+        args = parser.parse_args(argv[1:])
+        from phatpsy.api.worker import run_worker_from_env
+
+        return run_worker_from_env(job_id=args.job_id, data_dir=args.data_dir)
+
     # Handle 'vb' / 'localized-vb' / 'masked-vb' command
     if argv and argv[0] in ("vb", "localized-vb", "masked-vb"):
         parser = argparse.ArgumentParser(
