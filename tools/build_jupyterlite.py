@@ -97,6 +97,24 @@ TUTORIAL_NOTEBOOKS: tuple[TutorialNotebookSpec, ...] = (
         title="Post-VB Dynamic Correlation (OO-PT2 & OO-MC-PDFT on EO)",
         summary="Strict vs. 1-hop OO-MC-PDFT and OO-PT2 localization-price comparison on EO/TS1.",
     ),
+    TutorialNotebookSpec(
+        filename="05_Bulk_Ni13_cluster.ipynb",
+        rung="Rung 5a",
+        title="Bulk FCC Nickel (Ni1/Ni12 Embedded Cuboctahedron)",
+        summary="Finite embedded Ni1/Ni12 cluster (exact_backprojected, FM vs. AFM, priced localization, TM-C1..TM-C7).",
+    ),
+    TutorialNotebookSpec(
+        filename="06_Ni100_clean_slab.ipynb",
+        rung="Rung 5b",
+        title="Clean Ni(100) Surface Plaquette (Ni4/Ni9)",
+        summary="Finite embedded Ni4/Ni9(100) plaquette (1-hop OO-MC-PDFT, FM vs. AFM, cluster IP vs. Phi_(100)).",
+    ),
+    TutorialNotebookSpec(
+        filename="14_CO_on_Ni100_chemisorption.ipynb",
+        rung="Rung 5c",
+        title="CO Chemisorption on Ni(100) (Multi-Site & Blyholder)",
+        summary="Multi-site top/bridge/hollow CO/Ni4/Ni9 + variational Blyholder decomposition (theta -> 0 singleton limit).",
+    ),
 )
 
 LITE_LINK_PATTERN = re.compile(

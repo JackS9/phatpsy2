@@ -67,4 +67,7 @@ To ensure physical consistency across all calculations, PHATPSY 2.0 strictly adh
 | **Explore a textbook diabatic crossing (LiF)** | [LiF Diabatic Crossing](lif_diabatic_crossing.md) | `strict_1c` NOCI, `lif_showcase.json`, `visualize_diabatic_crossing()` |
 | **Trace a polyatomic diradical pathway (EO → AA)** | [EO → AA Isomerization](eo_to_aa.md) | `MaskedVB`, `CAS(4e,4o)`, `eo_to_aa_showcase.json`, 1-hop `OO-MC-PDFT` |
 | **Compare orbital-optimized dynamic correlation ($\mathrm{H}_2\mathrm{O}$)** | [$\mathrm{H}_2\mathrm{O}$ Orbital-Optimized Correlation](h2o_orbital_optimized_correlation.md) | `MaskedVB`, `h2o_showcase.json`, `OO-MC-PDFT` / `OO-PT2` (never summed), `mask_hops=1` |
+| **Model embedded Bulk FCC Ni ($\mathrm{Ni}_1/\mathrm{Ni}_{12}$)** | [Bulk FCC Ni Embedded Cluster](bulk_ni.md) | `exact_backprojected`, `bulk_ni_showcase.json`, FM vs. AFM (`TM-C1`–`TM-C7`) |
+| **Model clean $\mathrm{Ni}(100)$ surface plaquette ($\mathrm{Ni}_4/\mathrm{Ni}_9$)** | [Clean $\mathrm{Ni}(100)$ Surface Plaquette](ni100_slab.md) | `exact_backprojected`, `ni100_slab_showcase.json`, 1-hop `OO-MC-PDFT` & cluster IP |
+| **Model $\mathrm{CO}/\mathrm{Ni}(100)$ multi-site chemisorption ($\theta \to 0$)** | [$\mathrm{CO}$ on $\mathrm{Ni}(100)$ Chemisorption](co_ni100.md) | `co_ni100_showcase.json`, top/bridge/hollow, variational Blyholder CT |
 | **Diagnose convergence issues** | [Troubleshooting Guide](guide/troubleshooting.md) | Diagnostics, basis & domain checks |
