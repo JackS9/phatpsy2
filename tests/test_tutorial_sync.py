@@ -235,3 +235,52 @@ def test_cli_json_output_and_exit_codes(tmp_path: Path, capsys) -> None:
     rc_missing = main(["--repo-root", str(tmp_path), "--manifest", str(tmp_path / "nope.json")])
     assert rc_missing == 2
     capsys.readouterr()
+
+
+def test_tm_sync_lint_extension_heritage_quarantine_and_empty_allowlists() -> None:
+    """PR5 invariants: TM systems covered in sync lint, heritage Ni/CO quarantined, allowlists empty."""
+    from tools.check_tutorial_sync import (
+        CANONICAL_SHOWCASE_DECKS,
+        CONVERGENCE_RECORD_ALLOWLIST,
+        HERITAGE_LINT_ALLOWLIST,
+        SHOWCASE_HERITAGE_SCAN_FILES,
+        SHOWCASE_PAGE_SYNC_REGISTRY,
+        _HERITAGE_DECK_RE,
+    )
+    from phatpsy import benchmarks
+
+    assert HERITAGE_LINT_ALLOWLIST == frozenset()
+    assert CONVERGENCE_RECORD_ALLOWLIST == frozenset()
+
+    for surface in (
+        "notebooks/05_Bulk_Ni13_cluster.ipynb",
+        "notebooks/06_Ni100_clean_slab.ipynb",
+        "notebooks/14_CO_on_Ni100_chemisorption.ipynb",
+        "docs/user/bulk_ni.md",
+        "docs/user/ni100_slab.md",
+        "docs/user/co_ni100.md",
+    ):
+        assert surface in SHOWCASE_HERITAGE_SCAN_FILES
+
+    for deck in (
+        "examples/Ni13_bulk_localized_vb.yaml",
+        "examples/Ni100_slab_localized_vb.yaml",
+        "examples/CO_Ni100_top_localized_vb.yaml",
+        "examples/CO_Ni100_bridge_localized_vb.yaml",
+        "examples/CO_Ni100_hollow_localized_vb.yaml",
+    ):
+        assert deck in CANONICAL_SHOWCASE_DECKS
+
+    reg_systems = {entry["system"] for entry in SHOWCASE_PAGE_SYNC_REGISTRY}
+    assert {"Bulk_Ni", "Ni100_Slab", "CO_on_Ni100"}.issubset(reg_systems)
+
+    for heritage_name in ("ni13.yaml", "ni16_100.yaml", "ni_100_slab.yaml", "ni9.yaml", "ni9_100.yaml", "CO_ni_100.yaml"):
+        assert _HERITAGE_DECK_RE.search(f"Load examples/{heritage_name}") is not None
+
+    for fn in (
+        benchmarks.evaluate_bulk_ni_benchmark,
+        benchmarks.evaluate_ni100_slab_benchmark,
+        benchmarks.evaluate_co_ni100_benchmark,
+    ):
+        assert "QUARANTINED" in (fn.__doc__ or "")
+
