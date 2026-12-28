@@ -50,12 +50,15 @@ from tools._tm_showcase_common import (  # noqa: E402  (pins BLAS threads on imp
     TM_SHOWCASE_TOLERANCES,
     active_and_spectator_basis,
     approved_tm_compromise_register,
+    build_where_ran_block,
     compute_cas_determinants,
     compute_isolated_ni_reference,
     configure_tm_deck,
+    extract_active_atom_env_from_result,
     extract_eda_compact,
     extract_energy_and_conv,
     extract_interpretability,
+    extract_super_cycle_block,
     fit_parabola_minimum,
     git_short_sha,
     load_cache,
@@ -63,6 +66,7 @@ from tools._tm_showcase_common import (  # noqa: E402  (pins BLAS threads on imp
     make_ni2_deck,
     make_ni5_1978_deck,
     save_cache,
+    save_embedded_atom_state_json,
     utc_now_iso,
 )
 from phatpsy.presets import compute_canonical_deck_hash  # noqa: E402
@@ -71,6 +75,7 @@ from phatpsy.showcase_dataset import (  # noqa: E402
     ConvergenceRecord,
     ShowcaseDataset,
     ShowcaseRungRecord,
+    assert_valid_showcase_dataset,
 )
 from phatpsy.vb_driver import (  # noqa: E402
     build_surface_plaquette_vb_specs,
@@ -79,8 +84,32 @@ from phatpsy.vb_driver import (  # noqa: E402
 )
 
 CANONICAL_DECK_REL = "examples/Ni100_slab_localized_vb.yaml"
+SUPER_CYCLE_DECK_REL = "examples/Ni100_slab_super_cycle_localized_vb.yaml"
+BULK_SC_STATE_REL = "data/showcase/states/ni_bulk_super_cycle_sz.json"
+SLAB_SC_SURFACE_STATE_REL = "data/showcase/states/ni100_slab_surface_super_cycle_sz.json"
 DEFAULT_OUTPUT = REPO_ROOT / "data" / "showcase" / "ni100_slab_showcase.json"
 DEFAULT_CACHE = REPO_ROOT / "build" / "ni100_slab_showcase_cache.json"
+
+# Super-cycle rungs appended after frozen baseline rungs 0..11 (R12 Option A):
+# (rung_id, frozen_match_id, preset_label, basis_label, correlation, method_summary)
+NI100_SUPER_CYCLE_SPECS: Tuple[Tuple[str, str, str, str, str, str], ...] = (
+    (
+        "sc_l0_strict_1c_sz",
+        "l0_strict_1c_sz",
+        "l0_strict_1c",
+        "SZ",
+        "none",
+        "Super-cycle Ni4/Ni9(100) FM MaskedVB (SZ/STO-6G, lateral Ni6..Ni13 equivalent_to Ni1..Ni4, bulk-seeded Ni5)",
+    ),
+    (
+        "sc_mc_pdft_sz",
+        "mc_pdft_sz",
+        "mc_pdft_sz",
+        "SZ",
+        "mc_pdft",
+        "Super-cycle Ni4/Ni9(100) FM MaskedVB + unrelaxed MC-PDFT ftPBE (SZ/STO-6G, grid=4, C1/R6)",
+    ),
+)
 
 ACTIVE_NI4_IDS: Tuple[str, ...] = ("Ni1", "Ni2", "Ni3", "Ni4")
 # 4 nearest-neighbor surface bonds around the Ni4 square plaquette
@@ -717,6 +746,240 @@ def generate_ni100_slab_showcase(
     return dataset
 
 
+def _run_slab_super_cycle_rungs(
+    frozen_rungs: Sequence[Mapping[str, Any]],
+    iso_cache: Dict[str, Dict[str, Any]],
+    *,
+    export_state_path: Path = REPO_ROOT / SLAB_SC_SURFACE_STATE_REL,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any], Dict[str, Any]]:
+    """Compute genuine Clean Ni4/Ni9(100) super-cycle rungs, export surface SZ state, and price DeltaE_super."""
+    if not (REPO_ROOT / BULK_SC_STATE_REL).is_file():
+        raise FileNotFoundError(
+            f"Missing required bulk Ni super-cycle state {BULK_SC_STATE_REL}; "
+            "run tools/generate_bulk_ni_showcase.py --update-super-cycle first."
+        )
+    sc_base = CalculationDeck.from_yaml(REPO_ROOT / SUPER_CYCLE_DECK_REL)
+    frozen_base = CalculationDeck.from_yaml(REPO_ROOT / CANONICAL_DECK_REL)
+    frozen_by_id = {r["rung_id"]: r for r in frozen_rungs}
+
+    sc_cache_path = REPO_ROOT / "build" / "ni100_slab_super_cycle_cache.json"
+    sc_cache = load_cache(sc_cache_path)
+    cached_rungs: Dict[str, Any] = sc_cache.setdefault("rungs", {})
+    cached_pricing: Dict[str, Any] = sc_cache.setdefault("pricing", {})
+
+    # Measure frozen baseline env_core_energy_ha (SZ) once for genuine DeltaE_env pricing
+    if "f_env_sz" in sc_cache:
+        f_env = sc_cache["f_env_sz"]
+        _log(f"  [cache] frozen SZ env_core_energy_ha={f_env}")
+    else:
+        f_specs = build_surface_plaquette_vb_specs(frozen_base, spin_ordering="fm")
+        f_dk = configure_tm_deck(frozen_base, basis_label="SZ", correlation="none", vb_orbital_specs=f_specs)
+        _log("  [ref] frozen SZ env_core_energy_ha...")
+        f_res = run_localized_vb(f_dk, quiet=True)
+        f_env = (
+            float(f_res["embedding_diagnostics"]["env_core_energy_ha"])
+            if "env_core_energy_ha" in f_res.get("embedding_diagnostics", {})
+            else None
+        )
+        sc_cache["f_env_sz"] = f_env
+        save_cache(sc_cache_path, sc_cache)
+
+    sc_records: List[Dict[str, Any]] = []
+    pricing_rows: List[Dict[str, Any]] = []
+    exported_state_info: Dict[str, Any] = sc_cache.get("exported_state_info", {})
+
+    for rung_id, frozen_id, preset_label, basis_label, corr, summary in NI100_SUPER_CYCLE_SPECS:
+        if rung_id in cached_rungs and rung_id in cached_pricing:
+            _log(f"  [cache] {rung_id}")
+            sc_records.append(cached_rungs[rung_id])
+            pricing_rows.append(cached_pricing[rung_id])
+            continue
+        vb_specs = build_surface_plaquette_vb_specs(sc_base, spin_ordering="fm")
+        dk = configure_tm_deck(
+            sc_base, basis_label=basis_label, correlation=corr, mask_hops=0, vb_orbital_specs=vb_specs
+        )
+        dk.control.spectator_update = "auto"
+        dk.control.super_cycle_basis_mismatch = "error"
+        dk.control.max_super_cycles = 20
+        dhash = compute_canonical_deck_hash(dk)
+        act_b, _ = active_and_spectator_basis(basis_label)
+        iso_act = compute_isolated_ni_reference(act_b, corr, iso_cache)
+
+        _log(f"  [super-cycle] {rung_id} ({basis_label}, corr={corr})...")
+        t0 = time.perf_counter()
+        res = run_localized_vb(dk, quiet=True)
+        wt = round(time.perf_counter() - t0, 3)
+
+        sc_block = extract_super_cycle_block(res)
+        e_tot, conv, drift = extract_energy_and_conv(res, corr)
+        if sc_block and not sc_block.get("converged", False):
+            conv = ConvergenceRecord(
+                converged=False,
+                stop_reason=str(sc_block.get("stop_reason") or "max_super_cycles_reached"),
+                grad_norm=conv.grad_norm if conv.grad_norm is not None else 0.0,
+                iterations=int(sc_block.get("outer_cycles", conv.iterations)),
+            )
+
+        e_vb = float(res["total_energy"])
+        eda = extract_eda_compact(res, dk, system_name=f"Ni4/Ni9(100) ({rung_id})")
+        interp = extract_interpretability(res, dk, drift=drift, spin_ordering="fm")
+        env_core = (
+            round(float(res["embedding_diagnostics"]["env_core_energy_ha"]), 8)
+            if "env_core_energy_ha" in res.get("embedding_diagnostics", {})
+            else None
+        )
+        fc_vir = (
+            round(float(res["full_cluster_virial_ratio"]), 6)
+            if res.get("full_cluster_virial_ratio") is not None
+            else None
+        )
+
+        # Build record & cache rung BEFORE state export so export tweaks never discard compute
+        if rung_id == "sc_l0_strict_1c_sz":
+            ni1_env = extract_active_atom_env_from_result(res, dk, "Ni1", basis_name="SZ")
+            corner_nelec = {}
+            for cid in ACTIVE_NI4_IDS:
+                ce = extract_active_atom_env_from_result(res, dk, cid, basis_name="SZ")
+                _, cwa, _, cwb = ce.spin_channels()
+                corner_nelec[cid] = round(float(np.sum(cwa) + np.sum(cwb)), 6)
+            exported_state_info = save_embedded_atom_state_json(
+                ni1_env,
+                export_state_path,
+                element="Ni",
+                atomic_number=28,
+                basis_name="SZ",
+                metadata={
+                    "source_dataset": "data/showcase/ni100_slab_showcase.json",
+                    "source_rung_id": rung_id,
+                    "source_deck": SUPER_CYCLE_DECK_REL,
+                    "active_atom_id": "Ni1",
+                    "subsurface_seed": BULK_SC_STATE_REL,
+                    "corner_electron_counts": corner_nelec,
+                    "env_core_energy_ha": env_core,
+                    "spin_ordering": "fm",
+                    "outer_cycles": sc_block.get("outer_cycles"),
+                    "stop_reason": sc_block.get("stop_reason"),
+                    "converged": sc_block.get("converged"),
+                },
+            )
+            _log(
+                f"  [export] {SLAB_SC_SURFACE_STATE_REL}: "
+                f"{exported_state_info['n_alpha']}a / {exported_state_info['n_beta']}b "
+                f"= {exported_state_info['total_electrons']}e, corners={corner_nelec}"
+            )
+
+        observables: Dict[str, Any] = {
+            "total_energy_ha": round(e_tot, 8),
+            "vb_reference_energy_ha": round(e_vb, 8),
+            "correlation_shift_mha": round((e_tot - e_vb) * HARTREE_TO_MHA, 4),
+            "isolated_active_ni_energy_ha": round(float(iso_act["energy_ha"]), 8),
+            "virial_ratio": round(float(res["virial_ratio"]), 6) if res.get("virial_ratio") is not None else None,
+            "full_cluster_virial_ratio": fc_vir,
+            "env_core_energy_ha": env_core,
+            "domain_variant": "strict_1c",
+            "spectator_treatment": "super_cycle",
+            "frozen_baseline_rung_id": frozen_id,
+            "subsurface_ni5_treatment": f"fixed_state ({BULK_SC_STATE_REL})",
+            "correlation_family": (
+                "mc_pdft" if corr in ("mc_pdft", "oo_mc_pdft") else ("pt2" if corr in ("pt2", "oo_pt2") else "none")
+            ),
+            "super_cycle": sc_block,
+            "eda": eda,
+        }
+        notes = [
+            "Non-variational outer fixed-point super-cycle: lateral surface spectators Ni6..Ni13 equivalent_to matching active surface corners Ni1..Ni4; subsurface Ni5 held fixed_state from Bulk Ni SZ super-cycle state (R1, R5, R11).",
+            "Finite embedded Ni4/Ni9(100) plaquette (open BC, exact_backprojected, STO-6G; not a periodic slab).",
+        ]
+        if corr == "mc_pdft":
+            notes.append("VB-level super-cycle converged first; MC-PDFT (ftPBE, grid 4) evaluated once on converged state (R6, Contract C1).")
+
+        rec = ShowcaseRungRecord(
+            rung_id=rung_id,
+            preset=preset_label,
+            basis=basis_label,
+            deck_hash=dhash,
+            convergence=conv,
+            observables=observables,
+            interpretability=interp,
+            wall_time_s=wt,
+            is_reference=False,
+            method_summary=summary,
+            notes=notes,
+        )
+        sc_records.append(rec.to_dict())
+
+        f_rung = frozen_by_id[frozen_id]
+        e_frozen = float(f_rung["observables"]["total_energy_ha"])
+        de_super_ha = e_tot - e_frozen
+        de_env_ha = (float(env_core) - float(f_env)) if (env_core is not None and f_env is not None) else None
+        de_act_resp = (de_super_ha - de_env_ha) if de_env_ha is not None else None
+        pricing_rows.append(
+            {
+                "super_cycle_rung_id": rung_id,
+                "frozen_baseline_rung_id": frozen_id,
+                "basis": basis_label,
+                "correlation": corr,
+                "e_frozen_ha": round(e_frozen, 8),
+                "e_super_ha": round(e_tot, 8),
+                "delta_e_super_ha": round(de_super_ha, 8),
+                "delta_e_super_mha": round(de_super_ha * HARTREE_TO_MHA, 4),
+                "delta_e_super_ev": round(de_super_ha * HARTREE_TO_EV, 5),
+                "e_env_frozen_ha": round(f_env, 8) if f_env is not None else None,
+                "e_env_super_ha": env_core,
+                "delta_e_env_ha": round(de_env_ha, 8) if de_env_ha is not None else None,
+                "delta_e_active_response_ha": round(de_act_resp, 8) if de_act_resp is not None else None,
+                "full_cluster_virial_ratio": fc_vir,
+                "outer_cycles": sc_block.get("outer_cycles"),
+                "stop_reason": sc_block.get("stop_reason"),
+                "converged": sc_block.get("converged"),
+                "wall_time_s": wt,
+            }
+        )
+        cached_rungs[rung_id] = rec.to_dict()
+        cached_pricing[rung_id] = pricing_rows[-1]
+        if exported_state_info:
+            sc_cache["exported_state_info"] = exported_state_info
+        save_cache(sc_cache_path, sc_cache)
+        _log(
+            f"  [done] {rung_id}: E={e_tot:.6f} Ha, dE_super={de_super_ha:+.6f} Ha "
+            f"({de_super_ha * HARTREE_TO_EV:+.3f} eV), cycles={sc_block.get('outer_cycles')}, "
+            f"stop={sc_block.get('stop_reason')}, fc_vir={fc_vir}, {wt:.1f}s"
+        )
+
+    pricing = {
+        "companion_deck": SUPER_CYCLE_DECK_REL,
+        "subsurface_seed_state": BULK_SC_STATE_REL,
+        "exported_surface_state": exported_state_info,
+        "variational_status": "non_variational_outer_fixed_point",
+        "comparisons": pricing_rows,
+    }
+    return sc_records, pricing, exported_state_info
+
+
+def update_ni100_slab_super_cycle(output_path: Path = DEFAULT_OUTPUT) -> Dict[str, Any]:
+    """Preserve frozen baseline rungs 0..11 and append computed Ni(100) super-cycle rungs."""
+    import json
+
+    t0 = time.perf_counter()
+    data = json.loads(output_path.read_text(encoding="utf-8"))
+    frozen_rungs = [r for r in data["rungs"] if not r["rung_id"].startswith("sc_")]
+    for r in frozen_rungs:
+        r["observables"]["spectator_treatment"] = "frozen_baseline"
+
+    iso_cache: Dict[str, Dict[str, Any]] = data.setdefault("provenance", {}).setdefault("isolated_ni_references", {})
+    sc_rungs, sc_pricing, _ = _run_slab_super_cycle_rungs(frozen_rungs, iso_cache)
+    data["rungs"] = frozen_rungs + sc_rungs
+    prov = data["provenance"]
+    prov["super_cycle_pricing"] = sc_pricing
+    prov["compromise_register"] = approved_tm_compromise_register("Ni100_Slab")
+    prov["where_ran"] = build_where_ran_block(round(time.perf_counter() - t0, 3))
+    data["code_version"] = git_short_sha()
+    assert_valid_showcase_dataset(data)
+    output_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    _log(f"Updated {output_path} with {len(sc_rungs)} super-cycle rungs ({len(data['rungs'])} total).")
+    return data
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Generate TM Stage C Clean Ni(100) showcase dataset (schema 1.0).")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Output JSON path.")
@@ -724,7 +987,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--no-extras", action="store_true", help="Skip companion provenance analyses.")
     parser.add_argument("--no-cache", action="store_true", help="Disable incremental cache.")
     parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE, help="Incremental cache JSON path.")
+    parser.add_argument(
+        "--update-super-cycle",
+        action="store_true",
+        help="Preserve existing frozen baseline rungs 0..11 and append/refresh super-cycle rungs + ΔE_super.",
+    )
     args = parser.parse_args(argv)
+
+    if args.update_super_cycle:
+        update_ni100_slab_super_cycle(output_path=args.output)
+        return 0
 
     generate_ni100_slab_showcase(
         output_path=args.output,

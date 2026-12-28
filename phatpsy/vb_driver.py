@@ -2285,6 +2285,7 @@ class LocalizedVBDriver:
         pyscf_ctx_ab: Optional[PySCFSTOContext] = None
         C_env_all: Optional[np.ndarray] = None
         D_env_tot_ab: Optional[np.ndarray] = None
+        env_spin_channels_ref: List[Optional[Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]]] = [None]
         Xi_opt: Optional[np.ndarray] = None
         Xa_opt: Optional[np.ndarray] = None
 
@@ -2565,8 +2566,17 @@ class LocalizedVBDriver:
                         w_env_beta = np.asarray(beta_w, dtype=float)
                         C_env_proj = np.column_stack(proj_cols) if proj_cols else np.zeros((n_total_ao_l, 0))
                         _C_env_all = C_env_proj
-                        D_env_a_ab, _ = _weighted_orth_density(ab_ints.S, C_env_alpha, w_env_alpha)
-                        D_env_b_ab, _ = _weighted_orth_density(ab_ints.S, C_env_beta, w_env_beta)
+                        D_env_a_ab, C_env_a_orth = _weighted_orth_density(ab_ints.S, C_env_alpha, w_env_alpha)
+                        D_env_b_ab, C_env_b_orth = _weighted_orth_density(ab_ints.S, C_env_beta, w_env_beta)
+                        w_a_kept = w_env_alpha[w_env_alpha > 1.0e-12]
+                        w_b_kept = w_env_beta[w_env_beta > 1.0e-12]
+                        if C_env_a_orth.shape[1] != w_a_kept.shape[0] or C_env_b_orth.shape[1] != w_b_kept.shape[0]:
+                            raise RuntimeError(
+                                "Spin-resolved environment Gram rank drop detected; cannot align orbital weights "
+                                f"(alpha {C_env_a_orth.shape[1]} vs {w_a_kept.shape[0]}, "
+                                f"beta {C_env_b_orth.shape[1]} vs {w_b_kept.shape[0]})."
+                            )
+                        env_spin_channels_ref[0] = (C_env_a_orth, w_a_kept, C_env_b_orth, w_b_kept)
                         _D_env_tot_ab = D_env_a_ab + D_env_b_ab
                         _ints = embed_from_full_integrals(
                             ab_ints,
@@ -3936,6 +3946,11 @@ class LocalizedVBDriver:
                 oo_skip_guard = bool(getattr(ctrl, "mc_pdft_skip_trial_grid_on_guard", True))
                 fci_n_thr = int(getattr(ctrl, "fci_n_threads", 1))
                 if is_embedded_pdft:
+                    if env_spin_channels_ref[0] is not None:
+                        raise NotImplementedError(
+                            "OO-MC-PDFT with spin-resolved spectators is not yet implemented; "
+                            "run unrelaxed MC-PDFT (mc_pdft_optimize_orbitals=False) atop the converged VB super-cycle (R6)."
+                        )
                     if s_mode not in (None, "s1"):
                         raise ValueError(
                             f"OO-MC-PDFT Option J1 supports embedded slab_mode='s1' only, got {s_mode!r}."
@@ -4047,11 +4062,17 @@ class LocalizedVBDriver:
                 all_atoms_pdft = list(active_atoms) + list(spectator_atoms)
                 all_z = [int(_atomic_num(a)) for a in all_atoms_pdft]
                 all_xyz = [[float(c) for c in a.xyz] for a in all_atoms_pdft]
-                # S-orthonormalize C_env_all
-                Ge = 0.5 * (C_env_all.T @ ab_ints.S @ C_env_all + (C_env_all.T @ ab_ints.S @ C_env_all).T)
-                we, ve = np.linalg.eigh(Ge)
-                C_env_orth = C_env_all @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
-                D_env_orth = 2.0 * (C_env_orth @ C_env_orth.T)
+                # Use exact spin-resolved environment density when spin-polarized spectators are present
+                _env_sc = env_spin_channels_ref[0]
+                if _env_sc is not None:
+                    C_env_orth = C_env_all
+                    D_env_orth = D_env_tot_ab
+                else:
+                    # S-orthonormalize C_env_all
+                    Ge = 0.5 * (C_env_all.T @ ab_ints.S @ C_env_all + (C_env_all.T @ ab_ints.S @ C_env_all).T)
+                    we, ve = np.linalg.eigh(Ge)
+                    C_env_orth = C_env_all @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
+                    D_env_orth = 2.0 * (C_env_orth @ C_env_orth.T)
 
                 if getattr(ab_ints, "eri", None) is not None:
                     Jm_ab, Km_ab = ab_ints.jk_matrices()
@@ -4096,6 +4117,9 @@ class LocalizedVBDriver:
                         n_prim=n_prim_pdft,
                         evaluator=ao_eval_ab,
                         grid=mol_grid_ab,
+                        env_spin_channels=_env_sc,
+                        dm1a_act=rdm_state["dm1a_act"] if _env_sc is not None else None,
+                        dm1b_act=rdm_state["dm1b_act"] if _env_sc is not None else None,
                     )
                     emb_out[sm] = r_sm.to_dict()
                 state_dict["mc_pdft"] = emb_out[modes_to_run[0]] if len(modes_to_run) == 1 else emb_out

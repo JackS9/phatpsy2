@@ -15,8 +15,8 @@ Carbon monoxide ($\mathrm{CO}$) on $\mathrm{Ni}(100)$ is the transition-metal ch
 
 | Role | Path |
 | :--- | :--- |
-| Canonical science-only YAML decks (`top`, `bridge`, `hollow`) | `examples/CO_Ni100_top_localized_vb.yaml`, `examples/CO_Ni100_bridge_localized_vb.yaml`, `examples/CO_Ni100_hollow_localized_vb.yaml` |
-| Unified showcase ladder dataset (34 rungs + Blyholder, priced loc., size series) | `data/showcase/co_ni100_showcase.json` |
+| Canonical science-only YAML decks (`top`, `bridge`, `hollow`, frozen baseline) | `examples/CO_Ni100_top_localized_vb.yaml`, `examples/CO_Ni100_bridge_localized_vb.yaml`, `examples/CO_Ni100_hollow_localized_vb.yaml` |
+| Unified showcase ladder dataset (34 frozen baseline + 6 clean-seeded rungs + diagnostics) | `data/showcase/co_ni100_showcase.json` |
 | Standalone showcase dataset generator | `tools/generate_co_ni100_showcase.py` |
 | Sourced experimental benchmarks (schema 2.0, $\theta \to 0$ & $c(2\times 2)$) | `data/validation_baselines/experimental_benchmarks.json` |
 | Standalone read-first Jupyter notebook (JupyterLite, no Pyodide) | `notebooks/14_CO_on_Ni100_chemisorption.ipynb` · [Open in JupyterLite](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=14_CO_on_Ni100_chemisorption.ipynb) |
@@ -42,7 +42,9 @@ All experimental values below are sourced in `data/validation_baselines/experime
 
 **MC-PDFT** (`ftPBE`, **grid level 4**) and **pair-domain PT2** are mutually exclusive post-VB channels (**never summed**); **`mask_hops=1` + `OO-PT2` is forbidden**. Every rung below records its exact electronic convergence status (`converged`, `stop_reason`, and $\|\mathbf{g}\|_2$).
 
-### 1. Converged `SZ/STO-6G` Multi-Site Comparison (2D-Optimized $(z_{\mathrm{C}}, r_{\mathrm{CO}})$ per Site)
+### 1. Converged `SZ/STO-6G` Frozen Baseline Multi-Site Comparison (2D-Optimized $(z_{\mathrm{C}}, r_{\mathrm{CO}})$ per Site)
+
+All 34 rungs in Sections 1–3 below are labeled **`spectator_treatment: "frozen_baseline"`**.
 
 | Site | Rung | Status (`stop_reason`) | $E_{\mathrm{ads}}$ (kcal/mol) | $d_{\min}(\mathrm{Ni\text{–}C})$ (Bohr) | $d(\mathrm{C\text{–}O})$ (Bohr) | $\omega_{\mathrm{CO}}$ / $\Delta\omega_{\mathrm{CO}}$ ($\text{cm}^{-1}$) | $\mathrm{BO}(\mathrm{C\text{–}O})$ | Wall (s) |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -91,6 +93,24 @@ On the compact 1-active-Ni atop cluster (`183` AOs at `DZP_mixed`), bare VB, unr
 | `co_ni1_ni8_oo_pt2_dzp_mixed` | `DZP_mixed` | **guard-stopped** (`ref_rise_guard`) | $-82.535$ | `3.5457 / 2.2409` | — | $171.1$ |
 
 *$^*$ At `DZP_mixed`, `CO/Ni1/Ni8` bare VB gives a bound atop state (`-47.680 kcal/mol`, `BO(C-O) = 1.9911`, `BO(Ni-C) = 0.1674`), while unrelaxed `ftPBE` shifts the embedded vs. gas-CO reference balance sharply due to asymmetric active/spectator basis mismatch (**TM-C1**); mutually exclusive `pt2_dzp_mixed` gives `-93.235 kcal/mol`.*
+
+### 4. Clean-Slab-Seeded Frozen-Spectator Rungs (`SZ`, Zero Polarization Bleed) & $\Delta E_{\mathrm{super}}$ Pricing
+
+To avoid spurious image-adsorbate polarization bleed from adsorbate-bound active Ni atoms into distant border spectators, six additive `SZ` rungs seed `Ni6..Ni13` from the converged clean $\mathrm{Ni}(100)$ super-cycle surface state (`data/showcase/states/ni100_slab_surface_super_cycle_sz.json`, exact `15.0α/13.0β = 28.0e`) and subsurface `Ni5` from the Bulk Ni `SZ` super-cycle state (`data/showcase/states/ni_bulk_super_cycle_sz.json`, exact `28.0e`), then hold all 9 spectators **`fixed_state: true`** with **`control.spectator_update: frozen`** (zero `equivalent_to` on adsorbate decks). Each rung is evaluated at the identical `SZ`-optimized $(z_{\mathrm{C}}, r_{\mathrm{CO}})$ geometry as its frozen baseline to isolate $\Delta E_{\mathrm{super}}$.
+
+!!! note "Exact JSON-Matched Clean-Slab Reference (`clean_slab_json_parity`)"
+    Using the exact same exported `28.0e` JSON states for the clean `Ni4/Ni9` reference (`env_total_electrons = 324.0`, `n_elec_integrated = 364.000026`) yields `E_vb(B_json) = -19520.80255137 Ha` and `E_mp(B_json) = -19534.58242757 Ha`, matching the live super-cycle rungs within `-28.00 mHa` (bare VB) and `-16.34 mHa` (`MC-PDFT`) from snapping the `0.000284e` cross-atom Löwdin corner tail weight to integer `15.0α/13.0β`. All `E_ads` values below subtract `E(slab, B_json)` for exact spectator-state cancellation.
+
+| Site | Rung | Status (`stop_reason`) | $E_{\mathrm{ads}}$ Clean-Seeded (kcal/mol) | $E_{\mathrm{ads}}$ Frozen Baseline (kcal/mol) | $\Delta E_{\mathrm{super}}$ (kcal/mol) | Full-Cluster $-V/T$ | $\mathrm{BO}(\mathrm{C\text{–}O})$ / $\sum \mathrm{BO}(\mathrm{Ni\text{–}C})$ | Wall (s) |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| **Top** | **`sc_clean_seeded_lvb_sz_top`** | converged (`g = 1e-8`) | **$+69.469$** | $+22.244$ | $+47.225$ | `2.000101` | `2.1804 / +0.0222` | $317.5$ |
+| **Bridge** | `sc_clean_seeded_lvb_sz_bridge` | converged (`g = 0.0`) | $+80.797$ | $-8.383$ | $+89.180$ | `2.000369` | `1.4458 / -0.0269` | $173.2$ |
+| **Hollow** | `sc_clean_seeded_lvb_sz_hollow` | converged (`g = 0.0`) | $+90.745$ | $-15.682$ | $+106.427$ | `2.000373` | `1.4169 / -0.1054` | $190.1$ |
+| **Top** | `sc_clean_seeded_mc_pdft_sz_top` | converged (grid 4) | $+84.027$ | $+84.359$ | $-0.332$ | `2.000101` | `2.1804 / +0.0222` | $209.1$ |
+| **Bridge** | `sc_clean_seeded_mc_pdft_sz_bridge` | converged (grid 4) | $+34.850$ | $-41.603$ | $+76.453$ | `2.000369` | `1.4458 / -0.0269` | $185.3$ |
+| **Hollow** | `sc_clean_seeded_mc_pdft_sz_hollow` | converged (grid 4) | $-78.399$ | $-36.368$ | $-42.031$ | `2.000373` | `1.4169 / -0.1054` | $216.0$ |
+
+- **Honest site ordering (`SZ`):** Bare VB clean-seeded ordering flips from **`[hollow, bridge, top]`** (frozen baseline) to **`[top, bridge, hollow]`** even before adding Ni $4p$, though all three bare-VB `SZ` states remain unbound (`+69.5` to `+90.7 kcal/mol`) at the frozen-baseline-optimized geometries; `MC-PDFT` (`ftPBE`, grid 4) at minimal `SZ` still strongly favors 4-fold hollow (`[hollow, bridge, top]`, `-78.399 kcal/mol`), consistent with GGA high-coordination overbinding (**TM-C4**). Full-cluster virial ratios improve to **`2.0001–2.0004`** across all six rungs.
 
 ---
 
@@ -144,7 +164,7 @@ print("Preset:", applied.preset.name, "| Basis:", applied.deck.control.default_b
 
 ## Approved Compromise Register (`TM-C1`–`TM-C7`)
 
-All seven compromises (**TM-C1** basis truncation `SZ → SZP_mixed` on `CO/Ni4/Ni9` and `SZ → SZP_mixed → DZP_mixed` on `CO/Ni1/Ni8`, **TM-C2** finite embedded cluster modeling $\theta \to 0$ rather than periodic PBC, **TM-C3** `CAS(10e,11o)` active space with frozen `[Ar]` cores, **TM-C4** mutually exclusive `MC-PDFT` vs. `PT2` never summed with explicit `max_cycles_reached` / `interpretability_rotation_guard` / `ref_rise_guard` / `max_iter` stop reasons, **TM-C5** frozen FCC substrate with adsorbate $(z_{\mathrm{C}}, r_{\mathrm{CO}})$ relaxed, **TM-C6** localized FM `2.0 μ_B/Ni` vs. itinerant `0.616 μ_B`, and **TM-C7** `STO-6G` non-relativistic Hamiltonian) are approved and bounded directly in `data/showcase/co_ni100_showcase.json`.
+All seven compromises (**TM-C1** basis truncation `SZ → SZP_mixed` on `CO/Ni4/Ni9` and `SZ → SZP_mixed → DZP_mixed` on `CO/Ni1/Ni8`, **TM-C2** finite embedded cluster modeling $\theta \to 0$ rather than periodic PBC — updated to note that clean-slab-seeded frozen-spectator rungs eliminate the frozen atomic ROHF spectator mismatch with zero adsorbate polarization bleed and price $\Delta E_{\mathrm{super}}$ directly while open BCs remain, **TM-C3** `CAS(10e,11o)` active space with frozen `[Ar]` cores, **TM-C4** mutually exclusive `MC-PDFT` vs. `PT2` never summed with explicit `max_cycles_reached` / `interpretability_rotation_guard` / `ref_rise_guard` / `max_iter` stop reasons, **TM-C5** frozen FCC substrate with adsorbate $(z_{\mathrm{C}}, r_{\mathrm{CO}})$ relaxed, **TM-C6** localized FM `2.0 μ_B/Ni` vs. itinerant `0.616 μ_B`, and **TM-C7** `STO-6G` non-relativistic Hamiltonian) are approved and bounded directly in `data/showcase/co_ni100_showcase.json`.
 
 ---
 

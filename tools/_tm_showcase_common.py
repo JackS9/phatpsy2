@@ -22,7 +22,9 @@ import math
 import os
 from pathlib import Path
 import platform
+import resource
 import subprocess
+import sys
 import time
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -626,14 +628,21 @@ def approved_tm_compromise_register(system: str) -> List[Dict[str, Any]]:
             "system": system,
             "compromise": (
                 "Finite embedded cluster (open boundary conditions, exact_backprojected) rather "
-                "than periodic PBC bulk/slab with k-point sampling or Ewald summation."
+                "than periodic PBC bulk/slab with k-point sampling or Ewald summation. Additive "
+                "spectator-atom equivalence super-cycle rungs (equivalent_to, non-variational "
+                "outer fixed-point iteration) and clean-slab-seeded CO/Ni(100) frozen-spectator "
+                "rungs eliminate the frozen atomic ROHF (3d^10 vs 3d^8 4s^2) electronic spectator "
+                "mismatch and price DeltaE_super directly, while open BCs remain."
             ),
             "expected_error_direction": (
                 "Omits metallic band dispersion and long-range screening; finite-cluster binding "
                 "energy < periodic E_coh (N^(-1/3) deficit) and cluster IP differs from periodic "
                 "work function Phi_(100) by the classical image-charge offset."
             ),
-            "bound_in_dataset": "Empirical size series Ni1 -> Ni2 -> Ni5 -> embedded 13-atom cluster.",
+            "bound_in_dataset": (
+                "Empirical size series Ni1 -> Ni2 -> Ni5 -> embedded 13-atom cluster; additive "
+                "super-cycle / clean-slab-seeded rungs pricing DeltaE_super vs frozen baseline."
+            ),
         },
         {
             "id": "TM-C3",
@@ -720,3 +729,336 @@ def save_cache(path: Path, data: Mapping[str, Any]) -> None:
     tmp = path.with_suffix(".tmp.json")
     tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     tmp.replace(path)
+
+
+def detect_blas_backend() -> str:
+    """Best-effort detection of the active NumPy BLAS backend string."""
+    try:
+        import io
+        from contextlib import redirect_stdout
+
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            np.show_config()
+        cfg = buf.getvalue()
+        low = cfg.lower()
+        if "accelerate" in low or "veclib" in low:
+            return "Accelerate"
+        if "openblas" in low:
+            return "OpenBLAS"
+        if "mkl" in low:
+            return "MKL"
+        if "blis" in low:
+            return "BLIS"
+    except Exception:
+        pass
+    return "Accelerate" if sys.platform == "darwin" else "OpenBLAS"
+
+
+def current_peak_rss_mb() -> float:
+    """Return process peak RSS in MiB (bytes on macOS, KiB on Linux)."""
+    ru = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    if sys.platform == "darwin":
+        return round(float(ru) / (1024.0 * 1024.0), 2)
+    return round(float(ru) / 1024.0, 2)
+
+
+def build_where_ran_block(
+    wall_time_s: float,
+    *,
+    peak_rss_mb: Optional[float] = None,
+    venue: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Build a ``provenance.where_ran`` dict conforming to ``_validate_where_ran_block``."""
+    os_tag = "macos" if sys.platform == "darwin" else sys.platform
+    return {
+        "venue": venue or f"local_{os_tag}_single_thread",
+        "platform": platform.platform(),
+        "arch": platform.machine() or "unknown",
+        "blas_backend": detect_blas_backend(),
+        "build_commit": git_short_sha(),
+        "threads_env": {
+            "OPENBLAS_NUM_THREADS": os.environ.get("OPENBLAS_NUM_THREADS", "1"),
+            "OMP_NUM_THREADS": os.environ.get("OMP_NUM_THREADS", "1"),
+            "MKL_NUM_THREADS": os.environ.get("MKL_NUM_THREADS", "1"),
+            "VECLIB_MAXIMUM_THREADS": os.environ.get("VECLIB_MAXIMUM_THREADS", "1"),
+        },
+        "peak_rss_mb": current_peak_rss_mb() if peak_rss_mb is None else round(float(peak_rss_mb), 2),
+        "wall_time_s": round(max(0.0, float(wall_time_s)), 3),
+    }
+
+
+def extract_super_cycle_block(res: Mapping[str, Any]) -> Dict[str, Any]:
+    """Extract a JSON-safe ``spectator_super_cycle`` provenance block from ``run_localized_vb`` output."""
+    sc = res.get("spectator_super_cycle")
+    if not isinstance(sc, Mapping):
+        return {}
+    hist: List[Dict[str, Any]] = []
+    for row in sc.get("history", []):
+        if not isinstance(row, Mapping):
+            continue
+        hist.append(
+            {
+                "cycle": int(row.get("cycle", 0)),
+                "energy_ha": round(float(row["energy_ha"]), 8) if row.get("energy_ha") is not None else None,
+                "delta_e_ha": round(float(row["delta_e_ha"]), 10) if row.get("delta_e_ha") is not None else None,
+                "delta_d_spec": round(float(row["delta_d_spec"]), 8) if row.get("delta_d_spec") is not None else None,
+                "delta_p_b": round(float(row["delta_p_b"]), 8) if row.get("delta_p_b") is not None else None,
+                "alpha": round(float(row["alpha"]), 4) if row.get("alpha") is not None else None,
+                "diis": bool(row.get("diis", False)),
+                "inner_converged": bool(row.get("inner_converged", True)),
+            }
+        )
+    return {
+        "mode": str(sc.get("mode", "")),
+        "variational_status": str(sc.get("variational_status", "")),
+        "spin_resolved_spectators": bool(sc.get("spin_resolved_spectators", False)),
+        "basis_projection_used": bool(sc.get("basis_projection_used", False)),
+        "min_projection_overlap": round(float(sc.get("min_projection_overlap", 1.0)), 10),
+        "converged": bool(sc.get("converged", False)),
+        "stop_reason": str(sc.get("stop_reason", "")),
+        "outer_cycles": int(sc.get("outer_cycles", 0)),
+        "final_delta_e_ha": round(float(sc["final_delta_e_ha"]), 10) if sc.get("final_delta_e_ha") is not None else None,
+        "final_delta_d_spec": round(float(sc["final_delta_d_spec"]), 8) if sc.get("final_delta_d_spec") is not None else None,
+        "final_delta_p_b": round(float(sc["final_delta_p_b"]), 8) if sc.get("final_delta_p_b") is not None else None,
+        "polarization_warnings": [str(w) for w in sc.get("polarization_warnings", [])],
+        "history": hist,
+    }
+
+
+def extract_active_atom_env_from_result(
+    res: Mapping[str, Any],
+    deck: CalculationDeck,
+    atom_id: str,
+    *,
+    basis_name: str = "SZ",
+) -> Any:
+    """Extract a spin-resolved ``FrozenEnvironmentAtom`` for active ``atom_id`` from ``res``."""
+    from phatpsy.localized_vb import atom_basis
+    from phatpsy.schema import ATOMIC_NUMBERS
+    from phatpsy.super_cycle import _metric_sqrt_inv_sqrt, frozen_env_from_spin_densities
+
+    active_atoms = [a for a in deck.geometry if a.is_active]
+    act_idx = next((i for i, a in enumerate(active_atoms) if a.id == atom_id), None)
+    if act_idx is None:
+        raise ValueError(f"Active atom {atom_id!r} not found in deck geometry.")
+
+    act_bases = [
+        atom_basis(tuple(float(v) for v in a.xyz), a.element, a.basis or basis_name)
+        for a in active_atoms
+    ]
+    off_a = sum(len(act_bases[j]) for j in range(act_idx))
+    basis_a = act_bases[act_idx]
+    n_ao_a = len(basis_a)
+    sl_a = slice(off_a, off_a + n_ao_a)
+
+    dm_spin = np.asarray(res["rdm1_ao_spin"], dtype=float)
+    D_a_full = 0.5 * (dm_spin[0] + dm_spin[0].T)
+    D_b_full = 0.5 * (dm_spin[1] + dm_spin[1].T)
+    S_act = np.asarray(res["ao_overlap"], dtype=float)
+    S_act = 0.5 * (S_act + S_act.T)
+    S_1c = 0.5 * (S_act[sl_a, sl_a] + S_act[sl_a, sl_a].T)
+
+    if len(active_atoms) == 1:
+        D_a_1c, D_b_1c = D_a_full, D_b_full
+    else:
+        S_act_half, _ = _metric_sqrt_inv_sqrt(S_act)
+        _, S_1c_mhalf = _metric_sqrt_inv_sqrt(S_1c)
+        M_a = (S_act_half @ D_a_full @ S_act_half)[sl_a, sl_a]
+        M_b = (S_act_half @ D_b_full @ S_act_half)[sl_a, sl_a]
+        D_a_1c = S_1c_mhalf @ (0.5 * (M_a + M_a.T)) @ S_1c_mhalf
+        D_b_1c = S_1c_mhalf @ (0.5 * (M_b + M_b.T)) @ S_1c_mhalf
+
+    atom = active_atoms[act_idx]
+    z_nuc = float(ATOMIC_NUMBERS[str(atom.element).strip().capitalize()])
+    env = frozen_env_from_spin_densities(
+        z_nuc,
+        tuple(float(v) for v in atom.xyz),
+        basis_a,
+        D_a_1c,
+        D_b_1c,
+        S_1c=S_1c,
+    )
+    # Match phatpsy.super_cycle.extract_active_atom_frozen_env: when res["rdm1_ao_spin"]
+    # mixes S_exact-normalized C_core_active with S_6g-normalized valence density, a pure
+    # single-determinant atom can show ~1e-4 core-metric deficit (0.99986 vs 1.0). Snap
+    # only those near-unity core/valence eigenvalues back to exact integer 1.0.
+    C_a, w_a, C_b, w_b = env.spin_channels()
+    w_a_new = w_a.copy()
+    w_b_new = w_b.copy()
+    for w_arr in (w_a_new, w_b_new):
+        maj = w_arr >= 0.5
+        if np.any(maj) and np.all(w_arr[maj] >= 0.999):
+            tr_maj = float(np.sum(w_arr[maj]))
+            if abs(tr_maj - round(tr_maj)) < 2.0e-3 and int(round(tr_maj)) == int(np.sum(maj)):
+                w_arr[maj] = 1.0
+    env.occ_weights_alpha = w_a_new
+    env.occ_weights_beta = w_b_new
+    return env
+
+
+def save_embedded_atom_state_json(
+    env: Any,
+    path: Path,
+    *,
+    element: str,
+    atomic_number: int,
+    basis_name: str,
+    metadata: Optional[Mapping[str, Any]] = None,
+    occ_threshold: float = 0.5,
+) -> Dict[str, Any]:
+    """Serialize a spin-resolved ``FrozenEnvironmentAtom`` to an ``EmbeddedAtomState`` JSON file.
+
+    Verifies round-trip loading through ``FrozenEnvironmentAtom.from_embedded_state`` so
+    exported states are guaranteed compatible with ``_frozen_env_from_atom``.
+    """
+    from scipy.optimize import linear_sum_assignment
+    from phatpsy.embedding import FrozenEnvironmentAtom, one_center_ao_matrices
+
+    C_a, w_a, C_b, w_b = env.spin_channels()
+    S_ee, _, _, _ = one_center_ao_matrices(list(env.basis), float(atomic_number))
+    S_ee = 0.5 * (S_ee + S_ee.T)
+
+    n_a_raw = int(C_a.shape[1])
+    n_b_raw = int(C_b.shape[1])
+    keep_a: List[int] = []
+    keep_b: List[int] = []
+    dropped_a = 0.0
+    dropped_b = 0.0
+    for k in range(n_a_raw):
+        wk = float(w_a[k])
+        if wk >= occ_threshold:
+            keep_a.append(k)
+        elif wk <= 1.0e-2:
+            dropped_a += wk
+        else:
+            raise ValueError(
+                f"Alpha orbital {k} has significant fractional occupation {wk:.6f} in (0.01, {occ_threshold}); "
+                "cannot serialize losslessly for default from_embedded_state."
+            )
+    for k in range(n_b_raw):
+        wk = float(w_b[k])
+        if wk >= occ_threshold:
+            keep_b.append(k)
+        elif wk <= 1.0e-2:
+            dropped_b += wk
+        else:
+            raise ValueError(
+                f"Beta orbital {k} has significant fractional occupation {wk:.6f} in (0.01, {occ_threshold}); "
+                "cannot serialize losslessly for default from_embedded_state."
+            )
+    C_a = C_a[:, keep_a]
+    w_a = w_a[keep_a]
+    C_b = C_b[:, keep_b]
+    w_b = w_b[keep_b]
+    n_a = len(keep_a)
+    n_b = len(keep_b)
+
+    # Build 1-based unique (n, l, zeta) basis_functions list matching from_embedded_state_dict
+    bfs: List[Dict[str, Any]] = []
+    ao_to_isto_ml: List[Tuple[int, int]] = []
+    for f in env.basis:
+        found = None
+        for idx, bf in enumerate(bfs, start=1):
+            if bf["n"] == int(f.n) and bf["l"] == int(f.l) and abs(float(bf["zeta"]) - float(f.zeta)) < 1e-4:
+                found = idx
+                break
+        if found is None:
+            bfs.append({"n": int(f.n), "l": int(f.l), "zeta": float(f.zeta)})
+            found = len(bfs)
+        ao_to_isto_ml.append((found, int(f.m)))
+
+    # Pair alpha and beta orbitals by maximum |<alpha|S|beta>| overlap so that
+    # EmbeddedAtomState carries max(n_a, n_b) <= n_ao spatial orbital entries and
+    # C_occ stays full-rank for from_embedded_state_dict's Cholesky orthonormalization.
+    paired_slots: List[Tuple[Optional[int], Optional[int]]] = []
+    if n_a > 0 and n_b > 0:
+        ov_abs = np.abs(C_a.T @ S_ee @ C_b)
+        row_ind, col_ind = linear_sum_assignment(-ov_abs)
+        used_a = set()
+        used_b = set()
+        for ia, ib in zip(row_ind, col_ind):
+            paired_slots.append((int(ia), int(ib)))
+            used_a.add(int(ia))
+            used_b.add(int(ib))
+        for ia in range(n_a):
+            if ia not in used_a:
+                paired_slots.append((ia, None))
+        for ib in range(n_b):
+            if ib not in used_b:
+                paired_slots.append((None, ib))
+    else:
+        for ia in range(n_a):
+            paired_slots.append((ia, None))
+        for ib in range(n_b):
+            paired_slots.append((None, ib))
+
+    orbitals: List[Dict[str, Any]] = []
+    for orb_idx, (ia, ib) in enumerate(paired_slots, start=1):
+        oa = float(w_a[ia]) if ia is not None else 0.0
+        ob = float(w_b[ib]) if ib is not None else 0.0
+        # 4-element list [isto, ml, coeff_alpha, coeff_beta] required by BOTH
+        # EmbeddedAtomState.to_initial_orbitals() and FrozenEnvironmentAtom.from_embedded_state_dict().
+        coeffs = [
+            [
+                int(isto),
+                int(ml),
+                float(C_a[i, ia]) if ia is not None else 0.0,
+                float(C_b[i, ib]) if ib is not None else 0.0,
+            ]
+            for i, (isto, ml) in enumerate(ao_to_isto_ml)
+        ]
+        orbitals.append(
+            {
+                "index": orb_idx,
+                "occ_alpha": oa,
+                "occ_beta": ob,
+                "coefficients": coeffs,
+            }
+        )
+
+    payload: Dict[str, Any] = {
+        "schema_version": "1.0",
+        "artifact_role": "super_cycle_converged_embedded_state",
+        "element": str(element),
+        "atomic_number": int(atomic_number),
+        "basis_name": str(basis_name),
+        "n_alpha": round(float(np.sum(w_a)), 8),
+        "n_beta": round(float(np.sum(w_b)), 8),
+        "total_electrons": round(float(np.sum(w_a) + np.sum(w_b)), 8),
+        "basis_functions": bfs,
+        "orbitals": orbitals,
+        "metadata": {
+            **dict(metadata or {}),
+            "dropped_tail_weight_alpha": round(float(dropped_a), 8),
+            "dropped_tail_weight_beta": round(float(dropped_b), 8),
+        },
+    }
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp.json")
+    tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+    # Round-trip verification via BOTH production loaders
+    from phatpsy.state import EmbeddedAtomState
+
+    eas = EmbeddedAtomState.from_dict(payload)
+    _ = eas.to_initial_orbitals()
+    reloaded = FrozenEnvironmentAtom.from_embedded_state(str(path), env.center, basis_name=basis_name)
+    _, rwa, _, rwb = reloaded.spin_channels()
+    nelec_rt = float(np.sum(rwa) + np.sum(rwb))
+    if abs(nelec_rt - float(atomic_number)) > 1.0e-5:
+        raise RuntimeError(
+            f"Round-trip electron count mismatch for {path}: got {nelec_rt:.6f}, expected {atomic_number}"
+        )
+    try:
+        rel_path = path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except ValueError:
+        rel_path = str(path)
+    return {
+        "path": rel_path,
+        "n_alpha": round(float(np.sum(rwa)), 6),
+        "n_beta": round(float(np.sum(rwb)), 6),
+        "total_electrons": round(nelec_rt, 6),
+        "n_basis_ao": len(reloaded.basis),
+    }

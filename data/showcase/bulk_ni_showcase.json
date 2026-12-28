@@ -4,7 +4,7 @@
   "title": "Bulk FCC Nickel (Ni1/Ni12 Embedded Cuboctahedron) Showcase Methodological Ladder",
   "canonical_deck": "examples/Ni13_bulk_localized_vb.yaml",
   "deck_hash": "5478d43fb1cb88b67d0782143ea48fc859d284c8888786408443595180de8605",
-  "code_version": "a643512",
+  "code_version": "8c006cf",
   "generator": "tools/generate_bulk_ni_showcase.py",
   "provenance": {
     "generated_utc": "2026-12-23T23:08:55+00:00",
@@ -619,9 +619,9 @@
         "id": "TM-C2",
         "status": "approved",
         "system": "Bulk_Ni",
-        "compromise": "Finite embedded cluster (open boundary conditions, exact_backprojected) rather than periodic PBC bulk/slab with k-point sampling or Ewald summation.",
+        "compromise": "Finite embedded cluster (open boundary conditions, exact_backprojected) rather than periodic PBC bulk/slab with k-point sampling or Ewald summation. Additive spectator-atom equivalence super-cycle rungs (equivalent_to, non-variational outer fixed-point iteration) and clean-slab-seeded CO/Ni(100) frozen-spectator rungs eliminate the frozen atomic ROHF (3d^10 vs 3d^8 4s^2) electronic spectator mismatch and price DeltaE_super directly, while open BCs remain.",
         "expected_error_direction": "Omits metallic band dispersion and long-range screening; finite-cluster binding energy < periodic E_coh (N^(-1/3) deficit) and cluster IP differs from periodic work function Phi_(100) by the classical image-charge offset.",
-        "bound_in_dataset": "Empirical size series Ni1 -> Ni2 -> Ni5 -> embedded 13-atom cluster."
+        "bound_in_dataset": "Empirical size series Ni1 -> Ni2 -> Ni5 -> embedded 13-atom cluster; additive super-cycle / clean-slab-seeded rungs pricing DeltaE_super vs frozen baseline."
       },
       {
         "id": "TM-C3",
@@ -691,7 +691,98 @@
       "Finite embedded Ni1/Ni12 cuboctahedron (open boundary conditions \u2014 not periodic PBC).",
       "MC-PDFT / OO-MC-PDFT and pair-domain PT2 / OO-PT2 are mutually exclusive (Contract C1) and never summed.",
       "Full DZ (390 AOs) and DZP (429 AOs) runs are gated on GCP/overnight Track B memmap (Ruling 5 Option A)."
-    ]
+    ],
+    "super_cycle_pricing": {
+      "companion_deck": "examples/Ni13_bulk_super_cycle_localized_vb.yaml",
+      "exported_state": {
+        "path": "data/showcase/states/ni_bulk_super_cycle_sz.json",
+        "n_alpha": 15.0,
+        "n_beta": 13.0,
+        "total_electrons": 28.0,
+        "n_basis_ao": 15
+      },
+      "variational_status": "non_variational_outer_fixed_point",
+      "comparisons": [
+        {
+          "super_cycle_rung_id": "sc_l0_strict_1c_sz",
+          "frozen_baseline_rung_id": "l0_strict_1c_sz",
+          "basis": "SZ",
+          "correlation": "none",
+          "e_frozen_ha": -19491.41856709,
+          "e_super_ha": -19519.65689198,
+          "delta_e_super_ha": -28.23832489,
+          "delta_e_super_mha": -28238.3249,
+          "delta_e_super_ev": -768.40397,
+          "e_env_frozen_ha": -29666.57539337,
+          "e_env_super_ha": -29688.15010457,
+          "delta_e_env_ha": -21.5747112,
+          "delta_e_active_response_ha": -6.6636137,
+          "full_cluster_virial_ratio": 1.999847,
+          "outer_cycles": 17,
+          "stop_reason": "converged",
+          "converged": true,
+          "min_projection_overlap": 1.0,
+          "wall_time_s": 296.044
+        },
+        {
+          "super_cycle_rung_id": "sc_lvb_szp_mixed",
+          "frozen_baseline_rung_id": "lvb_szp_mixed",
+          "basis": "SZP_mixed",
+          "correlation": "none",
+          "e_frozen_ha": -19491.47744715,
+          "e_super_ha": -19519.70092694,
+          "delta_e_super_ha": -28.22347979,
+          "delta_e_super_mha": -28223.4798,
+          "delta_e_super_ev": -768.00001,
+          "e_env_frozen_ha": -29666.31919497,
+          "e_env_super_ha": -29687.95213939,
+          "delta_e_env_ha": -21.63294442,
+          "delta_e_active_response_ha": -6.59053537,
+          "full_cluster_virial_ratio": 1.999908,
+          "outer_cycles": 15,
+          "stop_reason": "converged",
+          "converged": true,
+          "min_projection_overlap": 0.707620311,
+          "wall_time_s": 428.506
+        },
+        {
+          "super_cycle_rung_id": "sc_mc_pdft_szp_mixed",
+          "frozen_baseline_rung_id": "mc_pdft_szp_mixed",
+          "basis": "SZP_mixed",
+          "correlation": "mc_pdft",
+          "e_frozen_ha": -19505.47226325,
+          "e_super_ha": -19533.56426069,
+          "delta_e_super_ha": -28.09199744,
+          "delta_e_super_mha": -28091.9974,
+          "delta_e_super_ev": -764.42219,
+          "e_env_frozen_ha": -29666.31919497,
+          "e_env_super_ha": -29687.95213939,
+          "delta_e_env_ha": -21.63294442,
+          "delta_e_active_response_ha": -6.45905302,
+          "full_cluster_virial_ratio": 1.999908,
+          "outer_cycles": 15,
+          "stop_reason": "converged",
+          "converged": true,
+          "min_projection_overlap": 0.7076203223,
+          "wall_time_s": 487.446
+        }
+      ]
+    },
+    "where_ran": {
+      "venue": "local_macos_single_thread",
+      "platform": "macOS-15.8.1-x86_64-i386-64bit",
+      "arch": "x86_64",
+      "blas_backend": "Accelerate",
+      "build_commit": "8c006cf",
+      "threads_env": {
+        "OPENBLAS_NUM_THREADS": "1",
+        "OMP_NUM_THREADS": "1",
+        "MKL_NUM_THREADS": "1",
+        "VECLIB_MAXIMUM_THREADS": "1"
+      },
+      "peak_rss_mb": 3545.55,
+      "wall_time_s": 487.47
+    }
   },
   "experimental_reference": {
     "source_file": "data/validation_baselines/experimental_benchmarks.json",
@@ -798,7 +889,8 @@
               "value_ha": -19491.41856709
             }
           ]
-        }
+        },
+        "spectator_treatment": "frozen_baseline"
       },
       "interpretability": {
         "spin_ordering": "fm",
@@ -865,7 +957,8 @@
               "value_ha": -19491.47744715
             }
           ]
-        }
+        },
+        "spectator_treatment": "frozen_baseline"
       },
       "interpretability": {
         "spin_ordering": "fm",
@@ -947,7 +1040,8 @@
               "value_ha": -19505.47226325
             }
           ]
-        }
+        },
+        "spectator_treatment": "frozen_baseline"
       },
       "interpretability": {
         "spin_ordering": "fm",
@@ -1061,7 +1155,8 @@
             "Ni12": -66.23938674,
             "Ni13": -66.23943059
           }
-        }
+        },
+        "spectator_treatment": "frozen_baseline"
       },
       "interpretability": {
         "spin_ordering": "fm",
@@ -1145,7 +1240,8 @@
           "pair_energies_mha": {
             "Ni1-Ni1": -29.59505
           }
-        }
+        },
+        "spectator_treatment": "frozen_baseline"
       },
       "interpretability": {
         "spin_ordering": "fm",
@@ -1230,7 +1326,8 @@
           "pair_energies_mha": {
             "Ni1-Ni1": -29.59688
           }
-        }
+        },
+        "spectator_treatment": "frozen_baseline"
       },
       "interpretability": {
         "spin_ordering": "fm",
@@ -1301,7 +1398,8 @@
               "value_ha": -19495.85921361
             }
           ]
-        }
+        },
+        "spectator_treatment": "frozen_baseline"
       },
       "interpretability": {
         "spin_ordering": "fm",
@@ -1384,7 +1482,8 @@
               "value_ha": -19510.02775686
             }
           ]
-        }
+        },
+        "spectator_treatment": "frozen_baseline"
       },
       "interpretability": {
         "spin_ordering": "fm",
@@ -1499,7 +1598,8 @@
             "Ni12": -66.21942629,
             "Ni13": -66.21974748
           }
-        }
+        },
+        "spectator_treatment": "frozen_baseline"
       },
       "interpretability": {
         "spin_ordering": "fm",
@@ -1584,7 +1684,8 @@
           "pair_energies_mha": {
             "Ni1-Ni1": -140.64657
           }
-        }
+        },
+        "spectator_treatment": "frozen_baseline"
       },
       "interpretability": {
         "spin_ordering": "fm",
@@ -1606,6 +1707,761 @@
         "Finite embedded Ni1/Ni12 cuboctahedron (open BC, exact_backprojected, STO-6G; not periodic PBC).",
         "MC-PDFT and pair-domain PT2 are mutually exclusive channels (Contract C1) and are never summed.",
         "TM-C1 mixed basis: DZP on active Ni1, SZ on 12 frozen spectator Ni (213 AOs)."
+      ]
+    },
+    {
+      "rung_id": "sc_l0_strict_1c_sz",
+      "preset": "l0_strict_1c",
+      "basis": "SZ",
+      "deck_hash": "bcbf62a6eacc6a4b68505e98e7f950c9984414388272dbc8e6c87a85c3edcdc0",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0,
+        "iterations": 2
+      },
+      "observables": {
+        "total_energy_ha": -19519.65689198,
+        "vb_reference_energy_ha": -19519.65689198,
+        "correlation_shift_mha": 0.0,
+        "isolated_active_ni_energy_ha": -1501.71682253,
+        "virial_ratio": 13.9808,
+        "full_cluster_virial_ratio": 1.999847,
+        "env_core_energy_ha": -29688.15010457,
+        "lattice_constant_input_bohr": 6.660946,
+        "r_nn_input_bohr": 4.71,
+        "spectator_treatment": "super_cycle",
+        "frozen_baseline_rung_id": "l0_strict_1c_sz",
+        "correlation_family": "none",
+        "super_cycle": {
+          "mode": "super_cycle",
+          "variational_status": "non_variational_outer_fixed_point",
+          "spin_resolved_spectators": true,
+          "basis_projection_used": false,
+          "min_projection_overlap": 1.0,
+          "converged": true,
+          "stop_reason": "converged",
+          "outer_cycles": 17,
+          "final_delta_e_ha": 1.58e-08,
+          "final_delta_d_spec": 2.35e-06,
+          "final_delta_p_b": 2.35e-06,
+          "polarization_warnings": [],
+          "history": [
+            {
+              "cycle": 1,
+              "energy_ha": -19491.41856709,
+              "delta_e_ha": null,
+              "delta_d_spec": 1.73205081,
+              "delta_p_b": 1.73205081,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 2,
+              "energy_ha": -19504.97136089,
+              "delta_e_ha": 13.5527938,
+              "delta_d_spec": 0.86602723,
+              "delta_p_b": 1.00000317,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 3,
+              "energy_ha": -19512.68797261,
+              "delta_e_ha": 7.7166117188,
+              "delta_d_spec": 0.4330168,
+              "delta_p_b": 1.00000219,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 4,
+              "energy_ha": -19519.65984543,
+              "delta_e_ha": 6.9718728164,
+              "delta_d_spec": 0.00279176,
+              "delta_p_b": 0.00279176,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 5,
+              "energy_ha": -19519.65398962,
+              "delta_e_ha": 0.0058558065,
+              "delta_d_spec": 0.00153827,
+              "delta_p_b": 0.00153827,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 6,
+              "energy_ha": -19519.65399004,
+              "delta_e_ha": 4.253e-07,
+              "delta_d_spec": 0.00122785,
+              "delta_p_b": 0.00122785,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 7,
+              "energy_ha": -19519.65399333,
+              "delta_e_ha": 3.2879e-06,
+              "delta_d_spec": 0.00061523,
+              "delta_p_b": 0.00061523,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 8,
+              "energy_ha": -19519.66730361,
+              "delta_e_ha": 0.013310279,
+              "delta_d_spec": 1.87072042,
+              "delta_p_b": 1.87072042,
+              "alpha": 0.25,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 9,
+              "energy_ha": -19515.46982824,
+              "delta_e_ha": 4.1974753704,
+              "delta_d_spec": 1.40292663,
+              "delta_p_b": 1.41421356,
+              "alpha": 0.3125,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 10,
+              "energy_ha": -19514.07606204,
+              "delta_e_ha": 1.3937662012,
+              "delta_d_spec": 0.96435192,
+              "delta_p_b": 1.41421356,
+              "alpha": 0.3906,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 11,
+              "energy_ha": -19514.84434778,
+              "delta_e_ha": 0.7682857394,
+              "delta_d_spec": 0.58751473,
+              "delta_p_b": 1.41421356,
+              "alpha": 0.4883,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 12,
+              "energy_ha": -19516.64851594,
+              "delta_e_ha": 1.8041681652,
+              "delta_d_spec": 0.30053832,
+              "delta_p_b": 1.41421356,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 13,
+              "energy_ha": -19517.99479579,
+              "delta_e_ha": 1.3462798483,
+              "delta_d_spec": 0.15020708,
+              "delta_p_b": 0.05544846,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 14,
+              "energy_ha": -19518.7862213,
+              "delta_e_ha": 0.7914255057,
+              "delta_d_spec": 0.07507936,
+              "delta_p_b": 0.02592104,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 15,
+              "energy_ha": -19519.65689196,
+              "delta_e_ha": 0.8706706608,
+              "delta_d_spec": 4.835e-05,
+              "delta_p_b": 4.835e-05,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 16,
+              "energy_ha": -19519.65689197,
+              "delta_e_ha": 6.2e-09,
+              "delta_d_spec": 3.728e-05,
+              "delta_p_b": 3.728e-05,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 17,
+              "energy_ha": -19519.65689198,
+              "delta_e_ha": 1.58e-08,
+              "delta_d_spec": 2.35e-06,
+              "delta_p_b": 2.35e-06,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            }
+          ]
+        },
+        "eda": {
+          "method": "bare_vb",
+          "total_ha": -19519.65689198,
+          "reconstructed_ha": -19519.65689198,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "kinetic_energy",
+              "label_ascii": "T (kinetic energy)",
+              "value_ha": 1503.73296469
+            },
+            {
+              "key": "potential_energy",
+              "label_ascii": "V (potential energy)",
+              "value_ha": -21023.38985667
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (Bare MaskedVB)",
+              "value_ha": -19519.65689198
+            }
+          ]
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 1,
+        "n_spectator_ni": 12,
+        "net_spin_2s": 2,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "own_atom_character_mean": 1.0,
+        "own_atom_character_min": 1.0,
+        "active_natural_occupations": [
+          1.0,
+          1.0
+        ],
+        "n_determinants": 1
+      },
+      "wall_time_s": 296.044,
+      "is_reference": false,
+      "method_summary": "Super-cycle Ni1/Ni12 FM MaskedVB (SZ/STO-6G, equivalent_to=Ni1, translation, exact_backprojected, 195 AOs)",
+      "notes": [
+        "Non-variational outer fixed-point spectator-atom equivalence super-cycle (Ni2..Ni13 equivalent_to Ni1 via FCC translation); inner VB solve is variational at fixed spectators (R1, R5).",
+        "Finite embedded Ni1/Ni12 cuboctahedron (open BC, exact_backprojected, STO-6G; not periodic PBC)."
+      ]
+    },
+    {
+      "rung_id": "sc_lvb_szp_mixed",
+      "preset": "lvb_szp_mixed",
+      "basis": "SZP_mixed",
+      "deck_hash": "3809e9f057dfe569011f6991432464ce1fc2a96a8f1d4406e6e4df42e64cc2b6",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 0
+      },
+      "observables": {
+        "total_energy_ha": -19519.70092694,
+        "vb_reference_energy_ha": -19519.70092694,
+        "correlation_shift_mha": 0.0,
+        "isolated_active_ni_energy_ha": -1501.86853875,
+        "virial_ratio": 13.99394,
+        "full_cluster_virial_ratio": 1.999908,
+        "env_core_energy_ha": -29687.95213939,
+        "lattice_constant_input_bohr": 6.660946,
+        "r_nn_input_bohr": 4.71,
+        "spectator_treatment": "super_cycle",
+        "frozen_baseline_rung_id": "lvb_szp_mixed",
+        "correlation_family": "none",
+        "super_cycle": {
+          "mode": "super_cycle",
+          "variational_status": "non_variational_outer_fixed_point",
+          "spin_resolved_spectators": true,
+          "basis_projection_used": true,
+          "min_projection_overlap": 0.707620311,
+          "converged": true,
+          "stop_reason": "converged",
+          "outer_cycles": 15,
+          "final_delta_e_ha": 2.82e-08,
+          "final_delta_d_spec": 2e-08,
+          "final_delta_p_b": 2e-08,
+          "polarization_warnings": [],
+          "history": [
+            {
+              "cycle": 1,
+              "energy_ha": -19491.47744715,
+              "delta_e_ha": null,
+              "delta_d_spec": 1.73205081,
+              "delta_p_b": 1.73205081,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 2,
+              "energy_ha": -19505.10860181,
+              "delta_e_ha": 13.6311546559,
+              "delta_d_spec": 0.88041734,
+              "delta_p_b": 1.02482651,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 3,
+              "energy_ha": -19512.81948142,
+              "delta_e_ha": 7.7108796077,
+              "delta_d_spec": 0.73240716,
+              "delta_p_b": 1.20997716,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 4,
+              "energy_ha": -19518.43645675,
+              "delta_e_ha": 5.6169753322,
+              "delta_d_spec": 0.28585625,
+              "delta_p_b": 0.28302866,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 5,
+              "energy_ha": -19519.23144321,
+              "delta_e_ha": 0.7949864661,
+              "delta_d_spec": 0.21555971,
+              "delta_p_b": 0.21566393,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 6,
+              "energy_ha": -19519.39408186,
+              "delta_e_ha": 0.1626386452,
+              "delta_d_spec": 0.10737655,
+              "delta_p_b": 0.1062147,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 7,
+              "energy_ha": -19519.60847068,
+              "delta_e_ha": 0.2143888165,
+              "delta_d_spec": 0.04348959,
+              "delta_p_b": 0.04230054,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 8,
+              "energy_ha": -19519.67553959,
+              "delta_e_ha": 0.0670689147,
+              "delta_d_spec": 0.00470758,
+              "delta_p_b": 0.00441716,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 9,
+              "energy_ha": -19519.70078244,
+              "delta_e_ha": 0.0252428522,
+              "delta_d_spec": 4.823e-05,
+              "delta_p_b": 4.672e-05,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 10,
+              "energy_ha": -19519.70086672,
+              "delta_e_ha": 8.42747e-05,
+              "delta_d_spec": 6.25e-06,
+              "delta_p_b": 3.76e-06,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 11,
+              "energy_ha": -19519.69387496,
+              "delta_e_ha": 0.0069917613,
+              "delta_d_spec": 4.07e-06,
+              "delta_p_b": 4.02e-06,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 12,
+              "energy_ha": -19519.69387849,
+              "delta_e_ha": 3.5326e-06,
+              "delta_d_spec": 4.7e-07,
+              "delta_p_b": 2.1e-07,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 13,
+              "energy_ha": -19519.69388283,
+              "delta_e_ha": 4.3372e-06,
+              "delta_d_spec": 1.8e-07,
+              "delta_p_b": 1.1e-07,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 14,
+              "energy_ha": -19519.70092691,
+              "delta_e_ha": 0.0070440845,
+              "delta_d_spec": 5e-08,
+              "delta_p_b": 5e-08,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 15,
+              "energy_ha": -19519.70092694,
+              "delta_e_ha": 2.82e-08,
+              "delta_d_spec": 2e-08,
+              "delta_p_b": 2e-08,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            }
+          ]
+        },
+        "eda": {
+          "method": "bare_vb",
+          "total_ha": -19519.70092694,
+          "reconstructed_ha": -19519.70092694,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "kinetic_energy",
+              "label_ascii": "T (kinetic energy)",
+              "value_ha": 1502.21570247
+            },
+            {
+              "key": "potential_energy",
+              "label_ascii": "V (potential energy)",
+              "value_ha": -21021.91662941
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (Bare MaskedVB)",
+              "value_ha": -19519.70092694
+            }
+          ]
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 1,
+        "n_spectator_ni": 12,
+        "net_spin_2s": 2,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "own_atom_character_mean": 1.0,
+        "own_atom_character_min": 1.0,
+        "active_natural_occupations": [
+          1.0,
+          1.0
+        ],
+        "n_determinants": 1
+      },
+      "wall_time_s": 428.506,
+      "is_reference": false,
+      "method_summary": "Super-cycle Ni1/Ni12 FM MaskedVB (SZP active Ni1 / SZ spectators, SVD S-projection, 198 AOs)",
+      "notes": [
+        "Non-variational outer fixed-point spectator-atom equivalence super-cycle (Ni2..Ni13 equivalent_to Ni1 via FCC translation); inner VB solve is variational at fixed spectators (R1, R5).",
+        "Finite embedded Ni1/Ni12 cuboctahedron (open BC, exact_backprojected, STO-6G; not periodic PBC).",
+        "Opt-in SVD S-projection from active SZP to SZ spectators (R3); min_projection_overlap=0.707620311."
+      ]
+    },
+    {
+      "rung_id": "sc_mc_pdft_szp_mixed",
+      "preset": "mc_pdft_szp_mixed",
+      "basis": "SZP_mixed",
+      "deck_hash": "f838debfb30a25cd3ef67bb342983092b137b618e9e8788112f6161b59254afd",
+      "convergence": {
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 1e-08,
+        "iterations": 0
+      },
+      "observables": {
+        "total_energy_ha": -19533.56426069,
+        "vb_reference_energy_ha": -19519.70092694,
+        "correlation_shift_mha": -13863.3338,
+        "isolated_active_ni_energy_ha": -1503.40807633,
+        "virial_ratio": 13.99394,
+        "full_cluster_virial_ratio": 1.999908,
+        "env_core_energy_ha": -29687.95213939,
+        "lattice_constant_input_bohr": 6.660946,
+        "r_nn_input_bohr": 4.71,
+        "spectator_treatment": "super_cycle",
+        "frozen_baseline_rung_id": "mc_pdft_szp_mixed",
+        "correlation_family": "mc_pdft",
+        "super_cycle": {
+          "mode": "super_cycle",
+          "variational_status": "non_variational_outer_fixed_point",
+          "spin_resolved_spectators": true,
+          "basis_projection_used": true,
+          "min_projection_overlap": 0.7076203223,
+          "converged": true,
+          "stop_reason": "converged",
+          "outer_cycles": 15,
+          "final_delta_e_ha": 2.83e-08,
+          "final_delta_d_spec": 2e-08,
+          "final_delta_p_b": 2e-08,
+          "polarization_warnings": [],
+          "history": [
+            {
+              "cycle": 1,
+              "energy_ha": -19491.47744715,
+              "delta_e_ha": null,
+              "delta_d_spec": 1.73205081,
+              "delta_p_b": 1.73205081,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 2,
+              "energy_ha": -19505.10860181,
+              "delta_e_ha": 13.6311546564,
+              "delta_d_spec": 0.88041735,
+              "delta_p_b": 1.02482653,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 3,
+              "energy_ha": -19512.81948138,
+              "delta_e_ha": 7.7108795709,
+              "delta_d_spec": 0.73241912,
+              "delta_p_b": 1.20998691,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 4,
+              "energy_ha": -19518.43643718,
+              "delta_e_ha": 5.616955803,
+              "delta_d_spec": 0.28585471,
+              "delta_p_b": 0.2830264,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 5,
+              "energy_ha": -19519.23142741,
+              "delta_e_ha": 0.7949902241,
+              "delta_d_spec": 0.21555859,
+              "delta_p_b": 0.21566255,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            },
+            {
+              "cycle": 6,
+              "energy_ha": -19519.39407472,
+              "delta_e_ha": 0.1626473169,
+              "delta_d_spec": 0.10737591,
+              "delta_p_b": 0.10621387,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 7,
+              "energy_ha": -19519.60853431,
+              "delta_e_ha": 0.2144595831,
+              "delta_d_spec": 0.04345755,
+              "delta_p_b": 0.04226918,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 8,
+              "energy_ha": -19519.67554794,
+              "delta_e_ha": 0.0670136282,
+              "delta_d_spec": 0.00470505,
+              "delta_p_b": 0.00441471,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 9,
+              "energy_ha": -19519.70078259,
+              "delta_e_ha": 0.0252346541,
+              "delta_d_spec": 4.609e-05,
+              "delta_p_b": 4.451e-05,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 10,
+              "energy_ha": -19519.70086649,
+              "delta_e_ha": 8.39027e-05,
+              "delta_d_spec": 6.21e-06,
+              "delta_p_b": 3.66e-06,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 11,
+              "energy_ha": -19519.69387456,
+              "delta_e_ha": 0.0069919347,
+              "delta_d_spec": 3.93e-06,
+              "delta_p_b": 3.88e-06,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 12,
+              "energy_ha": -19519.69387832,
+              "delta_e_ha": 3.7625e-06,
+              "delta_d_spec": 4.7e-07,
+              "delta_p_b": 2.2e-07,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 13,
+              "energy_ha": -19519.69388276,
+              "delta_e_ha": 4.4442e-06,
+              "delta_d_spec": 1.9e-07,
+              "delta_p_b": 1.2e-07,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 14,
+              "energy_ha": -19519.70092691,
+              "delta_e_ha": 0.0070441465,
+              "delta_d_spec": 5e-08,
+              "delta_p_b": 5e-08,
+              "alpha": 0.5,
+              "diis": true,
+              "inner_converged": true
+            },
+            {
+              "cycle": 15,
+              "energy_ha": -19519.70092694,
+              "delta_e_ha": 2.83e-08,
+              "delta_d_spec": 2e-08,
+              "delta_p_b": 2e-08,
+              "alpha": 0.5,
+              "diis": false,
+              "inner_converged": true
+            }
+          ]
+        },
+        "eda": {
+          "method": "mc_pdft_ftpbe_strict",
+          "total_ha": -19533.56426069,
+          "reconstructed_ha": -19533.56426069,
+          "sum_rule_residual_ha": 0.0,
+          "sum_rule_passed": true,
+          "rows": [
+            {
+              "key": "e_vnn_ha",
+              "label_ascii": "V_nn (nuclear repulsion)",
+              "value_ha": 10210.59086427
+            },
+            {
+              "key": "e_1e_ha",
+              "label_ascii": "E_1e (kinetic + nuclear attraction)",
+              "value_ha": -47542.68765286
+            },
+            {
+              "key": "e_coulomb_ha",
+              "label_ascii": "E_J (classical Coulomb)",
+              "value_ha": 18629.53081119
+            },
+            {
+              "key": "e_classical_ha",
+              "label_ascii": "E_classical = V_nn + E_1e + E_J",
+              "value_ha": -18702.5659774
+            },
+            {
+              "key": "e_ot_ha",
+              "label_ascii": "E_ot (ftpbe on-top XC)",
+              "value_ha": -830.99828329
+            },
+            {
+              "key": "e_total_ha",
+              "label_ascii": "E_total (MC-PDFT)",
+              "value_ha": -19533.56426069
+            }
+          ]
+        }
+      },
+      "interpretability": {
+        "spin_ordering": "fm",
+        "n_active_ni": 1,
+        "n_spectator_ni": 12,
+        "net_spin_2s": 2,
+        "local_moment_mu_b_per_active_ni": 2.0,
+        "itinerant_moment_caveat": "Localized integer-spin 3d^8 4s^2 VB fixes 2.0 mu_B/Ni in FM (net 0 in AFM), whereas bulk FCC Ni is an itinerant ferromagnet (0.616 +/- 0.002 mu_B/atom; TM-C6).",
+        "mask_hops": 0,
+        "own_atom_character_mean": 1.0,
+        "own_atom_character_min": 1.0,
+        "active_natural_occupations": [
+          1.0,
+          1.0
+        ],
+        "n_determinants": 1
+      },
+      "wall_time_s": 487.446,
+      "is_reference": false,
+      "method_summary": "Super-cycle Ni1/Ni12 FM MaskedVB + unrelaxed MC-PDFT ftPBE (SZP_mixed/STO-6G, grid=4, C1/R6)",
+      "notes": [
+        "Non-variational outer fixed-point spectator-atom equivalence super-cycle (Ni2..Ni13 equivalent_to Ni1 via FCC translation); inner VB solve is variational at fixed spectators (R1, R5).",
+        "Finite embedded Ni1/Ni12 cuboctahedron (open BC, exact_backprojected, STO-6G; not periodic PBC).",
+        "Opt-in SVD S-projection from active SZP to SZ spectators (R3); min_projection_overlap=0.7076203223.",
+        "VB-level super-cycle converged first; MC-PDFT (ftPBE, grid 4) evaluated once on converged state (R6, Contract C1)."
       ]
     }
   ]

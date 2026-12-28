@@ -1,0 +1,54 @@
+# Embedded clean Ni4(active)/Ni9(spectator) FCC(100) surface plaquette — super-cycle companion
+# Companion to the frozen baseline deck examples/Ni100_slab_localized_vb.yaml (which stays unchanged).
+# Lateral first-layer spectators (Ni6..Ni13, z = 0) map via pure surface lattice translation to their
+# matching active surface corners (Ni1..Ni4). Subsurface Ni5 (z = -3.330473) is held fixed_state
+# seeded from the Bulk Ni SZ super-cycle state (never mapped onto surface Ni1..Ni4).
+# Science-only deck (no basis/solver tuning keys); select basis & correlation via presets/CLI.
+title: Clean Ni4/Ni9(100) Embedded Surface Plaquette (FM Super-Cycle, Bulk-Seeded Ni5)
+net_spin: 8
+control:
+  method: masked_vb
+  domain_mode: custom
+  core_embedding: exact_backprojected
+  environment_embedding: exact_backprojected
+  integral_backend: sto_ng
+  spin_unrestricted: false
+  vb_orbital_specs:
+  - {role: inactive, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni1]}
+  - {role: active, atoms: [Ni1]}
+  - {role: active, atoms: [Ni1]}
+  - {role: inactive, atoms: [Ni2]}
+  - {role: inactive, atoms: [Ni2]}
+  - {role: inactive, atoms: [Ni2]}
+  - {role: inactive, atoms: [Ni2]}
+  - {role: active, atoms: [Ni2]}
+  - {role: active, atoms: [Ni2]}
+  - {role: inactive, atoms: [Ni3]}
+  - {role: inactive, atoms: [Ni3]}
+  - {role: inactive, atoms: [Ni3]}
+  - {role: inactive, atoms: [Ni3]}
+  - {role: active, atoms: [Ni3]}
+  - {role: active, atoms: [Ni3]}
+  - {role: inactive, atoms: [Ni4]}
+  - {role: inactive, atoms: [Ni4]}
+  - {role: inactive, atoms: [Ni4]}
+  - {role: inactive, atoms: [Ni4]}
+  - {role: active, atoms: [Ni4]}
+  - {role: active, atoms: [Ni4]}
+geometry:
+- {id: Ni1, element: Ni, xyz: [2.355, 2.355, 0.0], active: true, clamped: true}
+- {id: Ni2, element: Ni, xyz: [-2.355, 2.355, 0.0], active: true, clamped: true}
+- {id: Ni3, element: Ni, xyz: [-2.355, -2.355, 0.0], active: true, clamped: true}
+- {id: Ni4, element: Ni, xyz: [2.355, -2.355, 0.0], active: true, clamped: true}
+- {id: Ni5, element: Ni, xyz: [0.0, 0.0, -3.330473], active: false, clamped: true, fixed_state: true, embedded_state: data/showcase/states/ni_bulk_super_cycle_sz.json}
+- {id: Ni6, element: Ni, xyz: [7.065, 2.355, 0.0], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni7, element: Ni, xyz: [7.065, -2.355, 0.0], active: false, clamped: true, equivalent_to: Ni4}
+- {id: Ni8, element: Ni, xyz: [-7.065, 2.355, 0.0], active: false, clamped: true, equivalent_to: Ni2}
+- {id: Ni9, element: Ni, xyz: [-7.065, -2.355, 0.0], active: false, clamped: true, equivalent_to: Ni3}
+- {id: Ni10, element: Ni, xyz: [2.355, 7.065, 0.0], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni11, element: Ni, xyz: [-2.355, 7.065, 0.0], active: false, clamped: true, equivalent_to: Ni2}
+- {id: Ni12, element: Ni, xyz: [2.355, -7.065, 0.0], active: false, clamped: true, equivalent_to: Ni4}
+- {id: Ni13, element: Ni, xyz: [-2.355, -7.065, 0.0], active: false, clamped: true, equivalent_to: Ni3}
