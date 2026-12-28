@@ -603,9 +603,9 @@ def compute_scf_finite_difference_gradient(
     calc_deck.resolve_coordinates()
 
     # Clear symmetry locks and equivalencies on active unfrozen atoms
-    # so all 3N coordinates can be perturbed independently
+    # so all 3N coordinates can be perturbed independently (preserve super_cycle spectators)
     for a in calc_deck.geometry:
-        if not a.fixed and not a.virtual:
+        if not a.fixed and not a.virtual and calc_deck.spectator_update_mode_for(a) != "super_cycle":
             a.symmetry = None
             a.symmetry_op = None
             a.symmetry_axis = None

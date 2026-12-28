@@ -897,6 +897,16 @@ def handle_vb(args):
         deck.control.spectator_update = args.spectator_update
     if getattr(args, "super_cycle_basis_mismatch", None):
         deck.control.super_cycle_basis_mismatch = args.super_cycle_basis_mismatch
+    if getattr(args, "max_super_cycles", None) is not None:
+        deck.control.max_super_cycles = int(args.max_super_cycles)
+    if getattr(args, "super_cycle_etol", None) is not None:
+        deck.control.super_cycle_etol = float(args.super_cycle_etol)
+    if getattr(args, "super_cycle_dtol", None) is not None:
+        deck.control.super_cycle_dtol = float(args.super_cycle_dtol)
+    if getattr(args, "super_cycle_damping", None) is not None:
+        deck.control.super_cycle_damping = float(args.super_cycle_damping)
+    if getattr(args, "no_super_cycle_diis", False):
+        deck.control.super_cycle_diis = False
     if getattr(args, "allow_large_auto_cas", False):
         deck.control.allow_large_auto_cas = True
     if getattr(args, "max_auto_cas_determinants", None) is not None:
@@ -1172,6 +1182,11 @@ def main(argv=None):
         parser.add_argument("--spectator-update", choices=["auto", "super_cycle", "frozen"], default=None, help="Spectator equivalence update policy ('auto', 'super_cycle', or 'frozen' explicit opt-out)")
         parser.add_argument("--frozen-spectators", action="store_true", help="Explicit frozen opt-out holding all spectators fixed (alias for --spectator-update frozen)")
         parser.add_argument("--super-cycle-basis-mismatch", choices=["error", "project"], default=None, help="Policy when a super-cycle spectator basis differs from its parent ('error' default, or opt-in 'project' SVD S-projection)")
+        parser.add_argument("--max-super-cycles", type=int, default=None, help="Maximum outer spectator-equivalence super-cycle iterations (default: 20)")
+        parser.add_argument("--super-cycle-etol", type=float, default=None, help="Outer super-cycle energy tolerance in Hartree (default: 1e-6)")
+        parser.add_argument("--super-cycle-dtol", type=float, default=None, help="Outer super-cycle pre-mixed 1-RDM residual tolerance (default: 1e-5)")
+        parser.add_argument("--super-cycle-damping", type=float, default=None, help="Outer super-cycle linear mixing weight alpha in (0, 1] (default: 0.5)")
+        parser.add_argument("--no-super-cycle-diis", action="store_true", help="Disable SVD-regularized DIIS acceleration in the outer super-cycle")
         parser.add_argument("--allow-large-auto-cas", action="store_true", help="Explicitly allow auto-generated CAS active spaces exceeding the determinant-count guardrail when vb_orbital_specs is omitted")
         parser.add_argument("--max-auto-cas-determinants", type=int, default=None, help="Determinant-count ceiling for auto-generated CAS active spaces when vb_orbital_specs is omitted (default 1000000)")
         parser.add_argument("--mc-pdft", dest="mc_pdft_functional", choices=["tpbe", "ftpbe"], default=None, help="Enable post-VB MC-PDFT evaluation (tpbe or ftpbe)")

@@ -145,6 +145,12 @@ from phatpsy.embedding import (
     one_center_coulomb_potential,
     solve_atomic_ni_rohf,
 )
+from phatpsy.super_cycle import (
+    SuperCycleMixer,
+    compute_environment_energy_shift,
+    detect_polarization_bleed_warnings,
+    extract_active_atom_frozen_env,
+)
 from phatpsy.localized_vb import (
     AOIntegrals,
     LocalizedVBModel,
@@ -2044,6 +2050,8 @@ class LocalizedVBDriver:
         domain_mode = str(getattr(ctrl, "domain_mode", "bond_local") or "bond_local").strip().lower()
         if not bool(getattr(ctrl, "optimize_orbitals", True)) or int(getattr(ctrl, "max_cycles", 200)) == 0:
             return False
+        if hasattr(deck, "has_super_cycle_spectators") and deck.has_super_cycle_spectators():
+            return False
         if (
             integral_backend != "sto_ng"
             or core_embedding not in ("all_electron", "exact_backprojected")
@@ -2166,9 +2174,16 @@ class LocalizedVBDriver:
             a.id: ab for a, ab in zip(active_atoms, active_bases) if a.id
         }
         sc_basis_policy = str(getattr(ctrl, "super_cycle_basis_mismatch", "error") or "error").strip().lower()
-        for b in spectator_atoms:
+        super_cycle_spec_indices: List[int] = []
+        frozen_opt_out_indices: List[int] = []
+        for s_idx, b in enumerate(spectator_atoms):
             stos_b, bname_b = _resolve_atom_stos(b, deck, elem_map)
-            if deck.spectator_update_mode_for(b) == "super_cycle" and b.equivalent_to in act_id_to_basis:
+            sc_mode_b = deck.spectator_update_mode_for(b)
+            if sc_mode_b == "super_cycle":
+                super_cycle_spec_indices.append(s_idx)
+            elif sc_mode_b == "frozen_opt_out":
+                frozen_opt_out_indices.append(s_idx)
+            if sc_mode_b == "super_cycle" and b.equivalent_to in act_id_to_basis:
                 from phatpsy.symmetry_ops import match_sto_bases
 
                 parent_stos = act_id_to_basis[b.equivalent_to]
@@ -2194,6 +2209,13 @@ class LocalizedVBDriver:
                     use_atomic_rohf=use_rohf_b,
                 )
             )
+        run_super_cycle = len(super_cycle_spec_indices) > 0
+        sc_polarization_warnings: List[str] = []
+        if run_super_cycle:
+            import warnings as _warnings
+            sc_polarization_warnings = detect_polarization_bleed_warnings(deck)
+            for _pw in sc_polarization_warnings:
+                _warnings.warn(_pw, UserWarning, stacklevel=2)
 
         core_mode = getattr(ctrl, "core_embedding", "unprojected_eri")
         env_mode = getattr(ctrl, "environment_embedding", "exact_joint_pk")
@@ -2446,206 +2468,221 @@ class LocalizedVBDriver:
             if core_cols:
                 C_core_active = np.column_stack(core_cols)
 
-            # Merge active core embedding + spectator embedding
-            if spectator_atoms and env_mode == "exact_joint_pk":
-                ints = embed_polyatomic_in_environment(
-                    full_ints,
-                    [float(_atomic_num(a)) for a in active_atoms],
-                    [tuple(float(v) for v in a.xyz) for a in active_atoms],
-                    core_envs_for_diat + spec_envs,
-                    n_eta=32,
-                    n_phi=16,
-                    lmax_exch=12,
-                )
-                pyscf_ctx = None
-            elif spectator_atoms and env_mode == "exact_backprojected":
-                if ab_ints is None:
-                    all_specs = [
-                        (float(_atomic_num(a)), tuple(float(v) for v in a.xyz), b)
-                        for a, b in zip(active_atoms, active_bases)
-                    ] + [
-                        (float(_atomic_num(b)), tuple(float(v) for v in b.xyz), bb)
-                        for b, bb in zip(spectator_atoms, spec_bases)
-                    ]
-                    ab_ints = molecular_ao_integrals(all_specs, n_eta=32, n_phi=16, lmax=16, mmax=4)
-                    pyscf_ctx_ab = None
-                n_total_ao = ab_ints.nao
-                active_idx = np.arange(n_act_ao, dtype=int)
-                has_spin_spec = any(se.has_spin_channels for se in spec_envs)
-                has_weighted_spec = any(se.occ_weights is not None for se in spec_envs)
-                if not has_spin_spec and not has_weighted_spec:
-                    env_cols = []
-                    for c_k in range(C_core_active.shape[1]):
-                        v = np.zeros(n_total_ao, dtype=float)
-                        v[:n_act_ao] = C_core_active[:, c_k]
-                        env_cols.append(v)
-                    spec_offset = n_act_ao
-                    for sb, se in zip(spec_bases, spec_envs):
-                        nb_ao = len(sb)
-                        for c_k in range(se.C_occ.shape[1]):
-                            v = np.zeros(n_total_ao, dtype=float)
-                            v[spec_offset:spec_offset + nb_ao] = se.C_occ[:, c_k]
-                            env_cols.append(v)
-                        spec_offset += nb_ao
-                    C_env_all = np.column_stack(env_cols) if env_cols else np.zeros((n_total_ao, 0))
-                    ints = embed_from_full_integrals(
-                        ab_ints,
-                        C_env_all,
-                        active_ao_idx=active_idx,
-                        mode="exact_backprojected",
-                        pyscf_ctx=pyscf_ctx_ab,
-                        eri_storage=eri_storage_req,
-                        eri_memory_limit_mb=eri_limit_mb,
-                        scratch_dir=scratch_dir_cfg,
-                    )
-                elif has_spin_spec:
-                    alpha_cols: List[np.ndarray] = []
-                    alpha_w: List[float] = []
-                    beta_cols: List[np.ndarray] = []
-                    beta_w: List[float] = []
-                    proj_cols: List[np.ndarray] = []
-                    for c_k in range(C_core_active.shape[1]):
-                        v = np.zeros(n_total_ao, dtype=float)
-                        v[:n_act_ao] = C_core_active[:, c_k]
-                        alpha_cols.append(v)
-                        alpha_w.append(1.0)
-                        beta_cols.append(v)
-                        beta_w.append(1.0)
-                        proj_cols.append(v)
-                    spec_offset = n_act_ao
-                    for sb, se in zip(spec_bases, spec_envs):
-                        nb_ao = len(sb)
-                        Ca_s, wa_s, Cb_s, wb_s = se.spin_channels()
-                        for c_k in range(Ca_s.shape[1]):
-                            v = np.zeros(n_total_ao, dtype=float)
-                            v[spec_offset:spec_offset + nb_ao] = Ca_s[:, c_k]
-                            alpha_cols.append(v)
-                            alpha_w.append(float(wa_s[c_k]))
-                        for c_k in range(Cb_s.shape[1]):
-                            v = np.zeros(n_total_ao, dtype=float)
-                            v[spec_offset:spec_offset + nb_ao] = Cb_s[:, c_k]
-                            beta_cols.append(v)
-                            beta_w.append(float(wb_s[c_k]))
-                        Cp_s = se.closed_projector_orbitals()
-                        for c_k in range(Cp_s.shape[1]):
-                            v = np.zeros(n_total_ao, dtype=float)
-                            v[spec_offset:spec_offset + nb_ao] = Cp_s[:, c_k]
-                            proj_cols.append(v)
-                        spec_offset += nb_ao
-                    C_env_alpha = np.column_stack(alpha_cols) if alpha_cols else np.zeros((n_total_ao, 0))
-                    w_env_alpha = np.asarray(alpha_w, dtype=float)
-                    C_env_beta = np.column_stack(beta_cols) if beta_cols else np.zeros((n_total_ao, 0))
-                    w_env_beta = np.asarray(beta_w, dtype=float)
-                    C_env_proj = np.column_stack(proj_cols) if proj_cols else np.zeros((n_total_ao, 0))
-                    C_env_all = C_env_proj
-                    D_env_a_ab, _ = _weighted_orth_density(ab_ints.S, C_env_alpha, w_env_alpha)
-                    D_env_b_ab, _ = _weighted_orth_density(ab_ints.S, C_env_beta, w_env_beta)
-                    D_env_tot_ab = D_env_a_ab + D_env_b_ab
-                    ints = embed_from_full_integrals(
-                        ab_ints,
-                        C_env_proj,
-                        active_ao_idx=active_idx,
-                        mode="exact_backprojected",
-                        pyscf_ctx=pyscf_ctx_ab,
-                        C_env_alpha=C_env_alpha,
-                        C_env_beta=C_env_beta,
-                        occ_weights_alpha=w_env_alpha,
-                        occ_weights_beta=w_env_beta,
-                        C_env_proj=C_env_proj,
-                        eri_storage=eri_storage_req,
-                        eri_memory_limit_mb=eri_limit_mb,
-                        scratch_dir=scratch_dir_cfg,
-                    )
-                    embedding_diag["spin_resolved_spectators"] = True
-                    embedding_diag["env_alpha_electrons"] = float(np.sum(D_env_a_ab * ab_ints.S))
-                    embedding_diag["env_beta_electrons"] = float(np.sum(D_env_b_ab * ab_ints.S))
-                    embedding_diag["env_total_electrons"] = float(np.sum(D_env_tot_ab * ab_ints.S))
-                    embedding_diag["spectator_projector_rank"] = int(C_env_proj.shape[1])
-                    embedding_diag["h_spin_split_norm"] = (
-                        float(np.linalg.norm(ints.h_alpha - ints.h_beta))
-                        if getattr(ints, "h_alpha", None) is not None
-                        else 0.0
-                    )
-                else:
-                    env_cols = []
-                    env_w = []
-                    proj_cols = []
-                    for c_k in range(C_core_active.shape[1]):
-                        v = np.zeros(n_total_ao, dtype=float)
-                        v[:n_act_ao] = C_core_active[:, c_k]
-                        env_cols.append(v)
-                        env_w.append(1.0)
-                        proj_cols.append(v)
-                    spec_offset = n_act_ao
-                    for sb, se in zip(spec_bases, spec_envs):
-                        nb_ao = len(sb)
-                        ws_s = (
-                            np.asarray(se.occ_weights, dtype=float)
-                            if se.occ_weights is not None
-                            else np.ones(se.C_occ.shape[1], dtype=float)
-                        )
-                        for c_k in range(se.C_occ.shape[1]):
-                            v = np.zeros(n_total_ao, dtype=float)
-                            v[spec_offset:spec_offset + nb_ao] = se.C_occ[:, c_k]
-                            env_cols.append(v)
-                            env_w.append(float(ws_s[c_k]))
-                            if ws_s[c_k] >= 0.999:
-                                proj_cols.append(v)
-                        spec_offset += nb_ao
-                    C_env_all = np.column_stack(env_cols) if env_cols else np.zeros((n_total_ao, 0))
-                    w_env_all = np.asarray(env_w, dtype=float)
-                    C_env_proj = np.column_stack(proj_cols) if proj_cols else np.zeros((n_total_ao, 0))
-                    D_env_half_ab, _ = _weighted_orth_density(ab_ints.S, C_env_all, w_env_all)
-                    D_env_tot_ab = 2.0 * D_env_half_ab
-                    ints = embed_from_full_integrals(
-                        ab_ints,
-                        C_env_all,
-                        active_ao_idx=active_idx,
-                        mode="exact_backprojected",
-                        pyscf_ctx=pyscf_ctx_ab,
-                        occ_weights=w_env_all,
-                        C_env_proj=C_env_proj,
-                        eri_storage=eri_storage_req,
-                        eri_memory_limit_mb=eri_limit_mb,
-                        scratch_dir=scratch_dir_cfg,
-                    )
-            else:
-                # Active-only core embedding
-                if C_core_active.shape[1] > 0:
-                    c_mode = "exact_backprojected" if core_mode == "exact_backprojected" else "unprojected_eri"
-                    ints = embed_from_full_integrals(
+            if spectator_atoms and env_mode == "exact_backprojected" and ab_ints is None:
+                all_specs = [
+                    (float(_atomic_num(a)), tuple(float(v) for v in a.xyz), b)
+                    for a, b in zip(active_atoms, active_bases)
+                ] + [
+                    (float(_atomic_num(b)), tuple(float(v) for v in b.xyz), bb)
+                    for b, bb in zip(spectator_atoms, spec_bases)
+                ]
+                ab_ints = molecular_ao_integrals(all_specs, n_eta=32, n_phi=16, lmax=16, mmax=4)
+                pyscf_ctx_ab = None
+
+            def _build_embedded_from_spec_envs(
+                cur_spec_envs: List[FrozenEnvironmentAtom],
+            ) -> Tuple[Any, Optional[np.ndarray], Optional[np.ndarray]]:
+                _C_env_all: Optional[np.ndarray] = None
+                _D_env_tot_ab: Optional[np.ndarray] = None
+                if spectator_atoms and env_mode == "exact_joint_pk":
+                    _ints = embed_polyatomic_in_environment(
                         full_ints,
-                        C_core_active,
-                        mode=c_mode,
-                        pyscf_ctx=pyscf_ctx,
-                        eri_storage=eri_storage_req,
-                        eri_memory_limit_mb=eri_limit_mb,
-                        scratch_dir=scratch_dir_cfg,
-                    )
-                else:
-                    ints = full_ints
-
-                if core_mode == "eri_free_2c":
-                    eri_2c = _apply_eri_free_2c_restriction(ints.eri, ints.atom_of)
-                    ints = EmbeddedAOIntegrals(
-                        ints.basis, ints.atom_of, ints.S, ints.h, eri_2c, ints.vnn,
-                        S_bare=getattr(ints, "S_bare", None),
-                        h_bare=getattr(ints, "h_bare", None),
-                        L_backproj=getattr(ints, "L_backproj", None),
-                    )
-
-                if spectator_atoms and env_mode == "model_potential":
-                    prev_h = ints.h.copy()
-                    prev_vnn = float(ints.vnn)
-                    ints = embed_model_potential_spectators(
-                        ints,
                         [float(_atomic_num(a)) for a in active_atoms],
                         [tuple(float(v) for v in a.xyz) for a in active_atoms],
-                        spec_envs,
-                        spectator_model_potentials=_extract_spectator_model_potentials(spectator_atoms),
+                        core_envs_for_diat + cur_spec_envs,
+                        n_eta=32,
+                        n_phi=16,
+                        lmax_exch=12,
                     )
-                    embedding_diag["spectator_model_potential_vnn"] = float(ints.vnn - prev_vnn)
-                    embedding_diag["spectator_model_potential_norm"] = float(np.linalg.norm(ints.h - prev_h))
+                    embedding_diag["env_core_energy_ha"] = float(_ints.vnn - full_ints.vnn)
+                elif spectator_atoms and env_mode == "exact_backprojected":
+                    n_total_ao_l = ab_ints.nao
+                    active_idx = np.arange(n_act_ao, dtype=int)
+                    has_spin_spec = any(se.has_spin_channels for se in cur_spec_envs)
+                    has_weighted_spec = any(se.occ_weights is not None for se in cur_spec_envs)
+                    if not has_spin_spec and not has_weighted_spec:
+                        env_cols = []
+                        for c_k in range(C_core_active.shape[1]):
+                            v = np.zeros(n_total_ao_l, dtype=float)
+                            v[:n_act_ao] = C_core_active[:, c_k]
+                            env_cols.append(v)
+                        spec_offset = n_act_ao
+                        for sb, se in zip(spec_bases, cur_spec_envs):
+                            nb_ao = len(sb)
+                            for c_k in range(se.C_occ.shape[1]):
+                                v = np.zeros(n_total_ao_l, dtype=float)
+                                v[spec_offset:spec_offset + nb_ao] = se.C_occ[:, c_k]
+                                env_cols.append(v)
+                            spec_offset += nb_ao
+                        _C_env_all = np.column_stack(env_cols) if env_cols else np.zeros((n_total_ao_l, 0))
+                        _ints = embed_from_full_integrals(
+                            ab_ints,
+                            _C_env_all,
+                            active_ao_idx=active_idx,
+                            mode="exact_backprojected",
+                            pyscf_ctx=pyscf_ctx_ab,
+                            eri_storage=eri_storage_req,
+                            eri_memory_limit_mb=eri_limit_mb,
+                            scratch_dir=scratch_dir_cfg,
+                        )
+                    elif has_spin_spec:
+                        alpha_cols: List[np.ndarray] = []
+                        alpha_w: List[float] = []
+                        beta_cols: List[np.ndarray] = []
+                        beta_w: List[float] = []
+                        proj_cols: List[np.ndarray] = []
+                        for c_k in range(C_core_active.shape[1]):
+                            v = np.zeros(n_total_ao_l, dtype=float)
+                            v[:n_act_ao] = C_core_active[:, c_k]
+                            alpha_cols.append(v)
+                            alpha_w.append(1.0)
+                            beta_cols.append(v)
+                            beta_w.append(1.0)
+                            proj_cols.append(v)
+                        spec_offset = n_act_ao
+                        for sb, se in zip(spec_bases, cur_spec_envs):
+                            nb_ao = len(sb)
+                            Ca_s, wa_s, Cb_s, wb_s = se.spin_channels()
+                            for c_k in range(Ca_s.shape[1]):
+                                v = np.zeros(n_total_ao_l, dtype=float)
+                                v[spec_offset:spec_offset + nb_ao] = Ca_s[:, c_k]
+                                alpha_cols.append(v)
+                                alpha_w.append(float(wa_s[c_k]))
+                            for c_k in range(Cb_s.shape[1]):
+                                v = np.zeros(n_total_ao_l, dtype=float)
+                                v[spec_offset:spec_offset + nb_ao] = Cb_s[:, c_k]
+                                beta_cols.append(v)
+                                beta_w.append(float(wb_s[c_k]))
+                            Cp_s = se.closed_projector_orbitals()
+                            for c_k in range(Cp_s.shape[1]):
+                                v = np.zeros(n_total_ao_l, dtype=float)
+                                v[spec_offset:spec_offset + nb_ao] = Cp_s[:, c_k]
+                                proj_cols.append(v)
+                            spec_offset += nb_ao
+                        C_env_alpha = np.column_stack(alpha_cols) if alpha_cols else np.zeros((n_total_ao_l, 0))
+                        w_env_alpha = np.asarray(alpha_w, dtype=float)
+                        C_env_beta = np.column_stack(beta_cols) if beta_cols else np.zeros((n_total_ao_l, 0))
+                        w_env_beta = np.asarray(beta_w, dtype=float)
+                        C_env_proj = np.column_stack(proj_cols) if proj_cols else np.zeros((n_total_ao_l, 0))
+                        _C_env_all = C_env_proj
+                        D_env_a_ab, _ = _weighted_orth_density(ab_ints.S, C_env_alpha, w_env_alpha)
+                        D_env_b_ab, _ = _weighted_orth_density(ab_ints.S, C_env_beta, w_env_beta)
+                        _D_env_tot_ab = D_env_a_ab + D_env_b_ab
+                        _ints = embed_from_full_integrals(
+                            ab_ints,
+                            C_env_proj,
+                            active_ao_idx=active_idx,
+                            mode="exact_backprojected",
+                            pyscf_ctx=pyscf_ctx_ab,
+                            C_env_alpha=C_env_alpha,
+                            C_env_beta=C_env_beta,
+                            occ_weights_alpha=w_env_alpha,
+                            occ_weights_beta=w_env_beta,
+                            C_env_proj=C_env_proj,
+                            eri_storage=eri_storage_req,
+                            eri_memory_limit_mb=eri_limit_mb,
+                            scratch_dir=scratch_dir_cfg,
+                        )
+                        embedding_diag["spin_resolved_spectators"] = True
+                        embedding_diag["env_alpha_electrons"] = float(np.sum(D_env_a_ab * ab_ints.S))
+                        embedding_diag["env_beta_electrons"] = float(np.sum(D_env_b_ab * ab_ints.S))
+                        embedding_diag["env_total_electrons"] = float(np.sum(_D_env_tot_ab * ab_ints.S))
+                        embedding_diag["spectator_projector_rank"] = int(C_env_proj.shape[1])
+                        embedding_diag["h_spin_split_norm"] = (
+                            float(np.linalg.norm(_ints.h_alpha - _ints.h_beta))
+                            if getattr(_ints, "h_alpha", None) is not None
+                            else 0.0
+                        )
+                    else:
+                        env_cols = []
+                        env_w = []
+                        proj_cols = []
+                        for c_k in range(C_core_active.shape[1]):
+                            v = np.zeros(n_total_ao_l, dtype=float)
+                            v[:n_act_ao] = C_core_active[:, c_k]
+                            env_cols.append(v)
+                            env_w.append(1.0)
+                            proj_cols.append(v)
+                        spec_offset = n_act_ao
+                        for sb, se in zip(spec_bases, cur_spec_envs):
+                            nb_ao = len(sb)
+                            ws_s = (
+                                np.asarray(se.occ_weights, dtype=float)
+                                if se.occ_weights is not None
+                                else np.ones(se.C_occ.shape[1], dtype=float)
+                            )
+                            for c_k in range(se.C_occ.shape[1]):
+                                v = np.zeros(n_total_ao_l, dtype=float)
+                                v[spec_offset:spec_offset + nb_ao] = se.C_occ[:, c_k]
+                                env_cols.append(v)
+                                env_w.append(float(ws_s[c_k]))
+                                if ws_s[c_k] >= 0.999:
+                                    proj_cols.append(v)
+                            spec_offset += nb_ao
+                        _C_env_all = np.column_stack(env_cols) if env_cols else np.zeros((n_total_ao_l, 0))
+                        w_env_all = np.asarray(env_w, dtype=float)
+                        C_env_proj = np.column_stack(proj_cols) if proj_cols else np.zeros((n_total_ao_l, 0))
+                        D_env_half_ab, _ = _weighted_orth_density(ab_ints.S, _C_env_all, w_env_all)
+                        _D_env_tot_ab = 2.0 * D_env_half_ab
+                        _ints = embed_from_full_integrals(
+                            ab_ints,
+                            _C_env_all,
+                            active_ao_idx=active_idx,
+                            mode="exact_backprojected",
+                            pyscf_ctx=pyscf_ctx_ab,
+                            occ_weights=w_env_all,
+                            C_env_proj=C_env_proj,
+                            eri_storage=eri_storage_req,
+                            eri_memory_limit_mb=eri_limit_mb,
+                            scratch_dir=scratch_dir_cfg,
+                        )
+                    embedding_diag["env_core_energy_ha"] = float(_ints.vnn - ab_ints.vnn)
+                else:
+                    if C_core_active.shape[1] > 0:
+                        c_mode = "exact_backprojected" if core_mode == "exact_backprojected" else "unprojected_eri"
+                        _ints = embed_from_full_integrals(
+                            full_ints,
+                            C_core_active,
+                            mode=c_mode,
+                            pyscf_ctx=pyscf_ctx,
+                            eri_storage=eri_storage_req,
+                            eri_memory_limit_mb=eri_limit_mb,
+                            scratch_dir=scratch_dir_cfg,
+                        )
+                    else:
+                        _ints = full_ints
+
+                    if core_mode == "eri_free_2c":
+                        eri_2c = _apply_eri_free_2c_restriction(_ints.eri, _ints.atom_of)
+                        _ints = EmbeddedAOIntegrals(
+                            _ints.basis, _ints.atom_of, _ints.S, _ints.h, eri_2c, _ints.vnn,
+                            S_bare=getattr(_ints, "S_bare", None),
+                            h_bare=getattr(_ints, "h_bare", None),
+                            L_backproj=getattr(_ints, "L_backproj", None),
+                        )
+
+                    if spectator_atoms and env_mode == "model_potential":
+                        prev_h = _ints.h.copy()
+                        prev_vnn = float(_ints.vnn)
+                        _ints = embed_model_potential_spectators(
+                            _ints,
+                            [float(_atomic_num(a)) for a in active_atoms],
+                            [tuple(float(v) for v in a.xyz) for a in active_atoms],
+                            cur_spec_envs,
+                            spectator_model_potentials=_extract_spectator_model_potentials(spectator_atoms),
+                        )
+                        embedding_diag["spectator_model_potential_vnn"] = float(_ints.vnn - prev_vnn)
+                        embedding_diag["spectator_model_potential_norm"] = float(np.linalg.norm(_ints.h - prev_h))
+                        embedding_diag["env_core_energy_ha"] = float(_ints.vnn - prev_vnn)
+                    else:
+                        embedding_diag["env_core_energy_ha"] = (
+                            float(_ints.vnn - full_ints.vnn) if C_core_active.shape[1] > 0 else 0.0
+                        )
+                return _ints, _C_env_all, _D_env_tot_ab
+
+            ints, C_env_all, D_env_tot_ab = _build_embedded_from_spec_envs(spec_envs)
+            if spectator_atoms and env_mode == "exact_joint_pk":
+                pyscf_ctx = None
 
         embedding_diag["lmin_S_eff"] = float(np.min(np.linalg.eigvalsh(ints.S)))
         embedding_diag["eri_storage"] = str(getattr(ints, "eri_storage_mode", "memory"))
@@ -3142,6 +3179,233 @@ class LocalizedVBDriver:
         ], dtype=float)
 
         # ------------------------------------------------------------------
+        # 2b. Optional Outer Spectator-Atom Equivalence Super-Cycle (R1, R4)
+        # ------------------------------------------------------------------
+        super_cycle_info: Optional[Dict[str, Any]] = None
+        if run_super_cycle and not uses_nico_pipeline:
+            sc_max = int(getattr(ctrl, "max_super_cycles", 20))
+            sc_etol = float(getattr(ctrl, "super_cycle_etol", 1.0e-6))
+            sc_dtol = float(getattr(ctrl, "super_cycle_dtol", 1.0e-5))
+            sc_damp = float(getattr(ctrl, "super_cycle_damping", 0.5))
+            sc_diis = bool(getattr(ctrl, "super_cycle_diis", True))
+            sc_bases_sub = [spec_bases[i] for i in super_cycle_spec_indices]
+            sc_metrics_sub: Optional[List[np.ndarray]] = None
+            if ab_ints is not None and getattr(ab_ints, "S", None) is not None:
+                sc_metrics_sub = []
+                _off_m = len(full_active_basis)
+                _spec_slices: List[slice] = []
+                for _sb in spec_bases:
+                    _spec_slices.append(slice(_off_m, _off_m + len(_sb)))
+                    _off_m += len(_sb)
+                for _si in super_cycle_spec_indices:
+                    sc_metrics_sub.append(ab_ints.S[_spec_slices[_si], _spec_slices[_si]])
+            mixer = SuperCycleMixer(
+                sc_bases_sub, damping=sc_damp, use_diis=sc_diis, spec_metrics=sc_metrics_sub
+            )
+            act_id_to_idx = {a.id: ia for ia, a in enumerate(active_atoms) if a.id}
+            sc_history: List[Dict[str, Any]] = []
+            sc_converged = False
+            sc_stop_reason = "max_super_cycles_reached"
+            sc_basis_proj_used = False
+            sc_min_proj_ov = 1.0
+            sc_final_de: Optional[float] = None
+            sc_final_dd: Optional[float] = None
+            sc_final_dp: Optional[float] = None
+            sc_prev_energy: Optional[float] = None
+            sc_ci_state: List[Optional[np.ndarray]] = [None]
+            sc_total_cycles = 0
+
+            for sc_iter in range(sc_max):
+                sc_total_cycles = sc_iter + 1
+                if sc_iter > 0:
+                    if hasattr(ints, "close"):
+                        ints.close()
+                    ints, C_env_all, D_env_tot_ab = _build_embedded_from_spec_envs(spec_envs)
+                    embedding_diag["lmin_S_eff"] = float(np.min(np.linalg.eigvalsh(ints.S)))
+                    embedding_diag["eri_storage"] = str(getattr(ints, "eri_storage_mode", "memory"))
+                    if not used_localized_vb_model:
+                        roles_sc, masks_sc, nelec_sc, x0_sc = _build_general_vb_setup(
+                            active_atoms,
+                            ints,
+                            domain_mode,
+                            core_mode,
+                            spin_override,
+                            active_charge,
+                            vb_orbital_specs=vb_orbital_specs,
+                            warm_orbitals=loc_orbs_emb,
+                            sto_ng_primitives=sto_ng_k,
+                            allow_large_auto_cas=eff_allow_large_auto_cas,
+                            max_auto_cas_determinants=eff_max_auto_cas_dets,
+                        )
+                        roles, masks, nelec_act = roles_sc, masks_sc, nelec_sc
+                        model = MaskedVB(ints, roles, masks, nelec_act)
+                        if loc_orbs_emb is not None and len(loc_orbs_emb) == len(masks) and loc_orbs_emb.shape[1] == ints.nao:
+                            x0_sc_vec = model.pack([np.asarray(w, dtype=float) for w in loc_orbs_emb])
+                        else:
+                            x0_sc_vec = model.pack(x0_sc)
+                        if casci_no_opt:
+                            opt_res = _eval_masked_vb_casci_no_opt(model, x0_sc_vec)
+                        else:
+                            opt_res = optimize_masked_vb(
+                                model, x0_sc_vec, maxiter=maxiter, gtol=gtol, ci_state=sc_ci_state
+                            )
+                        orbs_conv = model.orbitals(opt_res.x)
+                        Xi, Xa = model.spaces(orbs_conv)
+                        Xi_opt, Xa_opt = Xi, Xa
+                        rdm_info = cas_rdm1_and_natural_orbitals(Xi, Xa, ints, nelec_act)
+                        total_energy = float(opt_res.fun)
+                        loc_orbs_emb = np.array([
+                            o / max(float(np.sqrt(max(float(o @ ints.S @ o), 1e-18))), 1e-12)
+                            for o in orbs_conv
+                        ], dtype=float)
+
+                # Inner convergence check
+                if not used_localized_vb_model:
+                    _raw_j = getattr(opt_res, "jac", None)
+                    _gp = float(
+                        getattr(
+                            opt_res,
+                            "grad_norm_proj",
+                            float(np.max(np.abs(_raw_j))) if _raw_j is not None and np.size(_raw_j) > 0 else 0.0,
+                        )
+                    )
+                    inner_ok = True if casci_no_opt else bool(_gp <= gtol)
+                else:
+                    inner_ok = bool(getattr(opt_res, "success", False))
+                if not inner_ok:
+                    sc_converged = False
+                    sc_stop_reason = "inner_not_converged"
+                    sc_history.append({
+                        "cycle": sc_total_cycles,
+                        "energy_ha": float(total_energy),
+                        "delta_e_ha": None if sc_prev_energy is None else float(abs(total_energy - sc_prev_energy)),
+                        "delta_d_spec": None,
+                        "delta_p_b": None,
+                        "alpha": float(mixer.alpha),
+                        "diis": False,
+                        "inner_converged": False,
+                    })
+                    break
+
+                # Extract active parent states and transfer with O(3) + spin_flip + basis policy
+                extracted_by_ia: Dict[int, FrozenEnvironmentAtom] = {}
+                prev_sub = [spec_envs[i] for i in super_cycle_spec_indices]
+                target_sub: List[FrozenEnvironmentAtom] = []
+                for s_idx in super_cycle_spec_indices:
+                    spec_atom = spectator_atoms[s_idx]
+                    p_idx = act_id_to_idx[spec_atom.equivalent_to]
+                    if p_idx not in extracted_by_ia:
+                        extracted_by_ia[p_idx] = extract_active_atom_frozen_env(
+                            p_idx,
+                            active_atoms,
+                            active_bases,
+                            rdm_info,
+                            bare_S,
+                            C_core_active,
+                            active_core_env_by_ia,
+                            L_proj=None,
+                        )
+                    R_sym = deck.resolve_symmetry_matrix(spec_atom)
+                    flip_s = deck.effective_spin_flip(spec_atom)
+                    tgt_env, tr_diag = extracted_by_ia[p_idx].transfer_to_basis(
+                        spec_bases[s_idx],
+                        spec_atom.xyz,
+                        symmetry_matrix=R_sym,
+                        spin_flip=flip_s,
+                        basis_mismatch=sc_basis_policy,
+                        warn_zero_spin=(sc_iter == 0),
+                    )
+                    if tr_diag.get("basis_projection_used", False):
+                        sc_basis_proj_used = True
+                    sc_min_proj_ov = min(sc_min_proj_ov, float(tr_diag.get("min_projection_overlap", 1.0)))
+                    target_sub.append(tgt_env)
+
+                delta_d, delta_p = mixer.compute_residuals(prev_sub, target_sub)
+                delta_e = None if sc_prev_energy is None else float(abs(total_energy - sc_prev_energy))
+                sc_final_de = delta_e
+                sc_final_dd = float(delta_d)
+                sc_final_dp = float(delta_p)
+
+                if sc_iter >= 1 and delta_e is not None and delta_e <= sc_etol and delta_d <= sc_dtol:
+                    sc_converged = True
+                    sc_stop_reason = "converged"
+                    sc_history.append({
+                        "cycle": sc_total_cycles,
+                        "energy_ha": float(total_energy),
+                        "delta_e_ha": float(delta_e),
+                        "delta_d_spec": float(delta_d),
+                        "delta_p_b": float(delta_p),
+                        "alpha": float(mixer.alpha),
+                        "diis": False,
+                        "inner_converged": True,
+                    })
+                    break
+
+                if sc_iter + 1 >= sc_max:
+                    sc_converged = False
+                    sc_stop_reason = "max_super_cycles_reached"
+                    sc_history.append({
+                        "cycle": sc_total_cycles,
+                        "energy_ha": float(total_energy),
+                        "delta_e_ha": delta_e,
+                        "delta_d_spec": float(delta_d),
+                        "delta_p_b": float(delta_p),
+                        "alpha": float(mixer.alpha),
+                        "diis": False,
+                        "inner_converged": True,
+                    })
+                    break
+
+                mixed_sub, alpha_used, diis_used = mixer.mix(
+                    prev_sub, target_sub, sc_total_cycles, delta_d
+                )
+                sc_history.append({
+                    "cycle": sc_total_cycles,
+                    "energy_ha": float(total_energy),
+                    "delta_e_ha": delta_e,
+                    "delta_d_spec": float(delta_d),
+                    "delta_p_b": float(delta_p),
+                    "alpha": float(alpha_used),
+                    "diis": bool(diis_used),
+                    "inner_converged": True,
+                })
+                for s_idx, m_env in zip(super_cycle_spec_indices, mixed_sub):
+                    spec_envs[s_idx] = m_env
+                sc_prev_energy = float(total_energy)
+
+            super_cycle_info = {
+                "mode": "super_cycle",
+                "variational_status": "non_variational_outer_fixed_point",
+                "spin_resolved_spectators": bool(embedding_diag.get("spin_resolved_spectators", False)),
+                "basis_projection_used": bool(sc_basis_proj_used),
+                "min_projection_overlap": float(sc_min_proj_ov),
+                "converged": bool(sc_converged),
+                "stop_reason": sc_stop_reason,
+                "outer_cycles": int(sc_total_cycles),
+                "final_delta_e_ha": sc_final_de,
+                "final_delta_d_spec": sc_final_dd,
+                "final_delta_p_b": sc_final_dp,
+                "polarization_warnings": list(sc_polarization_warnings),
+                "history": sc_history,
+            }
+        elif frozen_opt_out_indices or (spectator_atoms and str(getattr(ctrl, "spectator_update", "auto")).lower() == "frozen"):
+            super_cycle_info = {
+                "mode": "frozen_opt_out",
+                "variational_status": "variational_inner_at_fixed_spectators",
+                "spin_resolved_spectators": bool(embedding_diag.get("spin_resolved_spectators", False)),
+                "basis_projection_used": False,
+                "min_projection_overlap": 1.0,
+                "converged": True,
+                "stop_reason": "frozen_opt_out",
+                "outer_cycles": 1,
+                "final_delta_e_ha": None,
+                "final_delta_d_spec": None,
+                "final_delta_p_b": None,
+                "polarization_warnings": [],
+                "history": [],
+            }
+
+        # ------------------------------------------------------------------
         # 3. Reconstruct Full Bare-AO Orbitals, Density, Virial & Multipoles
         # ------------------------------------------------------------------
         Ci_emb = rdm_info["Ci"]
@@ -3587,6 +3851,11 @@ class LocalizedVBDriver:
                 for ia in range(len(active_atoms))
             },
         }
+        if super_cycle_info is not None:
+            state_dict["spectator_super_cycle"] = super_cycle_info
+            if super_cycle_info["mode"] == "super_cycle" and not super_cycle_info["converged"]:
+                state_dict["converged"] = False
+                state_dict["stop_reason"] = str(super_cycle_info["stop_reason"])
         if getattr(ints, "eri_store", None) is not None or eri_storage_req == "memmap":
             state_dict["eri_storage"] = {
                 "requested": eri_storage_req,
@@ -4152,11 +4421,26 @@ class LocalizedVBDriver:
         base_deck = copy.deepcopy(deck)
         base_deck.ensure_atom_ids()
         base_deck.resolve_coordinates()
+        has_super_cycle = hasattr(base_deck, "has_super_cycle_spectators") and base_deck.has_super_cycle_spectators()
+        if has_super_cycle and str(method).strip().lower() in ("analytical", "relaxed"):
+            raise ValueError(
+                "Analytical nuclear gradients are not valid when the spectator-equivalence super-cycle "
+                "is active because the outer fixed-point omits dC_spec/dR response terms (R5). "
+                "Use method='finite_difference' or opt out with fixed_state=True / "
+                "control.spectator_update='frozen'."
+            )
         for a in base_deck.geometry:
+            if has_super_cycle and base_deck.spectator_update_mode_for(a) == "super_cycle":
+                continue
             a.symmetry = None
             a.equivalent_to = None
 
         ctrl_g = getattr(base_deck, "control", None)
+        if ctrl_g is not None and has_super_cycle:
+            ctrl_g.super_cycle_etol = min(float(getattr(ctrl_g, "super_cycle_etol", 1.0e-6)), 1.0e-8)
+            ctrl_g.super_cycle_dtol = min(float(getattr(ctrl_g, "super_cycle_dtol", 1.0e-5)), 1.0e-7)
+            cur_vgt = getattr(ctrl_g, "vb_orbital_grad_tol", None)
+            ctrl_g.vb_orbital_grad_tol = 1.0e-7 if cur_vgt is None else min(float(cur_vgt), 1.0e-7)
         if ctrl_g is not None:
             resolved_g, _ = resolve_vb_orbital_specs(base_deck, vb_orbital_specs)
             if resolved_g is not None:
