@@ -136,6 +136,21 @@ To exploit molecular point symmetry, an atom can reference another atom:
   from its `equivalent_to` parent (e.g., `SZP_mixed` / `DZP_mixed`). The default raises an
   explicit `ValueError`; setting `"project"` enables opt-in SVD polar Löwdin $S$-projection
   with `min_projection_overlap` diagnostics (see the [generated YAML key reference](reference.md)).
+* **Super-cycle convergence & mixing controls:** `control.max_super_cycles` (default `20`),
+  `control.super_cycle_etol` (default `1.0e-6` Ha), `control.super_cycle_dtol` (default
+  `1.0e-5`, pre-mixed gauge-invariant 1-RDM residual), `control.super_cycle_damping`
+  (default `0.5`, adaptive back-off), and `control.super_cycle_diis` (default `true`,
+  SVD-regularized DIIS from outer cycle 3). On a super-cycle spectator, an `embedded_state`
+  serves as the cycle-0 initial guess; add `fixed_state: true` (or set
+  `control.spectator_update: frozen`) to hold it frozen.
+
+!!! tip "Clean-slab frozen workflow for chemisorption"
+    For adsorption energies ($E_{\text{ads}}$), converge the **clean slab** with the
+    spectator equivalence super-cycle first, then hold spectators frozen (`fixed_state: true`
+    with the clean-slab `embedded_state`) during the adsorbate+slab calculation. Mapping
+    border spectators directly onto an adsorbate-bound active atom triggers a
+    polarization-bleed `UserWarning` and shifts $E_{\text{env}}$ (use
+    `phatpsy.super_cycle.compute_environment_energy_shift` to inspect $\Delta E_{\text{env}}$).
 * **`spin_flip`** (`bool`, optional): When paired with `equivalent_to`, marks a
   **relative** $\alpha \leftrightarrow \beta$ spin swap with respect to the parent
   atom's reference spin state (preserved on YAML round-trip without forcing an

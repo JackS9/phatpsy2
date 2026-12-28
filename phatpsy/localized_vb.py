@@ -2283,6 +2283,7 @@ class MaskedVB:
         *,
         m_history: int = 50,
         enable_lanczos: bool = True,
+        ci_state: Optional[List[Optional[np.ndarray]]] = None,
     ):
         """Optimize intra-domain orbitals via Riemannian / projected L-BFGS on ``T(u)``
         (Masked Orbital Optimization Plan, Decision A2).
@@ -2293,7 +2294,7 @@ class MaskedVB:
         """
         B_list, _, F_list, _ = self.domain_bases()
         u0_parts = self.pack_u(x0, normalize=True)
-        ci_state: List[Optional[np.ndarray]] = [None]
+        ci_state = ci_state if ci_state is not None else [None]
 
         # Exact span-preserving ordered domain retraction prevents O(alpha^2) Gram collapse
         # (applied inside riemannian_lbfgs_optimize only when total_horiz_dim > 0).
@@ -2349,9 +2350,15 @@ class MaskedVB:
         return res
 
 
-def optimize_masked_vb(model: MaskedVB, x0: np.ndarray, maxiter: int = 200, gtol: float = 1e-6):
+def optimize_masked_vb(
+    model: MaskedVB,
+    x0: np.ndarray,
+    maxiter: int = 200,
+    gtol: float = 1e-6,
+    ci_state: Optional[List[Optional[np.ndarray]]] = None,
+):
     """Optimize a :class:`MaskedVB` model using Riemannian / projected L-BFGS."""
-    return model.optimize(x0, maxiter=maxiter, gtol=gtol)
+    return model.optimize(x0, maxiter=maxiter, gtol=gtol, ci_state=ci_state)
 
 
 def own_atom_character(ints, W: np.ndarray, atom: int, k: int) -> np.ndarray:

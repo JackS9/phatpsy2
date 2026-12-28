@@ -68,6 +68,11 @@ class VBRequest(BaseModel):
         default=None,
         description="Policy when a super-cycle spectator basis differs from its parent: 'error' or 'project'.",
     )
+    max_super_cycles: Optional[int] = Field(default=None, ge=1, description="Maximum outer super-cycle iterations.")
+    super_cycle_etol: Optional[float] = Field(default=None, gt=0.0, description="Outer super-cycle energy tolerance (Ha).")
+    super_cycle_dtol: Optional[float] = Field(default=None, gt=0.0, description="Outer super-cycle pre-mixed 1-RDM tolerance.")
+    super_cycle_damping: Optional[float] = Field(default=None, gt=0.0, le=1.0, description="Outer super-cycle linear damping alpha.")
+    super_cycle_diis: Optional[bool] = Field(default=None, description="Enable SVD-regularized DIIS from outer cycle 3.")
     allow_large_auto_cas: Optional[bool] = Field(
         default=None,
         description="Explicit opt-in override to bypass the auto-generated CAS determinant-count guardrail when vb_orbital_specs is omitted.",
@@ -511,6 +516,16 @@ def post_vb(
                 detail=f"super_cycle_basis_mismatch must be 'error' or 'project', got {body.super_cycle_basis_mismatch!r}",
             )
         deck.control.super_cycle_basis_mismatch = bm_val
+    if body.max_super_cycles is not None:
+        deck.control.max_super_cycles = int(body.max_super_cycles)
+    if body.super_cycle_etol is not None:
+        deck.control.super_cycle_etol = float(body.super_cycle_etol)
+    if body.super_cycle_dtol is not None:
+        deck.control.super_cycle_dtol = float(body.super_cycle_dtol)
+    if body.super_cycle_damping is not None:
+        deck.control.super_cycle_damping = float(body.super_cycle_damping)
+    if body.super_cycle_diis is not None:
+        deck.control.super_cycle_diis = bool(body.super_cycle_diis)
     if body.allow_large_auto_cas is not None:
         deck.control.allow_large_auto_cas = bool(body.allow_large_auto_cas)
     if body.max_auto_cas_determinants is not None:

@@ -257,6 +257,11 @@ class ControlConfig:
     environment_embedding: str = "exact_joint_pk"  # Spectator environment embedding ('exact_joint_pk', 'exact_backprojected', 'model_potential', or 'none')
     spectator_update: str = "auto"  # Spectator equivalence update policy ('auto', 'super_cycle', or 'frozen' explicit opt-out)
     super_cycle_basis_mismatch: str = "error"  # Policy when a super-cycle spectator basis differs from its parent ('error' or opt-in 'project')
+    max_super_cycles: int = 20  # Maximum outer spectator-equivalence super-cycle iterations
+    super_cycle_etol: float = 1.0e-6  # Outer super-cycle energy change tolerance (Ha)
+    super_cycle_dtol: float = 1.0e-5  # Outer super-cycle pre-mixed gauge-invariant 1-RDM residual tolerance
+    super_cycle_damping: float = 0.5  # Initial linear 1-RDM mixing weight alpha in (0, 1]
+    super_cycle_diis: bool = True  # Enable SVD-regularized DIIS/Anderson acceleration from outer cycle 3
     integral_backend: str = "prolate"  # Integral evaluation backend for localized_vb/masked_vb ('prolate' or 'sto_ng')
     sto_ng_primitives: int = 6  # Stewart (1970) L2-optimal Gaussian primitives per STO shell when integral_backend='sto_ng' (3..20)
     vb_orbital_specs: Optional[List[Dict[str, Any]]] = None  # Optional explicit orbital domain specs ([{'role': 'inactive'|'active', 'atoms': ['C1', ...]}])
@@ -395,6 +400,23 @@ class ControlConfig:
                 f"ControlConfig.super_cycle_basis_mismatch must be one of "
                 f"{VALID_SUPER_CYCLE_BASIS_MISMATCH}, got {self.super_cycle_basis_mismatch!r}"
             )
+        if isinstance(self.max_super_cycles, bool) or int(self.max_super_cycles) < 1:
+            raise ValueError(
+                f"ControlConfig.max_super_cycles must be an integer >= 1, got {self.max_super_cycles!r}"
+            )
+        self.max_super_cycles = int(self.max_super_cycles)
+        for fname in ("super_cycle_etol", "super_cycle_dtol"):
+            fv = float(getattr(self, fname))
+            if not math.isfinite(fv) or fv <= 0.0:
+                raise ValueError(f"ControlConfig.{fname} must be a positive finite float, got {fv!r}")
+            setattr(self, fname, fv)
+        sc_d = float(self.super_cycle_damping)
+        if not math.isfinite(sc_d) or sc_d <= 0.0 or sc_d > 1.0:
+            raise ValueError(
+                f"ControlConfig.super_cycle_damping must be in (0.0, 1.0], got {self.super_cycle_damping!r}"
+            )
+        self.super_cycle_damping = sc_d
+        self.super_cycle_diis = bool(self.super_cycle_diis)
         self.integral_backend = str(self.integral_backend).strip().lower()
         if self.integral_backend not in VALID_INTEGRAL_BACKENDS:
             raise ValueError(
@@ -791,7 +813,9 @@ class ControlConfig:
     def from_dict(cls, data: Dict[str, Any]) -> "ControlConfig":
         valid_keys = {
             "method", "vb_wavefunction", "domain_mode", "core_embedding",
-            "environment_embedding", "spectator_update", "super_cycle_basis_mismatch", "integral_backend", "sto_ng_primitives",
+            "environment_embedding", "spectator_update", "super_cycle_basis_mismatch",
+            "max_super_cycles", "super_cycle_etol", "super_cycle_dtol", "super_cycle_damping", "super_cycle_diis",
+            "integral_backend", "sto_ng_primitives",
             "vb_orbital_specs", "allow_large_auto_cas", "max_auto_cas_determinants", "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
@@ -2447,6 +2471,10 @@ class CalculationDeck:
         if ref is not None and self.resolve_atom_axes(ref)["active"]:
             return "super_cycle"
         return "frozen_non_active_ref"
+
+    def has_super_cycle_spectators(self) -> bool:
+        """Return True if any atom triggers the spectator-equivalence super-cycle."""
+        return any(self.spectator_update_mode_for(a) == "super_cycle" for a in self.geometry)
 
     def resolve_symmetry_matrix(self, atom: AtomConfig):
         """Return parent-relative ``3x3`` Cartesian ``O(3)`` matrix for ``atom``.
