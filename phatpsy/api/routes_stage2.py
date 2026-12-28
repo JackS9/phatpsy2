@@ -60,6 +60,10 @@ class VBRequest(BaseModel):
     environment_embedding: Optional[str] = Field(
         default=None, description="Frozen spectator environment embedding."
     )
+    spectator_update: Optional[str] = Field(
+        default=None,
+        description="Spectator equivalence update policy: 'auto', 'super_cycle', or 'frozen'.",
+    )
     allow_large_auto_cas: Optional[bool] = Field(
         default=None,
         description="Explicit opt-in override to bypass the auto-generated CAS determinant-count guardrail when vb_orbital_specs is omitted.",
@@ -487,6 +491,14 @@ def post_vb(
         deck.control.core_embedding = body.core_embedding
     if body.environment_embedding:
         deck.control.environment_embedding = body.environment_embedding
+    if body.spectator_update is not None:
+        su_val = str(body.spectator_update).strip().lower()
+        if su_val not in ("auto", "super_cycle", "frozen"):
+            raise HTTPException(
+                status_code=400,
+                detail=f"spectator_update must be 'auto', 'super_cycle', or 'frozen', got {body.spectator_update!r}",
+            )
+        deck.control.spectator_update = su_val
     if body.allow_large_auto_cas is not None:
         deck.control.allow_large_auto_cas = bool(body.allow_large_auto_cas)
     if body.max_auto_cas_determinants is not None:

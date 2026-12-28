@@ -138,8 +138,11 @@ def parse_geometry(
                     symmetry_axis=item.symmetry_axis,
                     symmetry=item.symmetry,
                     charge=item.charge,
-                    fixed=item.fixed,
-                    virtual=item.virtual,
+                    clamped=(item.clamped if getattr(item, "_clamped_explicit", False) and not getattr(item, "_used_fixed_alias", False) else None),
+                    fixed=(item.fixed if getattr(item, "_clamped_explicit", False) and getattr(item, "_used_fixed_alias", False) else None),
+                    fixed_state=item.fixed_state,
+                    virtual=(item.virtual if getattr(item, "_virtual_explicit", False) else None),
+                    active=item.active,
                     spin_flip=item.spin_flip,
                     spin=item.spin,
                     basis=item.basis,
@@ -160,6 +163,26 @@ def parse_geometry(
             symm_obj = SymmetrySpec(**symm) if isinstance(symm, dict) else symm
             spin_val = item.get("spin", spin_tag)
             spin_flip_val = bool(item.get("spin_flip", spin_val == "down"))
+            raw_clamped = item.get("clamped")
+            if raw_clamped is not None:
+                raw_clamped = bool(raw_clamped)
+            if "fixed" in item and item["fixed"] is not None:
+                raw_fixed = bool(item["fixed"])
+            elif "is_fixed" in item and item["is_fixed"] is not None:
+                raw_fixed = bool(item["is_fixed"])
+            elif is_fix:
+                raw_fixed = True
+            else:
+                raw_fixed = None
+            raw_fixed_state = bool(item["fixed_state"]) if item.get("fixed_state") is not None else None
+            if "virtual" in item and item["virtual"] is not None:
+                raw_virtual = bool(item["virtual"])
+            elif "is_virtual" in item and item["is_virtual"] is not None:
+                raw_virtual = bool(item["is_virtual"])
+            elif is_virt:
+                raw_virtual = True
+            else:
+                raw_virtual = None
             atom_configs.append(AtomConfig(
                 element=sym,
                 id=item.get("id"),
@@ -169,8 +192,11 @@ def parse_geometry(
                 symmetry_axis=item.get("symmetry_axis", item.get("axis")),
                 symmetry=symm_obj,
                 charge=float(item.get("charge", 0.0)),
-                fixed=bool(item.get("fixed", item.get("is_fixed", is_fix))),
-                virtual=bool(item.get("virtual", item.get("is_virtual", is_virt))),
+                clamped=raw_clamped,
+                fixed=raw_fixed,
+                fixed_state=raw_fixed_state,
+                virtual=raw_virtual,
+                active=(bool(item["active"]) if item.get("active") is not None else None),
                 spin_flip=spin_flip_val,
                 spin=spin_val,
                 basis=item.get("basis"),

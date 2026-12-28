@@ -891,6 +891,10 @@ def handle_vb(args):
         deck.control.core_embedding = args.core_embedding
     if args.environment_embedding:
         deck.control.environment_embedding = args.environment_embedding
+    if getattr(args, "frozen_spectators", False):
+        deck.control.spectator_update = "frozen"
+    elif getattr(args, "spectator_update", None):
+        deck.control.spectator_update = args.spectator_update
     if getattr(args, "allow_large_auto_cas", False):
         deck.control.allow_large_auto_cas = True
     if getattr(args, "max_auto_cas_determinants", None) is not None:
@@ -975,6 +979,9 @@ def handle_vb(args):
         print(f"  Separated Atoms:  {res.get('separated_atoms_energy', 0.0):18.8f} Hartree")
         print(f"  Binding Energy:   {res.get('binding_energy_ev', 0.0):18.6f} eV")
         print(f"  Virial (-V/T):    {res.get('virial_ratio', 0.0):18.6f}")
+        fc_vr = res.get("full_cluster_virial_ratio")
+        if fc_vr is not None and abs(float(fc_vr) - float(res.get("virial_ratio", 0.0))) > 1.0e-6:
+            print(f"  Full-Cluster -V/T:{float(fc_vr):18.6f}")
         print(f"  Dipole Moment:    {res.get('dipole_moment_debye', 0.0):18.6f} Debye")
         oac = res.get("own_atom_character") or {}
         if oac:
@@ -1160,6 +1167,8 @@ def main(argv=None):
         parser.add_argument("--domain", choices=["strict_1c", "bond_local", "bond_local_h", "blyholder", "blyholder_r0", "blyholder_r1", "blyholder_r2", "delocalized", "custom"], default=None, help="Per-orbital AO domain restriction policy")
         parser.add_argument("--core-embedding", choices=["all_electron", "exact_backprojected", "unprojected_eri", "eri_free_2c"], default=None, help="Noble-gas core embedding treatment")
         parser.add_argument("--environment-embedding", choices=["exact_joint_pk", "model_potential", "none"], default=None, help="Frozen spectator environment embedding treatment")
+        parser.add_argument("--spectator-update", choices=["auto", "super_cycle", "frozen"], default=None, help="Spectator equivalence update policy ('auto', 'super_cycle', or 'frozen' explicit opt-out)")
+        parser.add_argument("--frozen-spectators", action="store_true", help="Explicit frozen opt-out holding all spectators fixed (alias for --spectator-update frozen)")
         parser.add_argument("--allow-large-auto-cas", action="store_true", help="Explicitly allow auto-generated CAS active spaces exceeding the determinant-count guardrail when vb_orbital_specs is omitted")
         parser.add_argument("--max-auto-cas-determinants", type=int, default=None, help="Determinant-count ceiling for auto-generated CAS active spaces when vb_orbital_specs is omitted (default 1000000)")
         parser.add_argument("--mc-pdft", dest="mc_pdft_functional", choices=["tpbe", "ftpbe"], default=None, help="Enable post-VB MC-PDFT evaluation (tpbe or ftpbe)")

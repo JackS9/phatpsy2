@@ -15,11 +15,9 @@ and :class:`~phatpsy.driver.PhatpsyDriver` with the exact-integral localized VB 
 from __future__ import annotations
 
 from dataclasses import dataclass
-import json
 import logging
 import math
 from pathlib import Path
-import tempfile
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 import numpy as np
 
@@ -347,10 +345,7 @@ def _frozen_env_from_atom(atom: AtomConfig, sto_basis: List[STO], basis_name: st
                     p = repo_root / p
             return FrozenEnvironmentAtom.from_embedded_state(str(p), center, basis_name=basis_name)
         payload = emb.to_dict() if hasattr(emb, "to_dict") else dict(emb)
-        with tempfile.NamedTemporaryFile("w", suffix=".json", encoding="utf-8", delete=True) as tf:
-            json.dump(payload, tf)
-            tf.flush()
-            return FrozenEnvironmentAtom.from_embedded_state(tf.name, center, basis_name=basis_name)
+        return FrozenEnvironmentAtom.from_embedded_state_dict(payload, center, basis_name=basis_name)
 
     n_occ = (int(round(z_nuc)) + 1) // 2
     return FrozenEnvironmentAtom.from_atomic_rhf(z_nuc, center, sto_basis, n_occ=n_occ)
@@ -2206,6 +2201,7 @@ class LocalizedVBDriver:
         embedding_diag: Dict[str, Any] = {
             "core_embedding": core_mode,
             "environment_embedding": env_mode if spectator_atoms else "none",
+            "spectator_update": getattr(ctrl, "spectator_update", "auto"),
             "integral_backend": integral_backend,
             "n_active_atoms": len(active_atoms),
             "n_spectator_atoms": len(spectator_atoms),
@@ -3052,6 +3048,45 @@ class LocalizedVBDriver:
         potential_energy = float(total_energy - kinetic_energy)
         virial_ratio = -potential_energy / kinetic_energy if abs(kinetic_energy) > 1e-12 else 0.0
 
+        # Full-cluster kinetic energy & virial ratio when full-system T is available
+        full_cluster_kinetic_energy: Optional[float] = None
+        full_cluster_potential_energy: Optional[float] = None
+        full_cluster_virial_ratio: Optional[float] = None
+        if not spectator_atoms:
+            full_cluster_kinetic_energy = float(kinetic_energy)
+            full_cluster_potential_energy = float(potential_energy)
+            full_cluster_virial_ratio = float(virial_ratio)
+        elif (
+            ab_ints is not None
+            and getattr(ab_ints, "T", None) is not None
+            and C_env_all is not None
+            and getattr(ints, "L_backproj", None) is not None
+            and ints.L_backproj.shape[0] == ab_ints.nao
+        ):
+            L_ab_vir = np.asarray(ints.L_backproj, dtype=float)
+            if C_env_all.shape[1] > 0:
+                Ge_vir = C_env_all.T @ ab_ints.S @ C_env_all
+                Ge_vir = 0.5 * (Ge_vir + Ge_vir.T)
+                we_vir, ve_vir = np.linalg.eigh(Ge_vir)
+                keep_vir = we_vir > 1.0e-12
+                if np.any(keep_vir):
+                    C_env_orth_vir = C_env_all @ (
+                        ve_vir[:, keep_vir] * (we_vir[keep_vir] ** -0.5)[None, :]
+                    )
+                    D_env_ab_vir = C_env_orth_vir @ C_env_orth_vir.T
+                else:
+                    D_env_ab_vir = np.zeros((ab_ints.nao, ab_ints.nao), dtype=float)
+            else:
+                D_env_ab_vir = np.zeros((ab_ints.nao, ab_ints.nao), dtype=float)
+            D_full_vir = 2.0 * D_env_ab_vir + L_ab_vir @ rdm_info["dm1_ao"] @ L_ab_vir.T
+            full_cluster_kinetic_energy = float(np.sum(D_full_vir * ab_ints.T))
+            full_cluster_potential_energy = float(total_energy - full_cluster_kinetic_energy)
+            full_cluster_virial_ratio = (
+                float(-full_cluster_potential_energy / full_cluster_kinetic_energy)
+                if abs(full_cluster_kinetic_energy) > 1e-12
+                else 0.0
+            )
+
         # Active effective nuclear charges (matches dm1_ao_bare charge conservation)
         if uses_nico_pipeline:
             z_eff_active = [10.0, 6.0, 8.0]
@@ -3330,6 +3365,9 @@ class LocalizedVBDriver:
             "nuclear_repulsion": float(getattr(ints, "vnn", 0.0)),
             "delta_energy": grad_norm,
             "virial_ratio": float(virial_ratio),
+            "full_cluster_kinetic_energy": full_cluster_kinetic_energy,
+            "full_cluster_potential_energy": full_cluster_potential_energy,
+            "full_cluster_virial_ratio": full_cluster_virial_ratio,
             "separated_atoms_energy": float(sep_energy),
             "binding_energy_hartree": float(binding_ha),
             "binding_energy_ev": float(binding_ev),
