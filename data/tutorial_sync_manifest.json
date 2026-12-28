@@ -889,6 +889,26 @@
               "console",
               "notebook"
             ]
+          },
+          {
+            "name": "Bulk Ni sc_l0_strict_1c_sz total_energy_ha",
+            "json_path": [
+              "rungs",
+              10,
+              "observables",
+              "total_energy_ha"
+            ],
+            "expected": -19519.65689198,
+            "tol": 0.0001,
+            "unit": "Ha",
+            "display_tokens": [
+              "-19519.656892"
+            ],
+            "surfaces": [
+              "docs",
+              "console",
+              "notebook"
+            ]
           }
         ]
       },
@@ -966,6 +986,26 @@
             "unit": "Ha",
             "display_tokens": [
               "-19513.451443"
+            ],
+            "surfaces": [
+              "docs",
+              "console",
+              "notebook"
+            ]
+          },
+          {
+            "name": "Ni(100) sc_l0_strict_1c_sz total_energy_ha",
+            "json_path": [
+              "rungs",
+              12,
+              "observables",
+              "total_energy_ha"
+            ],
+            "expected": -19520.77455114,
+            "tol": 0.0001,
+            "unit": "Ha",
+            "display_tokens": [
+              "-19520.774551"
             ],
             "surfaces": [
               "docs",
@@ -1093,6 +1133,26 @@
             ],
             "surfaces": [
               "docs",
+              "notebook"
+            ]
+          },
+          {
+            "name": "CO/Ni4/Ni9 sc_clean_seeded_lvb_sz_top e_ads_kcal_mol",
+            "json_path": [
+              "rungs",
+              34,
+              "observables",
+              "e_ads_kcal_mol"
+            ],
+            "expected": 69.469,
+            "tol": 0.05,
+            "unit": "kcal/mol",
+            "display_tokens": [
+              "69.469"
+            ],
+            "surfaces": [
+              "docs",
+              "console",
               "notebook"
             ]
           }

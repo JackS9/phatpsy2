@@ -1000,8 +1000,16 @@ def eval_density_and_ontop_on_points(
     dm2_act: np.ndarray,
     *,
     need_grad_pi: bool = True,
+    env_spin_channels: Optional[Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = None,
+    dm1a_act: Optional[np.ndarray] = None,
+    dm1b_act: Optional[np.ndarray] = None,
 ) -> Dict[str, np.ndarray]:
-    """Evaluate rho, grad_rho, Pi, and optional grad_Pi on a batch of 3D grid points."""
+    """Evaluate rho, grad_rho, Pi, and optional grad_Pi on a batch of 3D grid points.
+
+    When ``env_spin_channels = (C_ea, w_ea, C_eb, w_eb)`` is supplied, the frozen
+    environment alpha and beta channels are evaluated separately so spin-polarized
+    spectators contribute exact electron count and spin-resolved on-top pair density.
+    """
     ao_val, ao_grad = evaluator.eval_ao_and_grad(coords)  # (B, nao), (3, B, nao)
     n_b = coords.shape[0]
     n_i = Ci.shape[1]
@@ -1041,24 +1049,82 @@ def eval_density_and_ontop_on_points(
         else:
             gpi_act = None
     else:
+        phi_a = None
+        gphi_a = None
         rho_a = np.zeros(n_b, dtype=np.float64)
         grho_a = np.zeros((3, n_b), dtype=np.float64)
         pi_act = np.zeros(n_b, dtype=np.float64)
         gpi_act = np.zeros((3, n_b), dtype=np.float64) if need_grad_pi else None
 
-    rho = rho_i + rho_a
-    grho = grho_i + grho_a
-    pi_tot = 0.25 * (rho_i * rho_i) + 0.5 * rho_i * rho_a + pi_act
+    if env_spin_channels is None:
+        rho = rho_i + rho_a
+        grho = grho_i + grho_a
+        pi_tot = 0.25 * (rho_i * rho_i) + 0.5 * rho_i * rho_a + pi_act
 
-    out: Dict[str, np.ndarray] = {
+        out: Dict[str, np.ndarray] = {
+            "rho": rho,
+            "grad_rho": grho,
+            "pi": pi_tot,
+        }
+        if need_grad_pi:
+            out["grad_pi"] = (
+                0.5 * rho_i[None, :] * grho_i
+                + 0.5 * (rho_i[None, :] * grho_a + rho_a[None, :] * grho_i)
+                + gpi_act
+            )
+        return out
+
+    # Spin-resolved environment path (preserves unpaired alpha/beta spectator electrons)
+    C_ea, w_ea, C_eb, w_eb = env_spin_channels
+
+    def _spin_env_rho_grho(C_s: np.ndarray, w_s: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        if C_s.shape[1] == 0:
+            return np.zeros(n_b, dtype=np.float64), np.zeros((3, n_b), dtype=np.float64)
+        phi_s = ao_val @ C_s
+        gphi_s = np.einsum("dgm,mk->dgk", ao_grad, C_s, optimize=True)
+        wphi_s = phi_s * w_s[None, :]
+        r_s = np.sum(wphi_s * phi_s, axis=1)
+        g_s = 2.0 * np.sum(wphi_s[None, :, :] * gphi_s, axis=2)
+        return r_s, g_s
+
+    rho_ea, grho_ea = _spin_env_rho_grho(C_ea, w_ea)
+    rho_eb, grho_eb = _spin_env_rho_grho(C_eb, w_eb)
+
+    rho_c_a = rho_ea + 0.5 * rho_i
+    rho_c_b = rho_eb + 0.5 * rho_i
+    grho_c_a = grho_ea + 0.5 * grho_i
+    grho_c_b = grho_eb + 0.5 * grho_i
+
+    if n_a > 0 and dm1a_act is not None and dm1b_act is not None:
+        Da_phi = phi_a @ dm1a_act
+        Db_phi = phi_a @ dm1b_act
+        rho_cas_a = np.sum(phi_a * Da_phi, axis=1)
+        rho_cas_b = np.sum(phi_a * Db_phi, axis=1)
+        grho_cas_a = 2.0 * np.einsum("dgp,gp->dg", gphi_a, Da_phi, optimize=True)
+        grho_cas_b = 2.0 * np.einsum("dgp,gp->dg", gphi_a, Db_phi, optimize=True)
+    else:
+        rho_cas_a = 0.5 * rho_a
+        rho_cas_b = 0.5 * rho_a
+        grho_cas_a = 0.5 * grho_a
+        grho_cas_b = 0.5 * grho_a
+
+    rho = rho_c_a + rho_c_b + rho_cas_a + rho_cas_b
+    grho = grho_c_a + grho_c_b + grho_cas_a + grho_cas_b
+    pi_tot = rho_c_a * rho_c_b + rho_c_a * rho_cas_b + rho_c_b * rho_cas_a + pi_act
+
+    out = {
         "rho": rho,
         "grad_rho": grho,
         "pi": pi_tot,
     }
     if need_grad_pi:
         out["grad_pi"] = (
-            0.5 * rho_i[None, :] * grho_i
-            + 0.5 * (rho_i[None, :] * grho_a + rho_a[None, :] * grho_i)
+            rho_c_a[None, :] * grho_c_b
+            + rho_c_b[None, :] * grho_c_a
+            + rho_c_a[None, :] * grho_cas_b
+            + rho_cas_b[None, :] * grho_c_a
+            + rho_c_b[None, :] * grho_cas_a
+            + rho_cas_a[None, :] * grho_c_b
             + gpi_act
         )
     return out
@@ -1075,6 +1141,9 @@ def integrate_ontop_energy(
     functional: str = "tpbe",
     rho_floor: float = 1.0e-12,
     batch_size: int = 2048,
+    env_spin_channels: Optional[Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = None,
+    dm1a_act: Optional[np.ndarray] = None,
+    dm1b_act: Optional[np.ndarray] = None,
 ) -> Dict[str, Any]:
     """Integrate E_ot[rho, Pi] over ``grid`` in deterministic batches."""
     func = functional.lower()
@@ -1092,7 +1161,16 @@ def integrate_ontop_energy(
         c_b = grid.coords[s0:s1]
         w_b = grid.weights[s0:s1]
         dens = eval_density_and_ontop_on_points(
-            evaluator, c_b, Ci, Ca, dm1_act, dm2_act, need_grad_pi=need_gpi
+            evaluator,
+            c_b,
+            Ci,
+            Ca,
+            dm1_act,
+            dm2_act,
+            need_grad_pi=need_gpi,
+            env_spin_channels=env_spin_channels,
+            dm1a_act=dm1a_act,
+            dm1b_act=dm1b_act,
         )
         pi_raw = dens["pi"]
         min_pi_raw = min(min_pi_raw, float(np.min(pi_raw)))
@@ -1234,15 +1312,21 @@ def evaluate_mc_pdft_embedded(
     evaluator: Optional[AOBasisEvaluator] = None,
     grid: Optional[MolecularGrid] = None,
     batch_size: int = 2048,
+    env_spin_channels: Optional[Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = None,
+    dm1a_act: Optional[np.ndarray] = None,
+    dm1b_act: Optional[np.ndarray] = None,
 ) -> MCPDFTResult:
     """Evaluate embedded-slab MC-PDFT under Option S1 or Option S2 (Ruling 2).
 
     - ``slab_mode="s1"`` (Full-cluster bare-nucleus MC-PDFT): reconstructs
-      ``D_tot = 2 C_env C_env^T + D_act^full`` on ``ab_ints`` bare-nucleus ``h`` and
+      ``D_tot = D_env + D_act^full`` on ``ab_ints`` bare-nucleus ``h`` and
       evaluates ``E = V_nn_full + Tr(h_full D_tot) + J[D_tot] + E_ot[rho_tot, Pi_tot]``.
     - ``slab_mode="s2"`` (Frozen-density ``Delta E_ot`` embedding): retains ``E_env^HF``,
       subtracts active-env HF exchange ``-Tr(D_act K_env)`` from the embedded core, and adds
       ``Delta E_ot = E_ot[rho_tot, Pi_tot] - E_ot[rho_env, Pi_env]``.
+    - When ``env_spin_channels = (C_ea, w_ea, C_eb, w_eb)`` is supplied, both ``D_env``
+      and ``(rho_env, grad_rho_env, Pi_env)`` use the exact spin-resolved environment
+      orbitals and weights rather than closed-shell ``2 C_env_orth C_env_orth^T``.
     """
     mode = slab_mode.lower()
     if mode not in VALID_SLAB_MODES:
@@ -1252,7 +1336,17 @@ def evaluate_mc_pdft_embedded(
     # Lift active orbitals to the full cluster AO space via back-projection L_backproj
     Ci_full_act = L_backproj @ Ci_act if Ci_act.shape[1] > 0 else np.zeros((ab_ints.nao, 0), dtype=np.float64)
     Ca_full = L_backproj @ Ca_act if Ca_act.shape[1] > 0 else np.zeros((ab_ints.nao, 0), dtype=np.float64)
-    Ci_tot = np.hstack([C_env_orth, Ci_full_act]) if Ci_full_act.shape[1] > 0 else C_env_orth
+
+    if env_spin_channels is not None:
+        C_ea, w_ea, C_eb, w_eb = env_spin_channels
+        Ci_tot = Ci_full_act
+        D_env = (
+            ((C_ea * w_ea[None, :]) @ C_ea.T if C_ea.shape[1] > 0 else np.zeros((ab_ints.nao, ab_ints.nao), dtype=np.float64))
+            + ((C_eb * w_eb[None, :]) @ C_eb.T if C_eb.shape[1] > 0 else np.zeros((ab_ints.nao, ab_ints.nao), dtype=np.float64))
+        )
+    else:
+        Ci_tot = np.hstack([C_env_orth, Ci_full_act]) if Ci_full_act.shape[1] > 0 else C_env_orth
+        D_env = 2.0 * (C_env_orth @ C_env_orth.T)
 
     ao_eval = evaluator if evaluator is not None else STO6GAOEvaluator(ab_ints.basis, n_prim=n_prim)
     mol_grid = (
@@ -1277,9 +1371,11 @@ def evaluate_mc_pdft_embedded(
         functional=functional,
         rho_floor=rho_floor,
         batch_size=batch_size,
+        env_spin_channels=env_spin_channels,
+        dm1a_act=dm1a_act,
+        dm1b_act=dm1b_act,
     )
 
-    D_env = 2.0 * (C_env_orth @ C_env_orth.T)
     D_act_full = (
         (2.0 * (Ci_full_act @ Ci_full_act.T) if Ci_full_act.shape[1] > 0 else 0.0)
         + (Ca_full @ dm1_act @ Ca_full.T if Ca_full.shape[1] > 0 else 0.0)
@@ -1301,13 +1397,14 @@ def evaluate_mc_pdft_embedded(
         ot_env = integrate_ontop_energy(
             ao_eval,
             mol_grid,
-            C_env_orth,
+            np.zeros((ab_ints.nao, 0), dtype=np.float64) if env_spin_channels is not None else C_env_orth,
             np.zeros((ab_ints.nao, 0), dtype=np.float64),
             np.zeros((0, 0), dtype=np.float64),
             np.zeros((0, 0, 0, 0), dtype=np.float64),
             functional=functional,
             rho_floor=rho_floor,
             batch_size=batch_size,
+            env_spin_channels=env_spin_channels,
         )
         n_act_ao = int(embedded_ints.nao)
         D_act_emb = (

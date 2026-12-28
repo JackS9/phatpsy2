@@ -14,8 +14,10 @@ Bulk FCC nickel is modeled in PHATPSY 2.0 as a **finite embedded cuboctahedral c
 
 | Role | Path |
 | :--- | :--- |
-| Science-only canonical YAML deck ($\mathrm{Ni}_1/\mathrm{Ni}_{12}$, FM `net_spin: 2`) | `examples/Ni13_bulk_localized_vb.yaml` |
-| Unified showcase ladder dataset (10 embedded rungs + $\mathrm{Ni}_2$ & size-series diagnostics) | `data/showcase/bulk_ni_showcase.json` |
+| Science-only canonical YAML deck ($\mathrm{Ni}_1/\mathrm{Ni}_{12}$, FM `net_spin: 2`, frozen baseline) | `examples/Ni13_bulk_localized_vb.yaml` |
+| Companion super-cycle YAML deck (`Ni2..Ni13` `equivalent_to: Ni1`, FCC translation) | `examples/Ni13_bulk_super_cycle_localized_vb.yaml` |
+| Converged Bulk Ni `SZ` embedded state export (`15a / 13b`, paired 15-slot format) | `data/showcase/states/ni_bulk_super_cycle_sz.json` |
+| Unified showcase ladder dataset (10 frozen baseline + 3 super-cycle rungs + diagnostics) | `data/showcase/bulk_ni_showcase.json` |
 | Standalone showcase dataset generator | `tools/generate_bulk_ni_showcase.py` |
 | Sourced experimental benchmarks (schema 2.0) | `data/validation_baselines/experimental_benchmarks.json` |
 | Read-first Jupyter notebook (JupyterLite, no Pyodide) | `notebooks/05_Bulk_Ni13_cluster.ipynb` · [Open in JupyterLite](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=05_Bulk_Ni13_cluster.ipynb) |
@@ -49,9 +51,9 @@ All numbers below are read directly from `data/showcase/bulk_ni_showcase.json` a
 | Cohesive energy $E_{\mathrm{coh}}$ (0 K) | $4.44\text{ eV/atom}$ | $\pm 0.02\text{ eV/atom}$ (**verified**) | $T = 0\text{ K}$ periodic FCC atomization vs. $\mathrm{Ni}(3d^8 4s^2\,{}^3F_4)$ (static ZPE-removed $\approx 4.48\text{ eV/atom}$) | Kittel (2005); Schimka et al. (2013) |
 | Saturation magnetic moment $\mu$ ($T \to 0$) | $0.616\,\mu_B/\mathrm{atom}$ | $\pm 0.002\,\mu_B/\mathrm{atom}$ (**verified**) | $T \to 0\text{ K}, H \to \infty$ ($\sim 0.56\,\mu_B$ spin + $\sim 0.05\,\mu_B$ orbital; itinerant $3d^{9.4}4s^{0.6}$) | Danan, Herr & Meyer, *J. Appl. Phys.* **39**, 669 (1968) |
 
-### Full Embedded $\mathrm{Ni}_1/\mathrm{Ni}_{12}$ Ladder (`data/showcase/bulk_ni_showcase.json`)
+### Full Embedded $\mathrm{Ni}_1/\mathrm{Ni}_{12}$ Frozen Baseline Ladder (`data/showcase/bulk_ni_showcase.json`)
 
-Every embedded rung below uses the canonical cuboctahedral geometry ($R_{\mathrm{NN}} = 4.710\text{ Bohr}$, $a_0 = 6.660946\text{ Bohr}$, `exact_backprojected`, `STO-6G`, FM `net_spin = 2`) and passes exact EDA sum-rule conservation (`residual = 0.0 Ha`). Note that embedded $\mathrm{Ni}_1/\mathrm{Ni}_{12}$ total energies include a constant frozen-spectator atomic offset ($\sim +2.57\text{ Ha/spectator}$ in `exact_backprojected`); all-active cluster binding energies are reported separately in the empirical size series below.
+Every rung below is labeled **`spectator_treatment: "frozen_baseline"`** (fixed atomic ROHF spectator states, canonical cuboctahedral geometry $R_{\mathrm{NN}} = 4.710\text{ Bohr}$, $a_0 = 6.660946\text{ Bohr}$, `exact_backprojected`, `STO-6G`, FM `net_spin = 2`) and passes exact EDA sum-rule conservation (`residual = 0.0 Ha`). Note that frozen-baseline embedded $\mathrm{Ni}_1/\mathrm{Ni}_{12}$ total energies include a constant frozen-spectator atomic offset ($\sim +2.35\text{ to }+2.57\text{ Ha/spectator}$ in `exact_backprojected`); all-active cluster binding energies are reported separately in the empirical size series below.
 
 | Rung | Basis | Correlation Family | Status (`stop_reason`) | $E_{\mathrm{total}}$ (Ha) | $\Delta E_{\mathrm{corr}}$ (mHa) | Isolated $\mathrm{Ni}$ Ref (Ha) | Wall (s) |
 | :--- | :--- | :--- | :--- | ---: | ---: | ---: | ---: |
@@ -66,7 +68,23 @@ Every embedded rung below uses the canonical cuboctahedral geometry ($R_{\mathrm
 | **`oo_mc_pdft_strict_dzp_mixed`** | `DZP_mixed` | `mc_pdft` (`ftPBE`, grid 4) | **converged** (`g = 1.35e-4`) | **$-19510.028647$** | **$-14169.433$** | $-1507.832150$ | **$387.9$** |
 | `pt2_dzp_mixed` | `DZP_mixed` | `pt2` (mutually exclusive) | converged (`g = 1.0e-8`) | $-19495.999860$ | $-140.647$ | $-1505.976755$ | $335.8$ |
 
-At the top converged rung (`oo_mc_pdft_strict_dzp_mixed`, `grid level 4`, `mask_hops = 0`), Becke on-top energy decomposition cleanly separates the active atom (`E_ot(active Ni1) = -63.230593 Ha`) from the 12 frozen spectators (`E_ot(spectator Ni12) = -794.635037 Ha`) with zero mask leakage (`mask_leakage = 0.0`).
+At the top converged frozen-baseline rung (`oo_mc_pdft_strict_dzp_mixed`, `grid level 4`, `mask_hops = 0`), Becke on-top energy decomposition cleanly separates the active atom (`E_ot(active Ni1) = -63.230593 Ha`) from the 12 frozen spectators (`E_ot(spectator Ni12) = -794.635037 Ha`) with zero mask leakage (`mask_leakage = 0.0`).
+
+### Spectator-Atom Equivalence Super-Cycle & $\Delta E_{\mathrm{super}}$ Pricing
+
+Three additive super-cycle rungs (`examples/Ni13_bulk_super_cycle_localized_vb.yaml`, `Ni2..Ni13` `equivalent_to: Ni1` via pure FCC lattice translation, spin-resolved `15α/13β` spectator embedding) eliminate the frozen atomic ROHF ($3d^{10}$ vs. $3d^8 4s^2$) electronic mismatch on spectators while retaining the frozen baseline above unchanged.
+
+!!! note "Non-Variational Outer Fixed-Point Iteration"
+    Each inner VB solve is variational at fixed spectator orbitals and projector, whereas the outer spectator-update super-cycle is a **non-variational fixed-point iteration** (`variational_status: "non_variational_outer_fixed_point"`). Under `SZP_mixed`, opt-in SVD $S$-projection (`18 -> 15` AOs) drops the active Ni $4p$ polarization shell on `SZ` spectators (`min_projection_overlap = 0.7076 < 0.90`); matched-basis **`SZ`** (`sc_l0_strict_1c_sz`, `min_projection_overlap = 1.0`) is therefore the primary clean super-cycle reference.
+
+| Rung | Basis | Correlation | Outer Cycles (`stop_reason`) | $E_{\mathrm{super}}$ (Ha) | $\Delta E_{\mathrm{super}}$ (Ha / eV) | $\Delta E_{\mathrm{env}}$ (Ha) | Full-Cluster $-V/T$ | Min Proj. Overlap | Wall (s) |
+| :--- | :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| **`sc_l0_strict_1c_sz`** | `SZ` | none | `17` (`converged`) | **$-19519.656892$** | **$-28.238325$** (`-768.404`) | $-21.574711$ | `1.999847` | `1.0000` | $296.0$ |
+| `sc_lvb_szp_mixed` | `SZP_mixed` | none | `15` (`converged`) | $-19519.700927$ | $-28.223480$ (`-768.000`) | $-21.632944$ | `1.999908` | `0.7076` | $428.5$ |
+| `sc_mc_pdft_szp_mixed` | `SZP_mixed` | `mc_pdft` (`ftPBE`, grid 4) | `15` (`converged`) | $-19533.564261$ | $-28.091997$ (`-764.422`) | $-21.632944$ | `1.999908` | `0.7076` | $487.4$ |
+
+- The matched-basis `sc_l0_strict_1c_sz` shift (`-28.238325 Ha` across 12 spectators, or `-2.353 Ha/spectator`) brings the full-cluster virial ratio to **`1.999847`**, and its converged `Ni1` spin-resolved state is exported to `data/showcase/states/ni_bulk_super_cycle_sz.json` (`15.000000α / 13.000000β = 28.000000e`, exact 4-element list format) to seed subsurface `Ni5` in the clean $\mathrm{Ni}(100)$ slab and $\mathrm{CO}/\mathrm{Ni}(100)$ studies.
+- On `sc_mc_pdft_szp_mixed`, `MC-PDFT` (`ftPBE`, grid level 4) is evaluated **once** atop the VB-converged super-cycle state using spin-resolved spectator densities (`ΔE_corr = -13863.334 mHa`, `E_ot = -830.998283 Ha`, exact EDA sum rule `0.0 Ha`).
 
 ---
 
@@ -139,7 +157,7 @@ In the localized integer-spin $3d^8 4s^2$ model, every active Ni carries $2.0\,\
 | ID | Compromise | Quantitative Bound in `bulk_ni_showcase.json` |
 | :--- | :--- | :--- |
 | **TM-C1** | Local basis truncation (`SZ → SZP_mixed → DZP_mixed`); full `DZ`/`DZP` gated on GCP/memmap | Full `SZ → SZP_mixed → DZP_mixed` ladder recorded |
-| **TM-C2** | Finite embedded cluster (open BCs, `exact_backprojected`), not periodic PBC | Size series $\mathrm{Ni}_1 \to \mathrm{Ni}_2 \to \mathrm{Ni}_5 \to \mathrm{Ni}_1/\mathrm{Ni}_{12}$ |
+| **TM-C2** | Finite embedded cluster (open BCs, `exact_backprojected`), not periodic PBC *(updated: additive super-cycle rungs eliminate the frozen atomic ROHF spectator mismatch and price $\Delta E_{\mathrm{super}}$; open BCs remain)* | Size series $\mathrm{Ni}_1 \to \mathrm{Ni}_2 \to \mathrm{Ni}_5 \to \mathrm{Ni}_1/\mathrm{Ni}_{12}$ + 3 super-cycle rungs (`ΔE_super = -28.238 Ha` at `SZ`) |
 | **TM-C3** | `2` active + `4` inactive valence orbitals/Ni (`[Ar]` core frozen) | Bare VB vs. `MC-PDFT` (`ftPBE`) vs. mutually exclusive `PT2` |
 | **TM-C4** | Unrelaxed `MC-PDFT` + `OO-MC-PDFT` + mutually exclusive `PT2`/`OO-PT2` (never summed) | All 10 embedded rungs converged with exact EDA sum rule |
 | **TM-C5** | Frozen FCC substrate geometry ($a_0 = 6.661\text{ Bohr}$, $R_{\mathrm{NN}} = 4.710\text{ Bohr}$) | 1D isotropic lattice scan on $\mathrm{Ni}_2$ `SZP` |

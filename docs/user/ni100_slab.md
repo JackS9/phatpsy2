@@ -16,8 +16,10 @@ The clean $\mathrm{Ni}(100)$ surface is modeled in PHATPSY 2.0 as a **finite emb
 
 | Role | Path |
 | :--- | :--- |
-| Science-only canonical YAML deck ($\mathrm{Ni}_4/\mathrm{Ni}_9$, FM `net_spin: 8`) | `examples/Ni100_slab_localized_vb.yaml` |
-| Unified showcase ladder dataset (12 plaquette rungs + FM/AFM, IP, $z$-relaxation) | `data/showcase/ni100_slab_showcase.json` |
+| Science-only canonical YAML deck ($\mathrm{Ni}_4/\mathrm{Ni}_9$, FM `net_spin: 8`, frozen baseline) | `examples/Ni100_slab_localized_vb.yaml` |
+| Companion super-cycle YAML deck (`Ni6..Ni13` `equivalent_to` `Ni1..Ni4`, bulk-seeded `Ni5`) | `examples/Ni100_slab_super_cycle_localized_vb.yaml` |
+| Converged Clean $\mathrm{Ni}(100)$ surface `SZ` embedded state export (`15a / 13b`) | `data/showcase/states/ni100_slab_surface_super_cycle_sz.json` |
+| Unified showcase ladder dataset (12 frozen baseline + 2 super-cycle rungs + diagnostics) | `data/showcase/ni100_slab_showcase.json` |
 | Standalone showcase dataset generator | `tools/generate_ni100_slab_showcase.py` |
 | Sourced experimental benchmarks (schema 2.0) | `data/validation_baselines/experimental_benchmarks.json` |
 | Read-first Jupyter notebook (JupyterLite, no Pyodide) | `notebooks/06_Ni100_clean_slab.ipynb` · [Open in JupyterLite](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=06_Ni100_clean_slab.ipynb) |
@@ -37,9 +39,9 @@ All numbers below are read directly from `data/showcase/ni100_slab_showcase.json
 | Interlayer relaxation $\Delta d_{12}/d_0$ | $-1.0\%$ | $\pm 1.0\%$ (**verified**) | Quantitative LEED / MEIS at $T \approx 300\text{ K}$ (bulk $d_0 = 1.762\text{ Å} = 3.330\text{ Bohr}$; slight inward contraction) | Oed et al. (1989); Frenken et al. (1983); Demuth et al. (1975) |
 | Surface energy $\gamma_{(100)}$ | $2.45\text{ J/m}^2$ | No expt facet uncertainty (`sourced_no_uncertainty_in_compilation`) | Periodic DFT (FCD-LMTO, $0\text{ K}$) facet-specific oracle; polycrystalline liquid-tension expt `2.00–2.38 J/m^2` | Vitos et al., *Surf. Sci.* **411**, 186 (1998) |
 
-### Full Embedded $\mathrm{Ni}_4/\mathrm{Ni}_9(100)$ Ladder (`data/showcase/ni100_slab_showcase.json`)
+### Full Embedded $\mathrm{Ni}_4/\mathrm{Ni}_9(100)$ Frozen Baseline Ladder (`data/showcase/ni100_slab_showcase.json`)
 
-All 12 rungs below converge cleanly (`converged = True`), preserve the exact EDA sum rule (`residual <= 3.6e-12 Ha`), and treat **MC-PDFT** (`ftPBE`, **grid level 4**) and **pair-domain PT2** as mutually exclusive correlation channels (**never summed**).
+All 12 rungs below are labeled **`spectator_treatment: "frozen_baseline"`**, converge cleanly (`converged = True`), preserve the exact EDA sum rule (`residual <= 3.6e-12 Ha`), and treat **MC-PDFT** (`ftPBE`, **grid level 4**) and **pair-domain PT2** as mutually exclusive correlation channels (**never summed**).
 
 | Rung | Basis | Domain / Method | Status (`stop_reason`) | $E_{\mathrm{total}}$ (Ha) | $\Delta E_{\mathrm{corr}}$ (mHa) | Wall (s) |
 | :--- | :--- | :--- | :--- | ---: | ---: | ---: |
@@ -55,6 +57,21 @@ All 12 rungs below converge cleanly (`converged = True`), preserve the exact EDA
 | **`mc_pdft_szp_mixed`** | `SZP_mixed` | **`MC-PDFT` (`ftPBE`, grid 4)** | **converged** (`g = 1.0e-8`) | **$-19513.451443$** | **$-14009.905$** | **$495.6$** |
 | `pt2_szp_mixed` | `SZP_mixed` | `PT2` (mutually exclusive) | converged (`g = 1.0e-8`) | $-19499.492918$ | $-51.379$ | $245.5$ |
 | `lvb_dzp_mixed` | `DZP_mixed` | `strict_1c`, bare VB | converged (`g = 0.0`) | $-19515.789748$ | $0.000$ | $2945.3$ |
+
+### Spectator-Atom Equivalence Super-Cycle & $\Delta E_{\mathrm{super}}$ Pricing
+
+Two additive matched-basis `SZ` super-cycle rungs (`examples/Ni100_slab_super_cycle_localized_vb.yaml`) map the 8 lateral first-layer border spectators (`Ni6..Ni13`, $z = 0$) by pure surface lattice translation onto their matching active surface corners (`Ni1..Ni4`: `Ni6,Ni10 -> Ni1`, `Ni8,Ni11 -> Ni2`, `Ni9,Ni13 -> Ni3`, `Ni7,Ni12 -> Ni4`), while subsurface hollow `Ni5` ($z = -3.330473\text{ Bohr}$) is held `fixed_state: true` seeded from the converged Bulk Ni `SZ` state (`data/showcase/states/ni_bulk_super_cycle_sz.json`) rather than copying undercoordinated surface atoms.
+
+!!! note "Non-Variational Outer Fixed-Point Iteration"
+    Each inner VB solve is variational at fixed spectator orbitals and projector, whereas the outer super-cycle is a **non-variational fixed-point iteration** (`variational_status: "non_variational_outer_fixed_point"`). All four active corners retain identical Löwdin electron counts (`Ni1..Ni4 = 28.000284e` each), confirming preserved $C_{4v}$ equivalence.
+
+| Rung | Basis | Correlation | Outer Cycles (`stop_reason`) | $E_{\mathrm{super}}$ (Ha) | $\Delta E_{\mathrm{super}}$ (Ha / eV) | $\Delta E_{\mathrm{env}}$ (Ha) | Full-Cluster $-V/T$ | Wall (s) |
+| :--- | :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: |
+| **`sc_l0_strict_1c_sz`** | `SZ` | none | `18` (`converged`) | **$-19520.774551$** | **$-22.046915$** (`-599.927`) | $-18.824446$ | `1.999954` | $344.9$ |
+| `sc_mc_pdft_sz` | `SZ` | `mc_pdft` (`ftPBE`, grid 4) | `18` (`converged`) | $-19534.566084$ | $-21.956356$ (`-597.463`) | $-18.824446$ | `1.999954` | $411.8$ |
+
+- The converged `sc_l0_strict_1c_sz` surface state (`Ni1`: `15.000000α / 13.000000β = 28.000000e`) is exported to `data/showcase/states/ni100_slab_surface_super_cycle_sz.json` to seed the $\mathrm{CO}/\mathrm{Ni}(100)$ clean-slab-seeded frozen-spectator rungs with zero adsorbate polarization bleed.
+- On `sc_mc_pdft_sz`, `MC-PDFT` (`ftPBE`, grid level 4) is evaluated **once** atop the VB-converged super-cycle state using spin-resolved spectator densities (`ΔE_corr = -13791.533 mHa`, exact EDA sum rule).
 
 ---
 
@@ -101,7 +118,7 @@ print("Preset:", applied.preset.name, "| Basis:", applied.deck.control.default_b
 
 ## Approved Compromise Register (`TM-C1`–`TM-C7`)
 
-All seven compromises (**TM-C1** basis truncation `SZ → SZP_mixed → DZP_mixed`, **TM-C2** finite embedded plaquette vs. periodic slab, **TM-C3** `2` active + `4` inactive orbitals/Ni with frozen `[Ar]` cores, **TM-C4** mutually exclusive `MC-PDFT` vs. `PT2` never summed, **TM-C5** frozen FCC bulk lattice with 1D $z$-relaxation bound, **TM-C6** localized `2.0 μ_B/Ni` FM + explicit `4{,}900`-det AFM check, and **TM-C7** `STO-6G` non-relativistic Hamiltonian) are approved and bounded directly in `data/showcase/ni100_slab_showcase.json`.
+All seven compromises (**TM-C1** basis truncation `SZ → SZP_mixed → DZP_mixed`, **TM-C2** finite embedded plaquette vs. periodic slab — updated to note that additive super-cycle rungs eliminate the frozen atomic ROHF spectator mismatch and price $\Delta E_{\mathrm{super}} = -22.047\text{ Ha}$ at `SZ` while open BCs remain, **TM-C3** `2` active + `4` inactive orbitals/Ni with frozen `[Ar]` cores, **TM-C4** mutually exclusive `MC-PDFT` vs. `PT2` never summed, **TM-C5** frozen FCC bulk lattice with 1D $z$-relaxation bound, **TM-C6** localized `2.0 μ_B/Ni` FM + explicit `4{,}900`-det AFM check, and **TM-C7** `STO-6G` non-relativistic Hamiltonian) are approved and bounded directly in `data/showcase/ni100_slab_showcase.json`.
 
 ---
 

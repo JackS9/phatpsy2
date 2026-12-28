@@ -68,10 +68,12 @@ from tools._tm_showcase_common import (  # noqa: E402  (pins BLAS threads on imp
     HARTREE_TO_MHA,
     TM_SHOWCASE_TOLERANCES,
     approved_tm_compromise_register,
+    build_where_ran_block,
     configure_tm_deck,
     extract_eda_compact,
     extract_energy_and_conv,
     extract_interpretability,
+    extract_super_cycle_block,
     git_short_sha,
     load_cache,
     load_stage_b_benchmark,
@@ -89,6 +91,7 @@ from phatpsy.showcase_dataset import (  # noqa: E402
     ConvergenceRecord,
     ShowcaseDataset,
     ShowcaseRungRecord,
+    assert_valid_showcase_dataset,
 )
 from phatpsy.vb_driver import (  # noqa: E402
     LocalizedVBDriver,
@@ -1344,7 +1347,10 @@ def _co_ni100_compromise_register() -> List[Dict[str, Any]]:
             ),
         },
         "TM-C2": {
-            "bound_in_dataset": "Empirical atop size series CO/Ni1 -> CO/Ni1/Ni8 -> CO/Ni4/Ni9 (SZ) and Ni4/Ni9 multi-site ordering.",
+            "bound_in_dataset": (
+                "Empirical atop size series CO/Ni1 -> CO/Ni1/Ni8 -> CO/Ni4/Ni9 (SZ), Ni4/Ni9 "
+                "multi-site ordering, and clean-slab-seeded frozen-spectator rungs pricing DeltaE_super (R11)."
+            ),
         },
         "TM-C4": {
             "expected_error_direction": (
@@ -1703,6 +1709,332 @@ def generate_co_ni100_showcase(
     return dataset
 
 
+BULK_SC_STATE_REL = "data/showcase/states/ni_bulk_super_cycle_sz.json"
+SLAB_SC_SURFACE_STATE_REL = "data/showcase/states/ni100_slab_surface_super_cycle_sz.json"
+
+
+def _make_clean_slab_seeded_co_deck(
+    site: str,
+    z_c_bohr: float,
+    r_co_bohr: float,
+) -> CalculationDeck:
+    """Build an R11 clean-slab-seeded frozen-spectator CO/Ni4/Ni9 deck (zero polarization bleed)."""
+    base = CalculationDeck.from_yaml(REPO_ROOT / SITE_DECK_RELS[site])
+    sx, sy = SITE_XY[site]
+    dk = set_upright_co_coords(base, sx, sy, z_c_bohr, r_co_bohr)
+    dk.title = f"CO/Ni4/Ni9(100) {site} Clean-Slab-Seeded Frozen Spectators (SZ, R11)"
+    dk.control.spectator_update = "frozen"
+    for a in dk.geometry:
+        if a.element == "Ni" and not a.is_active:
+            a.active = False
+            a.clamped = True
+            a.fixed_state = True
+            a.equivalent_to = None
+            a.embedded_state = BULK_SC_STATE_REL if a.id == "Ni5" else SLAB_SC_SURFACE_STATE_REL
+    return dk
+
+
+def update_co_ni100_clean_seeded(
+    output_path: Path = DEFAULT_OUTPUT,
+    warm_dir: Path = DEFAULT_WARM_DIR,
+) -> Dict[str, Any]:
+    """Preserve frozen baseline rungs 0..33 and append R11 clean-slab-seeded CO/Ni4/Ni9 SZ rungs."""
+    t0 = time.perf_counter()
+    if not (REPO_ROOT / BULK_SC_STATE_REL).is_file() or not (REPO_ROOT / SLAB_SC_SURFACE_STATE_REL).is_file():
+        raise FileNotFoundError(
+            "Missing super-cycle state files; run Bulk Ni and Ni(100) slab --update-super-cycle first."
+        )
+
+    data = json.loads(output_path.read_text(encoding="utf-8"))
+    slab_data = json.loads(CLEAN_SLAB_SHOWCASE_PATH.read_text(encoding="utf-8"))
+    slab_by_id = {r["rung_id"]: r for r in slab_data["rungs"]}
+    for need in ("sc_l0_strict_1c_sz", "sc_mc_pdft_sz"):
+        if need not in slab_by_id:
+            raise KeyError(f"Clean slab showcase missing required super-cycle rung {need!r}.")
+
+    e_slab_vb_live = float(slab_by_id["sc_l0_strict_1c_sz"]["observables"]["total_energy_ha"])
+    e_slab_mp_live = float(slab_by_id["sc_mc_pdft_sz"]["observables"]["total_energy_ha"])
+    gas_sz = data["provenance"]["gas_co_references"]["SZ"]
+    e_gas_vb = float(gas_sz["energies"]["none"]["energy_ha"])
+    e_gas_mp = float(gas_sz["energies"]["mc_pdft"]["energy_ha"])
+    site_opts = data["provenance"]["multi_site_geometry_optimizations"]["co_ni4_ni9_sz"]
+
+    frozen_rungs = [r for r in data["rungs"] if not r["rung_id"].startswith("sc_clean_seeded_")]
+    for r in frozen_rungs:
+        r["observables"]["spectator_treatment"] = "frozen_baseline"
+    frozen_by_id = {r["rung_id"]: r for r in frozen_rungs}
+
+    cs_cache_path = REPO_ROOT / "build" / "co_ni100_clean_seeded_cache.json"
+    cs_cache = load_cache(cs_cache_path)
+    frozen_env_by_site: Dict[str, Optional[float]] = cs_cache.setdefault("frozen_env_by_site", {})
+    cached_rungs: Dict[str, Any] = cs_cache.setdefault("rungs", {})
+    cached_pricing: Dict[str, Any] = cs_cache.setdefault("pricing", {})
+
+    # Compute/load exact JSON-matched clean-slab reference (B_json) so E_ads cancels
+    # the 0.000284e Löwdin corner-tail rounding identically to 0.000000 Ha.
+    if "clean_slab_json_ref" not in cs_cache:
+        slab_dk = CalculationDeck.from_yaml(REPO_ROOT / CLEAN_SLAB_DECK_REL)
+        slab_dk.control.spectator_update = "frozen"
+        for a in slab_dk.geometry:
+            if a.element == "Ni" and not a.is_active:
+                a.active = False
+                a.clamped = True
+                a.fixed_state = True
+                a.equivalent_to = None
+                a.embedded_state = BULK_SC_STATE_REL if a.id == "Ni5" else SLAB_SC_SURFACE_STATE_REL
+        slab_dk = configure_tm_deck(
+            slab_dk,
+            basis_label="SZ",
+            correlation="mc_pdft",
+            mask_hops=0,
+            vb_orbital_specs=build_surface_plaquette_vb_specs(slab_dk, spin_ordering="fm"),
+        )
+        slab_dk.control.mc_pdft_slab_mode = "s1"
+        _log("  [ref] clean Ni4/Ni9 fixed_state JSON parity reference...")
+        s_res = run_localized_vb(slab_dk, quiet=True)
+        cs_cache["clean_slab_json_ref"] = {
+            "e_vb_json_ha": round(float(s_res["total_energy"]), 8),
+            "e_mp_json_ha": round(float(s_res["mc_pdft"]["energy_ha"]), 8),
+            "e_env_json_ha": round(float(s_res["embedding_diagnostics"]["env_core_energy_ha"]), 8),
+            "env_alpha_electrons": float(s_res["embedding_diagnostics"].get("env_alpha_electrons", 0.0)),
+            "env_beta_electrons": float(s_res["embedding_diagnostics"].get("env_beta_electrons", 0.0)),
+            "env_total_electrons": float(s_res["embedding_diagnostics"].get("env_total_electrons", 0.0)),
+            "n_elec_integrated": round(float(s_res["mc_pdft"]["n_elec_integrated"]), 6),
+        }
+        save_cache(cs_cache_path, cs_cache)
+
+    cs_ref = cs_cache["clean_slab_json_ref"]
+    e_slab_vb = float(cs_ref["e_vb_json_ha"])
+    e_slab_mp = float(cs_ref["e_mp_json_ha"])
+    e_env_slab = float(cs_ref["e_env_json_ha"])
+    clean_slab_json_parity = {
+        **cs_ref,
+        "e_vb_live_sc_ha": round(e_slab_vb_live, 8),
+        "e_mp_live_sc_ha": round(e_slab_mp_live, 8),
+        "delta_vb_ha": round(e_slab_vb - e_slab_vb_live, 8),
+        "delta_mp_ha": round(e_slab_mp - e_slab_mp_live, 8),
+    }
+
+    new_rungs: List[Dict[str, Any]] = []
+    pricing_rows: List[Dict[str, Any]] = []
+
+    for site in SITES:
+        opt_geom = site_opts[site]["optimized_geometry"]
+        z_c = float(opt_geom["z_c_bohr"])
+        r_co = float(opt_geom["d_c_o_bohr"])
+        base_co_dk = _make_clean_slab_seeded_co_deck(site, z_c, r_co)
+        geom_metrics = extract_co_geometry_metrics(base_co_dk)
+        warm_key = f"sc_clean_seeded_ni4_sz_{site}"
+
+        # Measure matched frozen-baseline CO/Ni4/Ni9 env_core_energy_ha (same Ni4 + CO cores!)
+        if site not in frozen_env_by_site:
+            f_base = CalculationDeck.from_yaml(REPO_ROOT / SITE_DECK_RELS[site])
+            sx, sy = SITE_XY[site]
+            f_dk = set_upright_co_coords(f_base, sx, sy, z_c, r_co)
+            f_dk = configure_tm_deck(
+                f_dk,
+                basis_label="SZ",
+                correlation="none",
+                mask_hops=0,
+                vb_orbital_specs=build_surface_plaquette_vb_specs(f_dk, spin_ordering="fm"),
+            )
+            _log(f"  [ref] frozen CO/Ni4/Ni9 {site} SZ env_core_energy_ha...")
+            f_res = run_localized_vb(f_dk, quiet=True)
+            frozen_env_by_site[site] = (
+                round(float(f_res["embedding_diagnostics"]["env_core_energy_ha"]), 8)
+                if "env_core_energy_ha" in f_res.get("embedding_diagnostics", {})
+                else None
+            )
+            save_cache(cs_cache_path, cs_cache)
+        f_env_site = frozen_env_by_site[site]
+
+        for corr, preset_label, e_clean_ref, e_gas_ref, frozen_id, rid_prefix, desc in (
+            (
+                "none",
+                "lvb_sz",
+                e_slab_vb,
+                e_gas_vb,
+                f"lvb_sz_{site}",
+                "sc_clean_seeded_lvb_sz",
+                "Clean-slab-seeded frozen-spectator MaskedVB (SZ/STO-6G, R11)",
+            ),
+            (
+                "mc_pdft",
+                "mc_pdft_sz",
+                e_slab_mp,
+                e_gas_mp,
+                f"mc_pdft_sz_{site}",
+                "sc_clean_seeded_mc_pdft_sz",
+                "Clean-slab-seeded frozen-spectator MC-PDFT ftPBE (SZ/STO-6G, grid=4, R11)",
+            ),
+        ):
+            rid = f"{rid_prefix}_{site}"
+            if rid in cached_rungs and rid in cached_pricing:
+                _log(f"  [cache] {rid}")
+                new_rungs.append(cached_rungs[rid])
+                pricing_rows.append(cached_pricing[rid])
+                continue
+            vb_specs = build_surface_plaquette_vb_specs(base_co_dk, spin_ordering="fm")
+            dk = configure_tm_deck(base_co_dk, basis_label="SZ", correlation=corr, mask_hops=0, vb_orbital_specs=vb_specs)
+            dk.control.spectator_update = "frozen"
+            dhash = compute_canonical_deck_hash(dk)
+            warm_orbs = load_warm_orbitals(warm_dir, warm_key) if corr != "none" else None
+
+            _log(f"  [clean-seeded] {rid} (site={site}, z_C={z_c:.4f}, r_CO={r_co:.4f}, corr={corr})...")
+            t_r = time.perf_counter()
+            res = run_localized_vb(dk, quiet=True, warm_orbitals=warm_orbs)
+            wt = round(time.perf_counter() - t_r, 3)
+
+            if corr == "none":
+                save_warm_orbitals(warm_dir, warm_key, res)
+
+            sc_block = extract_super_cycle_block(res)
+            sc_block["clean_slab_seed_source"] = (
+                "data/showcase/ni100_slab_showcase.json#sc_l0_strict_1c_sz"
+                if corr == "none"
+                else "data/showcase/ni100_slab_showcase.json#sc_mc_pdft_sz"
+            )
+            sc_block["surface_state_file"] = SLAB_SC_SURFACE_STATE_REL
+            sc_block["subsurface_state_file"] = BULK_SC_STATE_REL
+
+            e_tot, conv, drift = extract_energy_and_conv(res, corr)
+            e_vb = float(res["total_energy"])
+            e_ads_ha = e_tot - e_clean_ref - e_gas_ref
+            e_ads_kcal = e_ads_ha * HARTREE_TO_KCAL
+            e_ads_ev = e_ads_ha * HARTREE_TO_EV
+
+            eda = extract_eda_compact(res, dk, system_name=f"CO/Ni4/Ni9 ({rid})")
+            interp = extract_interpretability(res, dk, drift=drift, spin_ordering="fm")
+            mayer = extract_co_mayer_summary(res, ACTIVE_NI4_IDS)
+            env_core = (
+                round(float(res["embedding_diagnostics"]["env_core_energy_ha"]), 8)
+                if "env_core_energy_ha" in res.get("embedding_diagnostics", {})
+                else None
+            )
+            de_env_vs_frozen_co = (
+                round(float(env_core) - float(f_env_site), 8)
+                if (env_core is not None and f_env_site is not None)
+                else None
+            )
+            fc_vir = (
+                round(float(res["full_cluster_virial_ratio"]), 6)
+                if res.get("full_cluster_virial_ratio") is not None
+                else None
+            )
+
+            observables: Dict[str, Any] = {
+                "site": site,
+                "cluster": "CO/Ni4/Ni9",
+                "total_energy_ha": round(e_tot, 8),
+                "vb_reference_energy_ha": round(e_vb, 8),
+                "correlation_shift_mha": round((e_tot - e_vb) * HARTREE_TO_MHA, 4),
+                "clean_slab_energy_ha": round(e_clean_ref, 8),
+                "gas_co_energy_ha": round(e_gas_ref, 8),
+                "e_ads_ha": round(e_ads_ha, 8),
+                "e_ads_kcal_mol": round(e_ads_kcal, 3),
+                "e_ads_ev": round(e_ads_ev, 5),
+                "virial_ratio": round(float(res["virial_ratio"]), 6) if res.get("virial_ratio") is not None else None,
+                "full_cluster_virial_ratio": fc_vir,
+                "env_core_energy_ha": env_core,
+                "e_env_frozen_co_ha": f_env_site,
+                "delta_e_env_vs_frozen_co_ha": de_env_vs_frozen_co,
+                "spectator_states_matched_to_clean_slab": True,
+                "spectator_treatment": "clean_slab_seeded_frozen",
+                "frozen_baseline_rung_id": frozen_id,
+                "geometry": geom_metrics,
+                "mayer_bond_orders": mayer,
+                "correlation_family": "mc_pdft" if corr == "mc_pdft" else "none",
+                "super_cycle": sc_block,
+                "eda": eda,
+            }
+            notes = [
+                "R11 clean-slab-seeded frozen-spectator workflow: lateral Ni6..Ni13 seeded from converged clean Ni(100) super-cycle surface state, subsurface Ni5 from Bulk Ni SZ super-cycle state, all held fixed_state=True with control.spectator_update='frozen' (zero adsorbate polarization bleed; spectator states identical to clean slab).",
+                "Evaluated at identical SZ-optimized (z_C, r_CO) geometry as frozen baseline rung to isolate pure spectator-state shift DeltaE_super; delta_e_env_vs_frozen_co_ha compares matched Ni4+CO active-core configurations.",
+            ]
+            rec = ShowcaseRungRecord(
+                rung_id=rid,
+                preset=preset_label,
+                basis="SZ",
+                deck_hash=dhash,
+                convergence=conv,
+                observables=observables,
+                interpretability=interp,
+                wall_time_s=wt,
+                is_reference=False,
+                method_summary=f"CO/Ni4/Ni9(100) {site} site — {desc}",
+                notes=notes,
+            )
+            rec_dict = rec.to_dict()
+            new_rungs.append(rec_dict)
+
+            f_rung = frozen_by_id[frozen_id]
+            e_ads_frozen_kcal = float(f_rung["observables"]["e_ads_kcal_mol"])
+            e_ads_frozen_ev = float(f_rung["observables"]["e_ads_ev"])
+            prow = {
+                "site": site,
+                "correlation": corr,
+                "clean_seeded_rung_id": rid,
+                "frozen_baseline_rung_id": frozen_id,
+                "e_ads_frozen_kcal_mol": round(e_ads_frozen_kcal, 3),
+                "e_ads_clean_seeded_kcal_mol": round(e_ads_kcal, 3),
+                "delta_e_ads_super_kcal_mol": round(e_ads_kcal - e_ads_frozen_kcal, 3),
+                "delta_e_ads_super_ev": round(e_ads_ev - e_ads_frozen_ev, 5),
+                "e_env_clean_slab_ha": e_env_slab,
+                "e_env_clean_seeded_co_ha": env_core,
+                "e_env_frozen_co_ha": f_env_site,
+                "delta_e_env_vs_frozen_co_ha": de_env_vs_frozen_co,
+                "spectator_states_matched_to_clean_slab": True,
+                "full_cluster_virial_ratio": fc_vir,
+                "bo_c_o": mayer["bo_c_o"],
+                "sum_bo_ni_c": mayer["sum_bo_ni_c"],
+                "converged": conv.converged,
+                "stop_reason": conv.stop_reason,
+                "wall_time_s": wt,
+            }
+            pricing_rows.append(prow)
+            cached_rungs[rid] = rec_dict
+            cached_pricing[rid] = prow
+            save_cache(cs_cache_path, cs_cache)
+            _log(
+                f"  [done] {rid}: E_ads={e_ads_kcal:+.3f} kcal/mol "
+                f"(frozen={e_ads_frozen_kcal:+.3f}, dE_super={e_ads_kcal - e_ads_frozen_kcal:+.3f} kcal/mol), "
+                f"dE_env_vs_frozen_co={de_env_vs_frozen_co}, {wt:.1f}s"
+            )
+
+    # Honest site ordering summaries (zero claims beyond computed data)
+    ordering: Dict[str, Any] = {}
+    for corr in ("none", "mc_pdft"):
+        rows_c = [r for r in pricing_rows if r["correlation"] == corr]
+        frozen_ord = [r["site"] for r in sorted(rows_c, key=lambda x: x["e_ads_frozen_kcal_mol"])]
+        seeded_ord = [r["site"] for r in sorted(rows_c, key=lambda x: x["e_ads_clean_seeded_kcal_mol"])]
+        ordering[corr] = {
+            "frozen_baseline_order": frozen_ord,
+            "clean_seeded_order": seeded_ord,
+        }
+
+    data["rungs"] = frozen_rungs + new_rungs
+    prov = data["provenance"]
+    prov["super_cycle_pricing"] = {
+        "workflow": "R11 clean-slab-seeded frozen-spectator (control.spectator_update='frozen', zero equivalent_to)",
+        "clean_slab_surface_state": SLAB_SC_SURFACE_STATE_REL,
+        "bulk_subsurface_state": BULK_SC_STATE_REL,
+        "clean_slab_reference_rungs": {
+            "none": "data/showcase/ni100_slab_showcase.json#sc_l0_strict_1c_sz",
+            "mc_pdft": "data/showcase/ni100_slab_showcase.json#sc_mc_pdft_sz",
+        },
+        "clean_slab_json_parity": clean_slab_json_parity,
+        "site_ordering_sz": ordering,
+        "comparisons": pricing_rows,
+    }
+    prov["compromise_register"] = _co_ni100_compromise_register()
+    prov["where_ran"] = build_where_ran_block(round(time.perf_counter() - t0, 3))
+    data["code_version"] = git_short_sha()
+    assert_valid_showcase_dataset(data)
+    output_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    _log(f"Updated {output_path} with {len(new_rungs)} clean-seeded rungs ({len(data['rungs'])} total).")
+    return data
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Generate TM Stage D CO/Ni(100) showcase dataset (schema 1.0).")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Output JSON path.")
@@ -1711,7 +2043,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--no-cache", action="store_true", help="Disable incremental cache.")
     parser.add_argument("--cache", type=Path, default=DEFAULT_CACHE, help="Incremental cache JSON path.")
     parser.add_argument("--warm-dir", type=Path, default=DEFAULT_WARM_DIR, help="Warm-orbital cache directory.")
+    parser.add_argument(
+        "--update-clean-seeded",
+        action="store_true",
+        help="Preserve existing frozen baseline rungs 0..33 and append R11 clean-slab-seeded SZ rungs.",
+    )
     args = parser.parse_args(argv)
+
+    if args.update_clean_seeded:
+        update_co_ni100_clean_seeded(output_path=args.output, warm_dir=args.warm_dir)
+        return 0
 
     generate_co_ni100_showcase(
         output_path=args.output,

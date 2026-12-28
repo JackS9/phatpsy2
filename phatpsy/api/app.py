@@ -129,7 +129,7 @@ CONSOLE_TUTORIAL_EXAMPLES: tuple[Dict[str, Any], ...] = (
         "dataset": "data/showcase/bulk_ni_showcase.json",
         "recommended_endpoint": "/api/v1/vb",
         "basis": "DZP_mixed",
-        "spin_note": "Finite embedded Ni1/Ni12 cuboctahedron (open BCs, exact_backprojected, STO-6G — not periodic PBC; FM net_spin=2, 1 det; approved TM-C1..TM-C7): pre-baked top converged oo_mc_pdft_strict_dzp_mixed (ftPBE, grid 4) E=-19510.028647 Ha (E_ot(Ni1)=-63.230593 Ha, zero mask leakage); mutually exclusive pt2_dzp_mixed E=-19495.999860 Ha (MC-PDFT and PT2 are never summed). Explicit FM vs AFM on Ni2 SZP (-32.683 mHa) and Ni4/Ni9 SZ (-0.066 mHa); localized 2.0 mu_B/Ni vs itinerant expt 0.616+/-0.002 mu_B/atom. Fast live preset: l0_strict_1c (SZ) or Ni2 SZP companion (<10 s).",
+        "spin_note": "Finite embedded Ni1/Ni12 cuboctahedron (open BCs, exact_backprojected, STO-6G — not periodic PBC; FM net_spin=2, 1 det; approved TM-C1..TM-C7): pre-baked top converged oo_mc_pdft_strict_dzp_mixed (ftPBE, grid 4) E=-19510.028647 Ha (E_ot(Ni1)=-63.230593 Ha, zero mask leakage); mutually exclusive pt2_dzp_mixed E=-19495.999860 Ha (MC-PDFT and PT2 are never summed). Additive super-cycle sc_l0_strict_1c_sz (SZ, non-variational outer fixed point, 17 cycles, fc_vir=1.999847) E=-19519.656892 Ha (dE_super=-28.238325 Ha vs frozen baseline; updates TM-C2 while open BCs remain). Explicit FM vs AFM on Ni2 SZP (-32.683 mHa) and Ni4/Ni9 SZ (-0.066 mHa); localized 2.0 mu_B/Ni vs itinerant expt 0.616+/-0.002 mu_B/atom. Fast live preset: l0_strict_1c (SZ) or Ni2 SZP companion (<10 s).",
         "docs_path": "docs/user/bulk_ni.md",
     },
     {
@@ -141,7 +141,7 @@ CONSOLE_TUTORIAL_EXAMPLES: tuple[Dict[str, Any], ...] = (
         "dataset": "data/showcase/ni100_slab_showcase.json",
         "recommended_endpoint": "/api/v1/vb",
         "basis": "SZP_mixed",
-        "spin_note": "Finite embedded Ni4/Ni9(100) plaquette (open BCs, exact_backprojected, STO-6G — not a periodic slab; FM net_spin=8, 1 det; approved TM-C1..TM-C7): pre-baked top converged mc_pdft_szp_mixed (ftPBE, grid 4) E=-19513.451443 Ha alongside lvb_dzp_mixed E=-19515.789748 Ha and mutually exclusive pt2_szp_mixed E=-19499.492918 Ha (never summed). Priced loc. +2.428 mHa (SZ); 1-hop OO-MC-PDFT -4.632 mHa (mean_tail=0.0076 < 0.15). Vertical cluster IP 4.341 eV (VB) / 2.502 eV (MC-PDFT) explicitly distinguished from periodic Phi_(100)=5.22+/-0.04 eV. Fast live preset: l0_strict_1c (SZ) or Ni2 SZ companion (<5 s).",
+        "spin_note": "Finite embedded Ni4/Ni9(100) plaquette (open BCs, exact_backprojected, STO-6G — not a periodic slab; FM net_spin=8, 1 det; approved TM-C1..TM-C7): pre-baked top converged mc_pdft_szp_mixed (ftPBE, grid 4) E=-19513.451443 Ha alongside lvb_dzp_mixed E=-19515.789748 Ha and mutually exclusive pt2_szp_mixed E=-19499.492918 Ha (never summed). Additive super-cycle sc_l0_strict_1c_sz (SZ, bulk-seeded Ni5, 18 cycles, fc_vir=1.999954) E=-19520.774551 Ha (dE_super=-22.046915 Ha vs frozen baseline; updates TM-C2 while open BCs remain). Priced loc. +2.428 mHa (SZ); 1-hop OO-MC-PDFT -4.632 mHa (mean_tail=0.0076 < 0.15). Vertical cluster IP 4.341 eV (VB) / 2.502 eV (MC-PDFT) explicitly distinguished from periodic Phi_(100)=5.22+/-0.04 eV. Fast live preset: l0_strict_1c (SZ) or Ni2 SZ companion (<5 s).",
         "docs_path": "docs/user/ni100_slab.md",
     },
     {
@@ -158,7 +158,7 @@ CONSOLE_TUTORIAL_EXAMPLES: tuple[Dict[str, Any], ...] = (
         "dataset": "data/showcase/co_ni100_showcase.json",
         "recommended_endpoint": "/api/v1/vb",
         "basis": "SZP_mixed",
-        "spin_note": "Finite embedded CO/Ni4/Ni9(100) (CAS(10e,11o), 605 dets, FM net_spin=8, neutral dative-pi CO, exact_backprojected, approved TM-C1..TM-C7): models theta -> 0 singleton limit (atop + bridge coexist at low T, atop c(2x2) at theta=0.50 ML; hollow not assumed populated; expt SCAC q_diff(theta -> 0)=-29.6+/-0.7 kcal/mol, singleton nu_CO=2020+/-10 cm^-1). Pre-baked mc_pdft_szp_mixed_top (grid 4, max_cycles_reached) restores atop lowest (+38.7/+82.7 kcal/mol below bridge/hollow); converged CO/Ni1/Ni8 DZP_mixed bare VB E_ads=-47.680 kcal/mol (Blyholder 2pi* share 99.98%); mutually exclusive PT2 (never summed). Fast live preset: lvb_sz (SZ) or CO/Ni1 SZ (<5 s).",
+        "spin_note": "Finite embedded CO/Ni4/Ni9(100) (CAS(10e,11o), 605 dets, FM net_spin=8, neutral dative-pi CO, exact_backprojected, approved TM-C1..TM-C7): models theta -> 0 singleton limit (atop + bridge coexist at low T, atop c(2x2) at theta=0.50 ML; hollow not assumed populated; expt SCAC q_diff(theta -> 0)=-29.6+/-0.7 kcal/mol, singleton nu_CO=2020+/-10 cm^-1). Pre-baked mc_pdft_szp_mixed_top (grid 4, max_cycles_reached) restores atop lowest (+38.7/+82.7 kcal/mol below bridge/hollow); converged CO/Ni1/Ni8 DZP_mixed bare VB E_ads=-47.680 kcal/mol (Blyholder 2pi* share 99.98%); mutually exclusive PT2 (never summed). Clean-slab-seeded frozen-spectator SZ top sc_clean_seeded_lvb_sz_top E_ads=+69.469 kcal/mol (dE_super=+47.225 kcal/mol vs frozen baseline; bare-VB SZ flips to [top, bridge, hollow]). Fast live preset: lvb_sz (SZ) or CO/Ni1 SZ (<5 s).",
         "docs_path": "docs/user/co_ni100.md",
     },
 )
