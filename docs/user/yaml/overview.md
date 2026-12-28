@@ -127,6 +127,15 @@ To exploit molecular point symmetry, an atom can reference another atom:
 * **`symmetry_axis`** (`int` or `str`): Axis for the symmetry operation —
   `1` = $z$, `10` = $y$, `100` = $x$ (legacy Fortran `IXYZ` encoding; the strings
   `"x"`, `"y"`, `"z"` are also accepted).
+* **`spin_flip`** (`bool`, optional): When paired with `equivalent_to`, marks a
+  **relative** $\alpha \leftrightarrow \beta$ spin swap with respect to the parent
+  atom's reference spin state (preserved on YAML round-trip without forcing an
+  absolute `spin: down` label). For star-AFM clusters on closed-packed lattices
+  (e.g., FCC `Ni13` with all 12 neighbors declaring `equivalent_to: Ni1` and
+  `spin_flip: true`), the star flip graph is bipartite and validates without
+  `NonBipartiteSpinGraphError`; parallel-spin nearest-neighbor pairs among flipped
+  children are recorded in `embedding_diagnostics["spin_frustration_notes"]`.
+  If the parent spectator has near-zero spin density, a `UserWarning` is emitted.
 
 ### Warm Starts & Embedded States
 

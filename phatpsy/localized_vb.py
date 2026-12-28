@@ -399,6 +399,76 @@ def _fci_ground_state(
     return float(e), civec
 
 
+def _spin_split_h(ints: Any) -> Tuple[np.ndarray, np.ndarray, bool]:
+    """Return ``(h_alpha, h_beta, is_spin_split)`` from an integral object."""
+    h_a = getattr(ints, "h_alpha", None)
+    h_b = getattr(ints, "h_beta", None)
+    if h_a is not None and h_b is not None:
+        return np.asarray(h_a, dtype=float), np.asarray(h_b, dtype=float), True
+    return ints.h, ints.h, False
+
+
+def _fci_ground_state_spin_split(
+    h1a: np.ndarray,
+    h1b: np.ndarray,
+    eri_act: np.ndarray,
+    nact: int,
+    nelec_act: Tuple[int, int],
+    ecore: float,
+    ci0_guess: Optional[np.ndarray] = None,
+) -> Tuple[float, np.ndarray]:
+    """Deterministic PySCF ``direct_uhf`` ground state for spin-split ``(h1a, h1b)``."""
+    from pyscf import ao2mo, fci, lib
+    from pyscf.fci import cistring
+
+    h1a_s = 0.5 * (h1a + h1a.T)
+    h1b_s = 0.5 * (h1b + h1b.T)
+    if eri_act.ndim == 4:
+        eri4 = np.asarray(eri_act, dtype=float)
+    else:
+        eri4 = np.asarray(ao2mo.restore(1, eri_act, nact), dtype=float)
+    eri_tup = (eri4, eri4, eri4)
+
+    solver = fci.direct_uhf.FCI()
+    solver.max_memory = max(int(solver.max_memory), int(lib.current_memory()[0]) + 4000)
+    solver.conv_tol = 1e-12
+    solver.max_cycle = 200
+    na = int(cistring.num_strings(nact, nelec_act[0]))
+    nb = int(cistring.num_strings(nact, nelec_act[1]))
+    num_dets = na * nb
+    if num_dets <= 512:
+        hdiag = solver.make_hdiag((h1a_s, h1b_s), eri_tup, nact, nelec_act)
+        addr, h0 = solver.pspace((h1a_s, h1b_s), eri_tup, nact, nelec_act, hdiag, num_dets)
+        pw, pv = np.linalg.eigh(0.5 * (h0 + h0.T))
+        v0 = pv[:, 0]
+        if v0.size > 0 and v0[int(np.argmax(np.abs(v0)))] < 0.0:
+            v0 = -v0
+        civec = np.zeros(num_dets, dtype=float)
+        civec[addr] = v0
+        return float(pw[0] + ecore), civec.reshape(na, nb)
+    if ci0_guess is not None and isinstance(ci0_guess, np.ndarray) and ci0_guess.shape == (na, nb):
+        solver.davidson_only = True
+        solver.max_space = 24
+        e, civec = solver.kernel(
+            (h1a_s, h1b_s), eri_tup, nact, nelec_act, ecore=ecore, ci0=ci0_guess
+        )
+        return float(e), civec
+    hdiag = solver.make_hdiag((h1a_s, h1b_s), eri_tup, nact, nelec_act)
+    psize = min(num_dets, 1024)
+    addr, h0 = solver.pspace((h1a_s, h1b_s), eri_tup, nact, nelec_act, hdiag, psize)
+    pw, pv = solver.eig(h0)
+    if psize == num_dets:
+        civec = np.zeros(num_dets, dtype=float)
+        civec[addr] = pv[:, 0]
+        return float(pw[0] + ecore), civec.reshape(na, nb)
+    ci0 = np.zeros(num_dets, dtype=float)
+    ci0[addr] = pv[:, 0]
+    e, civec = solver.kernel(
+        (h1a_s, h1b_s), eri_tup, nact, nelec_act, ecore=ecore, ci0=ci0.reshape(na, nb)
+    )
+    return float(e), civec
+
+
 def cas_energy(inactive: np.ndarray, active: Sequence[np.ndarray], ints: AOIntegrals,
                nelec_act: Optional[Tuple[int, int]] = None) -> float:
     """Full CI in the span of the one-center active orbitals (covalent + all ionic
@@ -407,14 +477,25 @@ def cas_energy(inactive: np.ndarray, active: Sequence[np.ndarray], ints: AOInteg
     from pyscf import ao2mo, fci
 
     S, h = ints.S, ints.h
+    h_a, h_b, is_spin_split = _spin_split_h(ints)
+    h_avg = 0.5 * (h_a + h_b) if is_spin_split else h
     Ci = _sym_orth_cols(inactive, S) if inactive.shape[1] else inactive
     if Ci.shape[1]:
         Dc = Ci @ Ci.T
         Jc, Kc = _ints_jk_from_density(ints, Dc)
-        fock_core = h + 2 * Jc - Kc
-        e_core = float(np.sum(Dc * (h + fock_core)))
+        if is_spin_split:
+            fc_a = h_a + 2 * Jc - Kc
+            fc_b = h_b + 2 * Jc - Kc
+            fock_core = 0.5 * (fc_a + fc_b)
+        else:
+            fock_core = h + 2 * Jc - Kc
+            fc_a = fock_core
+            fc_b = fock_core
+        e_core = float(np.sum(Dc * (h_avg + fock_core)))
     else:
-        fock_core = h
+        fock_core = h_avg
+        fc_a = h_a
+        fc_b = h_b
         e_core = 0.0
     if len(active) == 0:
         return float(e_core + ints.vnn)
@@ -426,6 +507,22 @@ def cas_energy(inactive: np.ndarray, active: Sequence[np.ndarray], ints: AOInteg
     if nelec_act is None:
         nelec_act = (nact // 2, nact - nact // 2)
     h1 = Ca.T @ fock_core @ Ca
+    if is_spin_split:
+        h1a = Ca.T @ fc_a @ Ca
+        h1b = Ca.T @ fc_b @ Ca
+        _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
+        I_a = np.eye(nact)
+        if nelec_act == (nact, nact):
+            dm2 = 4.0 * np.einsum("pq,rs->pqrs", I_a, I_a) - 2.0 * np.einsum("ps,qr->pqrs", I_a, I_a)
+            return float(e_core + ints.vnn + 2.0 * np.trace(h1) + 0.5 * np.sum(eri4 * dm2))
+        if nelec_act == (nact, 0):
+            dm2 = np.einsum("pq,rs->pqrs", I_a, I_a) - np.einsum("ps,qr->pqrs", I_a, I_a)
+            return float(e_core + ints.vnn + np.trace(h1a) + 0.5 * np.sum(eri4 * dm2))
+        if nelec_act == (0, nact):
+            dm2 = np.einsum("pq,rs->pqrs", I_a, I_a) - np.einsum("ps,qr->pqrs", I_a, I_a)
+            return float(e_core + ints.vnn + np.trace(h1b) + 0.5 * np.sum(eri4 * dm2))
+        e, _ = _fci_ground_state_spin_split(h1a, h1b, eri4, nact, nelec_act, float(e_core + ints.vnn))
+        return float(e)
     if nelec_act == (nact, 0):
         _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
         I_a = np.eye(nact)
@@ -478,17 +575,28 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
     from pyscf import ao2mo, fci
 
     S, h = ints.S, ints.h
+    h_a, h_b, is_spin_split = _spin_split_h(ints)
+    h_avg = 0.5 * (h_a + h_b) if is_spin_split else h
     n = ints.nao
 
     Ci = _sym_orth_cols(Xi, S) if Xi.shape[1] else np.zeros((n, 0))
     if Ci.shape[1]:
         Dc = Ci @ Ci.T
         Jc, Kc = _ints_jk_from_density(ints, Dc)
-        Fc = h + 2 * Jc - Kc
-        e_core = float(np.sum(Dc * (h + Fc)))
+        if is_spin_split:
+            Fc_a = h_a + 2 * Jc - Kc
+            Fc_b = h_b + 2 * Jc - Kc
+            Fc = 0.5 * (Fc_a + Fc_b)
+        else:
+            Fc = h + 2 * Jc - Kc
+            Fc_a = Fc
+            Fc_b = Fc
+        e_core = float(np.sum(Dc * (h_avg + Fc)))
     else:
         Dc = np.zeros((n, n))
-        Fc = h
+        Fc = h_avg
+        Fc_a = h_a
+        Fc_b = h_b
         e_core = 0.0
 
     Ya = Xa - Dc @ S @ Xa if (Ci.shape[1] and Xa.shape[1]) else Xa
@@ -501,6 +609,31 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
         dm1_act_a = np.zeros((0, 0))
         dm1_act_b = np.zeros((0, 0))
         e = float(e_core + ints.vnn)
+    elif is_spin_split:
+        h1a = Ca.T @ Fc_a @ Ca
+        h1b = Ca.T @ Fc_b @ Ca
+        _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
+        I_a = np.eye(nact)
+        if nelec_act == (nact, nact):
+            dm1_act_a = I_a.copy()
+            dm1_act_b = I_a.copy()
+            dm2 = 4.0 * np.einsum("pq,rs->pqrs", I_a, I_a) - 2.0 * np.einsum("ps,qr->pqrs", I_a, I_a)
+            e = float(e_core + ints.vnn + np.trace(h1a + h1b) + 0.5 * np.sum(eri4 * dm2))
+        elif nelec_act == (nact, 0):
+            dm1_act_a = I_a.copy()
+            dm1_act_b = np.zeros((nact, nact))
+            dm2 = np.einsum("pq,rs->pqrs", I_a, I_a) - np.einsum("ps,qr->pqrs", I_a, I_a)
+            e = float(e_core + ints.vnn + np.trace(h1a) + 0.5 * np.sum(eri4 * dm2))
+        elif nelec_act == (0, nact):
+            dm1_act_a = np.zeros((nact, nact))
+            dm1_act_b = I_a.copy()
+            dm2 = np.einsum("pq,rs->pqrs", I_a, I_a) - np.einsum("ps,qr->pqrs", I_a, I_a)
+            e = float(e_core + ints.vnn + np.trace(h1b) + 0.5 * np.sum(eri4 * dm2))
+        else:
+            e, civec = _fci_ground_state_spin_split(
+                h1a, h1b, eri4, nact, nelec_act, float(e_core + ints.vnn)
+            )
+            dm1_act_a, dm1_act_b = fci.direct_uhf.make_rdm1s(civec, nact, nelec_act)
     elif nelec_act == (nact, 0):
         _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
         h1 = Ca.T @ Fc @ Ca
@@ -582,6 +715,8 @@ def cas_energy_and_gradient(
     from pyscf import ao2mo, fci
 
     S, h = ints.S, ints.h
+    h_a, h_b, is_spin_split = _spin_split_h(ints)
+    h_avg = 0.5 * (h_a + h_b) if is_spin_split else h
     n = ints.nao
     use_dense_jk = getattr(ints, "eri", None) is not None
     if use_dense_jk:
@@ -609,8 +744,8 @@ def cas_energy_and_gradient(
 
     if Xa.shape[1] == 0:
         Jc, Kc = _ints_jk_from_density(ints, Dc) if not use_dense_jk else (J(Dc), K(Dc))
-        Fc = h + 2 * Jc - Kc
-        e_core = float(np.sum(Dc * (h + Fc)))
+        Fc = h_avg + 2 * Jc - Kc
+        e_core = float(np.sum(Dc * (h_avg + Fc)))
         G_Xi = 2 * (I - S @ Dc) @ (2 * Fc) @ Xi @ Ni if Xi.shape[1] else np.zeros_like(Xi)
         return float(e_core + ints.vnn), G_Xi, np.zeros((n, 0))
 
@@ -629,8 +764,8 @@ def cas_energy_and_gradient(
     if nelec_act == (nact, nact):
         D_tot_half = Dc + Ca @ Ca.T
         J_t, K_t = _ints_jk_from_density(ints, D_tot_half) if not use_dense_jk else (J(D_tot_half), K(D_tot_half))
-        F_tot = h + 2.0 * J_t - K_t
-        e = float(np.sum(D_tot_half * (h + F_tot)) + ints.vnn)
+        F_tot = h_avg + 2.0 * J_t - K_t
+        e = float(np.sum(D_tot_half * (h_avg + F_tot)) + ints.vnn)
         G_Ca = 4.0 * (F_tot @ Ca)
         G_Y = (I - S @ Ca @ Ca.T) @ G_Ca @ T
         G_Xa = (I - S @ Dc) @ G_Y
@@ -639,6 +774,58 @@ def cas_energy_and_gradient(
         return float(e), G_Xi, G_Xa
 
     Jc, Kc = _ints_jk_from_density(ints, Dc) if not use_dense_jk else (J(Dc), K(Dc))
+    if is_spin_split:
+        Fc_a = h_a + 2 * Jc - Kc
+        Fc_b = h_b + 2 * Jc - Kc
+        Fc = 0.5 * (Fc_a + Fc_b)
+        e_core = float(np.sum(Dc * (h_avg + Fc)))
+
+        if nelec_act == (nact, 0):
+            Pa = Ca @ Ca.T
+            Ja, Ka = _ints_jk_from_density(ints, Pa) if not use_dense_jk else (J(Pa), K(Pa))
+            F_act = Fc_a + Ja - Ka
+            e = float(e_core + ints.vnn + np.sum(Pa * (Fc_a + 0.5 * (Ja - Ka))))
+            G_Ca = 2.0 * (F_act @ Ca)
+            G_Y = (I - S @ Ca @ Ca.T) @ G_Ca @ T
+            G_Xa = (I - S @ Dc) @ G_Y
+            A = 2.0 * Fc + 2.0 * Ja - Ka - 0.5 * (S @ Xa @ G_Y.T + G_Y @ Xa.T @ S)
+            G_Xi = 2.0 * (I - S @ Dc) @ A @ Xi @ Ni if Xi.shape[1] else np.zeros_like(Xi)
+            return float(e), G_Xi, G_Xa
+
+        if nelec_act == (0, nact):
+            Pa = Ca @ Ca.T
+            Ja, Ka = _ints_jk_from_density(ints, Pa) if not use_dense_jk else (J(Pa), K(Pa))
+            F_act = Fc_b + Ja - Ka
+            e = float(e_core + ints.vnn + np.sum(Pa * (Fc_b + 0.5 * (Ja - Ka))))
+            G_Ca = 2.0 * (F_act @ Ca)
+            G_Y = (I - S @ Ca @ Ca.T) @ G_Ca @ T
+            G_Xa = (I - S @ Dc) @ G_Y
+            A = 2.0 * Fc + 2.0 * Ja - Ka - 0.5 * (S @ Xa @ G_Y.T + G_Y @ Xa.T @ S)
+            G_Xi = 2.0 * (I - S @ Dc) @ A @ Xi @ Ni if Xi.shape[1] else np.zeros_like(Xi)
+            return float(e), G_Xi, G_Xa
+
+        h1a = Ca.T @ Fc_a @ Ca
+        h1b = Ca.T @ Fc_b @ Ca
+        t3, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=True)
+        ci0_prev = ci_state[0] if (ci_state is not None and len(ci_state) == 1) else None
+        e, civec = _fci_ground_state_spin_split(
+            h1a, h1b, eri4, nact, nelec_act, float(e_core + ints.vnn), ci0_guess=ci0_prev
+        )
+        if ci_state is not None and len(ci_state) == 1:
+            ci_state[0] = civec
+        (dm1a, dm1b), (dm2aa, dm2ab, dm2bb) = fci.direct_uhf.make_rdm12s(civec, nact, nelec_act)
+        dm1 = dm1a + dm1b
+        dm2 = dm2aa + dm2ab + dm2ab.transpose(2, 3, 0, 1) + dm2bb
+        Q = np.einsum("mqrt,pqrt->mp", t3, dm2, optimize=True)
+        G_Ca = 2.0 * (Fc_a @ Ca @ dm1a + Fc_b @ Ca @ dm1b) + 2.0 * Q
+        G_Y = (I - S @ Ca @ Ca.T) @ G_Ca @ T
+        G_Xa = (I - S @ Dc) @ G_Y
+        Pa = Ca @ dm1 @ Ca.T
+        Ja_p, Ka_p = _ints_jk_from_density(ints, Pa) if not use_dense_jk else (J(Pa), K(Pa))
+        A = 2.0 * Fc + 2.0 * Ja_p - Ka_p - 0.5 * (S @ Xa @ G_Y.T + G_Y @ Xa.T @ S)
+        G_Xi = 2.0 * (I - S @ Dc) @ A @ Xi @ Ni if Xi.shape[1] else np.zeros_like(Xi)
+        return float(e), G_Xi, G_Xa
+
     Fc = h + 2 * Jc - Kc
     e_core = float(np.sum(Dc * (h + Fc)))
 

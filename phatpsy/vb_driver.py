@@ -134,6 +134,7 @@ from phatpsy.basis import BasisFunction, ElementData, get_element_basis
 from phatpsy.embedding import (
     EmbeddedAOIntegrals,
     FrozenEnvironmentAtom,
+    _weighted_orth_density,
     build_active_ni_co_integrals,
     embed_collinear_in_c4v_slab,
     embed_diatomic_in_environment,
@@ -323,7 +324,14 @@ def _isolated_atom_energy(sym: str, basis_name: str, custom_functions: Optional[
     return e_atom
 
 
-def _frozen_env_from_atom(atom: AtomConfig, sto_basis: List[STO], basis_name: str) -> FrozenEnvironmentAtom:
+def _frozen_env_from_atom(
+    atom: AtomConfig,
+    sto_basis: List[STO],
+    basis_name: str,
+    *,
+    spin_flip: bool = False,
+    use_atomic_rohf: bool = False,
+) -> FrozenEnvironmentAtom:
     """Build a FrozenEnvironmentAtom from ``atom.embedded_state`` or atomic RHF/ROHF."""
     z_nuc = float(_atomic_num(atom))
     center = (float(atom.xyz[0]), float(atom.xyz[1]), float(atom.xyz[2]))
@@ -334,7 +342,8 @@ def _frozen_env_from_atom(atom: AtomConfig, sto_basis: List[STO], basis_name: st
             repo_root = Path(__file__).resolve().parent.parent
             if (repo_root / p).is_file():
                 p = repo_root / p
-        return FrozenEnvironmentAtom.from_embedded_state(str(p), center, basis_name=basis_name)
+        env = FrozenEnvironmentAtom.from_embedded_state(str(p), center, basis_name=basis_name)
+        return env.with_spin_flip(warn_zero_spin=True) if spin_flip else env
     emb = getattr(atom, "embedded_state", None)
     if emb is not None:
         if isinstance(emb, (str, Path)):
@@ -343,12 +352,18 @@ def _frozen_env_from_atom(atom: AtomConfig, sto_basis: List[STO], basis_name: st
                 repo_root = Path(__file__).resolve().parent.parent
                 if (repo_root / p).is_file():
                     p = repo_root / p
-            return FrozenEnvironmentAtom.from_embedded_state(str(p), center, basis_name=basis_name)
-        payload = emb.to_dict() if hasattr(emb, "to_dict") else dict(emb)
-        return FrozenEnvironmentAtom.from_embedded_state_dict(payload, center, basis_name=basis_name)
+            env = FrozenEnvironmentAtom.from_embedded_state(str(p), center, basis_name=basis_name)
+        else:
+            payload = emb.to_dict() if hasattr(emb, "to_dict") else dict(emb)
+            env = FrozenEnvironmentAtom.from_embedded_state_dict(payload, center, basis_name=basis_name)
+        return env.with_spin_flip(warn_zero_spin=True) if spin_flip else env
+
+    if use_atomic_rohf:
+        return FrozenEnvironmentAtom.from_atomic_rohf(z_nuc, center, sto_basis, spin_flip=spin_flip)
 
     n_occ = (int(round(z_nuc)) + 1) // 2
-    return FrozenEnvironmentAtom.from_atomic_rhf(z_nuc, center, sto_basis, n_occ=n_occ)
+    env = FrozenEnvironmentAtom.from_atomic_rhf(z_nuc, center, sto_basis, n_occ=n_occ)
+    return env.with_spin_flip(warn_zero_spin=True) if spin_flip else env
 
 
 def _centered_stos(stos: Sequence[STO], new_center: Tuple[float, float, float]) -> List[STO]:
@@ -2049,6 +2064,8 @@ class LocalizedVBDriver:
                     return False
                 if _atomic_num(s) % 2 != 0:
                     return False
+                if getattr(s, "spin", None) in ("up", "down") or deck.effective_spin_flip(s):
+                    return False
         act_syms = [a.element.strip().capitalize() for a in active_atoms]
         if len(active_atoms) == 3 and act_syms == ["Ni", "C", "O"] and domain_mode.startswith("blyholder"):
             return False
@@ -2149,7 +2166,17 @@ class LocalizedVBDriver:
             stos_b, bname_b = _resolve_atom_stos(b, deck, elem_map)
             spec_bases.append(stos_b)
             spec_basis_names.append(bname_b)
-            spec_envs.append(_frozen_env_from_atom(b, stos_b, bname_b))
+            flip_b = deck.effective_spin_flip(b)
+            use_rohf_b = (b.spin in ("up", "down")) or flip_b
+            spec_envs.append(
+                _frozen_env_from_atom(
+                    b,
+                    stos_b,
+                    bname_b,
+                    spin_flip=flip_b,
+                    use_atomic_rohf=use_rohf_b,
+                )
+            )
 
         core_mode = getattr(ctrl, "core_embedding", "unprojected_eri")
         env_mode = getattr(ctrl, "environment_embedding", "exact_joint_pk")
@@ -2208,12 +2235,16 @@ class LocalizedVBDriver:
         }
         if integral_backend == "sto_ng":
             embedding_diag["sto_ng_primitives"] = sto_ng_k
+        frustration_notes = deck.detect_spin_frustration_notes()
+        if frustration_notes:
+            embedding_diag["spin_frustration_notes"] = frustration_notes
 
         pyscf_ctx: Optional[PySCFSTOContext] = None
         full_ints: Optional[Any] = None
         ab_ints: Optional[Any] = None
         pyscf_ctx_ab: Optional[PySCFSTOContext] = None
         C_env_all: Optional[np.ndarray] = None
+        D_env_tot_ab: Optional[np.ndarray] = None
         Xi_opt: Optional[np.ndarray] = None
         Xa_opt: Optional[np.ndarray] = None
 
@@ -2422,30 +2453,144 @@ class LocalizedVBDriver:
                     pyscf_ctx_ab = None
                 n_total_ao = ab_ints.nao
                 active_idx = np.arange(n_act_ao, dtype=int)
-                env_cols = []
-                for c_k in range(C_core_active.shape[1]):
-                    v = np.zeros(n_total_ao, dtype=float)
-                    v[:n_act_ao] = C_core_active[:, c_k]
-                    env_cols.append(v)
-                spec_offset = n_act_ao
-                for sb, se in zip(spec_bases, spec_envs):
-                    nb_ao = len(sb)
-                    for c_k in range(se.C_occ.shape[1]):
+                has_spin_spec = any(se.has_spin_channels for se in spec_envs)
+                has_weighted_spec = any(se.occ_weights is not None for se in spec_envs)
+                if not has_spin_spec and not has_weighted_spec:
+                    env_cols = []
+                    for c_k in range(C_core_active.shape[1]):
                         v = np.zeros(n_total_ao, dtype=float)
-                        v[spec_offset:spec_offset + nb_ao] = se.C_occ[:, c_k]
+                        v[:n_act_ao] = C_core_active[:, c_k]
                         env_cols.append(v)
-                    spec_offset += nb_ao
-                C_env_all = np.column_stack(env_cols) if env_cols else np.zeros((n_total_ao, 0))
-                ints = embed_from_full_integrals(
-                    ab_ints,
-                    C_env_all,
-                    active_ao_idx=active_idx,
-                    mode="exact_backprojected",
-                    pyscf_ctx=pyscf_ctx_ab,
-                    eri_storage=eri_storage_req,
-                    eri_memory_limit_mb=eri_limit_mb,
-                    scratch_dir=scratch_dir_cfg,
-                )
+                    spec_offset = n_act_ao
+                    for sb, se in zip(spec_bases, spec_envs):
+                        nb_ao = len(sb)
+                        for c_k in range(se.C_occ.shape[1]):
+                            v = np.zeros(n_total_ao, dtype=float)
+                            v[spec_offset:spec_offset + nb_ao] = se.C_occ[:, c_k]
+                            env_cols.append(v)
+                        spec_offset += nb_ao
+                    C_env_all = np.column_stack(env_cols) if env_cols else np.zeros((n_total_ao, 0))
+                    ints = embed_from_full_integrals(
+                        ab_ints,
+                        C_env_all,
+                        active_ao_idx=active_idx,
+                        mode="exact_backprojected",
+                        pyscf_ctx=pyscf_ctx_ab,
+                        eri_storage=eri_storage_req,
+                        eri_memory_limit_mb=eri_limit_mb,
+                        scratch_dir=scratch_dir_cfg,
+                    )
+                elif has_spin_spec:
+                    alpha_cols: List[np.ndarray] = []
+                    alpha_w: List[float] = []
+                    beta_cols: List[np.ndarray] = []
+                    beta_w: List[float] = []
+                    proj_cols: List[np.ndarray] = []
+                    for c_k in range(C_core_active.shape[1]):
+                        v = np.zeros(n_total_ao, dtype=float)
+                        v[:n_act_ao] = C_core_active[:, c_k]
+                        alpha_cols.append(v)
+                        alpha_w.append(1.0)
+                        beta_cols.append(v)
+                        beta_w.append(1.0)
+                        proj_cols.append(v)
+                    spec_offset = n_act_ao
+                    for sb, se in zip(spec_bases, spec_envs):
+                        nb_ao = len(sb)
+                        Ca_s, wa_s, Cb_s, wb_s = se.spin_channels()
+                        for c_k in range(Ca_s.shape[1]):
+                            v = np.zeros(n_total_ao, dtype=float)
+                            v[spec_offset:spec_offset + nb_ao] = Ca_s[:, c_k]
+                            alpha_cols.append(v)
+                            alpha_w.append(float(wa_s[c_k]))
+                        for c_k in range(Cb_s.shape[1]):
+                            v = np.zeros(n_total_ao, dtype=float)
+                            v[spec_offset:spec_offset + nb_ao] = Cb_s[:, c_k]
+                            beta_cols.append(v)
+                            beta_w.append(float(wb_s[c_k]))
+                        Cp_s = se.closed_projector_orbitals()
+                        for c_k in range(Cp_s.shape[1]):
+                            v = np.zeros(n_total_ao, dtype=float)
+                            v[spec_offset:spec_offset + nb_ao] = Cp_s[:, c_k]
+                            proj_cols.append(v)
+                        spec_offset += nb_ao
+                    C_env_alpha = np.column_stack(alpha_cols) if alpha_cols else np.zeros((n_total_ao, 0))
+                    w_env_alpha = np.asarray(alpha_w, dtype=float)
+                    C_env_beta = np.column_stack(beta_cols) if beta_cols else np.zeros((n_total_ao, 0))
+                    w_env_beta = np.asarray(beta_w, dtype=float)
+                    C_env_proj = np.column_stack(proj_cols) if proj_cols else np.zeros((n_total_ao, 0))
+                    C_env_all = C_env_proj
+                    D_env_a_ab, _ = _weighted_orth_density(ab_ints.S, C_env_alpha, w_env_alpha)
+                    D_env_b_ab, _ = _weighted_orth_density(ab_ints.S, C_env_beta, w_env_beta)
+                    D_env_tot_ab = D_env_a_ab + D_env_b_ab
+                    ints = embed_from_full_integrals(
+                        ab_ints,
+                        C_env_proj,
+                        active_ao_idx=active_idx,
+                        mode="exact_backprojected",
+                        pyscf_ctx=pyscf_ctx_ab,
+                        C_env_alpha=C_env_alpha,
+                        C_env_beta=C_env_beta,
+                        occ_weights_alpha=w_env_alpha,
+                        occ_weights_beta=w_env_beta,
+                        C_env_proj=C_env_proj,
+                        eri_storage=eri_storage_req,
+                        eri_memory_limit_mb=eri_limit_mb,
+                        scratch_dir=scratch_dir_cfg,
+                    )
+                    embedding_diag["spin_resolved_spectators"] = True
+                    embedding_diag["env_alpha_electrons"] = float(np.sum(D_env_a_ab * ab_ints.S))
+                    embedding_diag["env_beta_electrons"] = float(np.sum(D_env_b_ab * ab_ints.S))
+                    embedding_diag["env_total_electrons"] = float(np.sum(D_env_tot_ab * ab_ints.S))
+                    embedding_diag["spectator_projector_rank"] = int(C_env_proj.shape[1])
+                    embedding_diag["h_spin_split_norm"] = (
+                        float(np.linalg.norm(ints.h_alpha - ints.h_beta))
+                        if getattr(ints, "h_alpha", None) is not None
+                        else 0.0
+                    )
+                else:
+                    env_cols = []
+                    env_w = []
+                    proj_cols = []
+                    for c_k in range(C_core_active.shape[1]):
+                        v = np.zeros(n_total_ao, dtype=float)
+                        v[:n_act_ao] = C_core_active[:, c_k]
+                        env_cols.append(v)
+                        env_w.append(1.0)
+                        proj_cols.append(v)
+                    spec_offset = n_act_ao
+                    for sb, se in zip(spec_bases, spec_envs):
+                        nb_ao = len(sb)
+                        ws_s = (
+                            np.asarray(se.occ_weights, dtype=float)
+                            if se.occ_weights is not None
+                            else np.ones(se.C_occ.shape[1], dtype=float)
+                        )
+                        for c_k in range(se.C_occ.shape[1]):
+                            v = np.zeros(n_total_ao, dtype=float)
+                            v[spec_offset:spec_offset + nb_ao] = se.C_occ[:, c_k]
+                            env_cols.append(v)
+                            env_w.append(float(ws_s[c_k]))
+                            if ws_s[c_k] >= 0.999:
+                                proj_cols.append(v)
+                        spec_offset += nb_ao
+                    C_env_all = np.column_stack(env_cols) if env_cols else np.zeros((n_total_ao, 0))
+                    w_env_all = np.asarray(env_w, dtype=float)
+                    C_env_proj = np.column_stack(proj_cols) if proj_cols else np.zeros((n_total_ao, 0))
+                    D_env_half_ab, _ = _weighted_orth_density(ab_ints.S, C_env_all, w_env_all)
+                    D_env_tot_ab = 2.0 * D_env_half_ab
+                    ints = embed_from_full_integrals(
+                        ab_ints,
+                        C_env_all,
+                        active_ao_idx=active_idx,
+                        mode="exact_backprojected",
+                        pyscf_ctx=pyscf_ctx_ab,
+                        occ_weights=w_env_all,
+                        C_env_proj=C_env_proj,
+                        eri_storage=eri_storage_req,
+                        eri_memory_limit_mb=eri_limit_mb,
+                        scratch_dir=scratch_dir_cfg,
+                    )
             else:
                 # Active-only core embedding
                 if C_core_active.shape[1] > 0:
@@ -3064,21 +3209,24 @@ class LocalizedVBDriver:
             and ints.L_backproj.shape[0] == ab_ints.nao
         ):
             L_ab_vir = np.asarray(ints.L_backproj, dtype=float)
-            if C_env_all.shape[1] > 0:
-                Ge_vir = C_env_all.T @ ab_ints.S @ C_env_all
-                Ge_vir = 0.5 * (Ge_vir + Ge_vir.T)
-                we_vir, ve_vir = np.linalg.eigh(Ge_vir)
-                keep_vir = we_vir > 1.0e-12
-                if np.any(keep_vir):
-                    C_env_orth_vir = C_env_all @ (
-                        ve_vir[:, keep_vir] * (we_vir[keep_vir] ** -0.5)[None, :]
-                    )
-                    D_env_ab_vir = C_env_orth_vir @ C_env_orth_vir.T
+            if D_env_tot_ab is not None:
+                D_full_vir = D_env_tot_ab + L_ab_vir @ rdm_info["dm1_ao"] @ L_ab_vir.T
+            else:
+                if C_env_all.shape[1] > 0:
+                    Ge_vir = C_env_all.T @ ab_ints.S @ C_env_all
+                    Ge_vir = 0.5 * (Ge_vir + Ge_vir.T)
+                    we_vir, ve_vir = np.linalg.eigh(Ge_vir)
+                    keep_vir = we_vir > 1.0e-12
+                    if np.any(keep_vir):
+                        C_env_orth_vir = C_env_all @ (
+                            ve_vir[:, keep_vir] * (we_vir[keep_vir] ** -0.5)[None, :]
+                        )
+                        D_env_ab_vir = C_env_orth_vir @ C_env_orth_vir.T
+                    else:
+                        D_env_ab_vir = np.zeros((ab_ints.nao, ab_ints.nao), dtype=float)
                 else:
                     D_env_ab_vir = np.zeros((ab_ints.nao, ab_ints.nao), dtype=float)
-            else:
-                D_env_ab_vir = np.zeros((ab_ints.nao, ab_ints.nao), dtype=float)
-            D_full_vir = 2.0 * D_env_ab_vir + L_ab_vir @ rdm_info["dm1_ao"] @ L_ab_vir.T
+                D_full_vir = 2.0 * D_env_ab_vir + L_ab_vir @ rdm_info["dm1_ao"] @ L_ab_vir.T
             full_cluster_kinetic_energy = float(np.sum(D_full_vir * ab_ints.T))
             full_cluster_potential_energy = float(total_energy - full_cluster_kinetic_energy)
             full_cluster_virial_ratio = (
@@ -3172,6 +3320,7 @@ class LocalizedVBDriver:
 
         embedded_atoms: Dict[str, EmbeddedAtomState] = {}
         active_idx_lookup = {g_i: l_i for l_i, g_i in enumerate(active_indices)}
+        spec_idx_by_gidx = {g_i: s_i for s_i, g_i in enumerate(spectator_indices)}
         for g_idx, atom in enumerate(deck.geometry):
             aid = atom.id or f"{atom.element}{g_idx + 1}"
             coord_all[:, g_idx] = np.asarray(atom.xyz, dtype=float)
@@ -3212,9 +3361,17 @@ class LocalizedVBDriver:
                 )
             else:
                 q_el = 0.0 if atom.virtual else z_a
+                a_spin = 0.5 * q_el
+                b_spin = 0.5 * q_el
+                net_sp = 0.0
+                if not atom.virtual and g_idx in spec_idx_by_gidx:
+                    se_rep = spec_envs[spec_idx_by_gidx[g_idx]]
+                    if se_rep.has_spin_channels or se_rep.occ_weights is not None:
+                        a_spin, b_spin, q_el = se_rep.electron_counts()
+                        net_sp = a_spin - b_spin
                 charge_all[0, g_idx] = z_a if not atom.virtual else 0.0
                 charge_all[1, g_idx] = q_el
-                charge_all[2, g_idx] = 0.0
+                charge_all[2, g_idx] = net_sp
                 embedded_atoms[aid] = EmbeddedAtomState(
                     atom_id=aid,
                     element=atom.element.strip().capitalize(),
@@ -3222,10 +3379,10 @@ class LocalizedVBDriver:
                     xyz=[float(v) for v in atom.xyz],
                     nuclear_charge=z_a if not atom.virtual else 0.0,
                     electronic_charge=q_el,
-                    net_charge=0.0,
-                    alpha_spin=0.5 * q_el,
-                    beta_spin=0.5 * q_el,
-                    net_spin=0.0,
+                    net_charge=(0.0 if atom.virtual else z_a - q_el),
+                    alpha_spin=a_spin,
+                    beta_spin=b_spin,
+                    net_spin=net_sp,
                     basis_functions=[],
                     orbitals=[],
                     model_potential=None,
@@ -3283,11 +3440,14 @@ class LocalizedVBDriver:
                 and (getattr(ab_ints, "eri", None) is not None or pyscf_ctx_ab is not None)
             ):
                 L_ab = np.asarray(getattr(ints, "L_backproj"), dtype=float)
-                if C_env_all.shape[1] > 0:
-                    D_env_ab = C_env_all @ np.linalg.inv(C_env_all.T @ ab_ints.S @ C_env_all) @ C_env_all.T
+                if D_env_tot_ab is not None:
+                    D_k = D_env_tot_ab + L_ab @ rdm_info["dm1_ao"] @ L_ab.T
                 else:
-                    D_env_ab = np.zeros((ab_ints.nao, ab_ints.nao), dtype=float)
-                D_k = 2.0 * D_env_ab + L_ab @ rdm_info["dm1_ao"] @ L_ab.T
+                    if C_env_all.shape[1] > 0:
+                        D_env_ab = C_env_all @ np.linalg.inv(C_env_all.T @ ab_ints.S @ C_env_all) @ C_env_all.T
+                    else:
+                        D_env_ab = np.zeros((ab_ints.nao, ab_ints.nao), dtype=float)
+                    D_k = 2.0 * D_env_ab + L_ab @ rdm_info["dm1_ao"] @ L_ab.T
                 if getattr(ab_ints, "eri", None) is not None:
                     Jm_k, Km_k = ab_ints.jk_matrices()
                     J_k = (Jm_k @ D_k.ravel()).reshape(D_k.shape)
