@@ -244,6 +244,7 @@ VALID_CORE_EMBEDDINGS: Tuple[str, ...] = (
 )
 VALID_ENVIRONMENT_EMBEDDINGS: Tuple[str, ...] = ("exact_joint_pk", "exact_backprojected", "model_potential", "none")
 VALID_SPECTATOR_UPDATES: Tuple[str, ...] = ("auto", "super_cycle", "frozen")
+VALID_SUPER_CYCLE_BASIS_MISMATCH: Tuple[str, ...] = ("error", "project")
 VALID_INTEGRAL_BACKENDS: Tuple[str, ...] = ("prolate", "sto_ng")
 
 
@@ -255,6 +256,7 @@ class ControlConfig:
     core_embedding: str = "unprojected_eri"  # Frozen noble-gas core treatment ('all_electron', 'exact_backprojected', 'unprojected_eri', or 'eri_free_2c')
     environment_embedding: str = "exact_joint_pk"  # Spectator environment embedding ('exact_joint_pk', 'exact_backprojected', 'model_potential', or 'none')
     spectator_update: str = "auto"  # Spectator equivalence update policy ('auto', 'super_cycle', or 'frozen' explicit opt-out)
+    super_cycle_basis_mismatch: str = "error"  # Policy when a super-cycle spectator basis differs from its parent ('error' or opt-in 'project')
     integral_backend: str = "prolate"  # Integral evaluation backend for localized_vb/masked_vb ('prolate' or 'sto_ng')
     sto_ng_primitives: int = 6  # Stewart (1970) L2-optimal Gaussian primitives per STO shell when integral_backend='sto_ng' (3..20)
     vb_orbital_specs: Optional[List[Dict[str, Any]]] = None  # Optional explicit orbital domain specs ([{'role': 'inactive'|'active', 'atoms': ['C1', ...]}])
@@ -386,6 +388,12 @@ class ControlConfig:
         if self.spectator_update not in VALID_SPECTATOR_UPDATES:
             raise ValueError(
                 f"ControlConfig.spectator_update must be one of {VALID_SPECTATOR_UPDATES}, got {self.spectator_update!r}"
+            )
+        self.super_cycle_basis_mismatch = str(self.super_cycle_basis_mismatch).strip().lower()
+        if self.super_cycle_basis_mismatch not in VALID_SUPER_CYCLE_BASIS_MISMATCH:
+            raise ValueError(
+                f"ControlConfig.super_cycle_basis_mismatch must be one of "
+                f"{VALID_SUPER_CYCLE_BASIS_MISMATCH}, got {self.super_cycle_basis_mismatch!r}"
             )
         self.integral_backend = str(self.integral_backend).strip().lower()
         if self.integral_backend not in VALID_INTEGRAL_BACKENDS:
@@ -783,7 +791,7 @@ class ControlConfig:
     def from_dict(cls, data: Dict[str, Any]) -> "ControlConfig":
         valid_keys = {
             "method", "vb_wavefunction", "domain_mode", "core_embedding",
-            "environment_embedding", "spectator_update", "integral_backend", "sto_ng_primitives",
+            "environment_embedding", "spectator_update", "super_cycle_basis_mismatch", "integral_backend", "sto_ng_primitives",
             "vb_orbital_specs", "allow_large_auto_cas", "max_auto_cas_determinants", "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
@@ -1125,7 +1133,8 @@ class AtomConfig:
     xyz: List[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
     equivalent_to: Optional[str] = None
     symmetry_op: Optional[Union[int, str]] = None
-    symmetry_axis: Optional[Union[int, str]] = None
+    symmetry_axis: Optional[Union[int, str, List[float]]] = None
+    symmetry_matrix: Optional[List[List[float]]] = None  # Optional explicit 3x3 O(3) transform matrix (parent-relative)
     symmetry: Optional[SymmetrySpec] = None  # Backward compatibility
     charge: float = 0.0
     fixed: Optional[bool] = None  # Deprecated alias for clamped (retained for backward compatibility)
@@ -1283,7 +1292,26 @@ class AtomConfig:
                     self.spin = expected_spin
                     self.spin_flip = (expected_spin == "down")
 
-        # 4. Synchronize legacy SymmetrySpec with modern symmetry_op / symmetry_axis
+        # 4. Synchronize legacy SymmetrySpec with modern symmetry_op / symmetry_axis / symmetry_matrix
+        if self.symmetry_matrix is not None:
+            from phatpsy.symmetry_ops import validate_o3_matrix
+
+            R_val = validate_o3_matrix(self.symmetry_matrix)
+            self.symmetry_matrix = [[float(v) for v in row] for row in R_val.tolist()]
+        is_vec_axis = isinstance(self.symmetry_axis, (list, tuple))
+        if is_vec_axis:
+            if len(self.symmetry_axis) != 3:
+                raise ValueError(
+                    f"Atom '{self.id or self.element}': 3D symmetry_axis must have 3 elements, "
+                    f"got {self.symmetry_axis!r}."
+                )
+            vec_ax = [float(v) for v in self.symmetry_axis]
+            if not all(math.isfinite(v) for v in vec_ax) or sum(v * v for v in vec_ax) <= 1.0e-24:
+                raise ValueError(
+                    f"Atom '{self.id or self.element}': 3D symmetry_axis must be finite and non-zero, "
+                    f"got {self.symmetry_axis!r}."
+                )
+            self.symmetry_axis = vec_ax
         if self.symmetry is not None:
             if self.symmetry_op is None:
                 self.symmetry_op = self.symmetry.isym
@@ -1293,12 +1321,14 @@ class AtomConfig:
                 self.spin = "down"
                 self.spin_flip = True
         elif self.symmetry_op is not None or self.symmetry_axis is not None:
-            op = normalize_symmetry_op(self.symmetry_op) or -1
-            ax = normalize_symmetry_axis(self.symmetry_axis) or 1
-            do_flip = (self.spin == "down") if self.spin is not None else self.spin_flip
-            self.symmetry = SymmetrySpec(ixyz=ax, isym=op, qflip=do_flip)
+            raw_op = normalize_symmetry_op(self.symmetry_op)
+            op = -1 if raw_op is None else raw_op
             self.symmetry_op = op
-            self.symmetry_axis = ax
+            if not is_vec_axis:
+                ax = normalize_symmetry_axis(self.symmetry_axis) or 1
+                do_flip = (self.spin == "down") if self.spin is not None else self.spin_flip
+                self.symmetry = SymmetrySpec(ixyz=ax, isym=op, qflip=do_flip)
+                self.symmetry_axis = ax
 
         object.__setattr__(self, "_init_done", True)
 
@@ -1584,7 +1614,9 @@ class AtomConfig:
             res["symmetry_op"] = self.symmetry_op
         if self.symmetry_axis is not None:
             res["symmetry_axis"] = self.symmetry_axis
-        elif self.symmetry is not None and not self.equivalent_to:
+        if self.symmetry_matrix is not None:
+            res["symmetry_matrix"] = [[float(v) for v in row] for row in self.symmetry_matrix]
+        elif self.symmetry is not None and not self.equivalent_to and self.symmetry_axis is None:
             res["symmetry"] = self.symmetry.to_dict()
         if self.charge != 0.0:
             res["charge"] = self.charge
@@ -1693,6 +1725,7 @@ class AtomConfig:
             equivalent_to=data.get("equivalent_to"),
             symmetry_op=data.get("symmetry_op"),
             symmetry_axis=data.get("symmetry_axis"),
+            symmetry_matrix=data.get("symmetry_matrix"),
             symmetry=sym,
             charge=float(data.get("charge", 0.0)),
             clamped=(bool(data["clamped"]) if "clamped" in data and data["clamped"] is not None else None),
@@ -2414,6 +2447,48 @@ class CalculationDeck:
         if ref is not None and self.resolve_atom_axes(ref)["active"]:
             return "super_cycle"
         return "frozen_non_active_ref"
+
+    def resolve_symmetry_matrix(self, atom: AtomConfig):
+        """Return parent-relative ``3x3`` Cartesian ``O(3)`` matrix for ``atom``.
+
+        Strictly order-independent (never chains sequentially across preceding atoms;
+        legacy :func:`resolve_atom_coordinates` remains untouched for ``phatpsy_scf``).
+        Defaults to identity (pure translation) when no symmetry op/matrix is declared.
+        """
+        from phatpsy.symmetry_ops import symmetry_op_to_matrix
+
+        op = atom.symmetry_op if atom.symmetry_op is not None else (
+            atom.symmetry.isym if atom.symmetry is not None else None
+        )
+        ax = atom.symmetry_axis if atom.symmetry_axis is not None else (
+            atom.symmetry.ixyz if atom.symmetry is not None else None
+        )
+        return symmetry_op_to_matrix(op=op, axis=ax, matrix=atom.symmetry_matrix)
+
+    def validate_super_cycle_basis_compatibility(self) -> None:
+        """Enforce ``control.super_cycle_basis_mismatch == 'error'`` for super-cycle spectators."""
+        if not self.control or self.control.method not in ("localized_vb", "masked_vb"):
+            return
+        if self.control.super_cycle_basis_mismatch != "error":
+            return
+        self.ensure_atom_ids()
+        id_map = {a.id: a for a in self.geometry if a.id}
+        for a in self.geometry:
+            if self.spectator_update_mode_for(a) != "super_cycle":
+                continue
+            ref = id_map.get(a.equivalent_to) if a.equivalent_to else None
+            if ref is None:
+                continue
+            b_parent = self.get_effective_basis_for_atom(ref)
+            b_spec = self.get_effective_basis_for_atom(a)
+            if str(b_parent).strip().upper() != str(b_spec).strip().upper():
+                raise ValueError(
+                    f"Basis mismatch in super-cycle spectator '{a.id}' (basis={b_spec!r}) "
+                    f"equivalent_to '{ref.id}' (basis={b_parent!r}). "
+                    "control.super_cycle_basis_mismatch='error' is the default (R3). "
+                    "Match the basis sets, mark the spectator fixed_state=True, or set "
+                    "control.super_cycle_basis_mismatch: project for opt-in SVD S-projection."
+                )
 
     def get_atom_element_key(self, atom: AtomConfig) -> str:
         """
