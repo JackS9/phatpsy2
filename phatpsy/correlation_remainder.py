@@ -471,16 +471,34 @@ def solve_active_rdm12(
     Dc = Ci @ Ci.T if Ci.shape[1] > 0 else np.zeros((n, n), dtype=float)
     Jc = (Jm @ Dc.ravel()).reshape(n, n)
     Kc = (Km @ Dc.ravel()).reshape(n, n)
-    Fc = ints.h + 2.0 * Jc - Kc
-    e_core = float(np.sum(Dc * (ints.h + Fc)) + ints.vnn)
-
-    h1_act = Ca.T @ Fc @ Ca
+    h_a = getattr(ints, "h_alpha", None)
+    h_b = getattr(ints, "h_beta", None)
     eri_act = ao2mo.incore.full(ints.eri, Ca).reshape(n_a, n_a, n_a, n_a)
-    e_act, civec = fci.direct_spin1.kernel(h1_act, eri_act, n_a, nelec_act)
-    e_tot = float(e_core + e_act)
-
-    dm1a_act, dm1b_act = fci.direct_spin1.make_rdm1s(civec, n_a, nelec_act)
-    dm1_act, dm2_act = fci.direct_spin1.make_rdm12(civec, n_a, nelec_act)
+    if h_a is not None and h_b is not None:
+        h_avg = 0.5 * (h_a + h_b)
+        Fc_a = h_a + 2.0 * Jc - Kc
+        Fc_b = h_b + 2.0 * Jc - Kc
+        Fc = 0.5 * (Fc_a + Fc_b)
+        e_core = float(np.sum(Dc * (h_avg + Fc)) + ints.vnn)
+        h1a = Ca.T @ Fc_a @ Ca
+        h1b = Ca.T @ Fc_b @ Ca
+        e_act, civec = fci.direct_uhf.kernel(
+            (h1a, h1b), (eri_act, eri_act, eri_act), n_a, nelec_act
+        )
+        e_tot = float(e_core + e_act)
+        (dm1a_act, dm1b_act), (dm2aa, dm2ab, dm2bb) = fci.direct_uhf.make_rdm12s(
+            civec, n_a, nelec_act
+        )
+        dm1_act = dm1a_act + dm1b_act
+        dm2_act = dm2aa + dm2ab + dm2ab.transpose(2, 3, 0, 1) + dm2bb
+    else:
+        Fc = ints.h + 2.0 * Jc - Kc
+        e_core = float(np.sum(Dc * (ints.h + Fc)) + ints.vnn)
+        h1_act = Ca.T @ Fc @ Ca
+        e_act, civec = fci.direct_spin1.kernel(h1_act, eri_act, n_a, nelec_act)
+        e_tot = float(e_core + e_act)
+        dm1a_act, dm1b_act = fci.direct_spin1.make_rdm1s(civec, n_a, nelec_act)
+        dm1_act, dm2_act = fci.direct_spin1.make_rdm12(civec, n_a, nelec_act)
 
     # 2-body cumulant lambda^(2)_{pqrs} = Gamma_{pqrs} - (d_pq d_rs - da_ps da_rq - db_ps db_rq)
     dm2_mf = (

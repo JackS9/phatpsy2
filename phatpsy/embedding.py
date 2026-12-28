@@ -37,6 +37,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 import math
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+import warnings
 
 import numpy as np
 from numpy.polynomial import legendre as npleg
@@ -297,6 +298,8 @@ class EmbeddedAOIntegrals:
     S_bare: np.ndarray = field(repr=False, default=None)
     h_bare: np.ndarray = field(repr=False, default=None)
     L_backproj: Optional[np.ndarray] = field(repr=False, default=None)
+    h_alpha: Optional[np.ndarray] = field(repr=False, default=None)
+    h_beta: Optional[np.ndarray] = field(repr=False, default=None)
     _Jmat: Optional[np.ndarray] = field(default=None, repr=False)
     _Kmat: Optional[np.ndarray] = field(default=None, repr=False)
     _eri_s8: Optional[np.ndarray] = field(default=None, repr=False)
@@ -397,6 +400,422 @@ def _renormalize_active_eri(S_bare: np.ndarray, S_eff: np.ndarray, eri_bare: np.
     return np.einsum("pqrs,st->pqrt", t, W, optimize=True)
 
 
+def _weighted_orth_density(
+    S_full: np.ndarray,
+    C_mat: Optional[np.ndarray],
+    weights: Optional[Sequence[float]] = None,
+    *,
+    weight_tol: float = 1.0e-12,
+    eig_tol: float = 1.0e-12,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Compute a metric-orthonormal weighted density ``D = C_orth diag(w) C_orth^T``.
+
+    Uses symmetric Löwdin orthonormalization via ``eigh`` of the Gram matrix
+    ``G = C_use^T S_full C_use`` (no normal-equation inversion), guaranteeing
+    ``C_orth^T S_full C_orth = I`` and ``Tr(D S_full) = sum(w_use)`` even for
+    overlapping multi-center spectator orbitals.
+    """
+    n_full = int(S_full.shape[0])
+    if C_mat is None or C_mat.shape[1] == 0:
+        return np.zeros((n_full, n_full), dtype=float), np.zeros((n_full, 0), dtype=float)
+    C_arr = np.asarray(C_mat, dtype=float)
+    if weights is None:
+        w_arr = np.ones(C_arr.shape[1], dtype=float)
+    else:
+        w_arr = np.asarray(weights, dtype=float)
+        if w_arr.shape != (C_arr.shape[1],):
+            raise ValueError(
+                f"weights shape {w_arr.shape} does not match orbital count ({C_arr.shape[1]},)."
+            )
+    keep_w = w_arr > weight_tol
+    if not np.any(keep_w):
+        return np.zeros((n_full, n_full), dtype=float), np.zeros((n_full, 0), dtype=float)
+    C_use = C_arr[:, keep_w]
+    w_use = w_arr[keep_w]
+    S_sym = 0.5 * (S_full + S_full.T)
+    G = C_use.T @ S_sym @ C_use
+    G = 0.5 * (G + G.T)
+    evals, evecs = np.linalg.eigh(G)
+    keep_g = evals > eig_tol
+    if not np.any(keep_g):
+        return np.zeros((n_full, n_full), dtype=float), np.zeros((n_full, 0), dtype=float)
+    G_mhalf = (evecs[:, keep_g] * (evals[keep_g] ** -0.5)[None, :]) @ evecs[:, keep_g].T
+    C_orth = C_use @ G_mhalf
+    D = (C_orth * w_use[None, :]) @ C_orth.T
+    D = 0.5 * (D + D.T)
+    return D, C_orth
+
+
+def _closed_projector_from_avg_density(
+    S_full: np.ndarray,
+    D_avg: np.ndarray,
+    occ_tol: float = 0.95,
+    eig_tol: float = 1.0e-12,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Extract the gauge-invariant closed-shell projector subspace from ``D_avg``.
+
+    Diagonalizes ``S^{1/2} D_avg S^{1/2}`` via ``eigh``, retains natural orbitals
+    with occupation ``>= occ_tol``, and returns ``(D_proj, C_proj)``.
+    """
+    n_full = int(S_full.shape[0])
+    S_sym = 0.5 * (S_full + S_full.T)
+    ws, vs = np.linalg.eigh(S_sym)
+    keep_s = ws > eig_tol
+    if not np.any(keep_s):
+        return np.zeros((n_full, n_full), dtype=float), np.zeros((n_full, 0), dtype=float)
+    sqrt_w = np.sqrt(ws[keep_s])
+    S_half = (vs[:, keep_s] * sqrt_w[None, :]) @ vs[:, keep_s].T
+    S_mhalf = (vs[:, keep_s] / sqrt_w[None, :]) @ vs[:, keep_s].T
+    M = S_half @ (0.5 * (D_avg + D_avg.T)) @ S_half
+    M = 0.5 * (M + M.T)
+    occ_vals, occ_vecs = np.linalg.eigh(M)
+    keep_c = occ_vals >= occ_tol
+    if not np.any(keep_c):
+        return np.zeros((n_full, n_full), dtype=float), np.zeros((n_full, 0), dtype=float)
+    order = np.argsort(occ_vals[keep_c])[::-1]
+    C_proj = S_mhalf @ occ_vecs[:, keep_c][:, order]
+    D_proj = C_proj @ C_proj.T
+    D_proj = 0.5 * (D_proj + D_proj.T)
+    return D_proj, C_proj
+
+
+def _embed_from_full_integrals_weighted_or_spin(
+    full_ints,
+    C_env: np.ndarray,
+    active_ao_idx: Sequence[int],
+    mode: str,
+    pyscf_ctx: Optional[object],
+    *,
+    occ_weights: Optional[Sequence[float]],
+    C_env_alpha: Optional[np.ndarray],
+    C_env_beta: Optional[np.ndarray],
+    occ_weights_alpha: Optional[Sequence[float]],
+    occ_weights_beta: Optional[Sequence[float]],
+    C_env_proj: Optional[np.ndarray],
+    eri_storage: str,
+    eri_memory_limit_mb: float,
+    scratch_dir: Optional[Union[str, object]],
+) -> EmbeddedAOIntegrals:
+    """Level S1 spin-resolved or weighted spin-averaged embedding helper."""
+    S, h = full_ints.S, full_ints.h
+    n_full = full_ints.nao
+    idx_A = np.asarray(active_ao_idx, dtype=int)
+    n_A = idx_A.size
+    is_spin_resolved = (C_env_alpha is not None) or (C_env_beta is not None)
+
+    D_B_a = np.zeros((n_full, n_full), dtype=float)
+    D_B_b = np.zeros((n_full, n_full), dtype=float)
+    D_B = np.zeros((n_full, n_full), dtype=float)
+    C_proj_use: np.ndarray = np.zeros((n_full, 0), dtype=float)
+    D_proj = np.zeros((n_full, n_full), dtype=float)
+
+    if is_spin_resolved:
+        D_B_a, _ = _weighted_orth_density(S, C_env_alpha, occ_weights_alpha)
+        D_B_b, _ = _weighted_orth_density(S, C_env_beta, occ_weights_beta)
+        if C_env_proj is not None:
+            D_proj, C_proj_use = _weighted_orth_density(S, C_env_proj, None)
+        else:
+            D_avg = 0.5 * (D_B_a + D_B_b)
+            D_proj, C_proj_use = _closed_projector_from_avg_density(S, D_avg, occ_tol=0.95)
+        has_env = bool(np.any(D_B_a) or np.any(D_B_b))
+    else:
+        D_B, _ = _weighted_orth_density(S, C_env, occ_weights)
+        if C_env_proj is not None:
+            D_proj, C_proj_use = _weighted_orth_density(S, C_env_proj, None)
+        elif C_env is not None and C_env.shape[1] > 0:
+            w_arr = np.asarray(occ_weights, dtype=float)
+            keep_closed = w_arr >= 0.999
+            if np.any(keep_closed):
+                D_proj, C_proj_use = _weighted_orth_density(S, C_env[:, keep_closed], None)
+        has_env = bool(np.any(D_B))
+
+    I_A = np.zeros((n_full, n_A), dtype=float)
+    I_A[idx_A, np.arange(n_A)] = 1.0
+    if mode in ("exact_backprojected", "unprojected_eri", "huzinaga_pk") and np.any(D_proj):
+        L = I_A - D_proj @ (S @ I_A)
+    else:
+        L = I_A.copy()
+
+    S_AA = S[np.ix_(idx_A, idx_A)]
+    h_AA = h[np.ix_(idx_A, idx_A)]
+    eri_eff: Optional[np.ndarray] = None
+    eri_eff_s8: Optional[np.ndarray] = None
+    eri_store: Optional[object] = None
+
+    from phatpsy.eri_storage import MemmapERIStore, resolve_eri_storage
+
+    eff_eri_mode = resolve_eri_storage(n_A, eri_storage, eri_memory_limit_mb)
+    F_B_a: Optional[np.ndarray] = None
+    F_B_b: Optional[np.ndarray] = None
+    F_B: Optional[np.ndarray] = None
+    eri_AAAA: Optional[np.ndarray] = None
+
+    if getattr(full_ints, "eri", None) is not None or getattr(full_ints, "eri_store", None) is not None:
+        if is_spin_resolved:
+            if getattr(full_ints, "eri", None) is not None:
+                Jm, Km = full_ints.jk_matrices()
+                da_f = D_B_a.ravel()
+                db_f = D_B_b.ravel()
+                J_a = (Jm @ da_f).reshape(D_B_a.shape)
+                K_a = (Km @ da_f).reshape(D_B_a.shape)
+                J_b = (Jm @ db_f).reshape(D_B_b.shape)
+                K_b = (Km @ db_f).reshape(D_B_b.shape)
+            else:
+                J_a, K_a = full_ints.jk_from_density(D_B_a)
+                J_b, K_b = full_ints.jk_from_density(D_B_b)
+            J_tot = J_a + J_b
+            F_B_a = h + J_tot - K_a
+            F_B_b = h + J_tot - K_b
+            e_core_B = 0.5 * (
+                float(np.sum(D_B_a * (h + F_B_a))) + float(np.sum(D_B_b * (h + F_B_b)))
+            )
+            F_B = 0.5 * (F_B_a + F_B_b)
+        else:
+            if getattr(full_ints, "eri", None) is not None:
+                Jm, Km = full_ints.jk_matrices()
+                J_DB = (Jm @ D_B.ravel()).reshape(D_B.shape)
+                K_DB = (Km @ D_B.ravel()).reshape(D_B.shape)
+            else:
+                J_DB, K_DB = full_ints.jk_from_density(D_B)
+            F_B = h + 2.0 * J_DB - K_DB
+            e_core_B = float(np.sum(D_B * (h + F_B)))
+
+        dense_full_eri = (
+            full_ints.eri
+            if getattr(full_ints, "eri", None) is not None
+            else full_ints.eri_store.to_dense()
+        )
+        if mode == "exact_backprojected":
+            t = np.einsum("mnls,mp->pnls", dense_full_eri, L, optimize=True)
+            t = np.einsum("pnls,nq->pqls", t, L, optimize=True)
+            t = np.einsum("pqls,lr->pqrs", t, L, optimize=True)
+            eri_eff = np.einsum("pqrs,st->pqrt", t, L, optimize=True)
+        else:
+            eri_AAAA = dense_full_eri[np.ix_(idx_A, idx_A, idx_A, idx_A)]
+    elif pyscf_ctx is not None:
+        from pyscf import ao2mo, scf
+        from phatpsy.multicenter_integrals import (
+            _pyscf_jk_and_ao2mo_direct_parallel,
+            build_pyscf_eri_s8_parallel,
+        )
+
+        ao_map = pyscf_ctx.ao_map
+        nao_py = int(ao_map.shape[0])
+
+        def _back_sym(mat_py: np.ndarray) -> np.ndarray:
+            m = ao_map.T @ np.asarray(mat_py, dtype=float) @ ao_map
+            return 0.5 * (m + m.T)
+
+        if mode == "exact_backprojected":
+            L_py = ao_map @ L
+            if nao_py <= 220:
+                eri_s8_full = getattr(pyscf_ctx, "_eri_s8", None)
+                if eri_s8_full is None:
+                    eri_s8_full = build_pyscf_eri_s8_parallel(
+                        pyscf_ctx.mol,
+                        fixed_atom_indices=getattr(pyscf_ctx, "fixed_atom_indices", None),
+                    )
+                    pyscf_ctx._eri_s8 = eri_s8_full
+                if is_spin_resolved and has_env:
+                    D_a_py = ao_map @ D_B_a @ ao_map.T
+                    D_b_py = ao_map @ D_B_b @ ao_map.T
+                    vj, vk = scf._vhf.incore(eri_s8_full, np.array([D_a_py, D_b_py]), 1, 1, 1)
+                    J_tot = _back_sym(vj[0] + vj[1])
+                    K_a = _back_sym(vk[0])
+                    K_b = _back_sym(vk[1])
+                elif not is_spin_resolved and has_env:
+                    D_B_py = ao_map @ D_B @ ao_map.T
+                    vj, vk = scf._vhf.incore(eri_s8_full, D_B_py, 1, 1, 1)
+                    J_DB = _back_sym(vj)
+                    K_DB = _back_sym(vk)
+                else:
+                    J_tot = np.zeros((n_full, n_full), dtype=float)
+                    K_a = np.zeros((n_full, n_full), dtype=float)
+                    K_b = np.zeros((n_full, n_full), dtype=float)
+                    J_DB = np.zeros((n_full, n_full), dtype=float)
+                    K_DB = np.zeros((n_full, n_full), dtype=float)
+                eri_s4_L = np.asarray(ao2mo.incore.full(eri_s8_full, L_py, compact=True), dtype=float)
+            else:
+                if eff_eri_mode == "memmap":
+                    eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
+                    s4_target = eri_store.s4
+                else:
+                    s4_target = None
+                if is_spin_resolved:
+                    D_a_py = ao_map @ D_B_a @ ao_map.T
+                    D_b_py = ao_map @ D_B_b @ ao_map.T
+                    vj_a, vk_a, eri_s4_L = _pyscf_jk_and_ao2mo_direct_parallel(
+                        pyscf_ctx.mol, D_a_py, mo_L_py=L_py, eri_s4_out=s4_target, compute_jk=has_env
+                    )
+                    if has_env:
+                        vj_b, vk_b, _ = _pyscf_jk_and_ao2mo_direct_parallel(
+                            pyscf_ctx.mol, D_b_py, mo_L_py=None, compute_jk=True
+                        )
+                        J_tot = _back_sym(vj_a + vj_b)
+                        K_a = _back_sym(vk_a)
+                        K_b = _back_sym(vk_b)
+                    else:
+                        J_tot = np.zeros((n_full, n_full), dtype=float)
+                        K_a = np.zeros((n_full, n_full), dtype=float)
+                        K_b = np.zeros((n_full, n_full), dtype=float)
+                else:
+                    D_B_py = ao_map @ D_B @ ao_map.T
+                    vj, vk, eri_s4_L = _pyscf_jk_and_ao2mo_direct_parallel(
+                        pyscf_ctx.mol, D_B_py, mo_L_py=L_py, eri_s4_out=s4_target, compute_jk=has_env
+                    )
+                    if has_env:
+                        J_DB = _back_sym(vj)
+                        K_DB = _back_sym(vk)
+                    else:
+                        J_DB = np.zeros((n_full, n_full), dtype=float)
+                        K_DB = np.zeros((n_full, n_full), dtype=float)
+                if eff_eri_mode == "memmap":
+                    eri_s4_L = None
+
+            if is_spin_resolved:
+                F_B_a = h + J_tot - K_a
+                F_B_b = h + J_tot - K_b
+                e_core_B = 0.5 * (
+                    float(np.sum(D_B_a * (h + F_B_a))) + float(np.sum(D_B_b * (h + F_B_b)))
+                )
+                F_B = 0.5 * (F_B_a + F_B_b)
+            else:
+                if has_env:
+                    pyscf_ctx._last_jk_cache = (D_B.copy(), J_DB.copy(), K_DB.copy())
+                F_B = h + 2.0 * J_DB - K_DB
+                e_core_B = float(np.sum(D_B * (h + F_B)))
+
+            if eff_eri_mode == "memmap":
+                if eri_store is None:
+                    eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
+                    eri_store.load_from_s4(eri_s4_L)
+                    del eri_s4_L
+                eri_eff = None
+                eri_eff_s8 = None
+            else:
+                eri_eff = np.asarray(ao2mo.restore(1, eri_s4_L, n_A), dtype=float)
+                eri_eff_s8 = np.asarray(ao2mo.restore(8, eri_s4_L, n_A), dtype=float)
+                del eri_s4_L
+        else:
+            if is_spin_resolved and has_env:
+                D_a_py = ao_map @ D_B_a @ ao_map.T
+                D_b_py = ao_map @ D_B_b @ ao_map.T
+                vj, vk = scf.hf.get_jk(pyscf_ctx.mol, np.array([D_a_py, D_b_py]))
+                J_tot = _back_sym(vj[0] + vj[1])
+                K_a = _back_sym(vk[0])
+                K_b = _back_sym(vk[1])
+                F_B_a = h + J_tot - K_a
+                F_B_b = h + J_tot - K_b
+                e_core_B = 0.5 * (
+                    float(np.sum(D_B_a * (h + F_B_a))) + float(np.sum(D_B_b * (h + F_B_b)))
+                )
+                F_B = 0.5 * (F_B_a + F_B_b)
+            elif is_spin_resolved:
+                F_B_a = h.copy()
+                F_B_b = h.copy()
+                F_B = h.copy()
+                e_core_B = 0.0
+            else:
+                if has_env:
+                    D_B_py = ao_map @ D_B @ ao_map.T
+                    vj, vk = scf.hf.get_jk(pyscf_ctx.mol, D_B_py)
+                    J_DB = _back_sym(vj)
+                    K_DB = _back_sym(vk)
+                else:
+                    J_DB = np.zeros((n_full, n_full), dtype=float)
+                    K_DB = np.zeros((n_full, n_full), dtype=float)
+                F_B = h + 2.0 * J_DB - K_DB
+                e_core_B = float(np.sum(D_B * (h + F_B)))
+            eri_s4_A = ao2mo.kernel(pyscf_ctx.mol, ao_map[:, idx_A], aosym="s4")
+            eri_AAAA = np.asarray(ao2mo.restore(1, eri_s4_A, n_A), dtype=float)
+            del eri_s4_A
+    else:
+        raise ValueError("embed_from_full_integrals requires full_ints.eri or pyscf_ctx.")
+
+    h_alpha: Optional[np.ndarray] = None
+    h_beta: Optional[np.ndarray] = None
+    if mode == "exact_backprojected":
+        S_eff = L.T @ S @ L
+        if is_spin_resolved and F_B_a is not None and F_B_b is not None:
+            h_eff_a = 0.5 * (L.T @ F_B_a @ L + (L.T @ F_B_a @ L).T)
+            h_eff_b = 0.5 * (L.T @ F_B_b @ L + (L.T @ F_B_b @ L).T)
+            h_eff = 0.5 * (h_eff_a + h_eff_b)
+            if float(np.max(np.abs(h_eff_a - h_eff_b))) > 1.0e-14:
+                h_alpha = h_eff_a
+                h_beta = h_eff_b
+        else:
+            h_eff = L.T @ F_B @ L
+    elif mode == "unprojected_eri":
+        S_eff = L.T @ S @ L
+        if is_spin_resolved and F_B_a is not None and F_B_b is not None:
+            h_eff_a = 0.5 * (L.T @ F_B_a @ L + (L.T @ F_B_a @ L).T)
+            h_eff_b = 0.5 * (L.T @ F_B_b @ L + (L.T @ F_B_b @ L).T)
+            h_eff = 0.5 * (h_eff_a + h_eff_b)
+            if float(np.max(np.abs(h_eff_a - h_eff_b))) > 1.0e-14:
+                h_alpha = h_eff_a
+                h_beta = h_eff_b
+        else:
+            h_eff = L.T @ F_B @ L
+        eri_eff = _renormalize_active_eri(S_AA, 0.5 * (S_eff + S_eff.T), eri_AAAA)
+    elif mode == "huzinaga_pk":
+        S_eff = L.T @ S @ L
+        if C_proj_use.shape[1] > 0:
+            Gp = 0.5 * (C_proj_use.T @ S @ C_proj_use + (C_proj_use.T @ S @ C_proj_use).T)
+            wp, vp = np.linalg.eigh(Gp)
+            kp = wp > 1.0e-12
+            Gp_inv = (vp[:, kp] / wp[kp][None, :]) @ vp[:, kp].T
+            S_AB = I_A.T @ S @ C_proj_use
+            E_B = Gp_inv @ (C_proj_use.T @ F_B @ C_proj_use) @ Gp_inv
+            h_eff = F_B[np.ix_(idx_A, idx_A)] - S_AB @ E_B @ S_AB.T
+        else:
+            h_eff = F_B[np.ix_(idx_A, idx_A)]
+        eri_eff = _renormalize_active_eri(S_AA, 0.5 * (S_eff + S_eff.T), eri_AAAA)
+    elif mode == "bare_fock_no_pk":
+        S_eff = S_AA
+        if is_spin_resolved and F_B_a is not None and F_B_b is not None:
+            h_eff_a = 0.5 * (F_B_a[np.ix_(idx_A, idx_A)] + F_B_a[np.ix_(idx_A, idx_A)].T)
+            h_eff_b = 0.5 * (F_B_b[np.ix_(idx_A, idx_A)] + F_B_b[np.ix_(idx_A, idx_A)].T)
+            h_eff = 0.5 * (h_eff_a + h_eff_b)
+            if float(np.max(np.abs(h_eff_a - h_eff_b))) > 1.0e-14:
+                h_alpha = h_eff_a
+                h_beta = h_eff_b
+        else:
+            h_eff = F_B[np.ix_(idx_A, idx_A)]
+        eri_eff = eri_AAAA
+    else:
+        raise ValueError(f"Unknown embedding mode: {mode}")
+
+    if eff_eri_mode == "memmap" and eri_store is None and eri_eff is not None:
+        eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
+        eri_store.load_from_dense(eri_eff)
+        eri_eff = None
+        eri_eff_s8 = None
+
+    S_eff = 0.5 * (S_eff + S_eff.T)
+    ws, vs = np.linalg.eigh(S_eff)
+    S_eff = (vs * np.maximum(ws, 0.0)) @ vs.T
+    S_eff = 0.5 * (S_eff + S_eff.T)
+    h_eff = 0.5 * (h_eff + h_eff.T)
+    basis_A = [full_ints.basis[i] for i in idx_A]
+    atom_of_A = np.asarray(full_ints.atom_of)[idx_A]
+    return EmbeddedAOIntegrals(
+        basis=basis_A,
+        atom_of=atom_of_A,
+        S=S_eff,
+        h=h_eff,
+        eri=eri_eff,
+        vnn=e_core_B + float(full_ints.vnn),
+        S_bare=S_AA,
+        h_bare=h_AA,
+        L_backproj=L,
+        h_alpha=h_alpha,
+        h_beta=h_beta,
+        _eri_s8=eri_eff_s8,
+        eri_store=eri_store,
+        eri_storage_mode=eff_eri_mode,
+    )
+
+
 def embed_from_full_integrals(
     full_ints,
     C_env: np.ndarray,
@@ -404,6 +823,12 @@ def embed_from_full_integrals(
     mode: str = "exact_backprojected",
     pyscf_ctx: Optional[object] = None,
     *,
+    occ_weights: Optional[Sequence[float]] = None,
+    C_env_alpha: Optional[np.ndarray] = None,
+    C_env_beta: Optional[np.ndarray] = None,
+    occ_weights_alpha: Optional[Sequence[float]] = None,
+    occ_weights_beta: Optional[Sequence[float]] = None,
+    C_env_proj: Optional[np.ndarray] = None,
     eri_storage: str = "auto",
     eri_memory_limit_mb: float = 2048.0,
     scratch_dir: Optional[Union[str, object]] = None,
@@ -433,6 +858,30 @@ def embed_from_full_integrals(
     n_full = full_ints.nao
     if active_ao_idx is None:
         active_ao_idx = list(range(n_full))
+    if (
+        occ_weights is not None
+        or C_env_alpha is not None
+        or C_env_beta is not None
+        or occ_weights_alpha is not None
+        or occ_weights_beta is not None
+        or C_env_proj is not None
+    ):
+        return _embed_from_full_integrals_weighted_or_spin(
+            full_ints,
+            C_env,
+            active_ao_idx,
+            mode,
+            pyscf_ctx,
+            occ_weights=occ_weights,
+            C_env_alpha=C_env_alpha,
+            C_env_beta=C_env_beta,
+            occ_weights_alpha=occ_weights_alpha,
+            occ_weights_beta=occ_weights_beta,
+            C_env_proj=C_env_proj,
+            eri_storage=eri_storage,
+            eri_memory_limit_mb=eri_memory_limit_mb,
+            scratch_dir=scratch_dir,
+        )
     idx_A = np.asarray(active_ao_idx, dtype=int)
     n_A = idx_A.size
 
@@ -726,6 +1175,337 @@ class FrozenEnvironmentAtom:
     occ_weights: Optional[np.ndarray] = None  # shape (n_occ_B,), 1.0 for doubly occupied, 0.5 for singly occupied
     C_occ_alpha: Optional[np.ndarray] = None  # optional spin-resolved alpha occupied orbitals (nao_B, n_alpha_B)
     C_occ_beta: Optional[np.ndarray] = None   # optional spin-resolved beta occupied orbitals (nao_B, n_beta_B)
+    occ_weights_alpha: Optional[np.ndarray] = None  # optional per-orbital alpha occupations (n_alpha_B,)
+    occ_weights_beta: Optional[np.ndarray] = None   # optional per-orbital beta occupations (n_beta_B,)
+
+    @property
+    def has_spin_channels(self) -> bool:
+        """Return True when explicit spin-resolved alpha/beta orbital channels are attached."""
+        return self.C_occ_alpha is not None or self.C_occ_beta is not None
+
+    def spin_channels(self) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        """Return ``(C_alpha, w_alpha, C_beta, w_beta)`` for this environment atom."""
+        n_ao = len(self.basis)
+        if self.has_spin_channels:
+            C_a = (
+                np.asarray(self.C_occ_alpha, dtype=float)
+                if self.C_occ_alpha is not None
+                else np.zeros((n_ao, 0), dtype=float)
+            )
+            C_b = (
+                np.asarray(self.C_occ_beta, dtype=float)
+                if self.C_occ_beta is not None
+                else np.zeros((n_ao, 0), dtype=float)
+            )
+            w_a = (
+                np.asarray(self.occ_weights_alpha, dtype=float)
+                if self.occ_weights_alpha is not None
+                else np.ones(C_a.shape[1], dtype=float)
+            )
+            w_b = (
+                np.asarray(self.occ_weights_beta, dtype=float)
+                if self.occ_weights_beta is not None
+                else np.ones(C_b.shape[1], dtype=float)
+            )
+            return C_a, w_a, C_b, w_b
+        C_c = np.asarray(self.C_occ, dtype=float)
+        w_c = (
+            np.asarray(self.occ_weights, dtype=float)
+            if self.occ_weights is not None
+            else np.ones(C_c.shape[1], dtype=float)
+        )
+        return C_c, w_c, C_c, w_c
+
+    def spin_densities(self) -> Tuple[np.ndarray, np.ndarray]:
+        """Return metric-orthonormal one-center ``(D_alpha, D_beta)`` matrices."""
+        S_EE, _, _, _ = one_center_ao_matrices(self.basis, self.z_nuc)
+        C_a, w_a, C_b, w_b = self.spin_channels()
+        D_a, _ = _weighted_orth_density(S_EE, C_a, w_a)
+        D_b, _ = _weighted_orth_density(S_EE, C_b, w_b)
+        return D_a, D_b
+
+    def electron_counts(self) -> Tuple[float, float, float]:
+        """Return ``(n_alpha, n_beta, n_total)`` via ``Tr(D_sigma S_EE)``."""
+        S_EE, _, _, _ = one_center_ao_matrices(self.basis, self.z_nuc)
+        D_a, D_b = self.spin_densities()
+        n_a = float(np.sum(D_a * S_EE))
+        n_b = float(np.sum(D_b * S_EE))
+        return n_a, n_b, n_a + n_b
+
+    def spin_density_norm(self) -> float:
+        """Gauge-invariant Löwdin-basis spin-density norm ``||S^{1/2}(D_a - D_b)S^{1/2}||_F``."""
+        S_EE, _, _, _ = one_center_ao_matrices(self.basis, self.z_nuc)
+        D_a, D_b = self.spin_densities()
+        S_sym = 0.5 * (S_EE + S_EE.T)
+        ws, vs = np.linalg.eigh(S_sym)
+        keep = ws > 1.0e-12
+        if not np.any(keep):
+            return 0.0
+        S_half = (vs[:, keep] * np.sqrt(ws[keep])[None, :]) @ vs[:, keep].T
+        return float(np.linalg.norm(S_half @ (D_a - D_b) @ S_half, ord="fro"))
+
+    def closed_projector_orbitals(self, occ_tol: float = 0.95) -> np.ndarray:
+        """Return ``S_EE``-orthonormal closed-shell orbitals defining the common projector ``L``.
+
+        For spin-restricted closed-shell atoms (no spin channels and no ``occ_weights``),
+        returns ``C_occ`` directly. Otherwise diagonalizes ``S^{1/2} ((D_a + D_b)/2) S^{1/2}``
+        and retains eigenvectors with average occupation ``>= occ_tol`` (strictly gauge-invariant).
+        """
+        if not self.has_spin_channels and self.occ_weights is None:
+            return self.C_occ.copy()
+        S_EE, _, _, _ = one_center_ao_matrices(self.basis, self.z_nuc)
+        D_a, D_b = self.spin_densities()
+        _, C_proj = _closed_projector_from_avg_density(S_EE, 0.5 * (D_a + D_b), occ_tol=occ_tol)
+        return C_proj
+
+    def with_spin_flip(
+        self,
+        warn_zero_spin: bool = True,
+        tol: float = 1.0e-8,
+    ) -> "FrozenEnvironmentAtom":
+        """Return a copy with alpha and beta channels swapped (relative ``spin_flip``)."""
+        sn = self.spin_density_norm()
+        if warn_zero_spin and sn < tol:
+            warnings.warn(
+                f"spin_flip requested on spectator atom (Z={int(round(self.z_nuc))}) "
+                f"with near-zero spin density (||S^(1/2)(D_a-D_b)S^(1/2)||_F = {sn:.3e} < {tol:.1e}); "
+                "alpha<->beta swap is a no-op.",
+                UserWarning,
+                stacklevel=2,
+            )
+        C_a, w_a, C_b, w_b = self.spin_channels()
+        return FrozenEnvironmentAtom(
+            z_nuc=float(self.z_nuc),
+            center=tuple(float(c) for c in self.center),
+            basis=list(self.basis),
+            C_occ=self.C_occ.copy(),
+            occ_weights=(self.occ_weights.copy() if self.occ_weights is not None else None),
+            C_occ_alpha=C_b.copy(),
+            C_occ_beta=C_a.copy(),
+            occ_weights_alpha=w_b.copy(),
+            occ_weights_beta=w_a.copy(),
+        )
+
+    @classmethod
+    def from_atomic_rohf(
+        cls,
+        z_nuc: float,
+        center: Sequence[float],
+        basis: Sequence[STO],
+        n_alpha: Optional[int] = None,
+        n_beta: Optional[int] = None,
+        *,
+        spin_flip: bool = False,
+    ) -> "FrozenEnvironmentAtom":
+        """Solve a one-center spin-resolved atomic reference and freeze ``(C_alpha, C_beta)``.
+
+        For neutral Ni (``Z=28``, default ``15 alpha / 13 beta``), solves the exact
+        symmetry-preserving ``(l, m)``-block ROHF ``[Ar] 3d^8 4s^2`` (``^3F, M_S = +1``)
+        configuration on any supplied STO basis (``SZ``, ``SZP``, ``DZ``, ``DZP``, ...),
+        yielding exact ``15.0`` alpha, ``13.0`` beta, and ``28.000`` total electrons.
+        """
+        z_int = int(round(float(z_nuc)))
+        default_counts: Dict[int, Tuple[int, int]] = {
+            1: (1, 0),
+            2: (1, 1),
+            3: (2, 1),
+            4: (2, 2),
+            5: (3, 2),
+            6: (4, 2),
+            7: (5, 2),
+            8: (5, 3),
+            9: (5, 4),
+            10: (5, 5),
+            26: (15, 11),
+            27: (15, 12),
+            28: (15, 13),
+            29: (15, 14),
+            30: (15, 15),
+        }
+        if n_alpha is None or n_beta is None:
+            def_a, def_b = default_counts.get(z_int, (z_int - z_int // 2, z_int // 2))
+            if n_alpha is None:
+                n_alpha = def_a
+            if n_beta is None:
+                n_beta = def_b
+        na = int(n_alpha)
+        nb = int(n_beta)
+        n_ao = len(basis)
+        if na < 0 or na > n_ao or nb < 0 or nb > n_ao:
+            raise ValueError(
+                f"Invalid atomic occupations (n_alpha={na}, n_beta={nb}) for Z={z_int} "
+                f"with {n_ao} basis functions."
+            )
+
+        c_tup = tuple(float(c) for c in center)
+        if na == nb:
+            env = cls.from_atomic_rhf(z_nuc, c_tup, basis, n_occ=na)
+            env = cls(
+                z_nuc=env.z_nuc,
+                center=env.center,
+                basis=env.basis,
+                C_occ=env.C_occ.copy(),
+                occ_weights=np.ones(na, dtype=float),
+                C_occ_alpha=env.C_occ.copy(),
+                C_occ_beta=env.C_occ.copy(),
+                occ_weights_alpha=np.ones(na, dtype=float),
+                occ_weights_beta=np.ones(nb, dtype=float),
+            )
+            return env.with_spin_flip(warn_zero_spin=True) if spin_flip else env
+
+        S, T, V, eri = one_center_ao_matrices(basis, z_nuc)
+        S_sym = 0.5 * (S + S.T)
+        h = 0.5 * ((T + V) + (T + V).T)
+        Jm = eri.reshape(n_ao * n_ao, n_ao * n_ao)
+        Km = np.ascontiguousarray(eri.transpose(0, 3, 2, 1)).reshape(n_ao * n_ao, n_ao * n_ao)
+
+        def _jk_one(D_mat: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+            df = D_mat.ravel()
+            return (Jm @ df).reshape(n_ao, n_ao), (Km @ df).reshape(n_ao, n_ao)
+
+        def _canon_sign(C_mat: np.ndarray) -> np.ndarray:
+            out = C_mat.copy()
+            for k in range(out.shape[1]):
+                if out[int(np.argmax(np.abs(out[:, k]))), k] < 0.0:
+                    out[:, k] = -out[:, k]
+            return out
+
+        def _solve_lm_block(F_mat: np.ndarray, idxs: List[int], k_occ: int) -> np.ndarray:
+            idx_arr = np.asarray(idxs, dtype=int)
+            S_sub = 0.5 * (S_sym[np.ix_(idx_arr, idx_arr)] + S_sym[np.ix_(idx_arr, idx_arr)].T)
+            F_sub = 0.5 * (F_mat[np.ix_(idx_arr, idx_arr)] + F_mat[np.ix_(idx_arr, idx_arr)].T)
+            ws, vs = np.linalg.eigh(S_sub)
+            X_sub = (vs * (ws ** -0.5)[None, :]) @ vs.T
+            _, U_sub = np.linalg.eigh(0.5 * (X_sub.T @ F_sub @ X_sub + (X_sub.T @ F_sub @ X_sub).T))
+            C_sub = X_sub @ U_sub[:, :k_occ]
+            C_full = np.zeros((n_ao, k_occ), dtype=float)
+            C_full[idx_arr, :] = C_sub
+            return _canon_sign(C_full)
+
+        if z_int == 28 and {na, nb} == {15, 13}:
+            lm_groups: Dict[Tuple[int, int], List[int]] = {}
+            for j, f in enumerate(basis):
+                lm_groups.setdefault((int(f.l), int(f.m)), []).append(j)
+            closed_spec: List[Tuple[Tuple[int, int], int]] = [
+                ((0, 0), 4),
+                ((1, -1), 2),
+                ((1, 0), 2),
+                ((1, 1), 2),
+                ((2, 2), 1),
+                ((2, 1), 1),
+                ((2, -1), 1),
+            ]
+            open_spec: List[Tuple[Tuple[int, int], int]] = [
+                ((2, 0), 1),
+                ((2, -2), 1),
+            ]
+            for lm, k_req in closed_spec + open_spec:
+                if len(lm_groups.get(lm, [])) < k_req:
+                    raise ValueError(
+                        f"Ni ROHF basis lacks sufficient functions in (l, m)={lm} "
+                        f"(need {k_req}, have {len(lm_groups.get(lm, []))})."
+                    )
+
+            # Seed from bare 1e Hamiltonian in each symmetry block
+            closed_cols = [_solve_lm_block(h, lm_groups[lm], k_req) for lm, k_req in closed_spec]
+            open_cols = [_solve_lm_block(h, lm_groups[lm], k_req) for lm, k_req in open_spec]
+            C_closed = np.column_stack(closed_cols)
+            C_open = np.column_stack(open_cols)
+            D_a = C_closed @ C_closed.T + C_open @ C_open.T
+            D_b = C_closed @ C_closed.T
+
+            for _ in range(200):
+                J_t, K_a = _jk_one(D_a)
+                J_b, K_b = _jk_one(D_b)
+                J_tot = J_t + J_b
+                F_a = 0.5 * ((h + J_tot - K_a) + (h + J_tot - K_a).T)
+                F_b = 0.5 * ((h + J_tot - K_b) + (h + J_tot - K_b).T)
+                F_closed = 0.5 * (F_a + F_b)
+                closed_cols = [_solve_lm_block(F_closed, lm_groups[lm], k_req) for lm, k_req in closed_spec]
+                open_cols = [_solve_lm_block(F_a, lm_groups[lm], k_req) for lm, k_req in open_spec]
+                C_closed_new = np.column_stack(closed_cols)
+                C_open_new = np.column_stack(open_cols)
+                D_a_new = C_closed_new @ C_closed_new.T + C_open_new @ C_open_new.T
+                D_b_new = C_closed_new @ C_closed_new.T
+                diff = float(np.linalg.norm(D_a_new - D_a) + np.linalg.norm(D_b_new - D_b))
+                C_closed, C_open = C_closed_new, C_open_new
+                if diff < 1.0e-12:
+                    D_a, D_b = D_a_new, D_b_new
+                    break
+                D_a = 0.5 * D_a + 0.5 * D_a_new
+                D_b = 0.5 * D_b + 0.5 * D_b_new
+
+            C_occ = np.column_stack([C_closed, C_open])
+            occ_weights = np.array([1.0] * 13 + [0.5] * 2, dtype=float)
+            C_a = C_occ.copy()
+            w_a = np.ones(15, dtype=float)
+            C_b = C_closed.copy()
+            w_b = np.ones(13, dtype=float)
+            if na == 13 and nb == 15:
+                C_a, w_a, C_b, w_b = C_b, w_b, C_a, w_a
+            env = cls(
+                float(z_nuc),
+                c_tup,
+                list(basis),
+                C_occ,
+                occ_weights,
+                C_occ_alpha=C_a,
+                C_occ_beta=C_b,
+                occ_weights_alpha=w_a,
+                occ_weights_beta=w_b,
+            )
+            return env.with_spin_flip(warn_zero_spin=True) if spin_flip else env
+
+        # General open-shell one-center atomic UHF fallback
+        ws, vs = np.linalg.eigh(S_sym)
+        keep_s = ws > 1.0e-12
+        X = (vs[:, keep_s] * (ws[keep_s] ** -0.5)[None, :]) @ vs[:, keep_s].T
+        _, U0 = np.linalg.eigh(0.5 * (X.T @ h @ X + (X.T @ h @ X).T))
+        C_a = _canon_sign(X @ U0[:, :na])
+        C_b = _canon_sign(X @ U0[:, :nb])
+        D_a = C_a @ C_a.T
+        D_b = C_b @ C_b.T
+        for _ in range(200):
+            J_a, K_a = _jk_one(D_a)
+            J_b, K_b = _jk_one(D_b)
+            J_tot = J_a + J_b
+            F_a = 0.5 * ((h + J_tot - K_a) + (h + J_tot - K_a).T)
+            F_b = 0.5 * ((h + J_tot - K_b) + (h + J_tot - K_b).T)
+            _, U_a = np.linalg.eigh(0.5 * (X.T @ F_a @ X + (X.T @ F_a @ X).T))
+            _, U_b = np.linalg.eigh(0.5 * (X.T @ F_b @ X + (X.T @ F_b @ X).T))
+            C_a_new = _canon_sign(X @ U_a[:, :na])
+            C_b_new = _canon_sign(X @ U_b[:, :nb])
+            D_a_new = C_a_new @ C_a_new.T
+            D_b_new = C_b_new @ C_b_new.T
+            diff = float(np.linalg.norm(D_a_new - D_a) + np.linalg.norm(D_b_new - D_b))
+            C_a, C_b = C_a_new, C_b_new
+            if diff < 1.0e-12:
+                D_a, D_b = D_a_new, D_b_new
+                break
+            D_a = 0.5 * D_a + 0.5 * D_a_new
+            D_b = 0.5 * D_b + 0.5 * D_b_new
+
+        S_half = (vs[:, keep_s] * np.sqrt(ws[keep_s])[None, :]) @ vs[:, keep_s].T
+        S_mhalf = (vs[:, keep_s] / np.sqrt(ws[keep_s])[None, :]) @ vs[:, keep_s].T
+        M_avg = S_half @ (0.5 * (D_a + D_b)) @ S_half
+        M_avg = 0.5 * (M_avg + M_avg.T)
+        w_n, v_n = np.linalg.eigh(M_avg)
+        keep_n = w_n > 1.0e-10
+        order = np.argsort(w_n[keep_n])[::-1]
+        C_occ = _canon_sign(S_mhalf @ v_n[:, keep_n][:, order]) if np.any(keep_n) else np.zeros((n_ao, 0), dtype=float)
+        occ_weights = np.clip(w_n[keep_n][order], 0.0, 1.0) if np.any(keep_n) else np.zeros(0, dtype=float)
+        env = cls(
+            float(z_nuc),
+            c_tup,
+            list(basis),
+            C_occ,
+            occ_weights,
+            C_occ_alpha=C_a,
+            C_occ_beta=C_b,
+            occ_weights_alpha=np.ones(na, dtype=float),
+            occ_weights_beta=np.ones(nb, dtype=float),
+        )
+        return env.with_spin_flip(warn_zero_spin=True) if spin_flip else env
 
     @classmethod
     def from_atomic_rhf(cls, z_nuc: float, center: Sequence[float], basis: Sequence[STO], n_occ: int):
@@ -813,11 +1593,13 @@ class FrozenEnvironmentAtom:
         cols_a: List[np.ndarray] = []
         cols_b: List[np.ndarray] = []
         weights: List[float] = []
+        weights_a: List[float] = []
+        weights_b: List[float] = []
         for orb in payload["orbitals"]:
             occ_a_raw = float(orb.get("occ_alpha", 0.0))
             occ_b_raw = float(orb.get("occ_beta", occ_a_raw))
-            oa = 1.0 if occ_a_raw >= occ_threshold else 0.0
-            ob = 1.0 if occ_b_raw >= occ_threshold else 0.0
+            oa = occ_a_raw if occ_a_raw >= occ_threshold else 0.0
+            ob = occ_b_raw if occ_b_raw >= occ_threshold else 0.0
             if oa + ob < 0.5:
                 continue
             va = np.zeros(n_ao, dtype=float)
@@ -836,12 +1618,14 @@ class FrozenEnvironmentAtom:
                 idx = sto_map[(isto, ml)]
                 va[idx] = ca
                 vb[idx] = cb
-            cols.append(va if oa >= 0.5 else vb)
+            cols.append(va if oa >= occ_threshold else vb)
             weights.append(0.5 * (oa + ob))
-            if oa >= 0.5:
+            if oa >= occ_threshold:
                 cols_a.append(va)
-            if ob >= 0.5:
+                weights_a.append(oa)
+            if ob >= occ_threshold:
                 cols_b.append(vb)
+                weights_b.append(ob)
 
         S_EE, _, _, _ = one_center_ao_matrices(basis, z_nuc)
         S_EE_sym = 0.5 * (S_EE + S_EE.T)
@@ -876,6 +1660,8 @@ class FrozenEnvironmentAtom:
             np.array(weights, dtype=float),
             C_occ_alpha=C_occ_alpha,
             C_occ_beta=C_occ_beta,
+            occ_weights_alpha=(np.array(weights_a, dtype=float) if C_occ_alpha.shape[1] == len(weights_a) else None),
+            occ_weights_beta=(np.array(weights_b, dtype=float) if C_occ_beta.shape[1] == len(weights_b) else None),
         )
 
     @classmethod

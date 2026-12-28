@@ -1215,7 +1215,11 @@ class AtomConfig:
         object.__setattr__(self, "virtual", resolved_virtual)
         object.__setattr__(self, "fixed_state", resolved_fixed_state)
 
-        # 1. Normalize spin and hybridization
+        # 1. Normalize spin and hybridization (preserve explicitness for relative spin_flip)
+        spin_explicit = self.spin is not None
+        spin_flip_explicit = bool(self.spin_flip) and (
+            self.spin is None or str(self.spin).strip().lower() not in ("down", "beta", "-1", "-")
+        )
         if self.spin is not None:
             s = str(self.spin).strip().lower()
             if s in ("up", "alpha", "+1", "1", "+"):
@@ -1225,8 +1229,10 @@ class AtomConfig:
                 self.spin_flip = True
             elif s in ("none", "0", "closed"):
                 self.spin = None
-        elif self.spin_flip:
+        elif self.spin_flip and not self.equivalent_to:
             self.spin = "down"
+        object.__setattr__(self, "_spin_explicit", spin_explicit)
+        object.__setattr__(self, "_spin_flip_explicit", spin_flip_explicit)
 
         if self.hybridization is not None:
             self.hybridization = str(self.hybridization).strip().lower()
@@ -1597,7 +1603,9 @@ class AtomConfig:
             res["orbital_domains"] = [list(dom) for dom in self.orbital_domains]
         if self.spin:
             res["spin"] = self.spin
-        elif self.spin_flip:
+        if self.equivalent_to and self.spin_flip and getattr(self, "_spin_flip_explicit", False):
+            res["spin_flip"] = True
+        elif not self.spin and self.spin_flip:
             res["spin"] = "down"
         if self.basis:
             res["basis"] = self.basis
@@ -1633,7 +1641,7 @@ class AtomConfig:
         xyz = data.get("xyz", [0.0, 0.0, 0.0])
         spin_val = data.get("spin")
         spin_flip_val = bool(data.get("spin_flip", False))
-        if spin_val is None and spin_flip_val:
+        if spin_val is None and spin_flip_val and not data.get("equivalent_to"):
             spin_val = "down"
 
         emb_data = data.get("embedded_state")
@@ -1668,7 +1676,7 @@ class AtomConfig:
                 elif tot_alpha > tot_beta:
                     spin_val = "up"
 
-        if spin_val is None and spin_flip_val:
+        if spin_val is None and spin_flip_val and not data.get("equivalent_to"):
             spin_val = "down"
 
         raw_orbital_domains = data.get("orbital_domains")
@@ -1923,6 +1931,116 @@ class CalculationDeck:
                     f"because target atom '{ref.id}' is virtual."
                 )
 
+    def effective_spin_flip(self, atom: AtomConfig) -> bool:
+        """Resolve whether ``atom`` flips ``alpha <-> beta`` relative to its reference state.
+
+        For atoms declaring ``equivalent_to``, an explicit ``spin_flip`` flag takes
+        precedence; otherwise opposite explicit ``spin`` labels (``'up'`` vs ``'down'``)
+        imply a flip. For standalone atoms without ``equivalent_to``, falls back to
+        ``atom.spin_flip or atom.spin == 'down'``.
+        """
+        if atom.equivalent_to:
+            self.ensure_atom_ids()
+            id_map = {a.id: a for a in self.geometry if a.id}
+            ref = id_map.get(atom.equivalent_to)
+            if getattr(atom, "_spin_flip_explicit", False):
+                return bool(atom.spin_flip)
+            if ref is not None and atom.spin in ("up", "down") and ref.spin in ("up", "down"):
+                return atom.spin != ref.spin
+            return bool(atom.spin_flip)
+        return bool(atom.spin_flip or atom.spin == "down")
+
+    def detect_spin_frustration_notes(self, nn_tol_factor: float = 1.15) -> List[str]:
+        """Detect geometrically frustrated star-AFM spin patterns (e.g., FCC ``Ni13``).
+
+        Does not raise ``NonBipartiteSpinGraphError``; returns human-readable notes
+        describing parallel-spin nearest-neighbor pairs among flipped equivalent children.
+        """
+        self.ensure_atom_ids()
+        id_map = {a.id: a for a in self.geometry if a.id}
+        by_parent: Dict[str, List[AtomConfig]] = {}
+        for a in self.geometry:
+            if a.virtual or not a.equivalent_to:
+                continue
+            if self.effective_spin_flip(a):
+                by_parent.setdefault(str(a.equivalent_to), []).append(a)
+
+        notes: List[str] = []
+        for parent_id, children in by_parent.items():
+            if len(children) < 2:
+                continue
+            ref = id_map.get(parent_id)
+            if ref is None:
+                continue
+            r_ref = tuple(float(v) for v in ref.xyz)
+            d_parent = [
+                math.sqrt(sum((float(c.xyz[k]) - r_ref[k]) ** 2 for k in range(3)))
+                for c in children
+            ]
+            d_min = min(d_parent)
+            if d_min <= 1.0e-6:
+                continue
+            cutoff = d_min * float(nn_tol_factor)
+            n_pairs = 0
+            for i in range(len(children)):
+                ri = children[i].xyz
+                for j in range(i + 1, len(children)):
+                    rj = children[j].xyz
+                    d_ij = math.sqrt(sum((float(ri[k]) - float(rj[k])) ** 2 for k in range(3)))
+                    if d_ij <= cutoff:
+                        n_pairs += 1
+            if n_pairs > 0:
+                notes.append(
+                    f"Geometric spin frustration note (star-AFM on '{parent_id}'): "
+                    f"{len(children)} spin-flipped equivalent spectators contain {n_pairs} "
+                    f"parallel-spin nearest-neighbor pair(s) within {cutoff:.3f} Bohr "
+                    f"(FCC/closed-packed frustration); proceeding without NonBipartiteSpinGraphError."
+                )
+        return notes
+
+    def _validate_lvb_flip_graph_and_links(self, id_map: Dict[str, AtomConfig]) -> None:
+        """Validate odd-cycle bipartiteness on the ``equivalent_to`` flip graph and ferromagnetic links."""
+        pair_adj: Dict[str, List[str]] = {a.id: [] for a in self.geometry if a.id}
+        for a in self.geometry:
+            if a.equivalent_to:
+                ref = id_map.get(a.equivalent_to)
+                if ref and self.effective_spin_flip(a):
+                    pair_adj[a.id].append(ref.id)
+                    pair_adj[ref.id].append(a.id)
+        atom_ids = list(pair_adj.keys())
+        id_to_idx = {aid: idx for idx, aid in enumerate(atom_ids)}
+        adj_indices = [[id_to_idx[nbr] for nbr in pair_adj[aid]] for aid in atom_ids]
+        from phatpsy.spin import find_odd_cycle, NonBipartiteSpinGraphError
+        odd_cycle = find_odd_cycle(adj_indices)
+        if odd_cycle is not None:
+            cycle_atoms = [atom_ids[idx] for idx in odd_cycle]
+            raise NonBipartiteSpinGraphError(
+                f"Flip-pairing graph contains an odd cycle (frustrated symmetry ring): {cycle_atoms}. "
+                f"Flip-pairing graphs must be bipartite."
+            )
+        if self.ferromagnetic_links:
+            for link in self.ferromagnetic_links:
+                if len(link) != 2:
+                    raise ValueError(f"Invalid ferromagnetic link {link}: expected 2-tuple of atom IDs.")
+                id1, id2 = str(link[0]), str(link[1])
+                a1 = id_map.get(id1)
+                a2 = id_map.get(id2)
+                if not a1:
+                    raise ValueError(f"Ferromagnetic link references atom '{id1}', but no atom with that ID was found.")
+                if not a2:
+                    raise ValueError(f"Ferromagnetic link references atom '{id2}', but no atom with that ID was found.")
+                if a1.valence_config is not None and a2.valence_config is not None:
+                    if not self._has_same_spin_facing_orbitals(a1, a2):
+                        raise ValueError(
+                            f"Ferromagnetic link ({id1}, {id2}) does not have same-spin facing singly-occupied orbitals "
+                            f"in valence_config."
+                        )
+                elif a1.spin in ("up", "down") and a2.spin in ("up", "down") and a1.spin != a2.spin:
+                    raise ValueError(
+                        f"Ferromagnetic link ({id1}, {id2}) has antiparallel spins ({a1.spin} vs {a2.spin}). "
+                        f"Ferromagnetic links represent parallel spin couplings forced by non-bipartite frustration."
+                    )
+
     def validate(self) -> None:
         """
         Validates calculation deck invariants:
@@ -1953,12 +2071,11 @@ class CalculationDeck:
             return
 
         if self.control.method in ("localized_vb", "masked_vb"):
-            # Localized VB explicitly spin-couples active electron pairs and does not
-            # require UHF broken-symmetry per-atom up/down labels unless all non-virtual
-            # atoms already specify them.
-            non_virt = [a for a in self.geometry if not a.virtual]
-            if not all(a.spin in ("up", "down") for a in non_virt):
-                return
+            # In localized_vb / masked_vb, net_spin is the active-space electronic spin
+            # (n_alpha_act - n_beta_act), not the per-atom up/down count. Still check
+            # flip-pairing bipartiteness (star AFM graphs are bipartite) and ferromagnetic links.
+            self._validate_lvb_flip_graph_and_links(id_map)
+            return
 
         n_up = 0
         n_down = 0
