@@ -1286,6 +1286,61 @@ class FrozenEnvironmentAtom:
             occ_weights_beta=w_a.copy(),
         )
 
+    def transformed(
+        self,
+        target_center: Sequence[float],
+        *,
+        symmetry_op: Union[int, str, None] = None,
+        symmetry_axis: Union[int, str, Sequence[float], None] = None,
+        symmetry_matrix: Optional[Any] = None,
+        spin_flip: bool = False,
+        warn_zero_spin: bool = True,
+    ) -> "FrozenEnvironmentAtom":
+        """Return a parent-relative ``O(3)``-transformed copy on the same STO basis."""
+        from phatpsy.symmetry_ops import transform_and_transfer_frozen_env
+
+        env_out, _ = transform_and_transfer_frozen_env(
+            self,
+            self.basis,
+            target_center,
+            symmetry_op=symmetry_op,
+            symmetry_axis=symmetry_axis,
+            symmetry_matrix=symmetry_matrix,
+            spin_flip=spin_flip,
+            basis_mismatch="error",
+            warn_zero_spin=warn_zero_spin,
+        )
+        return env_out
+
+    def transfer_to_basis(
+        self,
+        target_basis: Sequence[STO],
+        target_center: Sequence[float],
+        *,
+        symmetry_op: Union[int, str, None] = None,
+        symmetry_axis: Union[int, str, Sequence[float], None] = None,
+        symmetry_matrix: Optional[Any] = None,
+        spin_flip: bool = False,
+        basis_mismatch: str = "error",
+        warn_zero_spin: bool = True,
+        overlap_warn_threshold: float = 0.90,
+    ) -> Tuple["FrozenEnvironmentAtom", Dict[str, Any]]:
+        """Transform and transfer this environment atom onto ``target_basis`` at ``target_center``."""
+        from phatpsy.symmetry_ops import transform_and_transfer_frozen_env
+
+        return transform_and_transfer_frozen_env(
+            self,
+            target_basis,
+            target_center,
+            symmetry_op=symmetry_op,
+            symmetry_axis=symmetry_axis,
+            symmetry_matrix=symmetry_matrix,
+            spin_flip=spin_flip,
+            basis_mismatch=basis_mismatch,
+            warn_zero_spin=warn_zero_spin,
+            overlap_warn_threshold=overlap_warn_threshold,
+        )
+
     @classmethod
     def from_atomic_rohf(
         cls,

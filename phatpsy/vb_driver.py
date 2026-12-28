@@ -2162,8 +2162,25 @@ class LocalizedVBDriver:
         spec_bases: List[List[STO]] = []
         spec_basis_names: List[str] = []
         spec_envs: List[FrozenEnvironmentAtom] = []
+        act_id_to_basis = {
+            a.id: ab for a, ab in zip(active_atoms, active_bases) if a.id
+        }
+        sc_basis_policy = str(getattr(ctrl, "super_cycle_basis_mismatch", "error") or "error").strip().lower()
         for b in spectator_atoms:
             stos_b, bname_b = _resolve_atom_stos(b, deck, elem_map)
+            if deck.spectator_update_mode_for(b) == "super_cycle" and b.equivalent_to in act_id_to_basis:
+                from phatpsy.symmetry_ops import match_sto_bases
+
+                parent_stos = act_id_to_basis[b.equivalent_to]
+                if match_sto_bases(parent_stos, stos_b) is None and sc_basis_policy == "error":
+                    raise ValueError(
+                        f"Basis mismatch in super-cycle spectator '{b.id}' "
+                        f"(basis={bname_b!r}, {len(stos_b)} AOs) equivalent_to "
+                        f"'{b.equivalent_to}' ({len(parent_stos)} AOs). "
+                        "control.super_cycle_basis_mismatch='error' is the default (R3). "
+                        "Match the basis sets, mark the spectator fixed_state=True, or set "
+                        "control.super_cycle_basis_mismatch: project for opt-in SVD S-projection."
+                    )
             spec_bases.append(stos_b)
             spec_basis_names.append(bname_b)
             flip_b = deck.effective_spin_flip(b)
@@ -2229,6 +2246,7 @@ class LocalizedVBDriver:
             "core_embedding": core_mode,
             "environment_embedding": env_mode if spectator_atoms else "none",
             "spectator_update": getattr(ctrl, "spectator_update", "auto"),
+            "super_cycle_basis_mismatch": getattr(ctrl, "super_cycle_basis_mismatch", "error"),
             "integral_backend": integral_backend,
             "n_active_atoms": len(active_atoms),
             "n_spectator_atoms": len(spectator_atoms),

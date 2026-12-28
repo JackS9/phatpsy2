@@ -895,6 +895,8 @@ def handle_vb(args):
         deck.control.spectator_update = "frozen"
     elif getattr(args, "spectator_update", None):
         deck.control.spectator_update = args.spectator_update
+    if getattr(args, "super_cycle_basis_mismatch", None):
+        deck.control.super_cycle_basis_mismatch = args.super_cycle_basis_mismatch
     if getattr(args, "allow_large_auto_cas", False):
         deck.control.allow_large_auto_cas = True
     if getattr(args, "max_auto_cas_determinants", None) is not None:
@@ -1169,6 +1171,7 @@ def main(argv=None):
         parser.add_argument("--environment-embedding", choices=["exact_joint_pk", "model_potential", "none"], default=None, help="Frozen spectator environment embedding treatment")
         parser.add_argument("--spectator-update", choices=["auto", "super_cycle", "frozen"], default=None, help="Spectator equivalence update policy ('auto', 'super_cycle', or 'frozen' explicit opt-out)")
         parser.add_argument("--frozen-spectators", action="store_true", help="Explicit frozen opt-out holding all spectators fixed (alias for --spectator-update frozen)")
+        parser.add_argument("--super-cycle-basis-mismatch", choices=["error", "project"], default=None, help="Policy when a super-cycle spectator basis differs from its parent ('error' default, or opt-in 'project' SVD S-projection)")
         parser.add_argument("--allow-large-auto-cas", action="store_true", help="Explicitly allow auto-generated CAS active spaces exceeding the determinant-count guardrail when vb_orbital_specs is omitted")
         parser.add_argument("--max-auto-cas-determinants", type=int, default=None, help="Determinant-count ceiling for auto-generated CAS active spaces when vb_orbital_specs is omitted (default 1000000)")
         parser.add_argument("--mc-pdft", dest="mc_pdft_functional", choices=["tpbe", "ftpbe"], default=None, help="Enable post-VB MC-PDFT evaluation (tpbe or ftpbe)")

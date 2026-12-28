@@ -64,6 +64,10 @@ class VBRequest(BaseModel):
         default=None,
         description="Spectator equivalence update policy: 'auto', 'super_cycle', or 'frozen'.",
     )
+    super_cycle_basis_mismatch: Optional[str] = Field(
+        default=None,
+        description="Policy when a super-cycle spectator basis differs from its parent: 'error' or 'project'.",
+    )
     allow_large_auto_cas: Optional[bool] = Field(
         default=None,
         description="Explicit opt-in override to bypass the auto-generated CAS determinant-count guardrail when vb_orbital_specs is omitted.",
@@ -499,6 +503,14 @@ def post_vb(
                 detail=f"spectator_update must be 'auto', 'super_cycle', or 'frozen', got {body.spectator_update!r}",
             )
         deck.control.spectator_update = su_val
+    if body.super_cycle_basis_mismatch is not None:
+        bm_val = str(body.super_cycle_basis_mismatch).strip().lower()
+        if bm_val not in ("error", "project"):
+            raise HTTPException(
+                status_code=400,
+                detail=f"super_cycle_basis_mismatch must be 'error' or 'project', got {body.super_cycle_basis_mismatch!r}",
+            )
+        deck.control.super_cycle_basis_mismatch = bm_val
     if body.allow_large_auto_cas is not None:
         deck.control.allow_large_auto_cas = bool(body.allow_large_auto_cas)
     if body.max_auto_cas_determinants is not None:

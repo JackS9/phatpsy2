@@ -124,9 +124,18 @@ To exploit molecular point symmetry, an atom can reference another atom:
   through the origin, `N > 1` = $N$-fold proper rotation ($C_N$) about the axis,
   `-N < -2` = $N$-fold roto-reflection ($S_N$). String aliases are also accepted
   (`"reflection"`, `"inversion"`, `"c4"`, `"s6"`, ...).
-* **`symmetry_axis`** (`int` or `str`): Axis for the symmetry operation —
+* **`symmetry_axis`** (`int`, `str`, or 3-element `list[float]`): Axis for the symmetry operation —
   `1` = $z$, `10` = $y$, `100` = $x$ (legacy Fortran `IXYZ` encoding; the strings
-  `"x"`, `"y"`, `"z"` are also accepted).
+  `"x"`, `"y"`, `"z"` and arbitrary non-zero 3D vectors such as `[1, 1, 0]` are also accepted).
+* **`symmetry_matrix`** (3×3 `list[list[float]]`, optional): Explicit parent-relative
+  orthogonal transformation matrix $R \in O(3)$ ($\|R^T R - I\|_F \le 10^{-10}$,
+  $|\det R| = 1$) applied directly to the parent's orbitals in localized-VB
+  super-cycle transfers without wrapping legacy sequential chaining.
+* **`control.super_cycle_basis_mismatch`** (`"error"` or `"project"`, default `"error"`):
+  Controls how the localized-VB super-cycle handles a spectator whose STO basis differs
+  from its `equivalent_to` parent (e.g., `SZP_mixed` / `DZP_mixed`). The default raises an
+  explicit `ValueError`; setting `"project"` enables opt-in SVD polar Löwdin $S$-projection
+  with `min_projection_overlap` diagnostics (see the [generated YAML key reference](reference.md)).
 * **`spin_flip`** (`bool`, optional): When paired with `equivalent_to`, marks a
   **relative** $\alpha \leftrightarrow \beta$ spin swap with respect to the parent
   atom's reference spin state (preserved on YAML round-trip without forcing an
