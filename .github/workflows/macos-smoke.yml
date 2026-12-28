@@ -1,26 +1,17 @@
 # PHATPSY 2.0 macOS Accelerate Smoke CI
 #
-# Isolated from `ci.yml` so GitHub macOS runner queue congestion never blocks or cancels
-# the primary Ubuntu `CI / build-and-test` workflow, and docs-only PRs never queue a
-# macOS runner. Validates Fortran 2018 compilation, Apple Accelerate BLAS/LAPACK linking,
-# `_phatpsy_core` f2py import, and fast core/two-center smoke tests.
+# Runs only on path-filtered pushes to `master` and manual `workflow_dispatch`
+# (not on `pull_request`). GitHub-hosted `macos-latest` runner availability and
+# queue congestion frequently stall or cancel PR checks; isolating this workflow
+# to post-merge `master` pushes and manual dispatch keeps PR feedback reliable
+# while still validating Fortran 2018 compilation, Apple Accelerate BLAS/LAPACK
+# linking, `_phatpsy_core` f2py import, and fast core/two-center smoke tests.
 
 name: macOS Smoke
 
 on:
   push:
     branches: [master]
-    paths:
-      - 'phatpsy/**'
-      - 'src/**'
-      - 'legacy/**'
-      - 'tests/**'
-      - 'CMakeLists.txt'
-      - 'make_build_test.sh'
-      - 'pyproject.toml'
-      - '.f2py_f2cmap'
-      - '.github/workflows/macos-smoke.yml'
-  pull_request:
     paths:
       - 'phatpsy/**'
       - 'src/**'
