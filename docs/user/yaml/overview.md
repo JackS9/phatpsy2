@@ -106,11 +106,13 @@ The `geometry:` key contains a list of atomic specifications. Each entry defines
 PHATPSY 2.0 separates atomic roles along four independent axes — **kind** (physical vs. virtual), **electronic state** (variational vs. fixed state / frozen core), **position** (free vs. clamped), and **participation** (active region vs. environment):
 
 * **`active`** (`bool`, optional): Declares membership in the **active** embedding region ($\mathcal{A}$) vs. the non-bonded environment ($\mathcal{B}$). Reserved strictly for orbitals/the active space and the active embedding region.
-* **`fixed`** (`bool`, default `false`): Marks a **clamped** center whose nuclear position is held during geometry optimization, MD, and vibrational Hessians (and, in the heritage `phatpsy_scf` engine, also holds its electronic state fixed). *(Schema note: a future rename of `fixed` $\to$ `clamped` and a separate `fixed_state` key are planned; existing decks continue to load unchanged.)*
+* **`clamped`** (`bool`, optional): Marks a **clamped** center whose nuclear position is held during geometry optimization, MD, and vibrational Hessians.
+* **`fixed`** (`bool`, optional): Deprecated alias for `clamped` retained for backward compatibility (existing decks continue to load unchanged with identical canonical deck hashes).
+* **`fixed_state`** (`bool`, optional): Marks a **fixed-state** center whose electronic state is prescribed/frozen rather than variationally relaxed or updated by the spectator equivalence super-cycle (explicit per-atom frozen opt-out). For deck-wide opt-out, set `control.spectator_update: frozen` (see the [generated YAML key reference](reference.md)).
 * **`virtual`** (`bool`, default `false`): Marks a **virtual** center (coordination-completion / external potential site without nuclear charge or electrons; every non-virtual atom is **physical** — the legacy term *"real"* is retired).
 * **`cutoff`** (`float`, optional): Two-center interaction cutoff radius (in **Bohrs**) for an active atom. Can also be set globally in `control.cutoff`. See the [generated YAML key reference](reference.md) for defaults.
 
-**Equivalence rule:** An equivalent atom (`equivalent_to`) inherits its reference atom's treatment on every axis (kind, state, position, participation).
+**Equivalence rule:** An equivalent atom (`equivalent_to`) inherits any **unspecified** axis from its reference atom's treatment (kind, state, position, participation, basis, cutoff); an explicitly declared axis on the atom overrides inheritance on that axis only.
 
 ### Symmetry Relations
 

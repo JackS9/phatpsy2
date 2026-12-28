@@ -168,9 +168,9 @@ PHATPSY 2.0 distinguishes atomic roles along four orthogonal axes (settled deck 
 
 1. **Kind — Physical vs. Virtual (`virtual: true`):** Every atom is either physical (carries a nucleus and electrons) or **virtual** (provides local coordination neighborhood / external potentials without contributing nuclear charges or electrons to the molecular system; never used for BSSE counterpoise). The legacy word "real" is retired.
 2. **Electronic state — Variational vs. Fixed State (`fixed_state`):** A **fixed-state** atom has its orbitals and occupations prescribed rather than variationally relaxed (the electronic-state axis). Inner atomic shells held invariant during valence relaxation are **frozen cores**.
-3. **Position — Free vs. Clamped (`clamped`; written `fixed: true` in the current schema pending the held schema rename):** A **clamped** atom has its nuclear position held during geometry optimization, MD, and vibrational Hessians.
+3. **Position — Free vs. Clamped (`clamped`; deprecated alias `fixed`):** A **clamped** atom has its nuclear position held during geometry optimization, MD, and vibrational Hessians.
 4. **Participation — Active Region vs. Environment:** The term **active** is reserved strictly for orbitals/the active space (CAS sense) and the active embedding region ($\mathcal{A}$ vs. environment $\mathcal{B}$).
-5. **Equivalence Rule & Spatial Symmetry:** An equivalent atom (`equivalent_to`) inherits its reference atom's treatment on every axis (kind, state, position, participation). Symmetry operations (`symmetry_op`: `-1` reflection, `-2` inversion, `N >= 2` $C_N$ rotation; `symmetry_axis`: `1`/`"z"`, `10`/`"y"`, `100`/`"x"`) transform orbitals via Clebsch-Gordan coefficients and Wigner rotation matrices (`SYMOP`, `SYMXYZ`).
+5. **Equivalence Rule & Spatial Symmetry:** An equivalent atom (`equivalent_to`) inherits any unspecified axis from its reference atom's treatment (kind, state, position, participation); explicitly declared axes override inheritance on that axis only. Symmetry operations (`symmetry_op`: `-1` reflection, `-2` inversion, `N >= 2` $C_N$ rotation; `symmetry_axis`: `1`/`"z"`, `10`/`"y"`, `100`/`"x"`) transform orbitals via Clebsch-Gordan coefficients and Wigner rotation matrices (`SYMOP`, `SYMXYZ`).
 
 ---
 

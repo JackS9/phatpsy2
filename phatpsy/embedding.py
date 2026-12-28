@@ -36,7 +36,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 from numpy.polynomial import legendre as npleg
@@ -724,6 +724,8 @@ class FrozenEnvironmentAtom:
     basis: List[STO]
     C_occ: np.ndarray            # shape (nao_B, n_occ_B), orthonormal one-center occupied orbitals
     occ_weights: Optional[np.ndarray] = None  # shape (n_occ_B,), 1.0 for doubly occupied, 0.5 for singly occupied
+    C_occ_alpha: Optional[np.ndarray] = None  # optional spin-resolved alpha occupied orbitals (nao_B, n_alpha_B)
+    C_occ_beta: Optional[np.ndarray] = None   # optional spin-resolved beta occupied orbitals (nao_B, n_beta_B)
 
     @classmethod
     def from_atomic_rhf(cls, z_nuc: float, center: Sequence[float], basis: Sequence[STO], n_occ: int):
@@ -774,6 +776,109 @@ class FrozenEnvironmentAtom:
         return cls(float(z_nuc), tuple(float(c) for c in center), list(basis), C)
 
     @classmethod
+    def from_embedded_state_dict(
+        cls,
+        raw: Union[Mapping[str, Any], Any],
+        center: Sequence[float],
+        basis_name: str = "DZP",
+        occ_threshold: float = 0.5,
+    ) -> "FrozenEnvironmentAtom":
+        """Build a spin-polarized or closed-shell :class:`FrozenEnvironmentAtom` directly
+        from an in-memory ``EmbeddedAtomState`` or dict (zero temporary-file I/O).
+
+        Reads both ``coeff_alpha`` and ``coeff_beta`` when present and populates
+        spin-resolved ``C_occ_alpha`` and ``C_occ_beta`` orthonormalized independently
+        under the one-center metric ``S_EE``.
+        """
+        from phatpsy.localized_vb import atom_basis
+
+        payload: Mapping[str, Any] = raw.to_dict() if hasattr(raw, "to_dict") else raw
+        symbol = str(payload["element"])
+        z_nuc = float(payload["atomic_number"])
+        c_tup = tuple(float(x) for x in center)
+        basis = atom_basis(c_tup, symbol, basis_name)
+        n_ao = len(basis)
+
+        bfs = payload["basis_functions"]
+        sto_map: Dict[Tuple[int, int], int] = {}
+        for isto, bf in enumerate(bfs, start=1):
+            n_q, l_q, zeta_q = int(bf["n"]), int(bf["l"]), float(bf["zeta"])
+            for m_q in range(-l_q, l_q + 1):
+                for j, f in enumerate(basis):
+                    if f.n == n_q and f.l == l_q and f.m == m_q and abs(f.zeta - zeta_q) < 1e-4:
+                        sto_map[(isto, m_q)] = j
+                        break
+
+        cols: List[np.ndarray] = []
+        cols_a: List[np.ndarray] = []
+        cols_b: List[np.ndarray] = []
+        weights: List[float] = []
+        for orb in payload["orbitals"]:
+            occ_a_raw = float(orb.get("occ_alpha", 0.0))
+            occ_b_raw = float(orb.get("occ_beta", occ_a_raw))
+            oa = 1.0 if occ_a_raw >= occ_threshold else 0.0
+            ob = 1.0 if occ_b_raw >= occ_threshold else 0.0
+            if oa + ob < 0.5:
+                continue
+            va = np.zeros(n_ao, dtype=float)
+            vb = np.zeros(n_ao, dtype=float)
+            for c_entry in orb["coefficients"]:
+                if isinstance(c_entry, dict):
+                    isto = int(c_entry["isto"])
+                    ml = int(c_entry["ml"])
+                    ca = float(c_entry["coeff_alpha"])
+                    cb = float(c_entry.get("coeff_beta", ca))
+                else:
+                    isto = int(c_entry[0])
+                    ml = int(c_entry[1])
+                    ca = float(c_entry[2])
+                    cb = float(c_entry[3]) if len(c_entry) >= 4 else ca
+                idx = sto_map[(isto, ml)]
+                va[idx] = ca
+                vb[idx] = cb
+            cols.append(va if oa >= 0.5 else vb)
+            weights.append(0.5 * (oa + ob))
+            if oa >= 0.5:
+                cols_a.append(va)
+            if ob >= 0.5:
+                cols_b.append(vb)
+
+        S_EE, _, _, _ = one_center_ao_matrices(basis, z_nuc)
+        S_EE_sym = 0.5 * (S_EE + S_EE.T)
+
+        if cols:
+            C_occ = np.column_stack(cols)
+            # Preserve existing Cholesky orthonormalization for backward compatibility
+            S_orb = 0.5 * (C_occ.T @ S_EE_sym @ C_occ + (C_occ.T @ S_EE_sym @ C_occ).T)
+            C_occ = C_occ @ np.linalg.cholesky(np.linalg.inv(S_orb))
+        else:
+            C_occ = np.zeros((n_ao, 0), dtype=float)
+
+        def _sym_orth_channel(col_list: List[np.ndarray]) -> np.ndarray:
+            if not col_list:
+                return np.zeros((n_ao, 0), dtype=float)
+            C_ch = np.column_stack(col_list)
+            G = 0.5 * (C_ch.T @ S_EE_sym @ C_ch + (C_ch.T @ S_EE_sym @ C_ch).T)
+            w, v = np.linalg.eigh(G)
+            keep = w > 1.0e-12
+            if not np.any(keep):
+                return np.zeros((n_ao, 0), dtype=float)
+            inv_half = (v[:, keep] * (w[keep] ** -0.5)[None, :]) @ v[:, keep].T
+            return C_ch @ inv_half
+
+        C_occ_alpha = _sym_orth_channel(cols_a)
+        C_occ_beta = _sym_orth_channel(cols_b)
+        return cls(
+            z_nuc,
+            c_tup,
+            basis,
+            C_occ,
+            np.array(weights, dtype=float),
+            C_occ_alpha=C_occ_alpha,
+            C_occ_beta=C_occ_beta,
+        )
+
+    @classmethod
     def from_embedded_state(
         cls,
         state_path: str,
@@ -786,49 +891,12 @@ class FrozenEnvironmentAtom:
         ``data/ni_surf_embedded.json``, ``data/ni_sub_embedded.json``,
         ``data/ni_bulk_embedded.json``) placed at ``center``."""
         import json
-        from phatpsy.localized_vb import atom_basis
 
         with open(state_path, "r", encoding="utf-8") as fh:
             raw = json.load(fh)
-        symbol = str(raw["element"])
-        z_nuc = float(raw["atomic_number"])
-        c_tup = tuple(float(x) for x in center)
-        basis = atom_basis(c_tup, symbol, basis_name)
-        n_ao = len(basis)
-
-        bfs = raw["basis_functions"]
-        sto_map: Dict[Tuple[int, int], int] = {}
-        for isto, bf in enumerate(bfs, start=1):
-            n_q, l_q, zeta_q = int(bf["n"]), int(bf["l"]), float(bf["zeta"])
-            for m_q in range(-l_q, l_q + 1):
-                for j, f in enumerate(basis):
-                    if f.n == n_q and f.l == l_q and f.m == m_q and abs(f.zeta - zeta_q) < 1e-4:
-                        sto_map[(isto, m_q)] = j
-                        break
-
-        cols = []
-        weights = []
-        for orb in raw["orbitals"]:
-            oa = 1.0 if float(orb["occ_alpha"]) >= occ_threshold else 0.0
-            ob = 1.0 if float(orb["occ_beta"]) >= occ_threshold else 0.0
-            if oa + ob < 0.5:
-                continue
-            v = np.zeros(n_ao)
-            for c_entry in orb["coefficients"]:
-                if isinstance(c_entry, dict):
-                    isto, ml, ca = int(c_entry["isto"]), int(c_entry["ml"]), float(c_entry["coeff_alpha"])
-                else:
-                    isto, ml, ca = int(c_entry[0]), int(c_entry[1]), float(c_entry[2])
-                idx = sto_map[(isto, ml)]
-                v[idx] = ca
-            cols.append(v)
-            weights.append(0.5 * (oa + ob))
-        C_occ = np.column_stack(cols) if cols else np.zeros((n_ao, 0))
-        S_EE, _, _, _ = one_center_ao_matrices(basis, z_nuc)
-        # Orthonormalize occupied columns under S_EE so C_occ^T S_EE C_occ = I
-        S_orb = C_occ.T @ S_EE @ C_occ
-        C_occ = C_occ @ np.linalg.cholesky(np.linalg.inv(S_orb))
-        return cls(z_nuc, c_tup, basis, C_occ, np.array(weights, dtype=float))
+        return cls.from_embedded_state_dict(
+            raw, center, basis_name=basis_name, occ_threshold=occ_threshold
+        )
 
     @classmethod
     def from_phatpsy_state(cls, state, atom_index: int, n_occ: Optional[int] = None, occ_threshold: float = 0.5):

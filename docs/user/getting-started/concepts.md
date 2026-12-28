@@ -60,10 +60,10 @@ PHATPSY 2.0 separates atomic roles along four independent axes:
 | :--- | :--- | :--- |
 | **Kind** | **physical** / **virtual** (`virtual: true`) | Every atom is physical (nucleus + electrons) or **virtual** (coordination-completion / external potential site without nuclear charge or electrons; never BSSE counterpoise). The legacy term *"real"* is retired. |
 | **Electronic state** | **variational** / **fixed state** (`fixed_state`) / **frozen core** | **Fixed-state** atoms have prescribed orbitals and occupations (not variationally updated). **Frozen core** refers to inner atomic shells held invariant during valence relaxation. |
-| **Position** | **free** / **clamped** (`clamped`) | **Clamped** atoms have their nuclear positions held during geometry optimization, MD, and vibrational Hessians. *(Schema note: in the current code, clamping is still written `fixed: true` pending a separate schema-rename PR; avoid the unqualified word "fixed" in prose.)* |
+| **Position** | **free** / **clamped** (`clamped`) | **Clamped** atoms have their nuclear positions held during geometry optimization, MD, and vibrational Hessians (`fixed` is retained as a deprecated alias for backward compatibility). |
 | **Participation** | **active** region ($\mathcal{A}$) / **environment** ($\mathcal{B}$) | **Active** is reserved strictly for orbitals/the active space (CAS sense) and the active embedding region. |
 
-**Equivalence rule:** An equivalent atom (`equivalent_to`) inherits its reference atom's treatment on every axis (kind, state, position, participation).
+**Equivalence rule:** An equivalent atom (`equivalent_to`) inherits any unspecified axis from its reference atom's treatment (kind, state, position, participation); explicitly declared axes override inheritance on that axis only.
 
 ---
 

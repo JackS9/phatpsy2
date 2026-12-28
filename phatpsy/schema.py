@@ -243,6 +243,7 @@ VALID_CORE_EMBEDDINGS: Tuple[str, ...] = (
     "eri_free_2c",
 )
 VALID_ENVIRONMENT_EMBEDDINGS: Tuple[str, ...] = ("exact_joint_pk", "exact_backprojected", "model_potential", "none")
+VALID_SPECTATOR_UPDATES: Tuple[str, ...] = ("auto", "super_cycle", "frozen")
 VALID_INTEGRAL_BACKENDS: Tuple[str, ...] = ("prolate", "sto_ng")
 
 
@@ -253,6 +254,7 @@ class ControlConfig:
     domain_mode: str = "bond_local"  # Orbital AO domain policy ('strict_1c', 'bond_local', 'bond_local_h', 'blyholder_r0', 'blyholder_r1', 'blyholder_r2', 'delocalized', or 'custom')
     core_embedding: str = "unprojected_eri"  # Frozen noble-gas core treatment ('all_electron', 'exact_backprojected', 'unprojected_eri', or 'eri_free_2c')
     environment_embedding: str = "exact_joint_pk"  # Spectator environment embedding ('exact_joint_pk', 'exact_backprojected', 'model_potential', or 'none')
+    spectator_update: str = "auto"  # Spectator equivalence update policy ('auto', 'super_cycle', or 'frozen' explicit opt-out)
     integral_backend: str = "prolate"  # Integral evaluation backend for localized_vb/masked_vb ('prolate' or 'sto_ng')
     sto_ng_primitives: int = 6  # Stewart (1970) L2-optimal Gaussian primitives per STO shell when integral_backend='sto_ng' (3..20)
     vb_orbital_specs: Optional[List[Dict[str, Any]]] = None  # Optional explicit orbital domain specs ([{'role': 'inactive'|'active', 'atoms': ['C1', ...]}])
@@ -379,6 +381,11 @@ class ControlConfig:
         if self.environment_embedding not in VALID_ENVIRONMENT_EMBEDDINGS:
             raise ValueError(
                 f"ControlConfig.environment_embedding must be one of {VALID_ENVIRONMENT_EMBEDDINGS}, got {self.environment_embedding!r}"
+            )
+        self.spectator_update = str(self.spectator_update).strip().lower()
+        if self.spectator_update not in VALID_SPECTATOR_UPDATES:
+            raise ValueError(
+                f"ControlConfig.spectator_update must be one of {VALID_SPECTATOR_UPDATES}, got {self.spectator_update!r}"
             )
         self.integral_backend = str(self.integral_backend).strip().lower()
         if self.integral_backend not in VALID_INTEGRAL_BACKENDS:
@@ -776,7 +783,7 @@ class ControlConfig:
     def from_dict(cls, data: Dict[str, Any]) -> "ControlConfig":
         valid_keys = {
             "method", "vb_wavefunction", "domain_mode", "core_embedding",
-            "environment_embedding", "integral_backend", "sto_ng_primitives",
+            "environment_embedding", "spectator_update", "integral_backend", "sto_ng_primitives",
             "vb_orbital_specs", "allow_large_auto_cas", "max_auto_cas_determinants", "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
@@ -1108,7 +1115,10 @@ class AtomConfig:
     - spin: Intrinsic local spin state ('up' / alpha, 'down' / beta, or None).
     - virtual: True if atom is a ghost/coordination center to complete the local potential
       during atomic calculations, but excluded from extended (molecular) EWMO Hamiltonians.
-    - fixed: True if atom is frozen/fixed in the substrate.
+    - clamped: True if nuclear position is held stationary in optimizations, MD, and Hessians.
+    - fixed: Deprecated alias for clamped (retained for backward compatibility).
+    - fixed_state: True if the atom's electronic state is held prescribed/frozen rather than
+      variationally relaxed or updated by the spectator equivalence super-cycle (explicit opt-out).
     """
     element: str
     id: Optional[str] = None
@@ -1118,24 +1128,92 @@ class AtomConfig:
     symmetry_axis: Optional[Union[int, str]] = None
     symmetry: Optional[SymmetrySpec] = None  # Backward compatibility
     charge: float = 0.0
-    fixed: bool = False
-    virtual: bool = False
+    fixed: Optional[bool] = None  # Deprecated alias for clamped (retained for backward compatibility)
+    virtual: Optional[bool] = None  # Coordination-completion / external potential site without nucleus or electrons (None inherits from equivalent_to, else False)
     spin_flip: bool = False  # Backward compatibility fallback
     spin: Optional[str] = None  # "up", "down", or None
     basis: Optional[str] = None  # Atom-specific basis override (e.g. 'ADF-TZ2P')
     cutoff: Optional[float] = None  # Atom-specific cutoff radius RMAX in Bohr (limits virtual-atom interactions)
     hybridization: Optional[str] = None  # Named hybridization type override (e.g. 'sp3', 'sp2', 'dsp2', 'd2sp3')
     valence_config: Optional[List[ValenceOrbital]] = None  # Explicit orbital-level valence configuration
-    active: Optional[bool] = None  # Explicit active bonded region flag (True = exact-integral VB, False = frozen spectator; None = not fixed and not virtual)
+    active: Optional[bool] = None  # Explicit active bonded region flag (True = exact-integral VB, False = frozen spectator; None = not clamped/fixed_state/virtual)
     orbital_domains: Optional[List[List[str]]] = None  # Optional explicit per-orbital list of allowed atom IDs for custom MaskedVB domains
     embedded_state: Optional[Any] = None
     starting_orbitals: Optional[List[Any]] = None
+    clamped: Optional[bool] = None  # Hold nuclear coordinates stationary in opt/NEB/MD/Hessians (None inherits from equivalent_to, else False)
+    fixed_state: Optional[bool] = None  # Hold electronic state prescribed/frozen rather than varied/super-cycled (True = frozen opt-out; None inherits from equivalent_to, else False)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        if getattr(self, "_init_done", False):
+            if name == "fixed":
+                if value is None:
+                    object.__setattr__(self, "fixed", False)
+                    object.__setattr__(self, "clamped", False)
+                    object.__setattr__(self, "_clamped_explicit", False)
+                else:
+                    bv = bool(value)
+                    object.__setattr__(self, "fixed", bv)
+                    object.__setattr__(self, "clamped", bv)
+                    object.__setattr__(self, "_clamped_explicit", True)
+                return
+            if name == "clamped":
+                if value is None:
+                    object.__setattr__(self, "clamped", False)
+                    object.__setattr__(self, "fixed", False)
+                    object.__setattr__(self, "_clamped_explicit", False)
+                    object.__setattr__(self, "_used_fixed_alias", False)
+                else:
+                    bv = bool(value)
+                    object.__setattr__(self, "clamped", bv)
+                    object.__setattr__(self, "fixed", bv)
+                    object.__setattr__(self, "_clamped_explicit", True)
+                    object.__setattr__(self, "_used_fixed_alias", False)
+                return
+            if name == "virtual":
+                if value is None:
+                    object.__setattr__(self, "virtual", False)
+                    object.__setattr__(self, "_virtual_explicit", False)
+                else:
+                    object.__setattr__(self, "virtual", bool(value))
+                    object.__setattr__(self, "_virtual_explicit", True)
+                return
+            if name == "fixed_state":
+                object.__setattr__(self, "fixed_state", (bool(value) if value is not None else None))
+                return
+        super().__setattr__(name, value)
 
     def __post_init__(self):
         # Defensively handle positional AtomConfig("N", [x, y, z]) where xyz was passed as 2nd arg (id)
         if isinstance(self.id, (list, tuple)):
             self.xyz = [float(c) for c in self.id]
             self.id = None
+
+        # 0. Reconcile clamped / deprecated alias fixed, virtual, and fixed_state explicitness
+        raw_clamped = self.clamped
+        raw_fixed = self.fixed
+        raw_virtual = self.virtual
+        if raw_clamped is not None and raw_fixed is not None and bool(raw_clamped) != bool(raw_fixed):
+            raise ValueError(
+                f"Atom '{self.id or self.element}': conflicting clamped={raw_clamped!r} "
+                f"and deprecated alias fixed={raw_fixed!r}."
+            )
+        clamped_explicit = (raw_clamped is not None) or (raw_fixed is not None)
+        used_fixed_alias = (raw_fixed is not None) and (raw_clamped is None)
+        resolved_clamped = (
+            bool(raw_clamped)
+            if raw_clamped is not None
+            else (bool(raw_fixed) if raw_fixed is not None else False)
+        )
+        virtual_explicit = raw_virtual is not None
+        resolved_virtual = bool(raw_virtual) if raw_virtual is not None else False
+        resolved_fixed_state = bool(self.fixed_state) if self.fixed_state is not None else None
+        object.__setattr__(self, "_clamped_explicit", clamped_explicit)
+        object.__setattr__(self, "_used_fixed_alias", used_fixed_alias)
+        object.__setattr__(self, "_virtual_explicit", virtual_explicit)
+        object.__setattr__(self, "clamped", resolved_clamped)
+        object.__setattr__(self, "fixed", resolved_clamped)
+        object.__setattr__(self, "virtual", resolved_virtual)
+        object.__setattr__(self, "fixed_state", resolved_fixed_state)
 
         # 1. Normalize spin and hybridization
         if self.spin is not None:
@@ -1215,6 +1293,8 @@ class AtomConfig:
             self.symmetry = SymmetrySpec(ixyz=ax, isym=op, qflip=do_flip)
             self.symmetry_op = op
             self.symmetry_axis = ax
+
+        object.__setattr__(self, "_init_done", True)
 
     def validate_valence_config(self) -> None:
         """
@@ -1456,11 +1536,19 @@ class AtomConfig:
 
     @property
     def is_virtual(self) -> bool:
-        return self.virtual
+        return bool(self.virtual)
+
+    @property
+    def is_clamped(self) -> bool:
+        return bool(self.clamped)
 
     @property
     def is_fixed(self) -> bool:
-        return self.fixed
+        return bool(self.clamped)
+
+    @property
+    def is_fixed_state(self) -> bool:
+        return bool(self.fixed_state)
 
     @property
     def is_equivalent(self) -> bool:
@@ -1473,7 +1561,9 @@ class AtomConfig:
             return False
         if self.active is not None:
             return bool(self.active)
-        return (not bool(self.fixed)) and (self.embedded_state is None)
+        if self.fixed_state is True:
+            return False
+        return (not bool(self.clamped)) and (self.embedded_state is None)
 
     def to_dict(self) -> Dict[str, Any]:
         res: Dict[str, Any] = {
@@ -1492,8 +1582,13 @@ class AtomConfig:
             res["symmetry"] = self.symmetry.to_dict()
         if self.charge != 0.0:
             res["charge"] = self.charge
-        if self.fixed:
-            res["fixed"] = True
+        if self.clamped:
+            if getattr(self, "_used_fixed_alias", False):
+                res["fixed"] = True
+            else:
+                res["clamped"] = True
+        if self.fixed_state is not None:
+            res["fixed_state"] = bool(self.fixed_state)
         if self.virtual:
             res["virtual"] = True
         if self.active is not None:
@@ -1592,8 +1687,10 @@ class AtomConfig:
             symmetry_axis=data.get("symmetry_axis"),
             symmetry=sym,
             charge=float(data.get("charge", 0.0)),
-            fixed=bool(data.get("fixed", False)),
-            virtual=bool(data.get("virtual", False)),
+            clamped=(bool(data["clamped"]) if "clamped" in data and data["clamped"] is not None else None),
+            fixed=(bool(data["fixed"]) if "fixed" in data and data["fixed"] is not None else None),
+            fixed_state=(bool(data["fixed_state"]) if "fixed_state" in data and data["fixed_state"] is not None else None),
+            virtual=(bool(data["virtual"]) if "virtual" in data and data["virtual"] is not None else None),
             active=(bool(data["active"]) if data.get("active") is not None else None),
             orbital_domains=parsed_orbital_domains,
             spin_flip=spin_flip_val,
@@ -1780,6 +1877,52 @@ class CalculationDeck:
             total += float(s_val)
         return int(round(total))
 
+    def _validate_equivalency(self, id_map: Dict[str, AtomConfig]) -> None:
+        """Unconditionally validate ``equivalent_to`` references across all methods/spin modes.
+
+        Enforces:
+        1. No self-reference.
+        2. Target atom ID exists.
+        3. Reference graph is acyclic.
+        4. Matching chemical elements.
+        5. Target is not virtual (heritage ``phatpsy_scf`` virtual->virtual chains exempted).
+        """
+        is_lvb = self.control.method in ("localized_vb", "masked_vb")
+        for a in self.geometry:
+            if not a.equivalent_to:
+                continue
+            if a.equivalent_to == a.id:
+                raise ValueError(
+                    f"Atom '{a.id}' cannot declare equivalent_to itself ('{a.id}')."
+                )
+            ref = id_map.get(a.equivalent_to)
+            if ref is None:
+                raise ValueError(
+                    f"Atom '{a.id}' has equivalent_to='{a.equivalent_to}', "
+                    f"but no reference atom with that ID was found."
+                )
+            visited = {a.id}
+            chain = [a.id]
+            cur: Optional[AtomConfig] = ref
+            while cur is not None:
+                chain.append(cur.id)
+                if cur.id in visited:
+                    raise ValueError(
+                        f"Cyclic equivalent_to chain detected: {' -> '.join(str(x) for x in chain)}."
+                    )
+                visited.add(cur.id)
+                cur = id_map.get(cur.equivalent_to) if cur.equivalent_to else None
+            if ref.element.strip().capitalize() != a.element.strip().capitalize():
+                raise ValueError(
+                    f"Invalid equivalence: Atom '{a.id}' ({a.element}) declares "
+                    f"equivalent_to='{ref.id}' ({ref.element}), but they are different elements."
+                )
+            if ref.virtual and (not a.virtual or is_lvb):
+                raise ValueError(
+                    f"Atom '{a.id}' cannot declare equivalent_to='{ref.id}' "
+                    f"because target atom '{ref.id}' is virtual."
+                )
+
     def validate(self) -> None:
         """
         Validates calculation deck invariants:
@@ -1795,6 +1938,9 @@ class CalculationDeck:
 
         self.ensure_atom_ids()
         id_map = {a.id: a for a in self.geometry if a.id}
+
+        # Always validate equivalent_to references regardless of spin_unrestricted or method.
+        self._validate_equivalency(id_map)
 
         # Re-run atom-local valence_config validation now that atom IDs are guaranteed,
         # and perform cross-atom valence_config checks (Checks 8-10).
@@ -1839,22 +1985,12 @@ class CalculationDeck:
                 f"Explicit per-atom spins must satisfy (n_up - n_down) == net_spin."
             )
 
-        # Sanity-check symmetry pairings and bipartiteness
+        # Build spin-flip pairing graph (existence, acyclicity, and element match validated above)
         pair_adj: Dict[str, List[str]] = {a.id: [] for a in self.geometry if a.id}
         for a in self.geometry:
             if a.equivalent_to:
                 ref = id_map.get(a.equivalent_to)
-                if not ref:
-                    raise ValueError(
-                        f"Atom '{a.id}' has equivalent_to='{a.equivalent_to}', "
-                        f"but no reference atom with that ID was found."
-                    )
-                if ref.element.strip().capitalize() != a.element.strip().capitalize():
-                    raise ValueError(
-                        f"Invalid spin-pairing: Atom '{a.id}' ({a.element}) references '{ref.id}' ({ref.element}) by symmetry, "
-                        f"but they are different elements. Spin-flip symmetry pairing requires genuine symmetry equivalents."
-                    )
-                if a.spin != ref.spin:
+                if ref and a.spin != ref.spin:
                     pair_adj[a.id].append(ref.id)
                     pair_adj[ref.id].append(a.id)
 
@@ -2045,22 +2181,35 @@ class CalculationDeck:
 
 
 
+    def _equivalency_chain(self, atom: AtomConfig, id_map: Optional[Dict[str, AtomConfig]] = None) -> List[AtomConfig]:
+        """Return ``[atom, parent, grandparent, ...]`` along acyclic ``equivalent_to`` links."""
+        if id_map is None:
+            id_map = {a.id: a for a in self.geometry if a.id}
+        chain: List[AtomConfig] = []
+        visited: set = set()
+        cur: Optional[AtomConfig] = atom
+        while cur is not None:
+            cid = id(cur)
+            if cid in visited:
+                break
+            visited.add(cid)
+            chain.append(cur)
+            cur = id_map.get(cur.equivalent_to) if cur.equivalent_to else None
+        return chain
+
     def get_effective_basis_for_atom(self, atom: AtomConfig) -> str:
         """
         Determines the effective basis set for an atom using cascading hierarchy:
         1. Atom-specific basis (atom.basis)
-        2. Reference atom's basis if equivalent_to is declared
+        2. Reference atom's basis along equivalent_to chain
         3. Element-specific basis (self.elements[sym].basis)
         4. Control default basis (self.control.default_basis)
         5. Deck default basis (self.basis)
         6. Global fallback ('DZP')
         """
-        if atom.basis:
-            return atom.basis
-        if atom.equivalent_to:
-            ref = next((a for a in self.geometry if a.id == atom.equivalent_to), None)
-            if ref and ref.basis:
-                return ref.basis
+        for cur in self._equivalency_chain(atom):
+            if cur.basis:
+                return cur.basis
         sym = atom.element.strip().capitalize()
         user_elem = self.elements.get(sym)
         if user_elem and user_elem.basis:
@@ -2070,6 +2219,84 @@ class CalculationDeck:
         if self.basis:
             return self.basis
         return "DZP"
+
+    def resolve_atom_axes(self, atom: AtomConfig) -> Dict[str, Any]:
+        """Resolve all four deck-vocabulary axes plus basis and cutoff for ``atom``.
+
+        Equivalence inheritance rule: any axis left unspecified on ``atom`` inherits
+        from its ``equivalent_to`` chain; explicitly declared values override on that
+        axis only.
+        """
+        self.ensure_atom_ids()
+        id_map = {a.id: a for a in self.geometry if a.id}
+        chain = self._equivalency_chain(atom, id_map)
+
+        virtual_val = False
+        for cur in chain:
+            if getattr(cur, "_virtual_explicit", False):
+                virtual_val = bool(cur.virtual)
+                break
+
+        clamped_val = False
+        for cur in chain:
+            if getattr(cur, "_clamped_explicit", False):
+                clamped_val = bool(cur.clamped)
+                break
+
+        fixed_state_val = False
+        for cur in chain:
+            if cur.fixed_state is not None:
+                fixed_state_val = bool(cur.fixed_state)
+                break
+
+        active_explicit: Optional[bool] = None
+        for cur in chain:
+            if cur.active is not None:
+                active_explicit = bool(cur.active)
+                break
+        if virtual_val:
+            active_val = False
+        elif active_explicit is not None:
+            active_val = active_explicit
+        else:
+            active_val = (not fixed_state_val) and (not clamped_val) and (atom.embedded_state is None)
+
+        cutoff_val: Optional[float] = self.control.cutoff if self.control else None
+        for cur in chain:
+            if cur.cutoff is not None:
+                cutoff_val = float(cur.cutoff)
+                break
+
+        return {
+            "virtual": virtual_val,
+            "clamped": clamped_val,
+            "fixed_state": fixed_state_val,
+            "active": active_val,
+            "basis": self.get_effective_basis_for_atom(atom),
+            "cutoff": cutoff_val,
+        }
+
+    def spectator_update_mode_for(self, atom: AtomConfig) -> str:
+        """Return effective spectator update mode for ``atom``.
+
+        One of ``'active'``, ``'virtual'``, ``'frozen_no_equivalents'``,
+        ``'frozen_opt_out'``, ``'super_cycle'``, or ``'frozen_non_active_ref'``.
+        """
+        self.ensure_atom_ids()
+        id_map = {a.id: a for a in self.geometry if a.id}
+        axes = self.resolve_atom_axes(atom)
+        if axes["virtual"]:
+            return "virtual"
+        if axes["active"]:
+            return "active"
+        if not atom.equivalent_to:
+            return "frozen_no_equivalents"
+        if (self.control and self.control.spectator_update == "frozen") or axes["fixed_state"]:
+            return "frozen_opt_out"
+        ref = id_map.get(atom.equivalent_to)
+        if ref is not None and self.resolve_atom_axes(ref)["active"]:
+            return "super_cycle"
+        return "frozen_non_active_ref"
 
     def get_atom_element_key(self, atom: AtomConfig) -> str:
         """
