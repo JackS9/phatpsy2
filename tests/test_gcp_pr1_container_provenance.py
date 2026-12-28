@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 import pytest
+import yaml
 from fastapi import Request
 from fastapi.testclient import TestClient
 
@@ -191,3 +193,60 @@ def test_dockerfile_hardening_invariants() -> None:
     assert "/app/tests" not in runtime_section
     assert "/app/tools" not in runtime_section
     assert "/app/docs/assets" in runtime_section
+
+
+# ---------------------------------------------------------------------------
+# 5. CI workflow invariants (container.yml & macos-smoke.yml)
+# ---------------------------------------------------------------------------
+
+
+def test_container_workflow_uses_lowercase_ghcr_tags_and_no_masking() -> None:
+    path = REPO_ROOT / ".github" / "workflows" / "container.yml"
+    raw = path.read_text(encoding="utf-8")
+    assert "continue-on-error" not in raw
+
+    wf = yaml.safe_load(raw)
+    job = wf["jobs"]["build-and-smoke"]
+    assert "continue-on-error" not in job
+    steps = job["steps"]
+    for step in steps:
+        assert "continue-on-error" not in step
+
+    meta_step = next(s for s in steps if s.get("id") == "meta")
+    assert "GITHUB_REPOSITORY" in meta_step["run"]
+    assert "tr '[:upper:]' '[:lower:]'" in meta_step["run"]
+    assert "image_repo=" in meta_step["run"]
+    assert "GITHUB_OUTPUT" in meta_step["run"]
+
+    smoke_step = next(s for s in steps if s["name"].startswith("Smoke test"))
+    assert 'docker tag phatpsy2:ci-smoke "ghcr.io/${IMAGE_REPO}:latest"' in smoke_step["run"]
+    assert 'docker tag phatpsy2:ci-smoke "ghcr.io/${IMAGE_REPO}:sha-${SHORT_SHA}"' in smoke_step["run"]
+
+    push_step = next(s for s in steps if s["name"] == "Push verified image to GHCR (master push only)")
+    tags_raw = push_step["with"]["tags"]
+    assert "github.repository_owner" not in tags_raw
+    assert "github.repository" not in tags_raw
+    assert "ghcr.io/${{ steps.meta.outputs.image_repo }}:latest" in tags_raw
+    assert "ghcr.io/${{ steps.meta.outputs.image_repo }}:sha-${{ steps.meta.outputs.short_sha }}" in tags_raw
+
+    tag_pattern = re.compile(r"^ghcr\.io/[a-z0-9._-]+/[a-z0-9._-]+:[a-z0-9._-]+$")
+    for line in tags_raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        rendered = (
+            line.replace("${{ steps.meta.outputs.image_repo }}", "jacks9/phatpsy2")
+            .replace("${{ steps.meta.outputs.short_sha }}", "70ddafe")
+        )
+        assert tag_pattern.match(rendered), f"Invalid GHCR tag: {rendered!r}"
+
+
+def test_macos_smoke_workflow_is_master_push_and_dispatch_only() -> None:
+    path = REPO_ROOT / ".github" / "workflows" / "macos-smoke.yml"
+    wf = yaml.safe_load(path.read_text(encoding="utf-8"))
+    triggers = wf.get("on") if "on" in wf else wf.get(True)
+    assert isinstance(triggers, dict)
+    assert "pull_request" not in triggers
+    assert triggers["push"]["branches"] == ["master"]
+    assert len(triggers["push"]["paths"]) > 0
+    assert "workflow_dispatch" in triggers

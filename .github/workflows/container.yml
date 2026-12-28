@@ -3,8 +3,9 @@
 # - On pull requests touching container/API/core files: builds the multi-stage
 #   Dockerfile with PHATPSY_BUILD_COMMIT injected, verifies non-root execution,
 #   starts `phatpsy serve` on PORT=8080, and checks /healthz + /api/v1/version.
-# - On pushes to master (and manual workflow_dispatch): additionally publishes
-#   the verified image to GHCR (ghcr.io/jacks9/phatpsy2) for BYO-cloud users.
+# - On pushes to master: additionally publishes the verified image to GHCR
+#   (ghcr.io/jacks9/phatpsy2) for BYO-cloud users (manual workflow_dispatch
+#   runs build + smoke without publishing).
 # - Zero GCP resources are created or billed by this workflow.
 
 name: Container
@@ -40,9 +41,16 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Compute short build commit
+      - name: Compute build metadata
         id: meta
-        run: echo "short_sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+        run: |
+          short_sha="${GITHUB_SHA::7}"
+          image_repo="$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          case "$image_repo" in
+            *[A-Z]*) echo "ERROR: image_repo must be lowercase: $image_repo" >&2; exit 1 ;;
+          esac
+          echo "short_sha=${short_sha}" >> "$GITHUB_OUTPUT"
+          echo "image_repo=${image_repo}" >> "$GITHUB_OUTPUT"
 
       - name: Build container image (local load for smoke test)
         uses: docker/build-push-action@v6
@@ -56,8 +64,15 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Smoke test CLI, non-root user, /healthz, and build_commit provenance
+        env:
+          SHORT_SHA: ${{ steps.meta.outputs.short_sha }}
+          IMAGE_REPO: ${{ steps.meta.outputs.image_repo }}
         run: |
           set -euo pipefail
+
+          # 0. Verify GHCR publish tags are valid OCI references (lowercase repo)
+          docker tag phatpsy2:ci-smoke "ghcr.io/${IMAGE_REPO}:latest"
+          docker tag phatpsy2:ci-smoke "ghcr.io/${IMAGE_REPO}:sha-${SHORT_SHA}"
 
           # 1. Verify non-root UID
           uid=$(docker run --rm --entrypoint id phatpsy2:ci-smoke -u)
@@ -79,7 +94,7 @@ jobs:
           done
 
           cat /tmp/healthz.json
-          SHORT_SHA="${{ steps.meta.outputs.short_sha }}" python3 -c '
+          python3 -c '
           import json, os
           h = json.load(open("/tmp/healthz.json"))
           assert h["status"] == "ok", h
@@ -89,7 +104,7 @@ jobs:
 
           curl -fsS http://127.0.0.1:18080/api/v1/version >/tmp/version.json
           cat /tmp/version.json
-          SHORT_SHA="${{ steps.meta.outputs.short_sha }}" python3 -c '
+          python3 -c '
           import json, os
           v = json.load(open("/tmp/version.json"))
           assert v["build_commit"] == os.environ["SHORT_SHA"], v
@@ -114,8 +129,8 @@ jobs:
           context: .
           push: true
           tags: |
-            ghcr.io/${{ github.repository_owner }}/phatpsy2:latest
-            ghcr.io/${{ github.repository_owner }}/phatpsy2:sha-${{ steps.meta.outputs.short_sha }}
+            ghcr.io/${{ steps.meta.outputs.image_repo }}:latest
+            ghcr.io/${{ steps.meta.outputs.image_repo }}:sha-${{ steps.meta.outputs.short_sha }}
           build-args: |
             PHATPSY_BUILD_COMMIT=${{ steps.meta.outputs.short_sha }}
           cache-from: type=gha
