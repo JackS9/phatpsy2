@@ -17,7 +17,9 @@ Bulk FCC nickel is modeled in PHATPSY 2.0 as a **finite embedded cuboctahedral c
 | Science-only canonical YAML deck ($\mathrm{Ni}_1/\mathrm{Ni}_{12}$, FM `net_spin: 2`, frozen baseline) | `examples/Ni13_bulk_localized_vb.yaml` |
 | Companion super-cycle YAML deck (`Ni2..Ni13` `equivalent_to: Ni1`, FCC translation) | `examples/Ni13_bulk_super_cycle_localized_vb.yaml` |
 | Converged Bulk Ni `SZ` embedded state export (`15a / 13b`, paired 15-slot format) | `data/showcase/states/ni_bulk_super_cycle_sz.json` |
-| Unified showcase ladder dataset (10 frozen baseline + 3 super-cycle rungs + diagnostics) | `data/showcase/bulk_ni_showcase.json` |
+| Companion multi-`valence_config` CI + `oh_6orb` entangled bath YAML deck | `examples/Ni13_bulk_multi_config_localized_vb.yaml` |
+| Lossless v2 multi-config embedded Ni state export (with `QDPT-SOC` provenance) | `data/showcase/states/ni_bulk_multi_config_oh_bath_sz.json` |
+| Unified showcase ladder dataset (10 frozen baseline + 3 super-cycle + 5 multi-config CI rungs + diagnostics) | `data/showcase/bulk_ni_showcase.json` |
 | Standalone showcase dataset generator | `tools/generate_bulk_ni_showcase.py` |
 | Sourced experimental benchmarks (schema 2.0) | `data/validation_baselines/experimental_benchmarks.json` |
 | Read-first Jupyter notebook (JupyterLite, no Pyodide) | `notebooks/05_Bulk_Ni13_cluster.ipynb` · [Open in JupyterLite](https://jacks9.github.io/phatpsy2/lite/lab/index.html?path=05_Bulk_Ni13_cluster.ipynb) |
@@ -85,6 +87,35 @@ Three additive super-cycle rungs (`examples/Ni13_bulk_super_cycle_localized_vb.y
 
 - The matched-basis `sc_l0_strict_1c_sz` shift (`-28.238325 Ha` across 12 spectators, or `-2.353 Ha/spectator`) brings the full-cluster virial ratio to **`1.999847`**, and its converged `Ni1` spin-resolved state is exported to `data/showcase/states/ni_bulk_super_cycle_sz.json` (`15.000000α / 13.000000β = 28.000000e`, exact 4-element list format) to seed subsurface `Ni5` in the clean $\mathrm{Ni}(100)$ slab and $\mathrm{CO}/\mathrm{Ni}(100)$ studies.
 - On `sc_mc_pdft_szp_mixed`, `MC-PDFT` (`ftPBE`, grid level 4) is evaluated **once** atop the VB-converged super-cycle state using spin-resolved spectator densities (`ΔE_corr = -13863.334 mHa`, `E_ot = -830.998283 Ha`, exact EDA sum rule `0.0 Ha`).
+
+### Multi-`valence_config` CI Mixing, Entangled $O_h$ Bath & First-Principles `QDPT-SOC`
+
+Five additive rungs (`mc_ni*`, `rungs[13..17]`, companion deck `examples/Ni13_bulk_multi_config_localized_vb.yaml`) layer full-valence `CAS(20e,12o)` multi-`valence_config` CI mixing, a 6-orbital $O_h$ symmetry-adapted entangled neighbor bath (`entangled_bath: oh_6orb`, `core_smooth_pauli`, SA-CI, DMET neutrality), variational spin-sector scanning (`spin_sector_scan: [0, 2, 4]`), unrelaxed spin-resolved `MC-PDFT`, and first-principles `QDPT-SOC` (`qdpt_somf`) atop the untouched 13 baseline rungs (`rungs[0..12]`).
+
+- **Fixed experimental benchmark contract (never relabeled, zero empirical fitting):** Total saturation moment gate **`0.61 ± 0.01 μ_B/atom`**, unlocked **only** on `QDPT-SOC` rungs (`total_moment_gate_status: "evaluated"`). Components are reported separately: `3d` spin `+0.656`, orbital `+0.055`, conduction `-0.105` (the gate applies strictly to the sum). Jo & Sawatzky `d^8/d^9/d^10` weights are model-derived diagnostics only, never calibration targets.
+- **Exact EDA & moment sum rules:** Every `mc_ni*` rung satisfies `sum_rule_residual_ha <= 1e-8` (actual `<= 4.55e-13 Ha`) and `μ_total = μ_spin_total + μ_orbital`.
+
+| Rung | System & Basis | $2S_z^*$ | $E_{\mathrm{total}}$ (Ha) | $\mu_{3d}$ | $\mu_{\mathrm{cond}}$ | $\mu_L$ | $\mu_{\mathrm{total}}$ | $d^8/d^9/d^{10}$ | Gate Status | Wall (s) |
+| :--- | :--- | :---: | ---: | ---: | ---: | ---: | ---: | :---: | :--- | ---: |
+| `mc_ni2_cas20_12_sz` | $\mathrm{Ni}_2$ `CAS(20,12)` `SZ` | `2` | $-3003.354890$ | $+1.0000$ | $+0.0000$ | $+0.0000$ | $+1.0000$ | `1.00/0.00/0.00` | `blocked_on_soc` | $7.6$ |
+| `mc_ni2_cas20_12_dz_soc` | $\mathrm{Ni}_2$ `CAS(20,12)` `DZ` + `QDPT-SOC` | `0` | $-3011.956784$ | $+0.0000$ | $-0.0000$ | $-0.0044$ | $-0.0044$ | `1.00/0.00/0.00` | `evaluated` | $124.2$ |
+| `mc_ni1_ni12_oh_bath_sz` | $\mathrm{Ni}_1/\mathrm{Ni}_{12}$ `oh_6orb` `SZ` | `4` | $-19519.585198$ | $+2.0000$ | $+0.0000$ | $+0.0000$ | $+2.0000$ | `1.00/0.00/0.00` | `blocked_on_soc` | $721.3$ |
+| `mc_ni1_ni12_oh_bath_mc_pdft_sz` | $\mathrm{Ni}_1/\mathrm{Ni}_{12}$ `oh_6orb` `SZ` + `MC-PDFT` (`ftPBE`, grid 4) | `4` | $-19533.547965$ | $+2.0000$ | $+0.0000$ | $+0.0000$ | $+2.0000$ | `1.00/0.00/0.00` | `blocked_on_soc` | $211.1$ |
+| `mc_ni1_ni12_oh_bath_soc_sz` | $\mathrm{Ni}_1/\mathrm{Ni}_{12}$ `oh_6orb` `SZ` + `QDPT-SOC` | `4` | $-19519.585198$ | $+2.0000$ | $+0.0000$ | $+0.7367$ | $+2.7367$ | `1.00/0.00/0.00` | `evaluated` | $80.2$ |
+
+- **Post-VB correlation (Contract C1):** `mc_ni1_ni12_oh_bath_mc_pdft_sz` evaluates unrelaxed spin-resolved `MC-PDFT` (`ftPBE`, grid level 4, `slab_mode: s1`) once atop the converged `oh_6orb` VB super-cycle (`ΔE_corr = -13.962767 Ha` below $E_{\mathrm{VB}} = -19519.585198\text{ Ha}$; never summed with `PT2`).
+- **`QDPT-SOC` spectra (`qdpt_somf`):** `mc_ni2_cas20_12_dz_soc` yields `ΔE_SOC = -0.006402 Ha` (`0 / 582.50 / 649.92 / 906.19 / 958.77 / 1247.20 cm^-1`, `Δμ = -0.614 μ_B` vs. `0.61 ± 0.01 μ_B/atom`), and `mc_ni1_ni12_oh_bath_soc_sz` yields `ΔE_SOC = -0.000678 Ha` (`0 / 65.24 / 1828.90 / 1901.78 / 1937.68 / 1986.92 cm^-1`, `Δμ = +2.127 μ_B`). Its converged active `Ni1` state is exported as lossless schema `2.0` (`data/showcase/states/ni_bulk_multi_config_oh_bath_sz.json`, `net_spin = +2.000000`, `28.000000e`, all 11 Spectator Library admission gates passed, `tier = "standard"`).
+
+#### Companion Provenance Diagnostics (`provenance.multi_valence_config_ci`)
+
+| Diagnostic | Key Result |
+| :--- | :--- |
+| L-BOVB radial breathing leg (`ni_atom`) | `SZ`: `0.000 eV` shift (zero radial DOF; `d9s1 - d8s2 = 20.892 eV`); `DZ`: **`-1.827 eV`** shift (`3.159 → 1.332 eV`; `d9s1` `ΔE_breath = -67.134 mHa`, `Δ⟨r⟩_3d = +0.0243 Bohr`; `d10s0` `ΔE_breath = -224.518 mHa`, `Δ⟨r⟩_3d = +0.0466 Bohr`) |
+| Atomic NIST Ni ${}^3F_{4,3,2}$ `QDPT-SOC` oracle | `SZ`: `0 / 822.85 / 1416.38 cm^-1` (deg `[9, 7, 5]`, Landé ratio `1.7213`); `DZ`: **`0 / 1197.60 / 2029.63 cm^-1`** (deg `[9, 7, 5]`, Landé ratio `1.6947`; NIST ref `0 / 1332.16 / 2216.55 cm^-1`) |
+| $\mathrm{Ni}_4$ restricted-config guardrail (`2S_z = 0`) | Full `CAS(40e, 24o)` = `112,996,225` dets vs. `(h<=2, q<=1)` = `26,145,126` (exceeds `1,000,000` guardrail) vs. `(h<=1, q<=0)` = `54,691` |
+
+!!! note "Honest Finite-Cluster & Minimal-Basis Gap Disclosure"
+    All multi-`valence_config` CI rungs are pure first-principles predictions with zero empirical tuning toward `0.61 ± 0.01 μ_B/atom`. Open boundary conditions ($\mathrm{Ni}_1/\mathrm{Ni}_{12}$ cuboctahedron; $\mathrm{Ni}_2$ dimer), minimal `SZ` basis on the embedded `oh_6orb` super-cycle (zero $3d$ radial breathing vs. `-1.827 eV` at `DZ`), and discrete $2S_z$ quantization on small clusters leave a measurable gap relative to periodic itinerant FCC bulk nickel. Full `DZ_mixed` (`DZ` active `Ni1` / `SZ` spectators) `oh_6orb` with `QDPT-SOC` is deferred to overnight/GCP compute.
 
 ---
 

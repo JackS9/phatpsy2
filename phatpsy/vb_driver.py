@@ -986,10 +986,12 @@ def _build_setup_from_orbital_specs(
                             }
                             dom_l = max(w_l, key=lambda kk: w_l[kk])
                             pools_ai[dom_l].append(c_vec)
-                        # Pick highest-energy (4s) for 's', lowest 3 (4p) for 'p', all 5 (3d) for 'd'
+                        # Core [Ar] orbitals are already projected out of C_ni (sorted ascending by ROHF
+                        # orbital energy), so the lowest-energy valence s/p/d orbitals come first across
+                        # SZ, SZP, DZ, and DZP (picking [-1:] on DZ/DZP grabs the ~+578 Ha virtual s orbital).
                         ni_shell_pools[ai] = {
                             "d": pools_ai["d"][:5],
-                            "s": pools_ai["s"][-1:] if pools_ai["s"] else [],
+                            "s": pools_ai["s"][:1],
                             "p": pools_ai["p"][:3],
                         }
                     ni_shell_cursor: Dict[Tuple[int, str], int] = {}
@@ -2611,6 +2613,7 @@ class LocalizedVBDriver:
         last_bath_info: List[Optional[Dict[str, Any]]] = [None]
         entangled_bath_diag: Optional[Dict[str, Any]] = None
         n_bath_active = 6 if entangled_bath_mode == "oh_6orb" else 0
+        mc_pdft_functional_early = getattr(ctrl, "mc_pdft_functional", None) is not None
         n_act_ao = 0
         Xi_opt: Optional[np.ndarray] = None
         Xa_opt: Optional[np.ndarray] = None
@@ -2943,6 +2946,33 @@ class LocalizedVBDriver:
                             scratch_dir=scratch_dir_cfg,
                         )
                         _cb_orth = getattr(_ints, "C_bath_full", None)
+                        if _cb_orth is not None and mc_pdft_functional_early:
+                            _S_ab_sym = 0.5 * (ab_ints.S + ab_ints.S.T)
+                            _ws_ab, _vs_ab = np.linalg.eigh(_S_ab_sym)
+                            _ks_ab = _ws_ab > 1.0e-12
+                            _S_ab_half = (_vs_ab[:, _ks_ab] * np.sqrt(_ws_ab[_ks_ab])[None, :]) @ _vs_ab[:, _ks_ab].T
+                            _S_ab_mhalf = (_vs_ab[:, _ks_ab] * (_ws_ab[_ks_ab] ** -0.5)[None, :]) @ _vs_ab[:, _ks_ab].T
+                            _Q_bath_ab = np.eye(n_total_ao_l, dtype=float) - _cb_orth @ (_cb_orth.T @ _S_ab_sym)
+
+                            def _bath_proj_nat_channel(_D_raw: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+                                _Dp = _Q_bath_ab @ _D_raw @ _Q_bath_ab.T
+                                _Dp = 0.5 * (_Dp + _Dp.T)
+                                _Xp = 0.5 * (_S_ab_half @ _Dp @ _S_ab_half + (_S_ab_half @ _Dp @ _S_ab_half).T)
+                                _wp, _up = np.linalg.eigh(_Xp)
+                                _kp = _wp > 1.0e-10
+                                if not np.any(_kp):
+                                    return np.zeros((n_total_ao_l, 0), dtype=float), np.zeros(0, dtype=float)
+                                _Cn = _S_ab_mhalf @ _up[:, _kp]
+                                _wn = np.clip(_wp[_kp], 0.0, 1.0)
+                                return _Cn, _wn
+
+                            _Ca_nat_b, _wa_nat_b = _bath_proj_nat_channel(D_env_a_ab)
+                            _Cb_nat_b, _wb_nat_b = _bath_proj_nat_channel(D_env_b_ab)
+                            env_spin_channels_ref[0] = (_Ca_nat_b, _wa_nat_b, _Cb_nat_b, _wb_nat_b)
+                            _D_env_tot_ab = (
+                                (_Ca_nat_b * _wa_nat_b[None, :]) @ _Ca_nat_b.T
+                                + (_Cb_nat_b * _wb_nat_b[None, :]) @ _Cb_nat_b.T
+                            )
                         if C_bath_use is not None and _cb_orth is not None and _cb_orth.shape[1] > 0:
                             Q_b_v = np.eye(n_total_ao_l, dtype=float) - _cb_orth @ (_cb_orth.T @ ab_ints.S)
                             D_env_a_ab = 0.5 * (Q_b_v @ D_env_a_ab @ Q_b_v.T + (Q_b_v @ D_env_a_ab @ Q_b_v.T).T)
@@ -5316,7 +5346,34 @@ class LocalizedVBDriver:
                     "n_prim": n_prim_pdft,
                 }
             elif is_embedded_pdft:
-                rdm_state = solve_active_rdm12(ints, Ci_pdft, Ca_pdft, nelec_act)
+                if n_bath_active > 0 and rdm_info is not None and rdm_info.get("civecs_deg"):
+                    from pyscf import fci as _fci_pdft
+
+                    Ci_pdft = Ci_emb
+                    Ca_pdft = Ca_emb
+                    n_a_pdft = int(Ca_pdft.shape[1])
+                    cvs_pdft = list(rdm_info["civecs_deg"])
+                    inv_n_cv = 1.0 / float(len(cvs_pdft))
+                    dm1a_sum = np.zeros((n_a_pdft, n_a_pdft), dtype=float)
+                    dm1b_sum = np.zeros((n_a_pdft, n_a_pdft), dtype=float)
+                    dm2_sum = np.zeros((n_a_pdft, n_a_pdft, n_a_pdft, n_a_pdft), dtype=float)
+                    for _cv in cvs_pdft:
+                        (_d1a, _d1b), (_d2aa, _d2ab, _d2bb) = _fci_pdft.direct_uhf.make_rdm12s(
+                            _cv, n_a_pdft, nelec_act
+                        )
+                        dm1a_sum += _d1a
+                        dm1b_sum += _d1b
+                        dm2_sum += _d2aa + _d2ab + _d2ab.transpose(2, 3, 0, 1) + _d2bb
+                    dm1a_avg = dm1a_sum * inv_n_cv
+                    dm1b_avg = dm1b_sum * inv_n_cv
+                    rdm_state = {
+                        "dm1a_act": dm1a_avg,
+                        "dm1b_act": dm1b_avg,
+                        "dm1_act": dm1a_avg + dm1b_avg,
+                        "dm2_act": dm2_sum * inv_n_cv,
+                    }
+                else:
+                    rdm_state = solve_active_rdm12(ints, Ci_pdft, Ca_pdft, nelec_act)
                 all_atoms_pdft = list(active_atoms) + list(spectator_atoms)
                 all_z = [int(_atomic_num(a)) for a in all_atoms_pdft]
                 all_xyz = [[float(c) for c in a.xyz] for a in all_atoms_pdft]

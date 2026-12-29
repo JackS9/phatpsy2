@@ -1,0 +1,35 @@
+# Embedded Bulk FCC Ni13 cuboctahedron — multi-valence-config CI + entangled O_h bath companion
+# Companion to the frozen baseline (examples/Ni13_bulk_localized_vb.yaml) and single-config
+# super-cycle (examples/Ni13_bulk_super_cycle_localized_vb.yaml) decks (both remain unchanged).
+# Uses the 6-orbital O_h symmetry-adapted entangled neighbor bath (CAS(20e,12o)) with smooth
+# occupation-weighted Pauli projection, degenerate-multiplet state averaging, DMET neutrality,
+# and variational spin-sector scanning over candidate 2*S_z sectors.
+title: Bulk FCC Ni13 Embedded Cluster (Multi-Config CI, O_h Entangled Bath Super-Cycle)
+net_spin: 2
+control:
+  method: masked_vb
+  domain_mode: custom
+  core_embedding: exact_backprojected
+  environment_embedding: exact_backprojected
+  integral_backend: sto_ng
+  spectator_projector_mode: core_smooth_pauli
+  super_cycle_neutrality_guard: enforce
+  entangled_bath: oh_6orb
+  entangled_bath_neutrality: true
+  vb_ci_state_average_degeneracy: true
+  spin_sector_scan: [0, 2, 4]
+  spin_unrestricted: false
+geometry:
+- {id: Ni1, element: Ni, xyz: [0.0, 0.0, 0.0], active: true, clamped: true}
+- {id: Ni2, element: Ni, xyz: [4.71, 0.0, 0.0], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni3, element: Ni, xyz: [0.0, 4.71, 0.0], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni4, element: Ni, xyz: [-4.71, 0.0, 0.0], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni5, element: Ni, xyz: [0.0, -4.71, 0.0], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni6, element: Ni, xyz: [2.355, 2.355, 3.330473], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni7, element: Ni, xyz: [-2.355, 2.355, 3.330473], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni8, element: Ni, xyz: [-2.355, -2.355, 3.330473], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni9, element: Ni, xyz: [2.355, -2.355, 3.330473], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni10, element: Ni, xyz: [2.355, 2.355, -3.330473], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni11, element: Ni, xyz: [-2.355, 2.355, -3.330473], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni12, element: Ni, xyz: [-2.355, -2.355, -3.330473], active: false, clamped: true, equivalent_to: Ni1}
+- {id: Ni13, element: Ni, xyz: [2.355, -2.355, -3.330473], active: false, clamped: true, equivalent_to: Ni1}
