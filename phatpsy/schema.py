@@ -248,6 +248,10 @@ VALID_SUPER_CYCLE_BASIS_MISMATCH: Tuple[str, ...] = ("error", "project")
 VALID_LIBRARY_MATCH_POLICIES: Tuple[str, ...] = ("exact", "nearest")
 VALID_LIBRARY_BASIS_MISMATCH: Tuple[str, ...] = ("error", "project")
 VALID_INTEGRAL_BACKENDS: Tuple[str, ...] = ("prolate", "sto_ng")
+VALID_VB_CI_MODES: Tuple[str, ...] = ("cas", "restricted_config")
+VALID_SHELL_KEYS: Tuple[str, ...] = ("s", "p", "d", "f")
+_SHELL_CAPACITY: Dict[str, int] = {"s": 2, "p": 6, "d": 10, "f": 14}
+_SHELL_LABEL_ORDER: Tuple[str, ...] = ("f", "d", "s", "p")
 
 
 @dataclass
@@ -272,6 +276,11 @@ class ControlConfig:
     vb_orbital_specs: Optional[List[Dict[str, Any]]] = None  # Optional explicit orbital domain specs ([{'role': 'inactive'|'active', 'atoms': ['C1', ...]}])
     allow_large_auto_cas: bool = False  # Explicit opt-in override to bypass the auto-generated CAS determinant-count guardrail when vb_orbital_specs is omitted
     max_auto_cas_determinants: int = 1_000_000  # Safety ceiling on Slater determinants for auto-generated CAS active spaces when vb_orbital_specs is omitted
+    vb_ci_mode: str = "cas"  # Active-space CI mode ('cas' = full CAS, 'restricted_config' = spin-complete manifold-filtered CI)
+    vb_ci_max_charge_transfer: int = 1  # Max local electron fluctuation |n_val_A - n_nominal_A| in restricted_config CI
+    vb_ci_max_d_holes: Optional[int] = None  # Optional max local 3d holes (10 - n_d_A) in restricted_config CI (0..10)
+    vb_ci_enforce_spin_complete: bool = True  # Prune strictly by spatial occupation vector so every kept config is spin-complete
+    spin_sector_scan: Optional[List[int]] = None  # Optional list of candidate net_spin (2*S_z >= 0) values for variational ground-state selection
     mask_hops: Optional[int] = None  # Orbital domain mask expansion hops (0=strict, 1=1-hop bonded neighbors, None=auto: 1 for OO-MC-PDFT, 0 elsewhere)
     optimize_orbitals: bool = True  # Variationally optimize MaskedVB/LocalizedVB orbitals inside their domains (False = exact zero-iteration CASCI over seeds)
     vb_orbital_grad_tol: Optional[float] = None  # Optional projected horizontal orbital-gradient infinity-norm threshold (Ha); defaults to convergence (or min(convergence, 1e-7) inside energy_and_gradient)
@@ -518,6 +527,49 @@ class ControlConfig:
                 f"ControlConfig.max_auto_cas_determinants must be a positive integer >= 1, got {self.max_auto_cas_determinants!r}"
             )
         self.max_auto_cas_determinants = int(self.max_auto_cas_determinants)
+        self.vb_ci_mode = str(self.vb_ci_mode).strip().lower()
+        if self.vb_ci_mode not in VALID_VB_CI_MODES:
+            raise ValueError(
+                f"ControlConfig.vb_ci_mode must be one of {VALID_VB_CI_MODES}, got {self.vb_ci_mode!r}"
+            )
+        if (
+            isinstance(self.vb_ci_max_charge_transfer, bool)
+            or not isinstance(self.vb_ci_max_charge_transfer, int)
+            or int(self.vb_ci_max_charge_transfer) < 0
+        ):
+            raise ValueError(
+                "ControlConfig.vb_ci_max_charge_transfer must be an integer >= 0, "
+                f"got {self.vb_ci_max_charge_transfer!r}"
+            )
+        self.vb_ci_max_charge_transfer = int(self.vb_ci_max_charge_transfer)
+        if self.vb_ci_max_d_holes is not None:
+            if (
+                isinstance(self.vb_ci_max_d_holes, bool)
+                or not isinstance(self.vb_ci_max_d_holes, int)
+                or not (0 <= int(self.vb_ci_max_d_holes) <= 10)
+            ):
+                raise ValueError(
+                    "ControlConfig.vb_ci_max_d_holes must be None or an integer in 0..10, "
+                    f"got {self.vb_ci_max_d_holes!r}"
+                )
+            self.vb_ci_max_d_holes = int(self.vb_ci_max_d_holes)
+        self.vb_ci_enforce_spin_complete = bool(self.vb_ci_enforce_spin_complete)
+        if self.spin_sector_scan is not None:
+            if not isinstance(self.spin_sector_scan, (list, tuple)) or len(self.spin_sector_scan) == 0:
+                raise ValueError(
+                    "ControlConfig.spin_sector_scan must be a non-empty list of non-negative integers."
+                )
+            seen_s: List[int] = []
+            for s_raw in self.spin_sector_scan:
+                if isinstance(s_raw, bool) or not isinstance(s_raw, int) or int(s_raw) < 0:
+                    raise ValueError(
+                        "ControlConfig.spin_sector_scan entries must be non-negative integers, "
+                        f"got {s_raw!r}"
+                    )
+                s_val = int(s_raw)
+                if s_val not in seen_s:
+                    seen_s.append(s_val)
+            self.spin_sector_scan = seen_s
         self.optimize_orbitals = bool(self.optimize_orbitals)
         if self.vb_orbital_grad_tol is not None:
             tol_v = float(self.vb_orbital_grad_tol)
@@ -850,7 +902,10 @@ class ControlConfig:
             "spectator_library", "library_match_policy", "library_basis_mismatch",
             "max_super_cycles", "super_cycle_etol", "super_cycle_dtol", "super_cycle_damping", "super_cycle_diis",
             "integral_backend", "sto_ng_primitives",
-            "vb_orbital_specs", "allow_large_auto_cas", "max_auto_cas_determinants", "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
+            "vb_orbital_specs", "allow_large_auto_cas", "max_auto_cas_determinants",
+            "vb_ci_mode", "vb_ci_max_charge_transfer", "vb_ci_max_d_holes",
+            "vb_ci_enforce_spin_complete", "spin_sector_scan",
+            "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
             "mc_pdft_optimize_orbitals", "mc_pdft_opt_max_iter",
@@ -1168,6 +1223,236 @@ net_orbital_spin = valence_net_spin
 
 
 @dataclass
+class ValenceConfigSpec:
+    """One atomic valence configuration inside a multi-configuration CI manifold.
+
+    Allows declaring allowed local shell populations (e.g. ``{"d": 8, "s": 2}``,
+    ``{"d": 9, "s": 1}``, ``{"d": 10, "s": 0}`` or shorthand strings like
+    ``"d8s2"`` / ``"3d8 4s2"``) and/or explicit orbital-level :class:`ValenceOrbital`
+    entries on an atom without altering the legacy singular ``AtomConfig.valence_config``.
+    """
+
+    shell_occupations: Dict[str, int] = field(default_factory=dict)
+    orbitals: Optional[List[ValenceOrbital]] = None
+    label: Optional[str] = None
+    spin_multiplicity: Optional[int] = None
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.shell_occupations, dict):
+            raise ValueError(
+                "ValenceConfigSpec.shell_occupations must be a dict, "
+                f"got {type(self.shell_occupations).__name__}"
+            )
+        norm_shells: Dict[str, int] = {}
+        for k_raw, v_raw in self.shell_occupations.items():
+            k = str(k_raw).strip().lower()
+            # Strip optional leading principal quantum number (e.g. "3d" -> "d")
+            if len(k) == 2 and k[0].isdigit() and k[1] in VALID_SHELL_KEYS:
+                k = k[1]
+            if k not in VALID_SHELL_KEYS:
+                raise ValueError(
+                    f"Unknown shell key {k_raw!r} in ValenceConfigSpec.shell_occupations; "
+                    f"expected one of {VALID_SHELL_KEYS}."
+                )
+            if isinstance(v_raw, bool) or not isinstance(v_raw, int):
+                raise ValueError(
+                    f"Shell occupation for {k!r} must be an integer, got {v_raw!r}"
+                )
+            v = int(v_raw)
+            cap = _SHELL_CAPACITY[k]
+            if v < 0 or v > cap:
+                raise ValueError(
+                    f"Shell occupation for {k!r} must be in 0..{cap}, got {v}"
+                )
+            if k in norm_shells and norm_shells[k] != v:
+                raise ValueError(
+                    f"Conflicting shell occupations for {k!r}: {norm_shells[k]} vs {v}"
+                )
+            norm_shells[k] = v
+        self.shell_occupations = norm_shells
+
+        if self.orbitals is not None:
+            if not isinstance(self.orbitals, (list, tuple)):
+                raise ValueError(
+                    "ValenceConfigSpec.orbitals must be a list of ValenceOrbital entries, "
+                    f"got {type(self.orbitals).__name__}"
+                )
+            self.orbitals = [
+                (ValenceOrbital.from_dict(o) if isinstance(o, dict) else o)
+                for o in self.orbitals
+            ]
+            for o in self.orbitals:
+                if not isinstance(o, ValenceOrbital):
+                    raise TypeError(
+                        f"Expected ValenceOrbital or dict in ValenceConfigSpec.orbitals, "
+                        f"got {type(o).__name__}"
+                    )
+
+        if not self.shell_occupations and not self.orbitals:
+            raise ValueError(
+                "ValenceConfigSpec requires non-empty shell_occupations or orbitals."
+            )
+
+        if self.label is not None:
+            lbl = str(self.label).strip()
+            if not lbl:
+                raise ValueError("ValenceConfigSpec.label cannot be empty when provided.")
+            self.label = lbl
+        elif self.shell_occupations:
+            parts = [
+                f"{k}{self.shell_occupations[k]}"
+                for k in _SHELL_LABEL_ORDER
+                if k in self.shell_occupations
+            ]
+            self.label = "".join(parts)
+
+        if self.spin_multiplicity is not None:
+            if isinstance(self.spin_multiplicity, bool) or not isinstance(self.spin_multiplicity, int):
+                raise ValueError(
+                    "ValenceConfigSpec.spin_multiplicity must be an integer >= 1, "
+                    f"got {self.spin_multiplicity!r}"
+                )
+            mult = int(self.spin_multiplicity)
+            if mult < 1:
+                raise ValueError(
+                    f"ValenceConfigSpec.spin_multiplicity must be >= 1, got {mult}"
+                )
+            n_unpaired_req = mult - 1
+            n_e = self.n_electrons
+            if (n_unpaired_req % 2) != (n_e % 2):
+                raise ValueError(
+                    f"ValenceConfigSpec spin_multiplicity={mult} (2S={n_unpaired_req}) has "
+                    f"incompatible parity with n_electrons={n_e}."
+                )
+            if self.shell_occupations:
+                max_unpaired = sum(
+                    min(occ, _SHELL_CAPACITY[k] - occ)
+                    for k, occ in self.shell_occupations.items()
+                )
+            else:
+                max_unpaired = sum(
+                    1 for o in (self.orbitals or []) if o.occupation == 1
+                )
+            if n_unpaired_req > max_unpaired:
+                raise ValueError(
+                    f"ValenceConfigSpec spin_multiplicity={mult} requires {n_unpaired_req} "
+                    f"unpaired electrons, exceeding maximum {max_unpaired} for "
+                    f"{self.label or self.shell_occupations}."
+                )
+            self.spin_multiplicity = mult
+
+    @property
+    def n_electrons(self) -> int:
+        if self.shell_occupations:
+            return int(sum(self.shell_occupations.values()))
+        return int(sum(o.occupation for o in (self.orbitals or [])))
+
+    @property
+    def d_electrons(self) -> Optional[int]:
+        return self.shell_occupations.get("d")
+
+    @property
+    def s_electrons(self) -> Optional[int]:
+        return self.shell_occupations.get("s")
+
+    @property
+    def p_electrons(self) -> Optional[int]:
+        return self.shell_occupations.get("p")
+
+    def to_dict(self) -> Dict[str, Any]:
+        d: Dict[str, Any] = {}
+        if self.label is not None:
+            d["label"] = self.label
+        if self.shell_occupations:
+            d["shell_occupations"] = {
+                k: int(self.shell_occupations[k])
+                for k in _SHELL_LABEL_ORDER
+                if k in self.shell_occupations
+            }
+        if self.orbitals is not None:
+            d["orbitals"] = [o.to_dict() for o in self.orbitals]
+        if self.spin_multiplicity is not None:
+            d["spin_multiplicity"] = int(self.spin_multiplicity)
+        return d
+
+    @classmethod
+    def _parse_shorthand_str(cls, text: str) -> "ValenceConfigSpec":
+        import re
+
+        s = str(text).strip()
+        if not s:
+            raise ValueError("ValenceConfigSpec shorthand string cannot be empty.")
+        matches = list(re.finditer(r"(\d)?([spdfSPDF])(\d+)", s))
+        if not matches:
+            raise ValueError(
+                f"Cannot parse ValenceConfigSpec shorthand {text!r}; "
+                "expected patterns like 'd8s2', '3d9 4s1', or 'd10s0'."
+            )
+        # Ensure no unexpected leftover alphanumeric tokens
+        consumed = "".join(m.group(0) for m in matches)
+        cleaned = re.sub(r"[\s,;_-]+", "", s)
+        if consumed.lower() != cleaned.lower():
+            raise ValueError(
+                f"Unrecognized tokens in ValenceConfigSpec shorthand {text!r}."
+            )
+        shells: Dict[str, int] = {}
+        for m in matches:
+            sk = m.group(2).lower()
+            occ = int(m.group(3))
+            if sk in shells:
+                raise ValueError(
+                    f"Duplicate shell {sk!r} in ValenceConfigSpec shorthand {text!r}."
+                )
+            shells[sk] = occ
+        return cls(shell_occupations=shells)
+
+    @classmethod
+    def from_dict(cls, data: Union["ValenceConfigSpec", str, Dict[str, Any]]) -> "ValenceConfigSpec":
+        if isinstance(data, cls):
+            return data
+        if isinstance(data, str):
+            return cls._parse_shorthand_str(data)
+        if not isinstance(data, dict):
+            raise TypeError(
+                f"Expected ValenceConfigSpec, str, or dict, got {type(data).__name__}"
+            )
+        allowed_meta = {"shell_occupations", "orbitals", "label", "spin_multiplicity"}
+        if "shell_occupations" in data or "orbitals" in data:
+            unknown = set(data.keys()) - allowed_meta
+            if unknown:
+                raise ValueError(
+                    f"Unknown keys in ValenceConfigSpec: {sorted(unknown)}"
+                )
+            return cls(
+                shell_occupations=dict(data.get("shell_occupations") or {}),
+                orbitals=data.get("orbitals"),
+                label=data.get("label"),
+                spin_multiplicity=data.get("spin_multiplicity"),
+            )
+        # Allow compact dict syntax: {d: 8, s: 2, label: ..., spin_multiplicity: ...}
+        shells: Dict[str, int] = {}
+        label = data.get("label")
+        mult = data.get("spin_multiplicity")
+        for k_raw, v_raw in data.items():
+            if k_raw in ("label", "spin_multiplicity"):
+                continue
+            k_low = str(k_raw).strip().lower()
+            k_shell = k_low[1] if (len(k_low) == 2 and k_low[0].isdigit() and k_low[1] in VALID_SHELL_KEYS) else k_low
+            if k_shell in VALID_SHELL_KEYS:
+                shells[k_shell] = v_raw
+            else:
+                raise ValueError(
+                    f"Unknown key {k_raw!r} in ValenceConfigSpec dict; expected shell keys "
+                    f"{VALID_SHELL_KEYS} or {sorted(allowed_meta)}."
+                )
+        return cls(
+            shell_occupations=shells,
+            label=label,
+            spin_multiplicity=mult,
+        )
+
+
+@dataclass
 class AtomConfig:
     """
     Modernized representation of an atom in a PHATPSY calculation.
@@ -1203,6 +1488,7 @@ class AtomConfig:
     cutoff: Optional[float] = None  # Atom-specific cutoff radius RMAX in Bohr (limits virtual-atom interactions)
     hybridization: Optional[str] = None  # Named hybridization type override (e.g. 'sp3', 'sp2', 'dsp2', 'd2sp3')
     valence_config: Optional[List[ValenceOrbital]] = None  # Explicit orbital-level valence configuration
+    valence_configs: Optional[List[ValenceConfigSpec]] = None  # Explicit multi-configuration manifold for localized VB CI mixing
     active: Optional[bool] = None  # Explicit active bonded region flag (True = exact-integral VB, False = frozen spectator; None = not clamped/fixed_state/virtual)
     orbital_domains: Optional[List[List[str]]] = None  # Optional explicit per-orbital list of allowed atom IDs for custom MaskedVB domains
     embedded_state: Optional[Any] = None
@@ -1336,6 +1622,17 @@ class AtomConfig:
                 if not isinstance(entry, ValenceOrbital):
                     raise TypeError(f"Expected ValenceOrbital or dict in valence_config, got {type(entry).__name__}")
             self.validate_valence_config()
+
+        # 2b. Validate multi-configuration manifold valence_configs if present
+        if self.valence_configs is not None:
+            if not isinstance(self.valence_configs, (list, tuple)) or len(self.valence_configs) == 0:
+                raise ValueError(
+                    "AtomConfig.valence_configs must be a non-empty list of ValenceConfigSpec "
+                    f"entries, got {type(self.valence_configs).__name__}"
+                )
+            self.valence_configs = [
+                ValenceConfigSpec.from_dict(entry) for entry in self.valence_configs
+            ]
 
         # 3. Reconcile / validate against starting_orbitals if present
         if self.starting_orbitals:
@@ -1713,6 +2010,11 @@ class AtomConfig:
                 (o.to_dict() if hasattr(o, "to_dict") else o)
                 for o in self.valence_config
             ]
+        if self.valence_configs is not None:
+            res["valence_configs"] = [
+                (c.to_dict() if hasattr(c, "to_dict") else c)
+                for c in self.valence_configs
+            ]
         if self.embedded_state:
             lib_ref = getattr(self, "_embedded_state_library_ref", None)
             emb_path = getattr(self, "_embedded_state_path", None)
@@ -1765,6 +2067,14 @@ class AtomConfig:
                 for o in data["valence_config"]
             ]
 
+        val_cfgs = None
+        if "valence_configs" in data and data["valence_configs"] is not None:
+            if not isinstance(data["valence_configs"], (list, tuple)) or len(data["valence_configs"]) == 0:
+                raise ValueError(
+                    f"valence_configs must be a non-empty list, got {type(data['valence_configs']).__name__}"
+                )
+            val_cfgs = [ValenceConfigSpec.from_dict(c) for c in data["valence_configs"]]
+
         starting_orbs = None
         if "starting_orbitals" in data and data["starting_orbitals"]:
             from phatpsy.basis import InitialOrbital
@@ -1813,6 +2123,7 @@ class AtomConfig:
             cutoff=float(data["cutoff"]) if data.get("cutoff") is not None else None,
             hybridization=data.get("hybridization"),
             valence_config=val_cfg,
+            valence_configs=val_cfgs,
             embedded_state=emb,
             starting_orbitals=starting_orbs,
         )
