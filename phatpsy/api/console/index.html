@@ -524,6 +524,8 @@
       <a href="#vb-builder-panel" style="color:var(--accent);text-decoration:none;">VB Assembler</a>
       <span style="color:var(--border);">|</span>
       <a href="#slab-builder-panel" style="color:var(--accent);text-decoration:none;">Slab Builder</a>
+      <span style="color:var(--border);">|</span>
+      <a href="#spectator-library-panel" style="color:var(--accent);text-decoration:none;">Spectator Library</a>
     </div>
   </nav>
 
@@ -815,6 +817,76 @@
           <button type="button" class="secondary" id="slab-run-chemisorption-btn">Run Chemisorption on Built Deck (POST /api/v1/chemisorption)</button>
         </div>
         <div class="msg" id="slab-builder-status">Configure slab and adsorbate parameters, build the deck via /api/v1/supercell, then run /api/v1/chemisorption.</div>
+      </div>
+    </section>
+
+    <!-- Spectator-Atom Library Selector Panel -->
+    <section class="card full" id="spectator-library-panel">
+      <div class="card-header">
+        <h2>6. Spectator-Atom Library Selector</h2>
+        <button type="button" class="collapse-btn" data-collapse-target="spectator-library-panel" aria-expanded="true">Collapse</button>
+      </div>
+      <div class="card-body">
+        <div class="form-grid" id="speclib-filter-fields">
+          <label>Element filter
+            <input type="text" id="speclib-filter-element" value="" placeholder="e.g. Ni, C, O" />
+          </label>
+          <label>Site class filter
+            <select id="speclib-filter-site-class">
+              <option value="">All</option>
+              <option value="bulk">bulk</option>
+              <option value="surface">surface</option>
+              <option value="subsurface">subsurface</option>
+              <option value="step_edge">step_edge</option>
+              <option value="defect">defect</option>
+              <option value="molecular_fragment">molecular_fragment</option>
+            </select>
+          </label>
+          <label>Basis filter
+            <input type="text" id="speclib-filter-basis" value="" placeholder="e.g. SZ, DZ, DZP" />
+          </label>
+          <div style="display:flex;align-items:flex-end;">
+            <button type="button" class="secondary" id="speclib-refresh-btn">Refresh Library</button>
+          </div>
+        </div>
+        <div class="form-grid" id="speclib-insert-fields">
+          <label>Library entry
+            <select id="speclib-entry-select" aria-label="Spectator library entry"></select>
+          </label>
+          <label>Target atom ID
+            <input type="text" id="speclib-target-atom" value="Ni2" />
+          </label>
+          <label>Insert mode
+            <select id="speclib-insert-mode">
+              <option value="frozen" selected>frozen (fixed_state: true)</option>
+              <option value="cycle0">cycle0 (super-cycle seed)</option>
+            </select>
+          </label>
+          <div style="display:flex;align-items:flex-end;">
+            <button type="button" id="speclib-insert-btn">Insert library:// into YAML Deck</button>
+          </div>
+        </div>
+        <h3>Export Converged Atom from Selected Job</h3>
+        <div class="form-grid" id="speclib-export-fields">
+          <label>Source atom ID
+            <input type="text" id="speclib-export-atom" value="Ni1" />
+          </label>
+          <label>Site class
+            <select id="speclib-export-site-class">
+              <option value="surface" selected>surface</option>
+              <option value="bulk">bulk</option>
+              <option value="subsurface">subsurface</option>
+              <option value="step_edge">step_edge</option>
+              <option value="defect">defect</option>
+              <option value="molecular_fragment">molecular_fragment</option>
+            </select>
+          </label>
+          <div style="display:flex;align-items:flex-end;">
+            <button type="button" class="secondary" id="speclib-export-btn">Export Atom from Selected Job</button>
+          </div>
+        </div>
+        <div class="msg" id="speclib-status">Browse owner-scoped and bundled curated spectator-atom states, insert a library:// reference into the YAML Deck Editor, or export a converged atom from the selected job.</div>
+        <pre id="speclib-entry-info" style="max-height:180px;">{}</pre>
       </div>
     </section>
   </main>

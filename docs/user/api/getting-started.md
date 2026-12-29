@@ -32,7 +32,7 @@ Once running:
 - **Interactive OpenAPI Docs (Swagger UI):** `http://127.0.0.1:8000/docs`
 - **Live OpenAPI JSON Schema:** `http://127.0.0.1:8000/openapi.json`
 
-For the complete list of all 25 `/api/v1` endpoints, request schemas, and
+For the complete list of all 30 `/api/v1` endpoints, request schemas, and
 defaults, see the [REST API Reference](reference.md).
 
 ## Web Console
@@ -63,6 +63,10 @@ Current Console capabilities include:
   vibrations, and scrub registered diabatic-crossing datasets.
 - **Interactive Builders:** **Hybridized VB Builder** (interactive assembler)
   and **Chemisorption Model Builder** (slab + adsorbate setup).
+- **Spectator-Atom Library Selector:** Browse owner-scoped and bundled curated
+  spectator entries, insert a `library://` reference into the YAML Deck Editor
+  (frozen or cycle-0 super-cycle seed), or export a converged atom from a
+  completed job. See the [Spectator-Atom Library guide](../spectator_library.md).
 
 !!! note "YAML-Only Options & Unbuilt Console Items"
     Opt-in orbital-optimized dynamic correlation options (`mc_pdft_functional`,

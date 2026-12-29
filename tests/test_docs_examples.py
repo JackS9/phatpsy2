@@ -220,6 +220,13 @@ def test_docs_cli_flags():
             "--lattice", "--vib", "--scls", "--all", "-o", "--output",
             "--json-stdout",
         },
+        "library": {
+            "-h", "--help", "--library-dir", "--atom", "--site-class",
+            "--element", "--basis", "--tier", "--role", "--match-policy",
+            "--basis-mismatch", "--r-nn", "--facet", "--crystal-structure",
+            "--deck", "-o", "--output", "--entry-id", "--owner",
+            "--allow-perturbed", "--invalid", "--tag", "--json",
+        },
         "eom": {
             "-h", "--help", "-s", "--spacing", "-T", "--temp",
             "--probe-wavelengths", "-o", "--output", "-p", "--plot",

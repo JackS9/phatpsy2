@@ -904,144 +904,35 @@ def save_embedded_atom_state_json(
     element: str,
     atomic_number: int,
     basis_name: str,
+    site_class: Optional[str] = None,
     metadata: Optional[Mapping[str, Any]] = None,
     occ_threshold: float = 0.5,
 ) -> Dict[str, Any]:
-    """Serialize a spin-resolved ``FrozenEnvironmentAtom`` to an ``EmbeddedAtomState`` JSON file.
+    """Serialize a spin-resolved ``FrozenEnvironmentAtom`` using the lossless v2 public API.
 
-    Verifies round-trip loading through ``FrozenEnvironmentAtom.from_embedded_state`` so
-    exported states are guaranteed compatible with ``_frozen_env_from_atom``.
+    Replaces the retired private ``occ_threshold=0.5`` / Hungarian-pairing serializer with
+    :func:`phatpsy.spectator_library.frozen_env_to_embedded_state` (preserving full float64
+    ``spin_channels`` down to ``1e-8`` plus a compatibility ``orbitals`` list). The
+    ``occ_threshold`` parameter is retained solely for signature compatibility and ignored.
     """
-    from scipy.optimize import linear_sum_assignment
-    from phatpsy.embedding import FrozenEnvironmentAtom, one_center_ao_matrices
-
-    C_a, w_a, C_b, w_b = env.spin_channels()
-    S_ee, _, _, _ = one_center_ao_matrices(list(env.basis), float(atomic_number))
-    S_ee = 0.5 * (S_ee + S_ee.T)
-
-    n_a_raw = int(C_a.shape[1])
-    n_b_raw = int(C_b.shape[1])
-    keep_a: List[int] = []
-    keep_b: List[int] = []
-    dropped_a = 0.0
-    dropped_b = 0.0
-    for k in range(n_a_raw):
-        wk = float(w_a[k])
-        if wk >= occ_threshold:
-            keep_a.append(k)
-        elif wk <= 1.0e-2:
-            dropped_a += wk
-        else:
-            raise ValueError(
-                f"Alpha orbital {k} has significant fractional occupation {wk:.6f} in (0.01, {occ_threshold}); "
-                "cannot serialize losslessly for default from_embedded_state."
-            )
-    for k in range(n_b_raw):
-        wk = float(w_b[k])
-        if wk >= occ_threshold:
-            keep_b.append(k)
-        elif wk <= 1.0e-2:
-            dropped_b += wk
-        else:
-            raise ValueError(
-                f"Beta orbital {k} has significant fractional occupation {wk:.6f} in (0.01, {occ_threshold}); "
-                "cannot serialize losslessly for default from_embedded_state."
-            )
-    C_a = C_a[:, keep_a]
-    w_a = w_a[keep_a]
-    C_b = C_b[:, keep_b]
-    w_b = w_b[keep_b]
-    n_a = len(keep_a)
-    n_b = len(keep_b)
-
-    # Build 1-based unique (n, l, zeta) basis_functions list matching from_embedded_state_dict
-    bfs: List[Dict[str, Any]] = []
-    ao_to_isto_ml: List[Tuple[int, int]] = []
-    for f in env.basis:
-        found = None
-        for idx, bf in enumerate(bfs, start=1):
-            if bf["n"] == int(f.n) and bf["l"] == int(f.l) and abs(float(bf["zeta"]) - float(f.zeta)) < 1e-4:
-                found = idx
-                break
-        if found is None:
-            bfs.append({"n": int(f.n), "l": int(f.l), "zeta": float(f.zeta)})
-            found = len(bfs)
-        ao_to_isto_ml.append((found, int(f.m)))
-
-    # Pair alpha and beta orbitals by maximum |<alpha|S|beta>| overlap so that
-    # EmbeddedAtomState carries max(n_a, n_b) <= n_ao spatial orbital entries and
-    # C_occ stays full-rank for from_embedded_state_dict's Cholesky orthonormalization.
-    paired_slots: List[Tuple[Optional[int], Optional[int]]] = []
-    if n_a > 0 and n_b > 0:
-        ov_abs = np.abs(C_a.T @ S_ee @ C_b)
-        row_ind, col_ind = linear_sum_assignment(-ov_abs)
-        used_a = set()
-        used_b = set()
-        for ia, ib in zip(row_ind, col_ind):
-            paired_slots.append((int(ia), int(ib)))
-            used_a.add(int(ia))
-            used_b.add(int(ib))
-        for ia in range(n_a):
-            if ia not in used_a:
-                paired_slots.append((ia, None))
-        for ib in range(n_b):
-            if ib not in used_b:
-                paired_slots.append((None, ib))
-    else:
-        for ia in range(n_a):
-            paired_slots.append((ia, None))
-        for ib in range(n_b):
-            paired_slots.append((None, ib))
-
-    orbitals: List[Dict[str, Any]] = []
-    for orb_idx, (ia, ib) in enumerate(paired_slots, start=1):
-        oa = float(w_a[ia]) if ia is not None else 0.0
-        ob = float(w_b[ib]) if ib is not None else 0.0
-        # 4-element list [isto, ml, coeff_alpha, coeff_beta] required by BOTH
-        # EmbeddedAtomState.to_initial_orbitals() and FrozenEnvironmentAtom.from_embedded_state_dict().
-        coeffs = [
-            [
-                int(isto),
-                int(ml),
-                float(C_a[i, ia]) if ia is not None else 0.0,
-                float(C_b[i, ib]) if ib is not None else 0.0,
-            ]
-            for i, (isto, ml) in enumerate(ao_to_isto_ml)
-        ]
-        orbitals.append(
-            {
-                "index": orb_idx,
-                "occ_alpha": oa,
-                "occ_beta": ob,
-                "coefficients": coeffs,
-            }
-        )
-
-    payload: Dict[str, Any] = {
-        "schema_version": "1.0",
-        "artifact_role": "super_cycle_converged_embedded_state",
-        "element": str(element),
-        "atomic_number": int(atomic_number),
-        "basis_name": str(basis_name),
-        "n_alpha": round(float(np.sum(w_a)), 8),
-        "n_beta": round(float(np.sum(w_b)), 8),
-        "total_electrons": round(float(np.sum(w_a) + np.sum(w_b)), 8),
-        "basis_functions": bfs,
-        "orbitals": orbitals,
-        "metadata": {
-            **dict(metadata or {}),
-            "dropped_tail_weight_alpha": round(float(dropped_a), 8),
-            "dropped_tail_weight_beta": round(float(dropped_b), 8),
-        },
-    }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp.json")
-    tmp.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
-    tmp.replace(path)
-
-    # Round-trip verification via BOTH production loaders
+    _ = occ_threshold
+    from phatpsy.embedding import FrozenEnvironmentAtom
+    from phatpsy.spectator_library import frozen_env_to_embedded_state
     from phatpsy.state import EmbeddedAtomState
 
+    entry = frozen_env_to_embedded_state(
+        env,
+        element=element,
+        basis_name=basis_name,
+        site_class=site_class,
+        canonicalize_spin=False,
+        metadata=(dict(metadata) if metadata is not None else None),
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    entry.save(path)
+
+    # Round-trip verification via BOTH production loaders
+    payload = json.loads(path.read_text(encoding="utf-8"))
     eas = EmbeddedAtomState.from_dict(payload)
     _ = eas.to_initial_orbitals()
     reloaded = FrozenEnvironmentAtom.from_embedded_state(str(path), env.center, basis_name=basis_name)
@@ -1055,8 +946,74 @@ def save_embedded_atom_state_json(
         rel_path = path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
     except ValueError:
         rel_path = str(path)
+    prov = entry.provenance or {}
     return {
         "path": rel_path,
+        "schema_version": str(entry.schema_version),
+        "content_hash": str(prov.get("content_hash", "")),
+        "n_alpha": round(float(np.sum(rwa)), 6),
+        "n_beta": round(float(np.sum(rwb)), 6),
+        "total_electrons": round(nelec_rt, 6),
+        "n_basis_ao": len(reloaded.basis),
+    }
+
+
+def export_showcase_spectator_state(
+    res: Mapping[str, Any],
+    deck: CalculationDeck,
+    atom_id: str,
+    path: Path,
+    *,
+    site_class: str,
+    basis_name: str = "SZ",
+    crystal_structure: Optional[str] = None,
+    facet: Optional[str] = None,
+    metadata: Optional[Mapping[str, Any]] = None,
+    allow_perturbed: bool = False,
+) -> Dict[str, Any]:
+    """Export an admission-gated lossless v2 showcase spectator state via the public library API.
+
+    Delegates directly to :func:`phatpsy.spectator_library.build_library_entry_from_state`
+    so all 11 convergence admission gates are enforced on every newly generated showcase fixture.
+    """
+    from phatpsy.embedding import FrozenEnvironmentAtom
+    from phatpsy.spectator_library import AdmissionConfig, build_library_entry_from_state
+
+    env_obj = extract_active_atom_env_from_result(res, deck, atom_id, basis_name=basis_name)
+    entry = build_library_entry_from_state(
+        res,
+        atom_id,
+        site_class=site_class,
+        deck=deck,
+        env=env_obj,
+        basis_name=basis_name,
+        crystal_structure=crystal_structure,
+        facet=facet,
+        canonicalize_spin=False,
+        admission_config=AdmissionConfig(allow_perturbed=allow_perturbed),
+        metadata=(dict(metadata) if metadata is not None else None),
+    )
+    path.parent.mkdir(parents=True, exist_ok=True)
+    entry.save(path)
+
+    reloaded = FrozenEnvironmentAtom.from_embedded_state(str(path), env_obj.center, basis_name=basis_name)
+    _, rwa, _, rwb = reloaded.spin_channels()
+    nelec_rt = float(np.sum(rwa) + np.sum(rwb))
+    if abs(nelec_rt - float(entry.atomic_number)) > 1.0e-5:
+        raise RuntimeError(
+            f"Round-trip electron count mismatch for {path}: got {nelec_rt:.6f}, expected {entry.atomic_number}"
+        )
+    try:
+        rel_path = path.resolve().relative_to(REPO_ROOT.resolve()).as_posix()
+    except ValueError:
+        rel_path = str(path)
+    prov = entry.provenance or {}
+    adm = prov.get("admission") or {}
+    return {
+        "path": rel_path,
+        "schema_version": str(entry.schema_version),
+        "content_hash": str(prov.get("content_hash", "")),
+        "tier": str(adm.get("tier", "standard")),
         "n_alpha": round(float(np.sum(rwa)), 6),
         "n_beta": round(float(np.sum(rwb)), 6),
         "total_electrons": round(nelec_rt, 6),

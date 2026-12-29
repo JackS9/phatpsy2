@@ -68,6 +68,18 @@ class VBRequest(BaseModel):
         default=None,
         description="Policy when a super-cycle spectator basis differs from its parent: 'error' or 'project'.",
     )
+    spectator_library: Optional[str] = Field(
+        default=None,
+        description="Spectator-atom library mode: 'off', 'auto', or local directory path.",
+    )
+    library_match_policy: Optional[str] = Field(
+        default=None,
+        description="Override spectator library matching policy: 'exact' or 'nearest'.",
+    )
+    library_basis_mismatch: Optional[str] = Field(
+        default=None,
+        description="Basis mismatch policy for library-resolved spectators: 'error' or 'project'.",
+    )
     max_super_cycles: Optional[int] = Field(default=None, ge=1, description="Maximum outer super-cycle iterations.")
     super_cycle_etol: Optional[float] = Field(default=None, gt=0.0, description="Outer super-cycle energy tolerance (Ha).")
     super_cycle_dtol: Optional[float] = Field(default=None, gt=0.0, description="Outer super-cycle pre-mixed 1-RDM tolerance.")
@@ -516,6 +528,28 @@ def post_vb(
                 detail=f"super_cycle_basis_mismatch must be 'error' or 'project', got {body.super_cycle_basis_mismatch!r}",
             )
         deck.control.super_cycle_basis_mismatch = bm_val
+    if body.spectator_library is not None:
+        deck.control.spectator_library = str(body.spectator_library).strip()
+    if body.library_match_policy is not None:
+        lmp_val = str(body.library_match_policy).strip().lower()
+        if lmp_val not in ("exact", "nearest", "auto", "none", ""):
+            raise APIError(
+                status_code=422,
+                code="INVALID_LIBRARY_MATCH_POLICY",
+                message=f"library_match_policy must be 'exact' or 'nearest', got {body.library_match_policy!r}.",
+                field="library_match_policy",
+            )
+        deck.control.library_match_policy = None if lmp_val in ("auto", "none", "") else lmp_val
+    if body.library_basis_mismatch is not None:
+        lbm_val = str(body.library_basis_mismatch).strip().lower()
+        if lbm_val not in ("error", "project"):
+            raise APIError(
+                status_code=422,
+                code="INVALID_LIBRARY_BASIS_MISMATCH",
+                message=f"library_basis_mismatch must be 'error' or 'project', got {body.library_basis_mismatch!r}.",
+                field="library_basis_mismatch",
+            )
+        deck.control.library_basis_mismatch = lbm_val
     if body.max_super_cycles is not None:
         deck.control.max_super_cycles = int(body.max_super_cycles)
     if body.super_cycle_etol is not None:
@@ -632,6 +666,9 @@ def post_vb(
     deck_hash = compute_deck_hash(deck)
     basis = infer_deck_basis(deck) or body.basis
     mgr = _get_job_manager(request)
+    # Scope in-process library:// resolution to the app's configured SpectatorLibrary & principal
+    deck._spectator_library_override = request.app.state.spectator_library
+    deck._spectator_library_owner = principal.subject
 
     def _run(job_id: str) -> Dict[str, Any]:
         from phatpsy.vb_driver import run_localized_vb

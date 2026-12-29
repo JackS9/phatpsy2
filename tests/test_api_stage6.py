@@ -42,6 +42,10 @@ EXPECTED_OPENAPI_PATHS = {
     "/api/v1/chemisorption",
     "/api/v1/cube",
     "/api/v1/decompose",
+    "/api/v1/spectator-library",
+    "/api/v1/spectator-library/match",
+    "/api/v1/spectator-library/{entry_id}",
+    "/api/v1/jobs/{job_id}/export-spectator",
 }
 
 
@@ -313,7 +317,7 @@ def test_docs_reference_matches_live_openapi_and_exact_25_routes(tmp_path: Path)
         for path, methods in paths.items()
         for method in methods.keys()
     ]
-    assert len(route_ops) == 25
+    assert len(route_ops) == 30
 
     ref_text = (REPO_ROOT / "docs" / "user" / "api" / "reference.md").read_text(encoding="utf-8")
     components = schema.get("components", {}).get("schemas", {})
