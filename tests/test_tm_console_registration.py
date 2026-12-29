@@ -102,7 +102,7 @@ def test_tm_console_preserves_openapi_and_auth(tmp_path: Path) -> None:
         schema = client.get("/openapi.json").json()
         assert "/console/tutorial-examples" not in schema["paths"]
         total_ops = sum(len(methods) for methods in schema["paths"].values())
-        assert total_ops == 25
+        assert total_ops == 30
 
     route = next(
         (r for r in app.routes if getattr(r, "path", None) == "/console/tutorial-examples"),

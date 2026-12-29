@@ -111,7 +111,7 @@ def test_console_diabatic_routes_auth_and_openapi_unchanged(tmp_path: Path) -> N
         assert "/console/diabatic-examples" not in paths
         assert "/console/diabatic-viewer" not in paths
         total_ops = sum(len(methods) for methods in paths.values())
-        assert total_ops == 25
+        assert total_ops == 30
 
     diabatic_routes = {
         getattr(r, "path", None): r

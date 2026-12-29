@@ -87,7 +87,7 @@ def test_console_tutorial_route_auth_and_openapi_unchanged(tmp_path: Path) -> No
         paths = schema["paths"]
         assert "/console/tutorial-examples" not in paths
         total_ops = sum(len(methods) for methods in paths.values())
-        assert total_ops == 25
+        assert total_ops == 30
 
     route = next(
         (r for r in app.routes if getattr(r, "path", None) == "/console/tutorial-examples"),

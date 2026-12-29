@@ -87,7 +87,7 @@ def test_n2_co_console_auth_and_openapi_unchanged(tmp_path: Path) -> None:
         schema = client.get("/openapi.json").json()
         paths = schema["paths"]
         assert "/console/tutorial-examples" not in paths
-        assert sum(len(methods) for methods in paths.values()) == 25
+        assert sum(len(methods) for methods in paths.values()) == 30
 
     route = next(
         (r for r in app.routes if getattr(r, "path", None) == "/console/tutorial-examples"),
