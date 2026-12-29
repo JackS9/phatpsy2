@@ -94,5 +94,7 @@ include = ["phatpsy*"]
 [tool.setuptools.package-data]
 phatpsy = [
     "data/*.json",
+    "data/spectator_library/*.json",
+    "data/spectator_library/entries/*.json",
     "api/console/*",
 ]
