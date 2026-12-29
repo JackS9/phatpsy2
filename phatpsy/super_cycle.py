@@ -147,6 +147,13 @@ def extract_active_atom_frozen_env(
     C_core_active: np.ndarray,
     active_core_env_by_ia: Mapping[int, FrozenEnvironmentAtom],
     L_proj: Optional[np.ndarray] = None,
+    *,
+    n_bath_orbitals: int = 0,
+    n_imp_orbitals: Optional[int] = None,
+    enforce_neutrality: bool = False,
+    target_electrons: Optional[float] = None,
+    neutrality_tol: float = 1.0e-3,
+    neutrality_info: Optional[Dict[str, Any]] = None,
 ) -> FrozenEnvironmentAtom:
     """Extract a spin-resolved :class:`FrozenEnvironmentAtom` for active atom ``atom_idx``.
 
@@ -176,6 +183,21 @@ def extract_active_atom_frozen_env(
 
     Ci_emb = np.asarray(rdm_info["Ci"], dtype=float)
     Ca_emb = np.asarray(rdm_info["Ca"], dtype=float)
+    dm_act_a_raw = np.asarray(rdm_info["dm1_act_a"], dtype=float)
+    dm_act_b_raw = np.asarray(rdm_info["dm1_act_b"], dtype=float)
+    if int(n_bath_orbitals) > 0:
+        n_imp_a = (
+            int(n_imp_orbitals)
+            if n_imp_orbitals is not None
+            else max(0, int(Ca_emb.shape[1]) - int(n_bath_orbitals))
+        )
+        Ci_emb = Ci_emb[:n_act_ao, :]
+        Ca_emb = Ca_emb[:n_act_ao, :n_imp_a]
+        dm_act_a_use = dm_act_a_raw[:n_imp_a, :n_imp_a]
+        dm_act_b_use = dm_act_b_raw[:n_imp_a, :n_imp_a]
+    else:
+        dm_act_a_use = dm_act_a_raw
+        dm_act_b_use = dm_act_b_raw
     n_i = int(Ci_emb.shape[1])
     n_a = int(Ca_emb.shape[1])
 
@@ -202,8 +224,8 @@ def extract_active_atom_frozen_env(
         G_v_mhalf = (vv[:, keep_v] * (wv[keep_v] ** -0.5)[None, :]) @ vv[:, keep_v].T
         V_orth = V_bare @ G_v_mhalf
 
-        dm_act_a = np.asarray(rdm_info["dm1_act_a"], dtype=float)
-        dm_act_b = np.asarray(rdm_info["dm1_act_b"], dtype=float)
+        dm_act_a = dm_act_a_use
+        dm_act_b = dm_act_b_use
         dm_val_a = np.zeros((n_i + n_a, n_i + n_a), dtype=float)
         dm_val_b = np.zeros((n_i + n_a, n_i + n_a), dtype=float)
         if n_i > 0:
@@ -265,8 +287,83 @@ def extract_active_atom_frozen_env(
         D_atom_a = D_core_1c + D_val_a_1c
         D_atom_b = D_core_1c + D_val_b_1c
     else:
+        D_core_1c = np.zeros_like(D_val_a_1c)
+        C_c_orth = np.zeros((n_ao_a, 0), dtype=float)
         D_atom_a = D_val_a_1c
         D_atom_b = D_val_b_1c
+
+    # Neutrality guard (Stage 2 R4c): spin-preserving Pauli-box valence water-filling
+    target_e = (
+        float(target_electrons)
+        if target_electrons is not None
+        else float(z_nuc) - float(getattr(atom, "charge", 0.0))
+    )
+    n_a_raw = float(np.sum(D_atom_a * S_1c))
+    n_b_raw = float(np.sum(D_atom_b * S_1c))
+    n_tot_raw = n_a_raw + n_b_raw
+    drift_raw = n_tot_raw - target_e
+    spin_raw = n_a_raw - n_b_raw
+    atom_id_str = str(getattr(atom, "id", None) or f"{elem}{atom_idx + 1}")
+    neut_applied = False
+    n_tot_final = n_tot_raw
+    spin_final = spin_raw
+
+    if enforce_neutrality and abs(drift_raw) > float(neutrality_tol):
+        n_core_e = 2.0 * float(C_c_orth.shape[1])
+        target_val_e = target_e - n_core_e
+        if C_c_orth.shape[1] > 0:
+            P_v = np.eye(n_ao_a, dtype=float) - C_c_orth @ (C_c_orth.T @ S_1c)
+            # Build orthonormal basis of core-orthogonal valence complement
+            M_pv = 0.5 * (S_1c_half @ P_v @ S_1c_mhalf + (S_1c_half @ P_v @ S_1c_mhalf).T)
+            ev_pv, ec_pv = np.linalg.eigh(M_pv)
+            U_v = ec_pv[:, ev_pv > 0.5]
+        else:
+            U_v = np.eye(n_ao_a, dtype=float)
+        if U_v.shape[1] > 0:
+            X_a_sub = U_v.T @ (S_1c_half @ D_val_a_1c @ S_1c_half) @ U_v
+            X_b_sub = U_v.T @ (S_1c_half @ D_val_b_1c @ S_1c_half) @ U_v
+            wa_sub, va_sub = np.linalg.eigh(0.5 * (X_a_sub + X_a_sub.T))
+            wb_sub, vb_sub = np.linalg.eigh(0.5 * (X_b_sub + X_b_sub.T))
+            wa_c = np.clip(wa_sub, 0.0, 1.0)
+            wb_c = np.clip(wb_sub, 0.0, 1.0)
+            lo, hi = -2.0, 2.0
+            for _ in range(60):
+                mid = 0.5 * (lo + hi)
+                tot_mid = float(
+                    np.sum(np.clip(wa_c + mid, 0.0, 1.0))
+                    + np.sum(np.clip(wb_c + mid, 0.0, 1.0))
+                )
+                if tot_mid < target_val_e:
+                    lo = mid
+                else:
+                    hi = mid
+            dmu = 0.5 * (lo + hi)
+            wa_new = np.clip(wa_c + dmu, 0.0, 1.0)
+            wb_new = np.clip(wb_c + dmu, 0.0, 1.0)
+            Ca_new = S_1c_mhalf @ (U_v @ va_sub)
+            Cb_new = S_1c_mhalf @ (U_v @ vb_sub)
+            D_val_a_new = (Ca_new * wa_new[None, :]) @ Ca_new.T
+            D_val_b_new = (Cb_new * wb_new[None, :]) @ Cb_new.T
+            D_atom_a = D_core_1c + 0.5 * (D_val_a_new + D_val_a_new.T)
+            D_atom_b = D_core_1c + 0.5 * (D_val_b_new + D_val_b_new.T)
+            n_a_fin = float(np.sum(D_atom_a * S_1c))
+            n_b_fin = float(np.sum(D_atom_b * S_1c))
+            n_tot_final = n_a_fin + n_b_fin
+            spin_final = n_a_fin - n_b_fin
+            neut_applied = True
+
+    if neutrality_info is not None:
+        neutrality_info.update({
+            "atom_id": atom_id_str,
+            "raw_total_electrons": float(n_tot_raw),
+            "target_electrons": float(target_e),
+            "charge_drift_raw": float(drift_raw),
+            "neutrality_applied": bool(neut_applied),
+            "final_total_electrons": float(n_tot_final),
+            "spin_raw": float(spin_raw),
+            "spin_final": float(spin_final),
+            "spin_shift_from_neutrality": float(spin_final - spin_raw),
+        })
 
     return frozen_env_from_spin_densities(
         z_nuc, center, basis_a, D_atom_a, D_atom_b, S_1c=S_1c
@@ -286,6 +383,7 @@ class SuperCycleMixer:
         diis_start_cycle: int = 3,
         min_damping: float = 0.1,
         spec_metrics: Optional[Sequence[np.ndarray]] = None,
+        projector_mode: str = "closed_shell",
     ) -> None:
         self.base_alpha = float(damping)
         self.alpha = float(damping)
@@ -293,6 +391,7 @@ class SuperCycleMixer:
         self.use_diis = bool(use_diis)
         self.diis_window = max(2, int(diis_window))
         self.diis_start_cycle = max(2, int(diis_start_cycle))
+        self.projector_mode = str(projector_mode or "closed_shell").strip().lower()
         self.history: List[Tuple[np.ndarray, np.ndarray, np.ndarray]] = []
         self.prev_delta_d: Optional[float] = None
 
@@ -320,6 +419,9 @@ class SuperCycleMixer:
         return X_a, X_b
 
     def _proj_orth_density(self, env: FrozenEnvironmentAtom, idx: int) -> np.ndarray:
+        if self.projector_mode == "core_smooth_pauli":
+            X_a, X_b = self._orth_spin_densities(env, idx)
+            return 0.5 * (X_a + X_b)
         S_1c, S_half, _ = self._metrics[idx]
         C_p = env.closed_projector_orbitals()
         D_p, _ = _weighted_orth_density(S_1c, C_p, None)
@@ -355,6 +457,23 @@ class SuperCycleMixer:
                 evals = np.linalg.eigvalsh(X)
                 if float(evals[0]) < -tol or float(evals[-1]) > 1.0 + tol:
                     return False
+        return True
+
+    def _preserves_spin_sign(
+        self,
+        prev_blocks: Sequence[Tuple[np.ndarray, np.ndarray]],
+        tgt_blocks: Sequence[Tuple[np.ndarray, np.ndarray]],
+        cand_blocks: Sequence[Tuple[np.ndarray, np.ndarray]],
+    ) -> bool:
+        """Reject linear DIIS extrapolations that overshoot across S_z = 0."""
+        for (pa, pb), (ta, tb), (ca, cb) in zip(prev_blocks, tgt_blocks, cand_blocks):
+            sp = float(np.trace(pa - pb))
+            st = float(np.trace(ta - tb))
+            sc = float(np.trace(ca - cb))
+            if sp > 1.0e-8 and st >= -1.0e-12 and sc <= 1.0e-10:
+                return False
+            if sp < -1.0e-8 and st <= 1.0e-12 and sc >= -1.0e-10:
+                return False
         return True
 
     def compute_residuals(
@@ -423,7 +542,11 @@ class SuperCycleMixer:
                 for j, (xj, fj, _) in enumerate(self.history):
                     x_cand += float(c[j]) * ((1.0 - alpha_used) * xj + alpha_used * fj)
                 cand_blocks = self._unpack_blocks(x_cand)
-                if self._is_n_representable(cand_blocks):
+                prev_blocks = self._unpack_blocks(x_k)
+                tgt_blocks = self._unpack_blocks(f_k)
+                if self._is_n_representable(cand_blocks) and self._preserves_spin_sign(
+                    prev_blocks, tgt_blocks, cand_blocks
+                ):
                     x_next = x_cand
                     diis_used = True
 
