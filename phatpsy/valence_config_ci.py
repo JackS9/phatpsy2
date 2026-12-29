@@ -29,7 +29,7 @@ from __future__ import annotations
 from collections import defaultdict
 import itertools
 import math
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple, Union
 
 import numpy as np
 from scipy import sparse
@@ -842,6 +842,9 @@ def solve_restricted_ci(
     return_rdm2: bool = True,
     tol: float = 1.0e-12,
     verify_energy: bool = False,
+    state_average_degeneracy: bool = False,
+    degeneracy_tol_ha: float = 1.0e-5,
+    max_roots: int = 8,
 ) -> Dict[str, Any]:
     """Solve exact variational CI and spin-resolved 1-/2-RDMs in ``(dets_a, dets_b)``.
 
@@ -1004,153 +1007,191 @@ def solve_restricted_ci(
                     cols.extend((i, j))
                     vals.extend((v_ij, v_ij))
 
-    # Solve lowest eigenpair deterministically
+    # Solve lowest eigenpair (or equal-weight degenerate ground-state manifold) deterministically
     if use_dense:
         evals, evecs = np.linalg.eigh(0.5 * (H + H.T))
-        energy = float(evals[0])
-        civec = _canon_ci_sign(evecs[:, 0].copy())
     else:
         H_sp = sparse.csr_matrix((vals, (rows, cols)), shape=(n_dets, n_dets), dtype=float)
-        if ci0_guess is not None and ci0_guess.shape == (n_dets,):
-            v0 = np.asarray(ci0_guess, dtype=float)
+        if state_average_degeneracy and n_dets > 1:
+            k_req = min(max(1, int(max_roots)), n_dets)
+            if n_dets <= k_req + 1:
+                evals, evecs = np.linalg.eigh(H_sp.toarray())
+            else:
+                evals, evecs = eigsh(
+                    H_sp, k=k_req, which="SA", tol=tol, maxiter=max(500, 10 * n_dets)
+                )
+                order = np.argsort(evals)
+                evals = evals[order]
+                evecs = evecs[:, order]
         else:
-            diag_h = H_sp.diagonal()
-            v0 = np.zeros(n_dets, dtype=float)
-            v0[int(np.argmin(diag_h))] = 1.0
-        evals, evecs = eigsh(H_sp, k=1, which="SA", v0=v0, tol=tol, maxiter=max(500, 10 * n_dets))
-        energy = float(evals[0])
-        civec = _canon_ci_sign(evecs[:, 0].copy())
+            if ci0_guess is not None and ci0_guess.shape == (n_dets,):
+                v0 = np.asarray(ci0_guess, dtype=float)
+            else:
+                diag_h = H_sp.diagonal()
+                v0 = np.zeros(n_dets, dtype=float)
+                v0[int(np.argmin(diag_h))] = 1.0
+            evals, evecs = eigsh(
+                H_sp, k=1, which="SA", v0=v0, tol=tol, maxiter=max(500, 10 * n_dets)
+            )
 
-    # Exact spin-resolved 1-RDMs and 2-RDMs in restricted determinant subspace
+    if state_average_degeneracy and evals.size > 1:
+        k_lim = min(max(1, int(max_roots)), int(evals.size))
+        deg_idx = [
+            r for r in range(k_lim) if float(evals[r] - evals[0]) <= float(degeneracy_tol_ha)
+        ]
+        if not deg_idx:
+            deg_idx = [0]
+    else:
+        deg_idx = [0]
+
+    civecs_deg = [_canon_ci_sign(evecs[:, r].copy()) for r in deg_idx]
+    sa_energies = [float(evals[r]) for r in deg_idx]
+    energy = float(np.mean(sa_energies))
+    civec = civecs_deg[0]
+    inv_n_deg = 1.0 / float(len(civecs_deg))
+
+    # Exact spin-resolved 1-RDMs and 2-RDMs (equal-weight averaged over degenerate manifold)
     dm1a = np.zeros((nact, nact), dtype=float)
     dm1b = np.zeros((nact, nact), dtype=float)
     dm2aa = np.zeros((nact, nact, nact, nact), dtype=float) if return_rdm2 else None
     dm2ab = np.zeros((nact, nact, nact, nact), dtype=float) if return_rdm2 else None
     dm2bb = np.zeros((nact, nact, nact, nact), dtype=float) if return_rdm2 else None
 
-    for i in range(n_dets):
-        ci = float(civec[i])
-        if abs(ci) < 1.0e-18:
-            continue
-        sa = da_list[i]
-        sb = db_list[i]
-        oa = occ_map_a[sa]
-        ob = occ_map_b[sb]
-        wi = ci * ci
+    for c_root in civecs_deg:
+        for i in range(n_dets):
+            ci = float(c_root[i])
+            if abs(ci) < 1.0e-18:
+                continue
+            sa = da_list[i]
+            sb = db_list[i]
+            oa = occ_map_a[sa]
+            ob = occ_map_b[sb]
+            wi = ci * ci
 
-        # Diagonal (I == J)
-        for p in oa:
-            dm1a[p, p] += wi
-        for p in ob:
-            dm1b[p, p] += wi
-        if return_rdm2:
-            assert dm2aa is not None and dm2ab is not None and dm2bb is not None
+            # Diagonal (I == J)
             for p in oa:
-                for r in oa:
-                    if p != r:
-                        dm2aa[p, p, r, r] += wi
-                        dm2aa[p, r, r, p] -= wi
+                dm1a[p, p] += wi
             for p in ob:
-                for r in ob:
-                    if p != r:
-                        dm2bb[p, p, r, r] += wi
-                        dm2bb[p, r, r, p] -= wi
-            for p in oa:
-                for r in ob:
-                    dm2ab[p, p, r, r] += wi
-
-        # 1-diff alpha: |a_j> = sgn * a^+_q a_p |a_i>
-        sa_singles = sing_a[sa]
-        for sa_dst, p_ann, q_cre, sgn in sa_singles:
-            j = det_to_idx.get((sa_dst, sb))
-            if j is None:
-                continue
-            val = float(civec[j]) * ci * sgn
-            if abs(val) < 1.0e-18:
-                continue
-            dm1a[q_cre, p_ann] += val
+                dm1b[p, p] += wi
             if return_rdm2:
-                assert dm2aa is not None and dm2ab is not None
-                for r in oa:
-                    if r != p_ann:
-                        dm2aa[q_cre, p_ann, r, r] += val
-                        dm2aa[r, r, q_cre, p_ann] += val
-                        dm2aa[q_cre, r, r, p_ann] -= val
-                        dm2aa[r, p_ann, q_cre, r] -= val
-                for r in ob:
-                    dm2ab[q_cre, p_ann, r, r] += val
+                assert dm2aa is not None and dm2ab is not None and dm2bb is not None
+                for p in oa:
+                    for r in oa:
+                        if p != r:
+                            dm2aa[p, p, r, r] += wi
+                            dm2aa[p, r, r, p] -= wi
+                for p in ob:
+                    for r in ob:
+                        if p != r:
+                            dm2bb[p, p, r, r] += wi
+                            dm2bb[p, r, r, p] -= wi
+                for p in oa:
+                    for r in ob:
+                        dm2ab[p, p, r, r] += wi
 
-        # 1-diff beta: |b_j> = sgn * b^+_q b_p |b_i>
-        sb_singles = sing_b[sb]
-        for sb_dst, p_ann, q_cre, sgn in sb_singles:
-            j = det_to_idx.get((sa, sb_dst))
-            if j is None:
-                continue
-            val = float(civec[j]) * ci * sgn
-            if abs(val) < 1.0e-18:
-                continue
-            dm1b[q_cre, p_ann] += val
-            if return_rdm2:
-                assert dm2bb is not None and dm2ab is not None
-                for r in ob:
-                    if r != p_ann:
-                        dm2bb[q_cre, p_ann, r, r] += val
-                        dm2bb[r, r, q_cre, p_ann] += val
-                        dm2bb[q_cre, r, r, p_ann] -= val
-                        dm2bb[r, p_ann, q_cre, r] -= val
-                for r in oa:
-                    dm2ab[r, r, q_cre, p_ann] += val
-
-        if return_rdm2:
-            assert dm2aa is not None and dm2ab is not None and dm2bb is not None
-            # 2-diff alpha-alpha
-            for sa_dst, q_a, s_a, p_a, r_a, sgn in doub_a[sa]:
+            # 1-diff alpha: |a_j> = sgn * a^+_q a_p |a_i>
+            sa_singles = sing_a[sa]
+            for sa_dst, p_ann, q_cre, sgn in sa_singles:
                 j = det_to_idx.get((sa_dst, sb))
                 if j is None:
                     continue
-                val = float(civec[j]) * ci * sgn
+                val = float(c_root[j]) * ci * sgn
                 if abs(val) < 1.0e-18:
                     continue
-                dm2aa[p_a, q_a, r_a, s_a] += val
-                dm2aa[r_a, s_a, p_a, q_a] += val
-                dm2aa[p_a, s_a, r_a, q_a] -= val
-                dm2aa[r_a, q_a, p_a, s_a] -= val
+                dm1a[q_cre, p_ann] += val
+                if return_rdm2:
+                    assert dm2aa is not None and dm2ab is not None
+                    for r in oa:
+                        if r != p_ann:
+                            dm2aa[q_cre, p_ann, r, r] += val
+                            dm2aa[r, r, q_cre, p_ann] += val
+                            dm2aa[q_cre, r, r, p_ann] -= val
+                            dm2aa[r, p_ann, q_cre, r] -= val
+                    for r in ob:
+                        dm2ab[q_cre, p_ann, r, r] += val
 
-            # 2-diff beta-beta
-            for sb_dst, q_b, s_b, p_b, r_b, sgn in doub_b[sb]:
+            # 1-diff beta: |b_j> = sgn * b^+_q b_p |b_i>
+            sb_singles = sing_b[sb]
+            for sb_dst, p_ann, q_cre, sgn in sb_singles:
                 j = det_to_idx.get((sa, sb_dst))
                 if j is None:
                     continue
-                val = float(civec[j]) * ci * sgn
+                val = float(c_root[j]) * ci * sgn
                 if abs(val) < 1.0e-18:
                     continue
-                dm2bb[p_b, q_b, r_b, s_b] += val
-                dm2bb[r_b, s_b, p_b, q_b] += val
-                dm2bb[p_b, s_b, r_b, q_b] -= val
-                dm2bb[r_b, q_b, p_b, s_b] -= val
+                dm1b[q_cre, p_ann] += val
+                if return_rdm2:
+                    assert dm2bb is not None and dm2ab is not None
+                    for r in ob:
+                        if r != p_ann:
+                            dm2bb[q_cre, p_ann, r, r] += val
+                            dm2bb[r, r, q_cre, p_ann] += val
+                            dm2bb[q_cre, r, r, p_ann] -= val
+                            dm2bb[r, p_ann, q_cre, r] -= val
+                    for r in oa:
+                        dm2ab[r, r, q_cre, p_ann] += val
 
-            # 2-diff alpha-beta
-            for sa_dst, p_a, q_a, sgn_a in sa_singles:
-                for sb_dst, p_b, q_b, sgn_b in sb_singles:
-                    j = det_to_idx.get((sa_dst, sb_dst))
+            if return_rdm2:
+                assert dm2aa is not None and dm2ab is not None and dm2bb is not None
+                # 2-diff alpha-alpha
+                for sa_dst, q_a, s_a, p_a, r_a, sgn in doub_a[sa]:
+                    j = det_to_idx.get((sa_dst, sb))
                     if j is None:
                         continue
-                    val = float(civec[j]) * ci * (sgn_a * sgn_b)
+                    val = float(c_root[j]) * ci * sgn
                     if abs(val) < 1.0e-18:
                         continue
-                    dm2ab[q_a, p_a, q_b, p_b] += val
+                    dm2aa[p_a, q_a, r_a, s_a] += val
+                    dm2aa[r_a, s_a, p_a, q_a] += val
+                    dm2aa[p_a, s_a, r_a, q_a] -= val
+                    dm2aa[r_a, q_a, p_a, s_a] -= val
 
-    dm1a = 0.5 * (dm1a + dm1a.T)
-    dm1b = 0.5 * (dm1b + dm1b.T)
+                # 2-diff beta-beta
+                for sb_dst, q_b, s_b, p_b, r_b, sgn in doub_b[sb]:
+                    j = det_to_idx.get((sa, sb_dst))
+                    if j is None:
+                        continue
+                    val = float(c_root[j]) * ci * sgn
+                    if abs(val) < 1.0e-18:
+                        continue
+                    dm2bb[p_b, q_b, r_b, s_b] += val
+                    dm2bb[r_b, s_b, p_b, q_b] += val
+                    dm2bb[p_b, s_b, r_b, q_b] -= val
+                    dm2bb[r_b, q_b, p_b, s_b] -= val
+
+                # 2-diff alpha-beta
+                for sa_dst, p_a, q_a, sgn_a in sa_singles:
+                    for sb_dst, p_b, q_b, sgn_b in sb_singles:
+                        j = det_to_idx.get((sa_dst, sb_dst))
+                        if j is None:
+                            continue
+                        val = float(c_root[j]) * ci * (sgn_a * sgn_b)
+                        if abs(val) < 1.0e-18:
+                            continue
+                        dm2ab[q_a, p_a, q_b, p_b] += val
+
+    dm1a = 0.5 * (dm1a + dm1a.T) * inv_n_deg
+    dm1b = 0.5 * (dm1b + dm1b.T) * inv_n_deg
+    if return_rdm2:
+        assert dm2aa is not None and dm2ab is not None and dm2bb is not None
+        dm2aa *= inv_n_deg
+        dm2ab *= inv_n_deg
+        dm2bb *= inv_n_deg
+    s2_avg = float(
+        np.mean([compute_s_squared(c_r, dets_a, dets_b, nact) for c_r in civecs_deg])
+    )
     out: Dict[str, Any] = {
         "energy": energy,
         "civec": civec,
+        "civecs_deg": civecs_deg,
+        "state_averaged_roots": len(civecs_deg),
+        "state_average_energies": sa_energies,
         "dets_a": dets_a,
         "dets_b": dets_b,
         "n_determinants": n_dets,
         "dm1a": dm1a,
         "dm1b": dm1b,
-        "s_squared": compute_s_squared(civec, dets_a, dets_b, nact),
+        "s_squared": s2_avg,
     }
     if return_rdm2:
         assert dm2aa is not None and dm2ab is not None and dm2bb is not None
@@ -1227,6 +1268,9 @@ class RestrictedConfigCISolver:
         ci0_guess: Optional[np.ndarray] = None,
         return_rdm2: bool = True,
         verify_energy: bool = False,
+        state_average_degeneracy: bool = False,
+        degeneracy_tol_ha: float = 1.0e-5,
+        max_roots: int = 8,
     ) -> Dict[str, Any]:
         return solve_restricted_ci(
             h1a,
@@ -1239,6 +1283,9 @@ class RestrictedConfigCISolver:
             ci0_guess=ci0_guess,
             return_rdm2=return_rdm2,
             verify_energy=verify_energy,
+            state_average_degeneracy=state_average_degeneracy,
+            degeneracy_tol_ha=degeneracy_tol_ha,
+            max_roots=max_roots,
         )
 
 
@@ -1248,7 +1295,7 @@ class RestrictedConfigCISolver:
 
 
 def extract_atomic_config_weights(
-    civec: np.ndarray,
+    civec: Union[np.ndarray, Sequence[np.ndarray]],
     nact: int,
     nelec_act: Tuple[int, int],
     orb_atom: Sequence[int],
@@ -1261,8 +1308,9 @@ def extract_atomic_config_weights(
 ) -> Dict[str, Any]:
     """Extract exact orthonormal Löwdin per-atom ``d^n`` and ``d^n s^m`` weights.
 
-    Supports both full-CAS 2D PySCF ``civec`` arrays ``(na_str, nb_str)`` and 1D
-    restricted-CI vectors accompanied by ``(dets_a, dets_b)`` bitmask arrays.
+    Supports both full-CAS 2D PySCF ``civec`` arrays ``(na_str, nb_str)``, 1D
+    restricted-CI vectors accompanied by ``(dets_a, dets_b)`` bitmask arrays, and
+    sequences of degenerate CI eigenvectors (equal-weight state-averaged weights).
     """
     n_atoms = len(atom_ids)
     inact = (
@@ -1271,9 +1319,15 @@ def extract_atomic_config_weights(
         else [{s: 0 for s in _SHELL_ORDER} for _ in range(n_atoms)]
     )
 
+    if isinstance(civec, (list, tuple)):
+        civecs = [np.asarray(cv, dtype=float) for cv in civec]
+        if not civecs:
+            raise ValueError("extract_atomic_config_weights received empty civec sequence.")
+    else:
+        civecs = [np.asarray(civec, dtype=float)]
+
     if dets_a is not None and dets_b is not None:
-        c_arr = np.asarray(civec, dtype=float).ravel()
-        w_arr = c_arr * c_arr
+        w_arr = np.mean([cv.ravel() ** 2 for cv in civecs], axis=0)
         da_arr = np.asarray(dets_a, dtype=np.int64)
         db_arr = np.asarray(dets_b, dtype=np.int64)
     else:
@@ -1281,7 +1335,7 @@ def extract_atomic_config_weights(
 
         na_strs = np.asarray(cistring.make_strings(range(nact), int(nelec_act[0])), dtype=np.int64)
         nb_strs = np.asarray(cistring.make_strings(range(nact), int(nelec_act[1])), dtype=np.int64)
-        c2 = np.asarray(civec, dtype=float) ** 2
+        c2 = np.mean([cv ** 2 for cv in civecs], axis=0)
         nz_ia, nz_ib = np.where(c2 > 1.0e-18)
         da_arr = na_strs[nz_ia]
         db_arr = nb_strs[nz_ib]
@@ -1424,3 +1478,523 @@ def build_multi_config_ni_vb_specs(
                 f"build_multi_config_ni_vb_specs handles pure Ni clusters only; got element {elem!r}."
             )
     return specs
+
+
+# ---------------------------------------------------------------------------
+# 6. Symmetry-Adapted Entangled Neighbor Bath & DMET Neutrality (R1, R4)
+# ---------------------------------------------------------------------------
+
+
+def _group_singular_multiplicities(svals: Sequence[float], tol: float = 1.0e-5) -> List[int]:
+    """Group descending singular values into degenerate multiplet counts."""
+    arr = [float(s) for s in svals]
+    if not arr:
+        return []
+    counts: List[int] = []
+    cur_val = arr[0]
+    cur_cnt = 1
+    for sv in arr[1:]:
+        if abs(sv - cur_val) <= tol * max(1.0, abs(cur_val)):
+            cur_cnt += 1
+        else:
+            counts.append(cur_cnt)
+            cur_val = sv
+            cur_cnt = 1
+    counts.append(cur_cnt)
+    return counts
+
+
+def _metric_sym_orth_cols(C: np.ndarray, S: np.ndarray, eig_tol: float = 1.0e-12) -> np.ndarray:
+    """Symmetrically ``S``-orthonormalize columns of ``C`` via ``eigh`` (no normal equations)."""
+    if C.shape[1] == 0:
+        return C.copy()
+    G = C.T @ S @ C
+    G = 0.5 * (G + G.T)
+    w, v = np.linalg.eigh(G)
+    keep = w > eig_tol
+    if not np.any(keep):
+        return np.zeros((C.shape[0], 0), dtype=float)
+    G_mhalf = (v[:, keep] * (w[keep] ** -0.5)[None, :]) @ v[:, keep].T
+    return C @ G_mhalf
+
+
+def _canon_col_signs(C: np.ndarray) -> np.ndarray:
+    out = C.copy()
+    for k in range(out.shape[1]):
+        idx = int(np.argmax(np.abs(out[:, k])))
+        if out[idx, k] < 0.0:
+            out[:, k] = -out[:, k]
+    return out
+
+
+def _spherical_tm_valence_orbitals(
+    z_nuc: float,
+    basis: Sequence[Any],
+    n_core: int,
+) -> np.ndarray:
+    """Return strictly ``O(3)``-invariant ``[3d x 5, 4s x 1]`` valence orbitals for a 3d TM."""
+    from phatpsy.embedding import (
+        FrozenEnvironmentAtom,
+        one_center_ao_matrices,
+        spherical_atomic_rhf_orbitals,
+    )
+
+    z_int = int(round(float(z_nuc)))
+    b_list = list(basis)
+    n_ao = len(b_list)
+    if 21 <= z_int <= 30 and n_core == 9:
+        d_occ = max(0.0, float(z_int - 20) / 5.0)
+        C_all = spherical_atomic_rhf_orbitals(
+            float(z_nuc),
+            b_list,
+            shell_occs_by_l={0: [2.0, 2.0, 2.0, 2.0], 1: [2.0, 2.0], 2: [d_occ]},
+            return_occs={0: 4, 1: 2, 2: 1},
+        )
+        S_1c, _, _, _ = one_center_ao_matrices(b_list, float(z_nuc))
+        C_core = spherical_atomic_rhf_orbitals(
+            float(z_nuc),
+            b_list,
+            shell_occs_by_l={0: [2.0, 2.0, 2.0, 2.0], 1: [2.0, 2.0], 2: [d_occ]},
+            return_occs={0: 3, 1: 2, 2: 0},
+        )
+        P_val = np.eye(n_ao, dtype=float) - C_core @ (C_core.T @ S_1c)
+        l_arr = np.array([int(f.l) for f in b_list], dtype=int)
+        d_cols: List[np.ndarray] = []
+        s_cols: List[np.ndarray] = []
+        for k in range(C_all.shape[1]):
+            col = C_all[:, k]
+            col_p = P_val @ col
+            nrm = float(np.sqrt(max(float(col_p @ S_1c @ col_p), 0.0)))
+            if nrm < 0.5:
+                continue
+            col_p = col_p / nrm
+            if float(np.sum(np.abs(col[l_arr == 2]))) > float(np.sum(np.abs(col[l_arr == 0]))):
+                d_cols.append(col_p)
+            else:
+                s_cols.append(col_p)
+        cols = d_cols[:5] + s_cols[:1]
+        return np.column_stack(cols) if cols else np.zeros((n_ao, 0), dtype=float)
+
+    n_v = max(0, n_ao - n_core)
+    if n_v == 0:
+        return np.zeros((n_ao, 0), dtype=float)
+    rhf_all = FrozenEnvironmentAtom.from_atomic_rhf(
+        float(z_nuc), tuple(float(c) for c in b_list[0].center), b_list, n_occ=n_core + n_v
+    )
+    return rhf_all.C_occ[:, n_core:n_core + n_v]
+
+
+def build_oh_entangled_bath(
+    ab_ints: Any,
+    n_act_ao: int,
+    active_basis: Sequence[Any],
+    active_z: float,
+    spec_bases: Sequence[Sequence[Any]],
+    spec_envs: Sequence[Any],
+    C_core_active: np.ndarray,
+    *,
+    n_bath: int = 6,
+    pyscf_ctx: Optional[Any] = None,
+    C_bath_ref: Optional[np.ndarray] = None,
+    eig_tol: float = 1.0e-12,
+) -> Dict[str, Any]:
+    """Construct symmetry-adapted spectator-only entangled neighbor bath orbitals.
+
+    For an FCC ``Ni1 / Ni12`` cuboctahedron (or ``Ni7`` octahedron) this constructs
+    shell-separated ``5 x 3d + 1 x 4s`` bath orbitals supported strictly on spectator
+    AOs and orthogonal to spectator cores only (no ``I_A`` subtraction), preserving
+    exact ``O_h`` symmetry, coordinate-frame rotation invariance, true inter-atomic
+    ``S_{imp, bath}`` overlap, and zero cluster charge monopole upon ``Q_bath`` removal.
+    """
+    from phatpsy.embedding import (
+        _noble_gas_core_count,
+        _weighted_orth_density,
+    )
+
+    S = 0.5 * (np.asarray(ab_ints.S, dtype=float) + np.asarray(ab_ints.S, dtype=float).T)
+    n_full = int(S.shape[0])
+    n_act = int(n_act_ao)
+    n_core_act = _noble_gas_core_count(active_z)
+    z_act_int = int(round(float(active_z)))
+
+    # 1. Build spectator-only frozen core projector D_core_spec (strictly on n_act:)
+    core_cache: Dict[Any, np.ndarray] = {}
+    spec_val_cache: Dict[Any, np.ndarray] = {}
+
+    def _basis_sig(z_val: float, b_seq: Sequence[Any]) -> Any:
+        return (
+            int(round(float(z_val))),
+            tuple((int(f.n), int(f.l), int(f.m), round(float(f.zeta), 10)) for f in b_seq),
+        )
+
+    core_spec_cols: List[np.ndarray] = []
+    spec_slices: List[slice] = []
+    off = n_act
+    for sb, se in zip(spec_bases, spec_envs):
+        nb = len(sb)
+        spec_slices.append(slice(off, off + nb))
+        sig_s = _basis_sig(se.z_nuc, sb)
+        if sig_s not in core_cache:
+            core_cache[sig_s] = se.core_projector_orbitals()
+        C_c_s = core_cache[sig_s]
+        for k in range(C_c_s.shape[1]):
+            col = np.zeros(n_full, dtype=float)
+            col[off:off + nb] = C_c_s[:, k]
+            core_spec_cols.append(col)
+        off += nb
+    C_core_spec = (
+        np.column_stack(core_spec_cols) if core_spec_cols else np.zeros((n_full, 0), dtype=float)
+    )
+    D_core_spec, _ = _weighted_orth_density(S, C_core_spec, None)
+
+    # 2. Construct isotropic O(3)-invariant impurity valence orbitals on :n_act
+    C_imp_1c = _spherical_tm_valence_orbitals(float(active_z), active_basis, n_core_act)
+    if C_imp_1c.shape[1] < n_bath:
+        raise ValueError(
+            f"Active basis has only {C_imp_1c.shape[1]} valence orbitals (< n_bath={n_bath})."
+        )
+
+    # 3. Spectator-only valence bath construction via pure overlap-matrix SVD (no I_A subtraction)
+    use_shell_sep = bool(21 <= z_act_int <= 30 and int(n_bath) == 6 and C_imp_1c.shape[1] >= 6)
+    if use_shell_sep:
+        spec_d_cols: List[np.ndarray] = []
+        spec_s_cols: List[np.ndarray] = []
+        for sl, sb, se in zip(spec_slices, spec_bases, spec_envs):
+            nc_s = _noble_gas_core_count(se.z_nuc)
+            sig_s = _basis_sig(se.z_nuc, sb)
+            if sig_s not in spec_val_cache:
+                spec_val_cache[sig_s] = _spherical_tm_valence_orbitals(float(se.z_nuc), sb, nc_s)
+            C_sv_1c = spec_val_cache[sig_s]
+            if C_sv_1c.shape[1] < 6:
+                use_shell_sep = False
+                break
+            for k in range(5):
+                col = np.zeros(n_full, dtype=float)
+                col[sl] = C_sv_1c[:, k]
+                spec_d_cols.append(col)
+            col_s = np.zeros(n_full, dtype=float)
+            col_s[sl] = C_sv_1c[:, 5]
+            spec_s_cols.append(col_s)
+
+    if use_shell_sep:
+        if not spec_d_cols or not spec_s_cols:
+            raise ValueError("No spectator valence orbitals available to construct entangled bath.")
+        V_d_raw = np.column_stack(spec_d_cols)
+        if np.any(D_core_spec):
+            V_d_raw = V_d_raw - D_core_spec @ (S @ V_d_raw)
+        Cd_sp = _metric_sym_orth_cols(V_d_raw, S, eig_tol=eig_tol)
+
+        C_imp_d = np.zeros((n_full, 5), dtype=float)
+        C_imp_d[:n_act, :] = C_imp_1c[:, :5]
+        C_imp_s = np.zeros((n_full, 1), dtype=float)
+        C_imp_s[:n_act, :] = C_imp_1c[:, 5:6]
+
+        Ud_all, s_all, Vt_oh = np.linalg.svd(Cd_sp.T @ S @ C_imp_d, full_matrices=False)
+        if len(s_all) < 5 or float(s_all[4]) <= 1.0e-10:
+            raise RuntimeError(
+                "Entangled shell-separated bath 3d overlap matrix has insufficient rank; "
+                f"s_all={[float(x) for x in s_all[:5]]}."
+            )
+        g1 = [
+            k
+            for k in range(5)
+            if abs(float(s_all[k]) - float(s_all[0])) <= 1.0e-5 * max(1.0, float(s_all[0]))
+        ]
+        g2 = [k for k in range(5) if k not in g1]
+
+        if len(g1) in (2, 3) and len(g2) == 5 - len(g1):
+            U_oh = Vt_oh.T
+            spec_d_g1_cols: List[np.ndarray] = []
+            spec_d_g2_cols: List[np.ndarray] = []
+            for sl, sb, se in zip(spec_slices, spec_bases, spec_envs):
+                sig_s = _basis_sig(se.z_nuc, sb)
+                C_sv_d_oh = spec_val_cache[sig_s][:, :5] @ U_oh
+                for k in g1:
+                    col = np.zeros(n_full, dtype=float)
+                    col[sl] = C_sv_d_oh[:, k]
+                    spec_d_g1_cols.append(col)
+                for k in g2:
+                    col = np.zeros(n_full, dtype=float)
+                    col[sl] = C_sv_d_oh[:, k]
+                    spec_d_g2_cols.append(col)
+            V1_raw = np.column_stack(spec_d_g1_cols)
+            if np.any(D_core_spec):
+                V1_raw = V1_raw - D_core_spec @ (S @ V1_raw)
+            C1 = _metric_sym_orth_cols(V1_raw, S, eig_tol=eig_tol)
+
+            C_c1 = np.hstack([C_core_spec, C1]) if C_core_spec.shape[1] > 0 else C1
+            D_c1, _ = _weighted_orth_density(S, C_c1, None)
+            V2_raw = np.column_stack(spec_d_g2_cols)
+            if np.any(D_c1):
+                V2_raw = V2_raw - D_c1 @ (S @ V2_raw)
+            C2 = _metric_sym_orth_cols(V2_raw, S, eig_tol=eig_tol)
+
+            C_c12 = (
+                np.hstack([C_core_spec, C1, C2])
+                if C_core_spec.shape[1] > 0
+                else np.hstack([C1, C2])
+            )
+            D_c12, _ = _weighted_orth_density(S, C_c12, None)
+            Vs_raw = np.column_stack(spec_s_cols)
+            if np.any(D_c12):
+                Vs_raw = Vs_raw - D_c12 @ (S @ Vs_raw)
+            Cs = _metric_sym_orth_cols(Vs_raw, S, eig_tol=eig_tol)
+
+            C_imp_d_oh = C_imp_1c[:, :5] @ U_oh
+            C_imp_g1 = np.zeros((n_full, len(g1)), dtype=float)
+            C_imp_g1[:n_act, :] = C_imp_d_oh[:, g1]
+            C_imp_g2 = np.zeros((n_full, len(g2)), dtype=float)
+            C_imp_g2[:n_act, :] = C_imp_d_oh[:, g2]
+
+            U1, s1, _ = np.linalg.svd(C1.T @ S @ C_imp_g1, full_matrices=False)
+            U2, s2, _ = np.linalg.svd(C2.T @ S @ C_imp_g2, full_matrices=False)
+            Us, ss, _ = np.linalg.svd(Cs.T @ S @ C_imp_s, full_matrices=False)
+            if (
+                len(s1) < len(g1)
+                or len(s2) < len(g2)
+                or len(ss) < 1
+                or float(s1[len(g1) - 1]) <= 1.0e-10
+                or float(s2[len(g2) - 1]) <= 1.0e-10
+                or float(ss[0]) <= 1.0e-10
+            ):
+                raise RuntimeError(
+                    "Entangled irrep-separated bath overlap matrix has insufficient rank; "
+                    f"s1={[float(x) for x in s1[:len(g1)]]}, "
+                    f"s2={[float(x) for x in s2[:len(g2)]]}, ss={[float(x) for x in ss[:1]]}."
+                )
+            Cb_1 = _metric_sym_orth_cols(C1 @ U1[:, :len(g1)], S, eig_tol=eig_tol)
+            Cb_2 = _metric_sym_orth_cols(C2 @ U2[:, :len(g2)], S, eig_tol=eig_tol)
+            Cb_s = _metric_sym_orth_cols(Cs @ Us[:, :1], S, eig_tol=eig_tol)
+            if C_bath_ref is not None and C_bath_ref.shape == (n_full, 6):
+                Up_1, _, Vtp_1 = np.linalg.svd(Cb_1.T @ S @ C_bath_ref[:, :len(g1)], full_matrices=False)
+                Cb_1 = Cb_1 @ (Up_1 @ Vtp_1)
+                Up_2, _, Vtp_2 = np.linalg.svd(Cb_2.T @ S @ C_bath_ref[:, len(g1):5], full_matrices=False)
+                Cb_2 = Cb_2 @ (Up_2 @ Vtp_2)
+                Up_s, _, Vtp_s = np.linalg.svd(Cb_s.T @ S @ C_bath_ref[:, 5:6], full_matrices=False)
+                Cb_s = Cb_s @ (Up_s @ Vtp_s)
+            else:
+                Cb_1 = _canon_col_signs(Cb_1)
+                Cb_2 = _canon_col_signs(Cb_2)
+                Cb_s = _canon_col_signs(Cb_s)
+            C_bath = np.hstack([Cb_1, Cb_2, Cb_s])
+            svals_top = sorted(
+                [float(ss[0])]
+                + [float(x) for x in s1[:len(g1)]]
+                + [float(x) for x in s2[:len(g2)]],
+                reverse=True,
+            )
+        else:
+            C_core_d = np.hstack([C_core_spec, Cd_sp]) if C_core_spec.shape[1] > 0 else Cd_sp
+            D_core_d, _ = _weighted_orth_density(S, C_core_d, None)
+            V_s_raw = np.column_stack(spec_s_cols)
+            if np.any(D_core_d):
+                V_s_raw = V_s_raw - D_core_d @ (S @ V_s_raw)
+            Cs_sp = _metric_sym_orth_cols(V_s_raw, S, eig_tol=eig_tol)
+            Us, ss, _ = np.linalg.svd(Cs_sp.T @ S @ C_imp_s, full_matrices=False)
+            if len(ss) < 1 or float(ss[0]) <= 1.0e-10:
+                raise RuntimeError(
+                    "Entangled shell-separated bath 4s overlap matrix has insufficient rank; "
+                    f"ss={[float(x) for x in ss[:1]]}."
+                )
+            Cb_d = _metric_sym_orth_cols(Cd_sp @ Ud_all[:, :5], S, eig_tol=eig_tol)
+            Cb_s = _metric_sym_orth_cols(Cs_sp @ Us[:, :1], S, eig_tol=eig_tol)
+            if C_bath_ref is not None and C_bath_ref.shape == (n_full, 6):
+                Up_d, _, Vtp_d = np.linalg.svd(Cb_d.T @ S @ C_bath_ref[:, :5], full_matrices=False)
+                Cb_d = Cb_d @ (Up_d @ Vtp_d)
+                Up_s, _, Vtp_s = np.linalg.svd(Cb_s.T @ S @ C_bath_ref[:, 5:6], full_matrices=False)
+                Cb_s = Cb_s @ (Up_s @ Vtp_s)
+            else:
+                Cb_d = _canon_col_signs(Cb_d)
+                Cb_s = _canon_col_signs(Cb_s)
+            C_bath = np.hstack([Cb_d, Cb_s])
+            svals_top = sorted([float(ss[0])] + [float(x) for x in s_all[:5]], reverse=True)
+    else:
+        C_imp_val = np.zeros((n_full, C_imp_1c.shape[1]), dtype=float)
+        C_imp_val[:n_act, :] = C_imp_1c
+        spec_val_cols: List[np.ndarray] = []
+        for sl, sb, se in zip(spec_slices, spec_bases, spec_envs):
+            nc_s = _noble_gas_core_count(se.z_nuc)
+            sig_s = _basis_sig(se.z_nuc, sb)
+            if sig_s not in spec_val_cache:
+                spec_val_cache[sig_s] = _spherical_tm_valence_orbitals(float(se.z_nuc), sb, nc_s)
+            C_sv_1c = spec_val_cache[sig_s]
+            for k in range(C_sv_1c.shape[1]):
+                col = np.zeros(n_full, dtype=float)
+                col[sl] = C_sv_1c[:, k]
+                spec_val_cols.append(col)
+        if not spec_val_cols:
+            raise ValueError("No spectator valence orbitals available to construct entangled bath.")
+        V_raw = np.column_stack(spec_val_cols)
+        if np.any(D_core_spec):
+            V_raw = V_raw - D_core_spec @ (S @ V_raw)
+        V_spec_val = _metric_sym_orth_cols(V_raw, S, eig_tol=eig_tol)
+        T_BA = V_spec_val.T @ S @ C_imp_val
+        U_B, svals, _ = np.linalg.svd(T_BA, full_matrices=False)
+        if len(svals) < int(n_bath) or float(svals[int(n_bath) - 1]) <= 1.0e-10:
+            raise RuntimeError(
+                f"Entangled bath overlap matrix has insufficient rank for n_bath={n_bath}; "
+                f"singular values = {[float(x) for x in svals]}."
+            )
+        C_bath = _metric_sym_orth_cols(V_spec_val @ U_B[:, : int(n_bath)], S, eig_tol=eig_tol)
+        if C_bath_ref is not None and C_bath_ref.shape == C_bath.shape:
+            U_p, _, Vt_p = np.linalg.svd(C_bath.T @ S @ C_bath_ref, full_matrices=False)
+            C_bath = C_bath @ (U_p @ Vt_p)
+        else:
+            C_bath = _canon_col_signs(C_bath)
+        svals_top = [float(x) for x in svals[: int(n_bath)]]
+
+    # 4. Exact spectator electron counts removed by Q_bath = I - C_bath C_bath^T S
+    spec_a_cols: List[np.ndarray] = []
+    spec_a_w: List[float] = []
+    spec_b_cols: List[np.ndarray] = []
+    spec_b_w: List[float] = []
+    for sl, se in zip(spec_slices, spec_envs):
+        Ca_s, wa_s, Cb_s_ch, wb_s = se.spin_channels()
+        for k in range(Ca_s.shape[1]):
+            v = np.zeros(n_full, dtype=float)
+            v[sl] = Ca_s[:, k]
+            spec_a_cols.append(v)
+            spec_a_w.append(float(wa_s[k]))
+        for k in range(Cb_s_ch.shape[1]):
+            v = np.zeros(n_full, dtype=float)
+            v[sl] = Cb_s_ch[:, k]
+            spec_b_cols.append(v)
+            spec_b_w.append(float(wb_s[k]))
+    C_sa = np.column_stack(spec_a_cols) if spec_a_cols else np.zeros((n_full, 0), dtype=float)
+    C_sb = np.column_stack(spec_b_cols) if spec_b_cols else np.zeros((n_full, 0), dtype=float)
+    D_spec_a, _ = _weighted_orth_density(S, C_sa, spec_a_w if spec_a_w else None)
+    D_spec_b, _ = _weighted_orth_density(S, C_sb, spec_b_w if spec_b_w else None)
+    Q_bath = np.eye(n_full, dtype=float) - C_bath @ (C_bath.T @ S)
+    n_rem_a = float(np.sum((D_spec_a - Q_bath @ D_spec_a @ Q_bath.T) * S))
+    n_rem_b = float(np.sum((D_spec_b - Q_bath @ D_spec_b @ Q_bath.T) * S))
+
+    return {
+        "C_bath": C_bath,
+        "n_bath_orbitals": int(n_bath),
+        "singular_values": svals_top,
+        "singular_value_multiplicities": _group_singular_multiplicities(svals_top),
+        "n_bath_removed_alpha": n_rem_a,
+        "n_bath_removed_beta": n_rem_b,
+        "n_bath_removed_total": n_rem_a + n_rem_b,
+    }
+
+
+def solve_bath_chemical_potential(
+    eval_fn: Callable[[float], Tuple[float, Any]],
+    target_n_imp: float = 10.0,
+    *,
+    tol: float = 1.0e-4,
+    max_iter: int = 18,
+    initial_mu: float = 0.0,
+    bracket_half_width: float = 0.5,
+    max_bracket: float = 5.0,
+) -> Dict[str, Any]:
+    """Solve scalar bath chemical potential ``mu_bath`` so ``n_imp_val(mu_bath) == target_n_imp``.
+
+    Adding ``+mu_bath`` to the bath diagonal raises bath energy relative to the impurity,
+    making ``n_imp_val(mu_bath)`` monotonically non-decreasing in ``mu_bath``.
+    Uses safeguarded Illinois regula-falsi with mandatory bisection fallback on slow
+    shrinkage (``width > 0.65 * prev_width``) and early exit as soon as
+    ``|n_imp_val(mu) - target_n_imp| <= tol`` or ``hi - lo <= 1e-5``.
+    """
+    n_evals = 0
+    best_state: Dict[str, Any] = {
+        "mu": float(initial_mu),
+        "n_imp": 0.0,
+        "err": float("inf"),
+        "payload": None,
+    }
+
+    def _f(mu: float) -> float:
+        nonlocal n_evals
+        n_evals += 1
+        n_imp, payload = eval_fn(float(mu))
+        n_imp_f = float(n_imp)
+        err = n_imp_f - float(target_n_imp)
+        if abs(err) < abs(best_state["err"]):
+            best_state["mu"] = float(mu)
+            best_state["n_imp"] = n_imp_f
+            best_state["err"] = err
+            best_state["payload"] = payload
+        return err
+
+    def _done(mu_v: float, err_v: float, conv: bool) -> Dict[str, Any]:
+        return {
+            "mu_bath_ha": float(mu_v),
+            "n_imp_val": float(err_v + float(target_n_imp)),
+            "target_n_imp": float(target_n_imp),
+            "neutrality_error": float(err_v),
+            "converged": bool(conv),
+            "n_evals": n_evals,
+            "payload": best_state["payload"],
+        }
+
+    f0 = _f(float(initial_mu))
+    if abs(f0) <= float(tol):
+        return _done(float(initial_mu), f0, True)
+
+    # Bracket root geometrically around initial_mu
+    step = float(bracket_half_width)
+    if f0 < 0.0:
+        lo, f_lo = float(initial_mu), f0
+        hi, f_hi = lo, f0
+        while hi - float(initial_mu) < float(max_bracket) and n_evals < int(max_iter):
+            hi = min(float(initial_mu) + float(max_bracket), float(initial_mu) + step)
+            f_hi = _f(hi)
+            if abs(f_hi) <= float(tol):
+                return _done(hi, f_hi, True)
+            if f_hi >= 0.0:
+                break
+            lo, f_lo = hi, f_hi
+            step *= 2.0
+    else:
+        hi, f_hi = float(initial_mu), f0
+        lo, f_lo = hi, f0
+        while float(initial_mu) - lo < float(max_bracket) and n_evals < int(max_iter):
+            lo = max(float(initial_mu) - float(max_bracket), float(initial_mu) - step)
+            f_lo = _f(lo)
+            if abs(f_lo) <= float(tol):
+                return _done(lo, f_lo, True)
+            if f_lo <= 0.0:
+                break
+            hi, f_hi = lo, f_lo
+            step *= 2.0
+
+    if f_lo > 0.0 or f_hi < 0.0:
+        return _done(best_state["mu"], best_state["err"], abs(best_state["err"]) <= float(tol))
+
+    # Safeguarded Illinois regula-falsi with mandatory bisection fallback on slow shrinkage
+    last_side = 0
+    force_bisect = False
+    for _ in range(max(1, int(max_iter) - n_evals)):
+        prev_width = hi - lo
+        if prev_width <= 1.0e-5:
+            break
+        denom = f_hi - f_lo
+        if (not force_bisect) and abs(denom) > 1.0e-14:
+            mu_rf = (lo * f_hi - hi * f_lo) / denom
+            if lo + 0.05 * prev_width < mu_rf < hi - 0.05 * prev_width:
+                mu_new = float(mu_rf)
+            else:
+                mu_new = 0.5 * (lo + hi)
+        else:
+            mu_new = 0.5 * (lo + hi)
+
+        f_new = _f(mu_new)
+        if abs(f_new) <= float(tol):
+            return _done(mu_new, f_new, True)
+
+        if f_new < 0.0:
+            lo, f_lo = mu_new, f_new
+            if last_side == -1:
+                f_hi *= 0.5
+            last_side = -1
+        else:
+            hi, f_hi = mu_new, f_new
+            if last_side == 1:
+                f_lo *= 0.5
+            last_side = 1
+
+        force_bisect = (hi - lo) > 0.65 * prev_width
+
+    return _done(best_state["mu"], best_state["err"], abs(best_state["err"]) <= max(float(tol), 5.0e-4))

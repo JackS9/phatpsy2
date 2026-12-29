@@ -489,6 +489,9 @@ class AdmissionConfig:
     min_own_atom_character: float = 0.95
     warn_own_atom_character: float = 0.98
     hard_min_own_atom_character: float = 0.85
+    separate_diffuse_sp_locality: bool = True
+    min_diffuse_sp_own_atom_character: float = 0.50
+    hard_min_diffuse_sp_own_atom_character: float = 0.25
     max_virial_deviation: float = 0.05
     max_electron_error: float = 1.0e-3
     n_rep_tol: float = 1.0e-6
@@ -813,11 +816,84 @@ def evaluate_admission_gates(
             f"Basis projection used with acceptable overlap {min_ov:.4f}.",
         )
 
-    # 7. Own-atom character (locality)
+    # 7. Own-atom character (locality; shell-separated for 3d metals when available, R5)
     oac_map = state.get("own_atom_character")
     oac_vals = oac_map.get(atom_id) if isinstance(oac_map, Mapping) else None
-    if isinstance(oac_vals, Sequence) and len(oac_vals) > 0:
-        min_oac = float(min(float(v) for v in oac_vals))
+    oac_shell_map = state.get("own_atom_character_by_shell")
+    oac_shell = oac_shell_map.get(atom_id) if isinstance(oac_shell_map, Mapping) else None
+    flat_min = (
+        float(min(float(v) for v in oac_vals))
+        if isinstance(oac_vals, Sequence) and len(oac_vals) > 0
+        else None
+    )
+    use_shell_oac = False
+    if (
+        cfg.separate_diffuse_sp_locality
+        and isinstance(oac_shell, Mapping)
+        and isinstance(oac_shell.get("core_3d"), Sequence)
+        and len(oac_shell.get("core_3d", ())) > 0
+    ):
+        if flat_min is None:
+            use_shell_oac = True
+        else:
+            ref_min = oac_shell.get("all_min")
+            if ref_min is None or abs(flat_min - float(ref_min)) <= 1.0e-4:
+                use_shell_oac = True
+
+    if use_shell_oac:
+        assert isinstance(oac_shell, Mapping)
+        core_3d_vals = [float(v) for v in oac_shell.get("core_3d", ())]
+        diff_sp_vals = [float(v) for v in oac_shell.get("diffuse_sp", ())]
+        min_3d = float(min(core_3d_vals))
+        min_sp = float(min(diff_sp_vals)) if diff_sp_vals else None
+
+        _rank = {"pass": 0, "warn": 1, "fail_soft": 2, "fail_hard": 3}
+        parts: List[str] = []
+        status = "pass"
+
+        def _bump(new_st: str, msg: str) -> None:
+            nonlocal status
+            if _rank[new_st] > _rank[status]:
+                status = new_st
+            parts.append(msg)
+
+        if min_3d < cfg.hard_min_own_atom_character:
+            _bump("fail_hard", f"core_3d min={min_3d:.4f} < hard floor {cfg.hard_min_own_atom_character:.2f}")
+        elif min_3d < cfg.min_own_atom_character:
+            _bump("fail_soft", f"core_3d min={min_3d:.4f} < {cfg.min_own_atom_character:.2f}")
+        elif min_3d < cfg.warn_own_atom_character:
+            _bump("warn", f"core_3d min={min_3d:.4f} < ideal {cfg.warn_own_atom_character:.2f}")
+        else:
+            parts.append(f"core_3d min={min_3d:.4f} localized")
+
+        if min_sp is not None:
+            if min_sp < cfg.hard_min_diffuse_sp_own_atom_character:
+                _bump(
+                    "fail_hard",
+                    f"diffuse_sp min={min_sp:.4f} < hard floor {cfg.hard_min_diffuse_sp_own_atom_character:.2f}",
+                )
+            elif min_sp < cfg.min_diffuse_sp_own_atom_character:
+                _bump(
+                    "fail_soft",
+                    f"diffuse_sp min={min_sp:.4f} < {cfg.min_diffuse_sp_own_atom_character:.2f}",
+                )
+            elif min_sp < cfg.min_own_atom_character:
+                _bump(
+                    "warn",
+                    f"diffuse_sp min={min_sp:.4f} hybridized (within metallic range [{cfg.min_diffuse_sp_own_atom_character:.2f}, {cfg.min_own_atom_character:.2f}))",
+                )
+            else:
+                parts.append(f"diffuse_sp min={min_sp:.4f} localized")
+
+        _record(
+            "own_atom_character",
+            status,
+            {"core_3d_min": min_3d, "diffuse_sp_min": min_sp, "scheme": "shell_separated"},
+            {"core_3d": cfg.min_own_atom_character, "diffuse_sp": cfg.min_diffuse_sp_own_atom_character},
+            "; ".join(parts) + ".",
+        )
+    elif flat_min is not None:
+        min_oac = flat_min
         if min_oac < cfg.hard_min_own_atom_character:
             _record(
                 "own_atom_character",
@@ -1117,6 +1193,7 @@ def build_library_entry_from_state(
     # Producing deck hash & atom-level metadata
     source_deck_hash: Optional[str] = None
     val_cfg: Optional[Any] = None
+    val_cfgs: Optional[List[Any]] = None
     n_act_atoms: Optional[int] = None
     n_spec_atoms: Optional[int] = None
     if eff_deck is not None:
@@ -1135,6 +1212,11 @@ def build_library_entry_from_state(
                 v.to_dict() if hasattr(v, "to_dict") else v
                 for v in src_atom.valence_config
             ]
+        if src_atom is not None and getattr(src_atom, "valence_configs", None):
+            val_cfgs = [
+                v.to_dict() if hasattr(v, "to_dict") else v
+                for v in src_atom.valence_configs
+            ]
 
     sc_info = state.get("spectator_super_cycle")
     sc_map = dict(sc_info) if isinstance(sc_info, Mapping) else {}
@@ -1149,12 +1231,20 @@ def build_library_entry_from_state(
         "basis_projection_used": bool(sc_map.get("basis_projection_used", False)),
         "min_projection_overlap": sc_map.get("min_projection_overlap", 1.0),
         "polarization_warnings": list(sc_map.get("polarization_warnings", []) or []),
+        "neutrality_warnings": list(sc_map.get("neutrality_warnings", []) or []),
+        "spectator_projector_mode": sc_map.get("spectator_projector_mode"),
         "inner_grad_norm": state.get("optimization_grad_norm"),
         "full_cluster_virial_ratio": state.get("full_cluster_virial_ratio"),
         "own_atom_character": (
             list(state["own_atom_character"][atom_id])
             if isinstance(state.get("own_atom_character"), Mapping)
             and atom_id in state["own_atom_character"]
+            else None
+        ),
+        "own_atom_character_by_shell": (
+            dict(state["own_atom_character_by_shell"][atom_id])
+            if isinstance(state.get("own_atom_character_by_shell"), Mapping)
+            and atom_id in state["own_atom_character_by_shell"]
             else None
         ),
         "atom_dipole_au": compute_atom_one_center_dipole(env_obj),
@@ -1164,12 +1254,71 @@ def build_library_entry_from_state(
     n_a_raw, n_b_raw, _ = env_obj.electron_counts()
     net_s_raw = n_a_raw - n_b_raw
     spin_ordering = "closed_shell" if abs(net_s_raw) <= 1.0e-6 else "polarized"
+    spin_prov: Dict[str, Any] = {
+        "n_alpha": float(n_a_raw),
+        "n_beta": float(n_b_raw),
+        "net_spin": float(net_s_raw),
+        "spin_ordering": spin_ordering,
+        "spin_density_norm": float(env_obj.spin_density_norm()),
+        "is_fractional_spin": bool(abs(net_s_raw - round(net_s_raw)) > 1.0e-3),
+    }
+    ssm = state.get("shell_spin_moments")
+    if isinstance(ssm, Mapping):
+        pa_ssm = ssm.get("per_atom")
+        if isinstance(pa_ssm, Mapping) and atom_id in pa_ssm and isinstance(pa_ssm[atom_id], Mapping):
+            am = pa_ssm[atom_id]
+            spin_prov["mu_3d_spin"] = float(am.get("mu_3d_spin", 0.0))
+            spin_prov["mu_cond_spin"] = float(am.get("mu_cond_spin", 0.0))
+            spin_prov["mu_orbital"] = float(am.get("mu_orbital", 0.0))
+            spin_prov["orbital_moment_model"] = ssm.get("orbital_moment_model", "absent_no_soc")
+            spin_prov["partitioning_scheme"] = ssm.get("partitioning_scheme", "core_projected_valence_lowdin")
+            spin_prov["total_moment_gate_status"] = ssm.get("total_moment_gate_status", "blocked_on_soc")
+
+    vcw_prov: Optional[Dict[str, Any]] = None
+    vcw = state.get("valence_config_weights")
+    if isinstance(vcw, Mapping):
+        pa_vcw = vcw.get("per_atom")
+        if isinstance(pa_vcw, Mapping) and atom_id in pa_vcw and isinstance(pa_vcw[atom_id], Mapping):
+            aw = pa_vcw[atom_id]
+            dw = dict(aw.get("d_weights") or {})
+            vcw_prov = {
+                "weight_definition": vcw.get("weight_definition", "orthonormal_lowdin_ci_weights"),
+                "provenance_note": vcw.get(
+                    "provenance_note",
+                    "orthonormal_lowdin_ci_weights; Jo & Sawatzky d8/d9/d10 weights are model-derived diagnostics, not measured targets",
+                ),
+                "d_weights": dw,
+                "ds_weights": dict(aw.get("ds_weights") or {}),
+                "w_d8": float(dw.get("d8", 0.0)),
+                "w_d9": float(dw.get("d9", 0.0)),
+                "w_d10": float(dw.get("d10", 0.0)),
+                "mean_d_occ": float(aw.get("mean_d_occ", 0.0)),
+                "mean_s_occ": float(aw.get("mean_s_occ", 0.0)),
+            }
+
     ctrl = getattr(eff_deck, "control", None) if eff_deck is not None else None
     where_ran = (
         dict(state["where_ran"])
         if isinstance(state.get("where_ran"), Mapping)
         else build_where_ran()
     )
+
+    elec_prov: Dict[str, Any] = {
+        "valence_config": val_cfg,
+        "vb_orbital_specs_summary": _summarize_vb_specs_for_atom(eff_deck, atom_id),
+        "domain_mode": state.get("domain_mode"),
+        "mask_hops": state.get("mask_hops", 0),
+        "vb_nelec_act": state.get("vb_nelec_act"),
+        "active_natural_occupations": state.get("active_natural_occupations"),
+    }
+    if val_cfgs is not None:
+        elec_prov["valence_configs"] = val_cfgs
+    if state.get("vb_ci_mode") is not None:
+        elec_prov["vb_ci_mode"] = str(state.get("vb_ci_mode"))
+    if isinstance(state.get("entangled_bath"), Mapping):
+        elec_prov["entangled_bath"] = dict(state["entangled_bath"])
+    if vcw_prov is not None:
+        elec_prov["valence_config_weights"] = vcw_prov
 
     provenance: Dict[str, Any] = {
         "site": {
@@ -1182,21 +1331,8 @@ def build_library_entry_from_state(
             "local_frame": local_frame,
             "local_geometry_hash": local_geom_hash,
         },
-        "spin": {
-            "n_alpha": float(n_a_raw),
-            "n_beta": float(n_b_raw),
-            "net_spin": float(net_s_raw),
-            "spin_ordering": spin_ordering,
-            "spin_density_norm": float(env_obj.spin_density_norm()),
-        },
-        "electronic_structure": {
-            "valence_config": val_cfg,
-            "vb_orbital_specs_summary": _summarize_vb_specs_for_atom(eff_deck, atom_id),
-            "domain_mode": state.get("domain_mode"),
-            "mask_hops": state.get("mask_hops", 0),
-            "vb_nelec_act": state.get("vb_nelec_act"),
-            "active_natural_occupations": state.get("active_natural_occupations"),
-        },
+        "spin": spin_prov,
+        "electronic_structure": elec_prov,
         "basis": {
             "basis_name": resolved_basis,
             "basis_hash": b_hash,
@@ -1247,11 +1383,17 @@ def build_library_entry_from_state(
         provenance=provenance,
         metadata=metadata,
     )
-    # Sync provenance.spin electron counts if spin canonicalization flipped alpha <-> beta
+    # Sync provenance.spin electron counts (and shell moments) if spin canonicalization flipped alpha <-> beta
     if entry.provenance and isinstance(entry.provenance.get("spin"), dict):
-        entry.provenance["spin"]["n_alpha"] = float(entry.alpha_spin)
-        entry.provenance["spin"]["n_beta"] = float(entry.beta_spin)
-        entry.provenance["spin"]["net_spin"] = float(entry.net_spin)
+        sp_blk = entry.provenance["spin"]
+        sp_blk["n_alpha"] = float(entry.alpha_spin)
+        sp_blk["n_beta"] = float(entry.beta_spin)
+        sp_blk["net_spin"] = float(entry.net_spin)
+        if net_s_raw < -1.0e-8 and entry.net_spin > 1.0e-8:
+            if "mu_3d_spin" in sp_blk:
+                sp_blk["mu_3d_spin"] = -float(sp_blk["mu_3d_spin"])
+            if "mu_cond_spin" in sp_blk:
+                sp_blk["mu_cond_spin"] = -float(sp_blk["mu_cond_spin"])
     return entry
 
 

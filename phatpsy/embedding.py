@@ -305,9 +305,14 @@ class EmbeddedAOIntegrals:
     _eri_s8: Optional[np.ndarray] = field(default=None, repr=False)
     eri_store: Optional[object] = field(default=None, repr=False)
     eri_storage_mode: str = "memory"
+    n_bath_orbitals: int = 0
+    C_bath_full: Optional[np.ndarray] = field(default=None, repr=False)
+    bath_info: Optional[Dict[str, Any]] = field(default=None, repr=False)
 
     @property
     def nao(self) -> int:
+        if self.S is not None:
+            return int(self.S.shape[0])
         return len(self.basis)
 
     def has_eri(self) -> bool:
@@ -479,6 +484,82 @@ def _closed_projector_from_avg_density(
     return D_proj, C_proj
 
 
+def _noble_gas_core_count(z_nuc: float) -> int:
+    """Return the number of frozen noble-gas core spatial orbitals for atomic number ``z_nuc``."""
+    z = int(round(float(z_nuc)))
+    if z <= 2:
+        return 0
+    if z <= 10:
+        return 1
+    if z <= 18:
+        return 5
+    if z <= 36:
+        return 9
+    if z <= 54:
+        return 18
+    if z <= 86:
+        return 27
+    return 43
+
+
+def _smooth_valence_pauli_operator(
+    S_full: np.ndarray,
+    F_sigma: np.ndarray,
+    D_sigma: np.ndarray,
+    D_proj: np.ndarray,
+    *,
+    eig_tol: float = 1.0e-12,
+    softplus_delta: float = 1.0e-4,
+) -> np.ndarray:
+    """Smooth, parameter-free, positive-semidefinite valence Pauli repulsion operator.
+
+    Eliminates the discontinuous ``occ_tol=0.95`` projector rank jump on mixed-valence
+    metals (e.g. ``3d^9.35 4s^0.65`` Ni):
+
+        D_val = P_perp D_sigma P_perp^T,     P_perp = I - D_proj S
+        F_rep = S^{-1/2} f_+(S^{-1/2} F_sigma S^{-1/2}) S^{-1/2}
+        V_pauli = S D_val F_rep D_val S
+
+    where ``f_+(eps) = 0.5 * (-eps + sqrt(eps^2 + delta^2))`` is the smooth positive
+    part of ``-eps`` (exact Huzinaga-PK repulsive limit at occupation 1, vanishes
+    smoothly at occupation 0 so spin-selective Pauli exclusion into ``3d`` holes is
+    preserved continuously across all occupations in ``[0, 1]``).
+    """
+    S_sym = 0.5 * (np.asarray(S_full, dtype=float) + np.asarray(S_full, dtype=float).T)
+    n_full = int(S_sym.shape[0])
+    if D_sigma is None or D_sigma.size == 0 or not np.any(D_sigma):
+        return np.zeros((n_full, n_full), dtype=float)
+
+    if D_proj is not None and D_proj.size > 0 and np.any(D_proj):
+        P_perp = np.eye(n_full, dtype=float) - D_proj @ S_sym
+        D_val = P_perp @ D_sigma @ P_perp.T
+    else:
+        D_val = np.asarray(D_sigma, dtype=float)
+    D_val = 0.5 * (D_val + D_val.T)
+    if float(np.max(np.abs(D_val))) <= 1.0e-14:
+        return np.zeros((n_full, n_full), dtype=float)
+
+    ws, vs = np.linalg.eigh(S_sym)
+    keep_s = ws > eig_tol
+    if not np.any(keep_s):
+        return np.zeros((n_full, n_full), dtype=float)
+    S_mhalf = (vs[:, keep_s] / np.sqrt(ws[keep_s])[None, :]) @ vs[:, keep_s].T
+    S_mhalf = 0.5 * (S_mhalf + S_mhalf.T)
+
+    F_sym = 0.5 * (np.asarray(F_sigma, dtype=float) + np.asarray(F_sigma, dtype=float).T)
+    F_orth = S_mhalf @ F_sym @ S_mhalf
+    F_orth = 0.5 * (F_orth + F_orth.T)
+    ef, uf = np.linalg.eigh(F_orth)
+    d = float(softplus_delta)
+    f_pos = 0.5 * (-ef + np.sqrt(ef * ef + d * d))
+    F_rep = S_mhalf @ ((uf * f_pos[None, :]) @ uf.T) @ S_mhalf
+    F_rep = 0.5 * (F_rep + F_rep.T)
+
+    SD = S_sym @ D_val
+    V_pauli = SD @ F_rep @ SD.T
+    return 0.5 * (V_pauli + V_pauli.T)
+
+
 def _embed_from_full_integrals_weighted_or_spin(
     full_ints,
     C_env: np.ndarray,
@@ -492,6 +573,8 @@ def _embed_from_full_integrals_weighted_or_spin(
     occ_weights_alpha: Optional[Sequence[float]],
     occ_weights_beta: Optional[Sequence[float]],
     C_env_proj: Optional[np.ndarray],
+    smooth_valence_pauli: bool,
+    C_bath: Optional[np.ndarray],
     eri_storage: str,
     eri_memory_limit_mb: float,
     scratch_dir: Optional[Union[str, object]],
@@ -523,7 +606,7 @@ def _embed_from_full_integrals_weighted_or_spin(
         if C_env_proj is not None:
             D_proj, C_proj_use = _weighted_orth_density(S, C_env_proj, None)
         elif C_env is not None and C_env.shape[1] > 0:
-            w_arr = np.asarray(occ_weights, dtype=float)
+            w_arr = np.asarray(occ_weights, dtype=float) if occ_weights is not None else np.ones(C_env.shape[1], dtype=float)
             keep_closed = w_arr >= 0.999
             if np.any(keep_closed):
                 D_proj, C_proj_use = _weighted_orth_density(S, C_env[:, keep_closed], None)
@@ -532,10 +615,45 @@ def _embed_from_full_integrals_weighted_or_spin(
     I_A = np.zeros((n_full, n_A), dtype=float)
     I_A[idx_A, np.arange(n_A)] = 1.0
     if mode in ("exact_backprojected", "unprojected_eri", "huzinaga_pk") and np.any(D_proj):
-        L = I_A - D_proj @ (S @ I_A)
+        L_imp = I_A - D_proj @ (S @ I_A)
     else:
-        L = I_A.copy()
+        L_imp = I_A.copy()
 
+    # Optional entangled neighbor bath augmentation (Stage 2 R1: zero double counting, no I_A subtraction)
+    C_bath_orth: Optional[np.ndarray] = None
+    n_bath = 0
+    if C_bath is not None and np.asarray(C_bath, dtype=float).size > 0 and np.asarray(C_bath).shape[1] > 0:
+        S_sym_b = 0.5 * (S + S.T)
+        B_raw = np.asarray(C_bath, dtype=float).copy()
+        # Project out D_proj ONLY (preserves true inter-atomic S_{imp, bath} overlap
+        # and avoids adding an I_A valence tail that creates a cluster monopole).
+        if np.any(D_proj):
+            B_raw = B_raw - D_proj @ (S_sym_b @ B_raw)
+        G_bath = 0.5 * (B_raw.T @ S_sym_b @ B_raw + (B_raw.T @ S_sym_b @ B_raw).T)
+        wb, vb = np.linalg.eigh(G_bath)
+        kb = wb > 1.0e-12
+        if not np.any(kb):
+            raise ValueError("Provided C_bath has zero rank after core orthogonalization.")
+        G_bath_mhalf = (vb[:, kb] * (wb[kb] ** -0.5)[None, :]) @ vb[:, kb].T
+        C_bath_orth = B_raw @ G_bath_mhalf
+        n_bath = int(C_bath_orth.shape[1])
+
+        # Project bath density OUT of spectator densities before J/K/F_B/e_core_B/V_pauli
+        # so the promoted bath orbitals are never double-counted. Because C_bath_orth^T S D_proj == 0,
+        # Q_bath preserves D_proj identically and removes exact valence density in span(C_bath_orth).
+        Q_bath = np.eye(n_full, dtype=float) - C_bath_orth @ (C_bath_orth.T @ S_sym_b)
+        if is_spin_resolved:
+            D_B_a = 0.5 * (Q_bath @ D_B_a @ Q_bath.T + (Q_bath @ D_B_a @ Q_bath.T).T)
+            D_B_b = 0.5 * (Q_bath @ D_B_b @ Q_bath.T + (Q_bath @ D_B_b @ Q_bath.T).T)
+            has_env = bool(np.any(D_B_a) or np.any(D_B_b))
+        else:
+            D_B = 0.5 * (Q_bath @ D_B @ Q_bath.T + (Q_bath @ D_B @ Q_bath.T).T)
+            has_env = bool(np.any(D_B))
+        L = np.hstack([L_imp, C_bath_orth])
+    else:
+        L = L_imp
+
+    n_eff = int(L.shape[1])
     S_AA = S[np.ix_(idx_A, idx_A)]
     h_AA = h[np.ix_(idx_A, idx_A)]
     eri_eff: Optional[np.ndarray] = None
@@ -544,7 +662,7 @@ def _embed_from_full_integrals_weighted_or_spin(
 
     from phatpsy.eri_storage import MemmapERIStore, resolve_eri_storage
 
-    eff_eri_mode = resolve_eri_storage(n_A, eri_storage, eri_memory_limit_mb)
+    eff_eri_mode = resolve_eri_storage(n_eff, eri_storage, eri_memory_limit_mb)
     F_B_a: Optional[np.ndarray] = None
     F_B_b: Optional[np.ndarray] = None
     F_B: Optional[np.ndarray] = None
@@ -687,14 +805,14 @@ def _embed_from_full_integrals_weighted_or_spin(
 
             if eff_eri_mode == "memmap":
                 if eri_store is None:
-                    eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
+                    eri_store = MemmapERIStore(n_eff, scratch_dir=scratch_dir)
                     eri_store.load_from_s4(eri_s4_L)
                     del eri_s4_L
                 eri_eff = None
                 eri_eff_s8 = None
             else:
-                eri_eff = np.asarray(ao2mo.restore(1, eri_s4_L, n_A), dtype=float)
-                eri_eff_s8 = np.asarray(ao2mo.restore(8, eri_s4_L, n_A), dtype=float)
+                eri_eff = np.asarray(ao2mo.restore(1, eri_s4_L, n_eff), dtype=float)
+                eri_eff_s8 = np.asarray(ao2mo.restore(8, eri_s4_L, n_eff), dtype=float)
                 del eri_s4_L
         else:
             if is_spin_resolved and has_env:
@@ -737,25 +855,49 @@ def _embed_from_full_integrals_weighted_or_spin(
     if mode == "exact_backprojected":
         S_eff = L.T @ S @ L
         if is_spin_resolved and F_B_a is not None and F_B_b is not None:
-            h_eff_a = 0.5 * (L.T @ F_B_a @ L + (L.T @ F_B_a @ L).T)
-            h_eff_b = 0.5 * (L.T @ F_B_b @ L + (L.T @ F_B_b @ L).T)
+            if smooth_valence_pauli:
+                Vp_a = _smooth_valence_pauli_operator(S, F_B_a, D_B_a, D_proj)
+                Vp_b = _smooth_valence_pauli_operator(S, F_B_b, D_B_b, D_proj)
+                F_eff_a = F_B_a + Vp_a
+                F_eff_b = F_B_b + Vp_b
+            else:
+                F_eff_a = F_B_a
+                F_eff_b = F_B_b
+            h_eff_a = 0.5 * (L.T @ F_eff_a @ L + (L.T @ F_eff_a @ L).T)
+            h_eff_b = 0.5 * (L.T @ F_eff_b @ L + (L.T @ F_eff_b @ L).T)
             h_eff = 0.5 * (h_eff_a + h_eff_b)
             if float(np.max(np.abs(h_eff_a - h_eff_b))) > 1.0e-14:
                 h_alpha = h_eff_a
                 h_beta = h_eff_b
         else:
-            h_eff = L.T @ F_B @ L
+            if smooth_valence_pauli and F_B is not None:
+                Vp = _smooth_valence_pauli_operator(S, F_B, D_B, D_proj)
+                h_eff = L.T @ (F_B + Vp) @ L
+            else:
+                h_eff = L.T @ F_B @ L
     elif mode == "unprojected_eri":
         S_eff = L.T @ S @ L
         if is_spin_resolved and F_B_a is not None and F_B_b is not None:
-            h_eff_a = 0.5 * (L.T @ F_B_a @ L + (L.T @ F_B_a @ L).T)
-            h_eff_b = 0.5 * (L.T @ F_B_b @ L + (L.T @ F_B_b @ L).T)
+            if smooth_valence_pauli:
+                Vp_a = _smooth_valence_pauli_operator(S, F_B_a, D_B_a, D_proj)
+                Vp_b = _smooth_valence_pauli_operator(S, F_B_b, D_B_b, D_proj)
+                F_eff_a = F_B_a + Vp_a
+                F_eff_b = F_B_b + Vp_b
+            else:
+                F_eff_a = F_B_a
+                F_eff_b = F_B_b
+            h_eff_a = 0.5 * (L.T @ F_eff_a @ L + (L.T @ F_eff_a @ L).T)
+            h_eff_b = 0.5 * (L.T @ F_eff_b @ L + (L.T @ F_eff_b @ L).T)
             h_eff = 0.5 * (h_eff_a + h_eff_b)
             if float(np.max(np.abs(h_eff_a - h_eff_b))) > 1.0e-14:
                 h_alpha = h_eff_a
                 h_beta = h_eff_b
         else:
-            h_eff = L.T @ F_B @ L
+            if smooth_valence_pauli and F_B is not None:
+                Vp = _smooth_valence_pauli_operator(S, F_B, D_B, D_proj)
+                h_eff = L.T @ (F_B + Vp) @ L
+            else:
+                h_eff = L.T @ F_B @ L
         eri_eff = _renormalize_active_eri(S_AA, 0.5 * (S_eff + S_eff.T), eri_AAAA)
     elif mode == "huzinaga_pk":
         S_eff = L.T @ S @ L
@@ -786,7 +928,7 @@ def _embed_from_full_integrals_weighted_or_spin(
         raise ValueError(f"Unknown embedding mode: {mode}")
 
     if eff_eri_mode == "memmap" and eri_store is None and eri_eff is not None:
-        eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
+        eri_store = MemmapERIStore(n_eff, scratch_dir=scratch_dir)
         eri_store.load_from_dense(eri_eff)
         eri_eff = None
         eri_eff_s8 = None
@@ -798,9 +940,13 @@ def _embed_from_full_integrals_weighted_or_spin(
     h_eff = 0.5 * (h_eff + h_eff.T)
     basis_A = [full_ints.basis[i] for i in idx_A]
     atom_of_A = np.asarray(full_ints.atom_of)[idx_A]
+    if n_bath > 0:
+        atom_of_out = np.concatenate([atom_of_A, np.full(n_bath, -1, dtype=int)])
+    else:
+        atom_of_out = atom_of_A
     return EmbeddedAOIntegrals(
         basis=basis_A,
-        atom_of=atom_of_A,
+        atom_of=atom_of_out,
         S=S_eff,
         h=h_eff,
         eri=eri_eff,
@@ -813,6 +959,8 @@ def _embed_from_full_integrals_weighted_or_spin(
         _eri_s8=eri_eff_s8,
         eri_store=eri_store,
         eri_storage_mode=eff_eri_mode,
+        n_bath_orbitals=n_bath,
+        C_bath_full=C_bath_orth,
     )
 
 
@@ -829,6 +977,8 @@ def embed_from_full_integrals(
     occ_weights_alpha: Optional[Sequence[float]] = None,
     occ_weights_beta: Optional[Sequence[float]] = None,
     C_env_proj: Optional[np.ndarray] = None,
+    smooth_valence_pauli: bool = False,
+    C_bath: Optional[np.ndarray] = None,
     eri_storage: str = "auto",
     eri_memory_limit_mb: float = 2048.0,
     scratch_dir: Optional[Union[str, object]] = None,
@@ -865,6 +1015,8 @@ def embed_from_full_integrals(
         or occ_weights_alpha is not None
         or occ_weights_beta is not None
         or C_env_proj is not None
+        or smooth_valence_pauli
+        or C_bath is not None
     ):
         return _embed_from_full_integrals_weighted_or_spin(
             full_ints,
@@ -878,6 +1030,8 @@ def embed_from_full_integrals(
             occ_weights_alpha=occ_weights_alpha,
             occ_weights_beta=occ_weights_beta,
             C_env_proj=C_env_proj,
+            smooth_valence_pauli=smooth_valence_pauli,
+            C_bath=C_bath,
             eri_storage=eri_storage,
             eri_memory_limit_mb=eri_memory_limit_mb,
             scratch_dir=scratch_dir,
@@ -1257,6 +1411,24 @@ class FrozenEnvironmentAtom:
         D_a, D_b = self.spin_densities()
         _, C_proj = _closed_projector_from_avg_density(S_EE, 0.5 * (D_a + D_b), occ_tol=occ_tol)
         return C_proj
+
+    def core_projector_orbitals(self, n_core: Optional[int] = None) -> np.ndarray:
+        """Return ``S_EE``-orthonormal frozen noble-gas core orbitals (constant rank).
+
+        Strictly ``O(3)``-invariant and independent of valence occupations, eliminating the
+        discontinuous ``occ_tol=0.95`` projector rank jump on mixed-valence metals.
+        """
+        nc = _noble_gas_core_count(self.z_nuc) if n_core is None else int(n_core)
+        if nc <= 0:
+            return np.zeros((len(self.basis), 0), dtype=float)
+        if len(self.basis) < nc:
+            raise ValueError(
+                f"Cannot build {nc} core projector orbitals from basis of size {len(self.basis)}."
+            )
+        core_env = FrozenEnvironmentAtom.from_atomic_rhf(
+            float(self.z_nuc), self.center, self.basis, n_occ=nc
+        )
+        return core_env.C_occ.copy()
 
     def with_spin_flip(
         self,

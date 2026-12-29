@@ -144,6 +144,7 @@ from phatpsy.embedding import (
     one_center_ao_matrices,
     one_center_coulomb_potential,
     solve_atomic_ni_rohf,
+    spherical_atomic_rhf_orbitals,
 )
 from phatpsy.provenance import build_where_ran
 from phatpsy.spectator_library import (
@@ -162,6 +163,13 @@ from phatpsy.localized_vb import (
     LocalizedVBModel,
     MaskedVB,
     OrbitalSpec,
+    _fci_ground_state,
+    _fci_ground_state_spin_split,
+    _fci_multi_root,
+    _fci_multi_root_spin_split,
+    _ints_active_eri_and_t3,
+    _spin_split_h,
+    _sym_orth_cols,
     atom_basis,
     cas_energy_and_gradient,
     cas_nuclear_gradient_intermediates,
@@ -186,10 +194,13 @@ from phatpsy.multicenter_integrals import (
 from phatpsy.schema import ATOMIC_NUMBERS, AtomConfig, CalculationDeck
 from phatpsy.valence_config_ci import (
     RestrictedConfigCISolver,
+    _spherical_tm_valence_orbitals,
     build_multi_config_ni_vb_specs,
+    build_oh_entangled_bath,
     compute_shell_resolved_spin_moments,
     extract_atomic_config_weights,
     infer_active_orbital_atom_shells,
+    solve_bath_chemical_potential,
 )
 from phatpsy.spin import build_connectivity_graph
 from phatpsy.state import CalculationState, EmbeddedAtomState
@@ -2198,6 +2209,7 @@ class LocalizedVBDriver:
                     "n_determinants": st_s.get("n_determinants"),
                     "shell_spin_moments": st_s.get("shell_spin_moments"),
                     "valence_config_weights": st_s.get("valence_config_weights"),
+                    "entangled_bath": st_s.get("entangled_bath"),
                 }
                 candidates.append(entry)
                 sector_states.append((entry, st_s))
@@ -2363,6 +2375,47 @@ class LocalizedVBDriver:
                 flip_b = deck.effective_spin_flip(b)
                 role_b = "cycle0" if sc_mode_b == "super_cycle" else "frozen"
                 has_lib_ref_b = is_library_ref(getattr(b, "embedded_state", None))
+                entangled_bath_mode_early = str(getattr(ctrl, "entangled_bath", "none") or "none").strip().lower()
+                z_b_int = int(round(float(_atomic_num(b))))
+                if (
+                    entangled_bath_mode_early == "oh_6orb"
+                    and sc_mode_b == "super_cycle"
+                    and not has_lib_ref_b
+                    and getattr(b, "embedded_state", None) is None
+                    and not getattr(b, "_embedded_state_path", None)
+                    and 21 <= z_b_int <= 30
+                ):
+                    n_d_tot = max(0.0, min(10.0, float(z_b_int - 20)))
+                    d_occ_sph = n_d_tot / 5.0
+                    d_a_sph = min(1.0, n_d_tot / 5.0)
+                    d_b_sph = max(0.0, (n_d_tot - 5.0) / 5.0)
+                    C_core_s = spherical_atomic_rhf_orbitals(
+                        float(z_b_int),
+                        stos_b,
+                        shell_occs_by_l={0: [2.0, 2.0, 2.0, 2.0], 1: [2.0, 2.0], 2: [d_occ_sph]},
+                        return_occs={0: 3, 1: 2, 2: 0},
+                    )
+                    C_val_s = _spherical_tm_valence_orbitals(float(z_b_int), stos_b, 9)
+                    if C_core_s.shape[1] == 9 and C_val_s.shape[1] >= 6:
+                        C_all_s = np.hstack([C_core_s, C_val_s[:, :6]])
+                        w_a_s = np.array([1.0] * 9 + [d_a_sph] * 5 + [1.0], dtype=float)
+                        w_b_s = np.array([1.0] * 9 + [d_b_sph] * 5 + [1.0], dtype=float)
+                        w_avg_s = 0.5 * (w_a_s + w_b_s)
+                        env_iso = FrozenEnvironmentAtom(
+                            z_nuc=float(z_b_int),
+                            center=tuple(float(v) for v in b.xyz),
+                            basis=list(stos_b),
+                            C_occ=C_all_s,
+                            occ_weights=w_avg_s,
+                            C_occ_alpha=C_all_s,
+                            occ_weights_alpha=w_a_s,
+                            C_occ_beta=C_all_s,
+                            occ_weights_beta=w_b_s,
+                        )
+                        if flip_b or b.spin == "down":
+                            env_iso = env_iso.with_spin_flip(warn_zero_spin=False)
+                        spec_envs.append(env_iso)
+                        continue
                 try_lib_auto_b = (
                     (not has_lib_ref_b)
                     and getattr(b, "embedded_state", None) is None
@@ -2460,8 +2513,39 @@ class LocalizedVBDriver:
                     "other elements."
                 )
         vb_ci_mode = str(getattr(ctrl, "vb_ci_mode", "cas") or "cas").strip().lower()
-        ci_solver_config: Optional[Dict[str, Any]] = None
+        sc_proj_mode = str(getattr(ctrl, "spectator_projector_mode", "closed_shell") or "closed_shell").strip().lower()
+        sc_neut_guard = str(getattr(ctrl, "super_cycle_neutrality_guard", "warn") or "warn").strip().lower()
+        entangled_bath_mode = str(getattr(ctrl, "entangled_bath", "none") or "none").strip().lower()
+        entangled_bath_neutrality = bool(getattr(ctrl, "entangled_bath_neutrality", True))
+        vb_ci_sa_deg = bool(getattr(ctrl, "vb_ci_state_average_degeneracy", False))
+        vb_ci_deg_tol = float(getattr(ctrl, "vb_ci_degeneracy_tol_ha", 1.0e-5))
+        vb_ci_sa_max_roots = int(getattr(ctrl, "vb_ci_state_average_max_roots", 8))
+        ci_solver_config: Optional[Dict[str, Any]] = (
+            {
+                "mode": "cas",
+                "state_average_degeneracy": True,
+                "degeneracy_tol_ha": vb_ci_deg_tol,
+                "state_average_max_roots": vb_ci_sa_max_roots,
+            }
+            if (vb_ci_sa_deg and vb_ci_mode == "cas")
+            else None
+        )
         ci_orb_meta: Optional[Tuple[List[int], List[str], List[Dict[str, int]]]] = None
+        if entangled_bath_mode != "none":
+            if len(active_atoms) != 1:
+                raise ValueError(
+                    f"control.entangled_bath={entangled_bath_mode!r} requires exactly 1 active atom, "
+                    f"got {len(active_atoms)}."
+                )
+            if not spectator_atoms:
+                raise ValueError(
+                    f"control.entangled_bath={entangled_bath_mode!r} requires at least 1 spectator atom."
+                )
+            if env_mode != "exact_backprojected":
+                raise ValueError(
+                    f"control.entangled_bath={entangled_bath_mode!r} requires "
+                    f"control.environment_embedding='exact_backprojected', got {env_mode!r}."
+                )
         eff_allow_large_auto_cas = (
             bool(getattr(ctrl, "allow_large_auto_cas", False))
             if allow_large_auto_cas is None
@@ -2503,7 +2587,9 @@ class LocalizedVBDriver:
             "core_embedding": core_mode,
             "environment_embedding": env_mode if spectator_atoms else "none",
             "spectator_update": getattr(ctrl, "spectator_update", "auto"),
+            "spectator_projector_mode": sc_proj_mode,
             "super_cycle_basis_mismatch": getattr(ctrl, "super_cycle_basis_mismatch", "error"),
+            "entangled_bath": entangled_bath_mode,
             "integral_backend": integral_backend,
             "n_active_atoms": len(active_atoms),
             "n_spectator_atoms": len(spectator_atoms),
@@ -2521,6 +2607,11 @@ class LocalizedVBDriver:
         C_env_all: Optional[np.ndarray] = None
         D_env_tot_ab: Optional[np.ndarray] = None
         env_spin_channels_ref: List[Optional[Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]]] = [None]
+        bath_ref: List[Optional[np.ndarray]] = [None]
+        last_bath_info: List[Optional[Dict[str, Any]]] = [None]
+        entangled_bath_diag: Optional[Dict[str, Any]] = None
+        n_bath_active = 6 if entangled_bath_mode == "oh_6orb" else 0
+        n_act_ao = 0
         Xi_opt: Optional[np.ndarray] = None
         Xa_opt: Optional[np.ndarray] = None
 
@@ -2736,7 +2827,27 @@ class LocalizedVBDriver:
                     active_idx = np.arange(n_act_ao, dtype=int)
                     has_spin_spec = any(se.has_spin_channels for se in cur_spec_envs)
                     has_weighted_spec = any(se.occ_weights is not None for se in cur_spec_envs)
-                    if not has_spin_spec and not has_weighted_spec:
+                    use_smooth_pauli = sc_proj_mode == "core_smooth_pauli"
+                    C_bath_use: Optional[np.ndarray] = None
+                    if entangled_bath_mode == "oh_6orb":
+                        if ab_ints is None:
+                            raise ValueError("entangled_bath='oh_6orb' requires full A+B integrals.")
+                        bath_res = build_oh_entangled_bath(
+                            ab_ints,
+                            n_act_ao,
+                            active_bases[0],
+                            float(_atomic_num(active_atoms[0])),
+                            spec_bases,
+                            cur_spec_envs,
+                            C_core_active,
+                            n_bath=6,
+                            pyscf_ctx=pyscf_ctx_ab,
+                            C_bath_ref=bath_ref[0],
+                        )
+                        C_bath_use = bath_res["C_bath"]
+                        bath_ref[0] = C_bath_use
+                        last_bath_info[0] = bath_res
+                    if not has_spin_spec and not has_weighted_spec and not use_smooth_pauli and C_bath_use is None:
                         env_cols = []
                         for c_k in range(C_core_active.shape[1]):
                             v = np.zeros(n_total_ao_l, dtype=float)
@@ -2789,7 +2900,7 @@ class LocalizedVBDriver:
                                 v[spec_offset:spec_offset + nb_ao] = Cb_s[:, c_k]
                                 beta_cols.append(v)
                                 beta_w.append(float(wb_s[c_k]))
-                            Cp_s = se.closed_projector_orbitals()
+                            Cp_s = se.core_projector_orbitals() if use_smooth_pauli else se.closed_projector_orbitals()
                             for c_k in range(Cp_s.shape[1]):
                                 v = np.zeros(n_total_ao_l, dtype=float)
                                 v[spec_offset:spec_offset + nb_ao] = Cp_s[:, c_k]
@@ -2805,13 +2916,14 @@ class LocalizedVBDriver:
                         D_env_b_ab, C_env_b_orth = _weighted_orth_density(ab_ints.S, C_env_beta, w_env_beta)
                         w_a_kept = w_env_alpha[w_env_alpha > 1.0e-12]
                         w_b_kept = w_env_beta[w_env_beta > 1.0e-12]
-                        if C_env_a_orth.shape[1] != w_a_kept.shape[0] or C_env_b_orth.shape[1] != w_b_kept.shape[0]:
+                        if C_bath_use is None and (C_env_a_orth.shape[1] != w_a_kept.shape[0] or C_env_b_orth.shape[1] != w_b_kept.shape[0]):
                             raise RuntimeError(
                                 "Spin-resolved environment Gram rank drop detected; cannot align orbital weights "
                                 f"(alpha {C_env_a_orth.shape[1]} vs {w_a_kept.shape[0]}, "
                                 f"beta {C_env_b_orth.shape[1]} vs {w_b_kept.shape[0]})."
                             )
-                        env_spin_channels_ref[0] = (C_env_a_orth, w_a_kept, C_env_b_orth, w_b_kept)
+                        if C_bath_use is None:
+                            env_spin_channels_ref[0] = (C_env_a_orth, w_a_kept, C_env_b_orth, w_b_kept)
                         _D_env_tot_ab = D_env_a_ab + D_env_b_ab
                         _ints = embed_from_full_integrals(
                             ab_ints,
@@ -2824,10 +2936,18 @@ class LocalizedVBDriver:
                             occ_weights_alpha=w_env_alpha,
                             occ_weights_beta=w_env_beta,
                             C_env_proj=C_env_proj,
+                            smooth_valence_pauli=use_smooth_pauli,
+                            C_bath=C_bath_use,
                             eri_storage=eri_storage_req,
                             eri_memory_limit_mb=eri_limit_mb,
                             scratch_dir=scratch_dir_cfg,
                         )
+                        _cb_orth = getattr(_ints, "C_bath_full", None)
+                        if C_bath_use is not None and _cb_orth is not None and _cb_orth.shape[1] > 0:
+                            Q_b_v = np.eye(n_total_ao_l, dtype=float) - _cb_orth @ (_cb_orth.T @ ab_ints.S)
+                            D_env_a_ab = 0.5 * (Q_b_v @ D_env_a_ab @ Q_b_v.T + (Q_b_v @ D_env_a_ab @ Q_b_v.T).T)
+                            D_env_b_ab = 0.5 * (Q_b_v @ D_env_b_ab @ Q_b_v.T + (Q_b_v @ D_env_b_ab @ Q_b_v.T).T)
+                            _D_env_tot_ab = D_env_a_ab + D_env_b_ab
                         embedding_diag["spin_resolved_spectators"] = True
                         embedding_diag["env_alpha_electrons"] = float(np.sum(D_env_a_ab * ab_ints.S))
                         embedding_diag["env_beta_electrons"] = float(np.sum(D_env_b_ab * ab_ints.S))
@@ -2861,7 +2981,13 @@ class LocalizedVBDriver:
                                 v[spec_offset:spec_offset + nb_ao] = se.C_occ[:, c_k]
                                 env_cols.append(v)
                                 env_w.append(float(ws_s[c_k]))
-                                if ws_s[c_k] >= 0.999:
+                                if (not use_smooth_pauli) and ws_s[c_k] >= 0.999:
+                                    proj_cols.append(v)
+                            if use_smooth_pauli:
+                                Cp_s = se.core_projector_orbitals()
+                                for c_k in range(Cp_s.shape[1]):
+                                    v = np.zeros(n_total_ao_l, dtype=float)
+                                    v[spec_offset:spec_offset + nb_ao] = Cp_s[:, c_k]
                                     proj_cols.append(v)
                             spec_offset += nb_ao
                         _C_env_all = np.column_stack(env_cols) if env_cols else np.zeros((n_total_ao_l, 0))
@@ -2877,10 +3003,17 @@ class LocalizedVBDriver:
                             pyscf_ctx=pyscf_ctx_ab,
                             occ_weights=w_env_all,
                             C_env_proj=C_env_proj,
+                            smooth_valence_pauli=use_smooth_pauli,
+                            C_bath=C_bath_use,
                             eri_storage=eri_storage_req,
                             eri_memory_limit_mb=eri_limit_mb,
                             scratch_dir=scratch_dir_cfg,
                         )
+                        _cb_orth_avg = getattr(_ints, "C_bath_full", None)
+                        if C_bath_use is not None and _cb_orth_avg is not None and _cb_orth_avg.shape[1] > 0:
+                            Q_b_v = np.eye(n_total_ao_l, dtype=float) - _cb_orth_avg @ (_cb_orth_avg.T @ ab_ints.S)
+                            D_env_half_ab = 0.5 * (Q_b_v @ D_env_half_ab @ Q_b_v.T + (Q_b_v @ D_env_half_ab @ Q_b_v.T).T)
+                            _D_env_tot_ab = 2.0 * D_env_half_ab
                     embedding_diag["env_core_energy_ha"] = float(_ints.vnn - ab_ints.vnn)
                 else:
                     if C_core_active.shape[1] > 0:
@@ -3288,6 +3421,12 @@ class LocalizedVBDriver:
                     allow_large_auto_cas=eff_allow_large_auto_cas,
                     max_auto_cas_determinants=eff_max_auto_cas_dets,
                 )
+        elif entangled_bath_mode == "oh_6orb" and not uses_nico_pipeline:
+            # Deferred to _build_entangled_bath_setup below (uses 12-orbital impurity+bath CAS).
+            roles = []
+            masks = []
+            nelec_act = (0, 0)
+            x0_orbs = []
         else:
             effective_dom = domain_mode
             roles, masks, nelec_act, x0_orbs = _build_general_vb_setup(
@@ -3305,13 +3444,354 @@ class LocalizedVBDriver:
             )
 
         run_general_sweep_in_place = (
-            compare_regimes
+            entangled_bath_mode == "none"
+            and compare_regimes
             and not uses_nico_pipeline
             and not used_localized_vb_model
             and len(active_atoms) >= 2
             and domain_mode in _GENERAL_REGIME_ORDER
             and not vb_orbital_specs
         )
+
+        # Helpers for Stage 2 R1 entangled Oh bath setup & DMET neutrality solver
+        def _build_entangled_bath_setup(
+            ints_cur: Any,
+            n_act_cur: int,
+            n_bath_cur: int,
+        ) -> Tuple[List[str], List[np.ndarray], Tuple[int, int], List[np.ndarray], int]:
+            z_imp = _atomic_num(active_atoms[0])
+            nc_imp = _core_shells_count(z_imp)
+            C_imp_val = _spherical_tm_valence_orbitals(float(z_imp), active_bases[0], nc_imp)
+            n_imp_orb_l = int(C_imp_val.shape[1])
+            S_aa_cur = 0.5 * (ints_cur.S[:n_act_cur, :n_act_cur] + ints_cur.S[:n_act_cur, :n_act_cur].T)
+            if C_core_active.shape[1] > 0:
+                G_ca = 0.5 * (C_core_active.T @ S_aa_cur @ C_core_active + (C_core_active.T @ S_aa_cur @ C_core_active).T)
+                wca, vca = np.linalg.eigh(G_ca)
+                kca = wca > 1.0e-12
+                if np.any(kca):
+                    Cc_orth_a = C_core_active @ ((vca[:, kca] * (wca[kca] ** -0.5)[None, :]) @ vca[:, kca].T)
+                    C_imp_val = C_imp_val - Cc_orth_a @ (Cc_orth_a.T @ (S_aa_cur @ C_imp_val))
+            G_iv = 0.5 * (C_imp_val.T @ S_aa_cur @ C_imp_val + (C_imp_val.T @ S_aa_cur @ C_imp_val).T)
+            wiv, viv = np.linalg.eigh(G_iv)
+            kiv = wiv > 1.0e-12
+            C_imp_orth = C_imp_val @ ((viv[:, kiv] * (wiv[kiv] ** -0.5)[None, :]) @ viv[:, kiv].T)
+            n_imp_orb_l = int(C_imp_orth.shape[1])
+
+            n_tot_emb = int(ints_cur.nao)
+            roles_b = ["active"] * (n_imp_orb_l + n_bath_cur)
+            masks_b = [np.arange(n_act_cur, dtype=int) for _ in range(n_imp_orb_l)] + [
+                np.array([n_act_cur + b], dtype=int) for b in range(n_bath_cur)
+            ]
+            x0_b: List[np.ndarray] = []
+            for k in range(n_imp_orb_l):
+                v_imp = np.zeros(n_tot_emb, dtype=float)
+                v_imp[:n_act_cur] = C_imp_orth[:, k]
+                x0_b.append(v_imp)
+            for b in range(n_bath_cur):
+                v_bth = np.zeros(n_tot_emb, dtype=float)
+                v_bth[n_act_cur + b] = 1.0
+                x0_b.append(v_bth)
+
+            n_imp_e = int(z_imp - active_charge - 2 * nc_imp)
+            n_bath_e = int(n_imp_e)
+            n_tot_e = n_imp_e + n_bath_e
+            s_eff = int(spin_override) if spin_override is not None else 2
+            if s_eff > n_tot_e or (n_tot_e - s_eff) % 2 != 0:
+                raise ValueError(
+                    f"Incompatible spin={s_eff} for entangled bath CAS({n_tot_e}e, {n_imp_orb_l + n_bath_cur}o)."
+                )
+            nelec_b = ((n_tot_e + s_eff) // 2, (n_tot_e - s_eff) // 2)
+            return roles_b, masks_b, nelec_b, x0_b, n_imp_orb_l
+
+        def _shift_bath_integrals(ints_cur: Any, mu_bath: float, Ca_bath_mo: np.ndarray) -> Any:
+            if abs(mu_bath) <= 1.0e-15:
+                return ints_cur
+            import copy as _copy
+
+            SC_b = np.asarray(ints_cur.S, dtype=float) @ np.asarray(Ca_bath_mo, dtype=float)
+            dH_bath = 0.5 * (SC_b @ SC_b.T + (SC_b @ SC_b.T).T)
+            shifted = _copy.copy(ints_cur)
+            h_s = np.asarray(ints_cur.h, dtype=float) + float(mu_bath) * dH_bath
+            shifted.h = 0.5 * (h_s + h_s.T)
+            if getattr(ints_cur, "h_alpha", None) is not None and getattr(ints_cur, "h_beta", None) is not None:
+                ha_s = np.asarray(ints_cur.h_alpha, dtype=float) + float(mu_bath) * dH_bath
+                hb_s = np.asarray(ints_cur.h_beta, dtype=float) + float(mu_bath) * dH_bath
+                shifted.h_alpha = 0.5 * (ha_s + ha_s.T)
+                shifted.h_beta = 0.5 * (hb_s + hb_s.T)
+            return shifted
+
+        def _solve_inner_with_bath_neutrality(
+            ints_cur: Any,
+            roles_b: List[str],
+            masks_b: List[np.ndarray],
+            nelec_b: Tuple[int, int],
+            x0_vec: np.ndarray,
+            n_act_cur: int,
+            n_imp_orb_l: int,
+            n_bath_cur: int,
+            ci_cfg_b: Optional[Dict[str, Any]],
+            ci_state_b: Optional[List[Optional[np.ndarray]]] = None,
+            initial_mu: float = 0.0,
+            bracket_half_width: float = 0.5,
+        ) -> Tuple[MaskedVB, Any, Dict[str, Any], float, Dict[str, Any]]:
+            from pyscf import ao2mo as _ao2mo, fci as _fci
+
+            z_imp = _atomic_num(active_atoms[0])
+            nc_imp = _core_shells_count(z_imp)
+            target_n_imp = float(z_imp - active_charge - 2 * nc_imp)
+            cur_x = x0_vec.copy()
+            mu_use = float(initial_mu)
+            neut_conv = True
+            n_mu_evals = 0
+
+            sa_deg_b = bool(ci_cfg_b.get("state_average_degeneracy", False)) if ci_cfg_b else False
+            sa_tol_b = float(ci_cfg_b.get("degeneracy_tol_ha", 1.0e-5)) if ci_cfg_b else 1.0e-5
+            sa_max_b = int(ci_cfg_b.get("state_average_max_roots", 8)) if ci_cfg_b else 8
+            nact_b = n_imp_orb_l + n_bath_cur
+
+            def _precompute_mo_ints(x_vec: np.ndarray) -> Tuple[np.ndarray, np.ndarray, np.ndarray, Any, bool, float]:
+                mdl_p = MaskedVB(ints_cur, roles_b, masks_b, nelec_b, ci_solver_config=ci_cfg_b)
+                _, Xa_p = mdl_p.spaces(mdl_p.orbitals(x_vec))
+                Ca_p = _sym_orth_cols(Xa_p, ints_cur.S)
+                ha_p, hb_p, is_sp_p = _spin_split_h(ints_cur)
+                h1a_p = 0.5 * (Ca_p.T @ ha_p @ Ca_p + (Ca_p.T @ ha_p @ Ca_p).T)
+                h1b_p = 0.5 * (Ca_p.T @ hb_p @ Ca_p + (Ca_p.T @ hb_p @ Ca_p).T)
+                _, eri4_p = _ints_active_eri_and_t3(ints_cur, Ca_p, need_t3=False)
+                eri_use_p = eri4_p if is_sp_p else _ao2mo.restore(8, eri4_p, nact_b)
+                return Ca_p, h1a_p, h1b_p, eri_use_p, is_sp_p, float(ints_cur.vnn)
+
+            def _build_rdm_from_cached(
+                Ca_p: np.ndarray,
+                e_m: float,
+                cvs_m: List[np.ndarray],
+                es_m: List[float],
+                dm1a_act: np.ndarray,
+                dm1b_act: np.ndarray,
+            ) -> Dict[str, Any]:
+                n_ao_c = int(Ca_p.shape[0])
+                Ci_c = np.zeros((n_ao_c, 0), dtype=float)
+                dm1_act_c = dm1a_act + dm1b_act
+                dm1_a_c = Ca_p @ dm1a_act @ Ca_p.T
+                dm1_b_c = Ca_p @ dm1b_act @ Ca_p.T
+                w_nat, v_nat = np.linalg.eigh(dm1_act_c)
+                ord_n = np.argsort(w_nat)[::-1]
+                v_nat = v_nat[:, ord_n]
+                w_act = np.clip(w_nat[ord_n], 0.0, 2.0)
+                w_act_a = np.clip(np.diag(v_nat.T @ dm1a_act @ v_nat), 0.0, 1.0)
+                w_act_b = np.clip(np.diag(v_nat.T @ dm1b_act @ v_nat), 0.0, 1.0)
+                return {
+                    "energy": float(e_m),
+                    "Ci": Ci_c,
+                    "Ca": Ca_p,
+                    "dm1_act_a": dm1a_act,
+                    "dm1_act_b": dm1b_act,
+                    "dm1_act": dm1_act_c,
+                    "dm1_a": dm1_a_c,
+                    "dm1_b": dm1_b_c,
+                    "dm1_ao": dm1_a_c + dm1_b_c,
+                    "nat_orbs": Ca_p @ v_nat,
+                    "nat_occ": w_act,
+                    "nat_occ_a": w_act_a,
+                    "nat_occ_b": w_act_b,
+                    "civec": cvs_m[0],
+                    "civecs_deg": list(cvs_m),
+                    "state_averaged_roots": len(cvs_m),
+                    "state_average_energies": list(es_m),
+                    "dets_a": None,
+                    "dets_b": None,
+                    "n_determinants": int(cvs_m[0].size),
+                    "s_squared": None,
+                }
+
+            if entangled_bath_neutrality:
+                from scipy.optimize import OptimizeResult as _OptRes
+
+                n_polish = 1 if casci_no_opt else 2
+                for p_it in range(n_polish + 1):
+                    Ca_0, h1a_0, h1b_0, eri_0, is_sp_0, ecore_0 = _precompute_mo_ints(cur_x)
+                    warm_deg: List[Optional[List[np.ndarray]]] = [None]
+
+                    def _eval_at_mu(mu_val: float) -> Tuple[float, Any]:
+                        h1a_m = h1a_0.copy()
+                        h1b_m = h1b_0.copy()
+                        for b_k in range(n_bath_cur):
+                            h1a_m[n_imp_orb_l + b_k, n_imp_orb_l + b_k] += float(mu_val)
+                            h1b_m[n_imp_orb_l + b_k, n_imp_orb_l + b_k] += float(mu_val)
+                        all_out: List[np.ndarray] = []
+                        if is_sp_0:
+                            if sa_deg_b:
+                                e_m, cvs_m, es_m = _fci_multi_root_spin_split(
+                                    h1a_m, h1b_m, eri_0, nact_b, nelec_b, ecore_0,
+                                    nroots=sa_max_b, deg_tol=sa_tol_b,
+                                    ci0_list_guess=warm_deg[0], conv_tol=1.0e-10,
+                                    all_roots_out=all_out,
+                                )
+                            else:
+                                e_m, cv_m = _fci_ground_state_spin_split(
+                                    h1a_m, h1b_m, eri_0, nact_b, nelec_b, ecore_0,
+                                    ci0_guess=(warm_deg[0][0] if warm_deg[0] else None),
+                                )
+                                cvs_m = [cv_m]
+                                es_m = [float(e_m)]
+                                all_out = [cv_m]
+                            if all_out:
+                                warm_deg[0] = all_out
+                            dm1a_acc = np.zeros((nact_b, nact_b), dtype=float)
+                            dm1b_acc = np.zeros((nact_b, nact_b), dtype=float)
+                            for cv_r in cvs_m:
+                                d1a_r, d1b_r = _fci.direct_uhf.make_rdm1s(cv_r, nact_b, nelec_b)
+                                dm1a_acc += d1a_r
+                                dm1b_acc += d1b_r
+                            dm1a_acc /= float(len(cvs_m))
+                            dm1b_acc /= float(len(cvs_m))
+                        else:
+                            h1_m = 0.5 * (h1a_m + h1b_m)
+                            if sa_deg_b:
+                                e_m, cvs_m, es_m = _fci_multi_root(
+                                    h1_m, eri_0, nact_b, nelec_b, ecore_0,
+                                    nroots=sa_max_b, deg_tol=sa_tol_b,
+                                    ci0_list_guess=warm_deg[0], conv_tol=1.0e-10,
+                                    all_roots_out=all_out,
+                                )
+                            else:
+                                e_m, cv_m = _fci_ground_state(
+                                    h1_m, eri_0, nact_b, nelec_b, ecore_0,
+                                    ci0_guess=(warm_deg[0][0] if warm_deg[0] else None),
+                                )
+                                cvs_m = [cv_m]
+                                es_m = [float(e_m)]
+                                all_out = [cv_m]
+                            if all_out:
+                                warm_deg[0] = all_out
+                            dm1a_acc = np.zeros((nact_b, nact_b), dtype=float)
+                            dm1b_acc = np.zeros((nact_b, nact_b), dtype=float)
+                            for cv_r in cvs_m:
+                                d1a_r, d1b_r = _fci.direct_spin1.make_rdm1s(cv_r, nact_b, nelec_b)
+                                dm1a_acc += d1a_r
+                                dm1b_acc += d1b_r
+                            dm1a_acc /= float(len(cvs_m))
+                            dm1b_acc /= float(len(cvs_m))
+                        n_imp_mu = float(
+                            np.trace(dm1a_acc[:n_imp_orb_l, :n_imp_orb_l])
+                            + np.trace(dm1b_acc[:n_imp_orb_l, :n_imp_orb_l])
+                        )
+                        return n_imp_mu, (float(e_m), cvs_m, es_m, dm1a_acc, dm1b_acc)
+
+                    mu_res = solve_bath_chemical_potential(
+                        _eval_at_mu,
+                        target_n_imp=target_n_imp,
+                        tol=1.0e-4,
+                        max_iter=18,
+                        initial_mu=mu_use,
+                        bracket_half_width=(float(bracket_half_width) if p_it == 0 else 0.05),
+                    )
+                    mu_use = float(mu_res["mu_bath_ha"])
+                    neut_conv = bool(mu_res["converged"])
+                    n_mu_evals += int(mu_res["n_evals"])
+                    ints_mu = _shift_bath_integrals(ints_cur, mu_use, Ca_0[:, n_imp_orb_l:])
+                    mdl_cur = MaskedVB(ints_mu, roles_b, masks_b, nelec_b, ci_solver_config=ci_cfg_b)
+                    B_chk, _, _, _ = mdl_cur.domain_bases()
+                    is_saturated_span = (
+                        len(B_chk) == n_imp_orb_l + n_bath_cur
+                        and all(B_chk[k].shape[1] == n_imp_orb_l for k in range(n_imp_orb_l))
+                        and all(B_chk[n_imp_orb_l + b].shape[1] == 1 for b in range(n_bath_cur))
+                    )
+                    x_before_opt = cur_x.copy()
+                    if is_saturated_span and mu_res["payload"] is not None:
+                        e_p, cvs_p, es_p, dm1a_p, dm1b_p = mu_res["payload"]
+                        rdm_cur = _build_rdm_from_cached(Ca_0, e_p, cvs_p, es_p, dm1a_p, dm1b_p)
+                        opt_cur = _OptRes(
+                            x=cur_x.copy(),
+                            fun=float(e_p),
+                            jac=np.zeros(0, dtype=float),
+                            grad_norm_proj=0.0,
+                            success=True,
+                            stop_reason="converged",
+                            nit=0,
+                            nfev=1,
+                            message="Saturated active span (0 non-redundant orbital-rotation DOF).",
+                        )
+                        break
+                    if casci_no_opt:
+                        opt_cur = _eval_masked_vb_casci_no_opt(mdl_cur, cur_x)
+                    else:
+                        opt_cur = optimize_masked_vb(
+                            mdl_cur, cur_x, maxiter=maxiter, gtol=gtol, ci_state=ci_state_b
+                        )
+                        cur_x = opt_cur.x.copy()
+                    orbs_cur = mdl_cur.orbitals(cur_x)
+                    Xi_cur, Xa_cur = mdl_cur.spaces(orbs_cur)
+                    rdm_cur = cas_rdm1_and_natural_orbitals(
+                        Xi_cur, Xa_cur, ints_mu, nelec_b, ci_solver_config=ci_cfg_b
+                    )
+                    n_imp_now = float(np.trace(rdm_cur["dm1_act"][:n_imp_orb_l, :n_imp_orb_l]))
+                    if (
+                        casci_no_opt
+                        or abs(n_imp_now - target_n_imp) <= 1.0e-4
+                        or float(np.max(np.abs(cur_x - x_before_opt))) <= 1.0e-10
+                        or p_it == n_polish
+                    ):
+                        break
+            else:
+                ints_mu = ints_cur
+                mdl_cur = MaskedVB(ints_mu, roles_b, masks_b, nelec_b, ci_solver_config=ci_cfg_b)
+                if casci_no_opt:
+                    opt_cur = _eval_masked_vb_casci_no_opt(mdl_cur, cur_x)
+                else:
+                    opt_cur = optimize_masked_vb(
+                        mdl_cur, cur_x, maxiter=maxiter, gtol=gtol, ci_state=ci_state_b
+                    )
+                    cur_x = opt_cur.x.copy()
+                orbs_cur = mdl_cur.orbitals(cur_x)
+                Xi_cur, Xa_cur = mdl_cur.spaces(orbs_cur)
+                rdm_cur = cas_rdm1_and_natural_orbitals(
+                    Xi_cur, Xa_cur, ints_mu, nelec_b, ci_solver_config=ci_cfg_b
+                )
+
+            dm1_a_b = np.asarray(rdm_cur["dm1_act_a"], dtype=float)
+            dm1_b_b = np.asarray(rdm_cur["dm1_act_b"], dtype=float)
+            n_imp_a = float(np.trace(dm1_a_b[:n_imp_orb_l, :n_imp_orb_l]))
+            n_imp_b = float(np.trace(dm1_b_b[:n_imp_orb_l, :n_imp_orb_l]))
+            n_bth_a = float(np.trace(dm1_a_b[n_imp_orb_l:, n_imp_orb_l:]))
+            n_bth_b = float(np.trace(dm1_b_b[n_imp_orb_l:, n_imp_orb_l:]))
+            # Remove chemical potential penalty to recover exact physical cluster energy
+            e_phys = float(rdm_cur["energy"]) - mu_use * (n_bth_a + n_bth_b)
+            rdm_cur["energy"] = e_phys
+            opt_cur.fun = e_phys
+            b_meta = dict(last_bath_info[0]) if last_bath_info[0] is not None else {}
+            b_meta.pop("C_bath", None)
+            b_diag = {
+                **b_meta,
+                "mode": entangled_bath_mode,
+                "neutrality_enabled": bool(entangled_bath_neutrality),
+                "neutrality_converged": bool(neut_conv),
+                "mu_bath_ha": float(mu_use),
+                "n_mu_evals": int(n_mu_evals),
+                "n_imp_orbitals": int(n_imp_orb_l),
+                "n_bath_orbitals": int(n_bath_cur),
+                "ni1_valence_electrons": float(n_imp_a + n_imp_b),
+                "ni1_alpha_electrons": float(n_imp_a),
+                "ni1_beta_electrons": float(n_imp_b),
+                "ni1_spin_moment": float(n_imp_a - n_imp_b),
+                "bath_electrons": float(n_bth_a + n_bth_b),
+                "bath_spin_moment": float(n_bth_a - n_bth_b),
+                "target_ni1_valence_electrons": float(target_n_imp),
+                "neutrality_error": float((n_imp_a + n_imp_b) - target_n_imp),
+            }
+            return mdl_cur, opt_cur, rdm_cur, e_phys, b_diag
+
+        if entangled_bath_mode == "oh_6orb" and not uses_nico_pipeline:
+            roles, masks, nelec_act, x0_orbs, n_imp_bath_orbs = _build_entangled_bath_setup(
+                ints, n_act_ao, n_bath_active
+            )
+            active_space_source = "entangled_bath_oh_6orb"
+            ci_orb_meta = (
+                [0] * n_imp_bath_orbs + [-1] * n_bath_active,
+                (["d", "d", "d", "d", "d", "s"][:n_imp_bath_orbs] + ["bath"] * n_bath_active),
+                [{}],
+            )
+        else:
+            n_imp_bath_orbs = 0
 
         if not used_localized_vb_model and not uses_nico_pipeline:
             if vb_wf != "cas":
@@ -3426,9 +3906,36 @@ class LocalizedVBDriver:
                     max_determinants=eff_max_auto_cas_dets,
                     allow_large=eff_allow_large_auto_cas,
                 )
-                ci_solver_config = {"mode": "restricted_config", "solver": rc_solver}
+                ci_solver_config = {
+                    "mode": "restricted_config",
+                    "solver": rc_solver,
+                    "state_average_degeneracy": vb_ci_sa_deg,
+                    "degeneracy_tol_ha": vb_ci_deg_tol,
+                    "state_average_max_roots": vb_ci_sa_max_roots,
+                }
 
-            if run_general_sweep_in_place:
+            if entangled_bath_mode == "oh_6orb":
+                _x0_bath_mdl = MaskedVB(ints, roles, masks, nelec_act, ci_solver_config=ci_solver_config)
+                x0_b_vec = _x0_bath_mdl.pack(x0_orbs)
+                model, opt_res, rdm_info, total_energy, entangled_bath_diag = (
+                    _solve_inner_with_bath_neutrality(
+                        ints,
+                        roles,
+                        masks,
+                        nelec_act,
+                        x0_b_vec,
+                        n_act_ao,
+                        n_imp_bath_orbs,
+                        n_bath_active,
+                        ci_solver_config,
+                        ci_state_b=None,
+                        initial_mu=0.0,
+                    )
+                )
+                orbs_conv = model.orbitals(opt_res.x)
+                Xi, Xa = model.spaces(orbs_conv)
+                Xi_opt, Xa_opt = Xi, Xa
+            elif run_general_sweep_in_place:
                 regime_comparison, selected = _solve_general_regimes(
                     active_atoms,
                     ints,
@@ -3456,7 +3963,7 @@ class LocalizedVBDriver:
                 else:
                     opt_res = optimize_masked_vb(model, x0, maxiter=maxiter, gtol=gtol)
 
-        if not used_localized_vb_model:
+        if not used_localized_vb_model and entangled_bath_mode != "oh_6orb":
             if eff_mask_hops == 1 and model is not None and opt_res is not None and domain_mode != "delocalized":
                 strict_masks_ref = [np.asarray(m, dtype=int).copy() for m in model.masks]
                 orbs_strict_seed = model.orbitals(opt_res.x)
@@ -3551,10 +4058,16 @@ class LocalizedVBDriver:
                 for _si in super_cycle_spec_indices:
                     sc_metrics_sub.append(ab_ints.S[_spec_slices[_si], _spec_slices[_si]])
             mixer = SuperCycleMixer(
-                sc_bases_sub, damping=sc_damp, use_diis=sc_diis, spec_metrics=sc_metrics_sub
+                sc_bases_sub,
+                damping=sc_damp,
+                use_diis=sc_diis,
+                spec_metrics=sc_metrics_sub,
+                projector_mode=sc_proj_mode,
             )
             act_id_to_idx = {a.id: ia for ia, a in enumerate(active_atoms) if a.id}
             sc_history: List[Dict[str, Any]] = []
+            sc_neutrality_warnings: List[str] = []
+            sc_neutrality_diagnostics: Dict[str, Any] = {}
             sc_converged = False
             sc_stop_reason = "max_super_cycles_reached"
             sc_basis_proj_used = False
@@ -3574,7 +4087,42 @@ class LocalizedVBDriver:
                     ints, C_env_all, D_env_tot_ab = _build_embedded_from_spec_envs(spec_envs)
                     embedding_diag["lmin_S_eff"] = float(np.min(np.linalg.eigvalsh(ints.S)))
                     embedding_diag["eri_storage"] = str(getattr(ints, "eri_storage_mode", "memory"))
-                    if not used_localized_vb_model:
+                    if entangled_bath_mode == "oh_6orb":
+                        roles_sc, masks_sc, nelec_sc, x0_sc, n_imp_sc = _build_entangled_bath_setup(
+                            ints, n_act_ao, n_bath_active
+                        )
+                        roles, masks, nelec_act = roles_sc, masks_sc, nelec_sc
+                        n_imp_bath_orbs = n_imp_sc
+                        _mdl_tmp = MaskedVB(ints, roles, masks, nelec_act, ci_solver_config=ci_solver_config)
+                        if loc_orbs_emb is not None and len(loc_orbs_emb) == len(masks) and loc_orbs_emb.shape[1] == ints.nao:
+                            x0_sc_vec = _mdl_tmp.pack([np.asarray(w, dtype=float) for w in loc_orbs_emb])
+                        else:
+                            x0_sc_vec = _mdl_tmp.pack(x0_sc)
+                        prev_mu = float(entangled_bath_diag.get("mu_bath_ha", 0.0)) if entangled_bath_diag else 0.0
+                        model, opt_res, rdm_info, total_energy, entangled_bath_diag = (
+                            _solve_inner_with_bath_neutrality(
+                                ints,
+                                roles,
+                                masks,
+                                nelec_act,
+                                x0_sc_vec,
+                                n_act_ao,
+                                n_imp_bath_orbs,
+                                n_bath_active,
+                                ci_solver_config,
+                                ci_state_b=None,
+                                initial_mu=prev_mu,
+                                bracket_half_width=(0.5 if sc_iter == 1 else 0.15),
+                            )
+                        )
+                        orbs_conv = model.orbitals(opt_res.x)
+                        Xi, Xa = model.spaces(orbs_conv)
+                        Xi_opt, Xa_opt = Xi, Xa
+                        loc_orbs_emb = np.array([
+                            o / max(float(np.sqrt(max(float(o @ ints.S @ o), 1e-18))), 1e-12)
+                            for o in orbs_conv
+                        ], dtype=float)
+                    elif not used_localized_vb_model:
                         roles_sc, masks_sc, nelec_sc, x0_sc = _build_general_vb_setup(
                             active_atoms,
                             ints,
@@ -3589,7 +4137,7 @@ class LocalizedVBDriver:
                             max_auto_cas_determinants=eff_max_auto_cas_dets,
                         )
                         roles, masks, nelec_act = roles_sc, masks_sc, nelec_sc
-                        model = MaskedVB(ints, roles, masks, nelec_act)
+                        model = MaskedVB(ints, roles, masks, nelec_act, ci_solver_config=ci_solver_config)
                         if loc_orbs_emb is not None and len(loc_orbs_emb) == len(masks) and loc_orbs_emb.shape[1] == ints.nao:
                             x0_sc_vec = model.pack([np.asarray(w, dtype=float) for w in loc_orbs_emb])
                         else:
@@ -3603,7 +4151,9 @@ class LocalizedVBDriver:
                         orbs_conv = model.orbitals(opt_res.x)
                         Xi, Xa = model.spaces(orbs_conv)
                         Xi_opt, Xa_opt = Xi, Xa
-                        rdm_info = cas_rdm1_and_natural_orbitals(Xi, Xa, ints, nelec_act)
+                        rdm_info = cas_rdm1_and_natural_orbitals(
+                            Xi, Xa, ints, nelec_act, ci_solver_config=ci_solver_config
+                        )
                         total_energy = float(opt_res.fun)
                         loc_orbs_emb = np.array([
                             o / max(float(np.sqrt(max(float(o @ ints.S @ o), 1e-18))), 1e-12)
@@ -3646,6 +4196,7 @@ class LocalizedVBDriver:
                     spec_atom = spectator_atoms[s_idx]
                     p_idx = act_id_to_idx[spec_atom.equivalent_to]
                     if p_idx not in extracted_by_ia:
+                        neut_d_p: Dict[str, Any] = {}
                         extracted_by_ia[p_idx] = extract_active_atom_frozen_env(
                             p_idx,
                             active_atoms,
@@ -3655,7 +4206,26 @@ class LocalizedVBDriver:
                             C_core_active,
                             active_core_env_by_ia,
                             L_proj=None,
+                            n_bath_orbitals=n_bath_active,
+                            n_imp_orbitals=(n_imp_bath_orbs if n_bath_active > 0 else None),
+                            enforce_neutrality=(sc_neut_guard == "enforce"),
+                            neutrality_info=neut_d_p,
                         )
+                        if neut_d_p:
+                            sc_neutrality_diagnostics[neut_d_p["atom_id"]] = neut_d_p
+                            if (
+                                sc_neut_guard in ("warn", "enforce")
+                                and abs(float(neut_d_p.get("charge_drift_raw", 0.0))) > 1.0e-3
+                            ):
+                                msg_n = (
+                                    f"Super-cycle neutrality drift on {neut_d_p['atom_id']}: "
+                                    f"raw={neut_d_p['raw_total_electrons']:.6f} vs "
+                                    f"target={neut_d_p['target_electrons']:.6f} "
+                                    f"(drift={neut_d_p['charge_drift_raw']:+.4e}, "
+                                    f"applied={neut_d_p['neutrality_applied']})."
+                                )
+                                if msg_n not in sc_neutrality_warnings:
+                                    sc_neutrality_warnings.append(msg_n)
                     R_sym = deck.resolve_symmetry_matrix(spec_atom)
                     flip_s = deck.effective_spin_flip(spec_atom)
                     tgt_env, tr_diag = extracted_by_ia[p_idx].transfer_to_basis(
@@ -3727,6 +4297,7 @@ class LocalizedVBDriver:
             super_cycle_info = {
                 "mode": "super_cycle",
                 "variational_status": "non_variational_outer_fixed_point",
+                "spectator_projector_mode": sc_proj_mode,
                 "spin_resolved_spectators": bool(embedding_diag.get("spin_resolved_spectators", False)),
                 "basis_projection_used": bool(sc_basis_proj_used),
                 "min_projection_overlap": float(sc_min_proj_ov),
@@ -3737,6 +4308,8 @@ class LocalizedVBDriver:
                 "final_delta_d_spec": sc_final_dd,
                 "final_delta_p_b": sc_final_dp,
                 "polarization_warnings": list(sc_polarization_warnings),
+                "neutrality_warnings": list(sc_neutrality_warnings),
+                "neutrality_diagnostics": dict(sc_neutrality_diagnostics),
                 "history": sc_history,
             }
         elif frozen_opt_out_indices or (spectator_atoms and str(getattr(ctrl, "spectator_update", "auto")).lower() == "frozen"):
@@ -3768,31 +4341,66 @@ class LocalizedVBDriver:
         nat_occ_b = rdm_info["nat_occ_b"]
 
         # Map embedded valence natural orbitals onto bare active AOs when core-embedded
-        L_proj = getattr(ints, "L_backproj", None)
-        if (L_proj is None or L_proj.shape[0] != len(full_active_basis)) and C_core_active.shape[1] > 0 and bare_S is not None:
-            N_c = np.linalg.inv(C_core_active.T @ bare_S @ C_core_active)
-            L_proj = np.eye(len(full_active_basis)) - C_core_active @ N_c @ C_core_active.T @ bare_S
-
-        if L_proj is not None and C_core_active.shape[1] > 0 and L_proj.shape[0] == len(full_active_basis):
-            nat_val_bare = L_proj @ nat_orbs_emb
-            mo_bare = np.hstack([C_core_active, nat_val_bare])
-            nc_tot = C_core_active.shape[1]
-            occ_bare_tot = np.concatenate([np.full(nc_tot, 2.0), nat_occ])
-            occ_bare_a = np.concatenate([np.full(nc_tot, 1.0), nat_occ_a])
-            occ_bare_b = np.concatenate([np.full(nc_tot, 1.0), nat_occ_b])
-            dm1_a_bare = C_core_active @ C_core_active.T + L_proj @ rdm_info["dm1_a"] @ L_proj.T
-            dm1_b_bare = C_core_active @ C_core_active.T + L_proj @ rdm_info["dm1_b"] @ L_proj.T
+        n_bare_ao = len(full_active_basis)
+        atom_of_bare = np.asarray(ints.atom_of[:n_bare_ao], dtype=int)
+        if n_bath_active > 0:
+            # Slice entangled-bath impurity block onto bare Ni1 AOs cleanly (zero bath leakage)
+            env_ni1 = extract_active_atom_frozen_env(
+                0,
+                active_atoms,
+                active_bases,
+                rdm_info,
+                bare_S,
+                C_core_active,
+                active_core_env_by_ia,
+                L_proj=None,
+                n_bath_orbitals=n_bath_active,
+                n_imp_orbitals=n_imp_bath_orbs,
+            )
+            dm1_a_bare, dm1_b_bare = env_ni1.spin_densities()
             dm1_ao_bare = dm1_a_bare + dm1_b_bare
-            loc_orbs_bare = (L_proj @ loc_orbs_emb.T).T
+            S_pop_tmp = bare_S if bare_S is not None else ints.S[:n_bare_ao, :n_bare_ao]
+            ws_b, vs_b = np.linalg.eigh(0.5 * (S_pop_tmp + S_pop_tmp.T))
+            ks_b = ws_b > 1.0e-12
+            Sh_b = (vs_b[:, ks_b] * np.sqrt(ws_b[ks_b])[None, :]) @ vs_b[:, ks_b].T
+            Smh_b = (vs_b[:, ks_b] / np.sqrt(ws_b[ks_b])[None, :]) @ vs_b[:, ks_b].T
+            X_tot_b = 0.5 * (Sh_b @ dm1_ao_bare @ Sh_b + (Sh_b @ dm1_ao_bare @ Sh_b).T)
+            wb_n, vb_n = np.linalg.eigh(X_tot_b)
+            ord_b = np.argsort(wb_n)[::-1]
+            keep_nb = wb_n[ord_b] > 1.0e-10
+            vb_k = vb_n[:, ord_b][:, keep_nb]
+            mo_bare = Smh_b @ vb_k
+            occ_bare_tot = np.clip(wb_n[ord_b][keep_nb], 0.0, 2.0)
+            occ_bare_a = np.clip(np.diag(vb_k.T @ (Sh_b @ dm1_a_bare @ Sh_b) @ vb_k), 0.0, 1.0)
+            occ_bare_b = np.clip(np.diag(vb_k.T @ (Sh_b @ dm1_b_bare @ Sh_b) @ vb_k), 0.0, 1.0)
+            loc_orbs_bare = loc_orbs_emb[:n_imp_bath_orbs, :n_bare_ao].copy()
+            L_proj = None
         else:
-            mo_bare = nat_orbs_emb
-            occ_bare_tot = nat_occ
-            occ_bare_a = nat_occ_a
-            occ_bare_b = nat_occ_b
-            dm1_a_bare = rdm_info["dm1_a"]
-            dm1_b_bare = rdm_info["dm1_b"]
-            dm1_ao_bare = rdm_info["dm1_ao"]
-            loc_orbs_bare = loc_orbs_emb
+            L_proj = getattr(ints, "L_backproj", None)
+            if (L_proj is None or L_proj.shape[0] != n_bare_ao) and C_core_active.shape[1] > 0 and bare_S is not None:
+                N_c = np.linalg.inv(C_core_active.T @ bare_S @ C_core_active)
+                L_proj = np.eye(n_bare_ao) - C_core_active @ N_c @ C_core_active.T @ bare_S
+
+            if L_proj is not None and C_core_active.shape[1] > 0 and L_proj.shape[0] == n_bare_ao:
+                nat_val_bare = L_proj @ nat_orbs_emb
+                mo_bare = np.hstack([C_core_active, nat_val_bare])
+                nc_tot = C_core_active.shape[1]
+                occ_bare_tot = np.concatenate([np.full(nc_tot, 2.0), nat_occ])
+                occ_bare_a = np.concatenate([np.full(nc_tot, 1.0), nat_occ_a])
+                occ_bare_b = np.concatenate([np.full(nc_tot, 1.0), nat_occ_b])
+                dm1_a_bare = C_core_active @ C_core_active.T + L_proj @ rdm_info["dm1_a"] @ L_proj.T
+                dm1_b_bare = C_core_active @ C_core_active.T + L_proj @ rdm_info["dm1_b"] @ L_proj.T
+                dm1_ao_bare = dm1_a_bare + dm1_b_bare
+                loc_orbs_bare = (L_proj @ loc_orbs_emb.T).T
+            else:
+                mo_bare = nat_orbs_emb
+                occ_bare_tot = nat_occ
+                occ_bare_a = nat_occ_a
+                occ_bare_b = nat_occ_b
+                dm1_a_bare = rdm_info["dm1_a"]
+                dm1_b_bare = rdm_info["dm1_b"]
+                dm1_ao_bare = rdm_info["dm1_ao"]
+                loc_orbs_bare = loc_orbs_emb
 
         S_for_pop = bare_S if (bare_S is not None and bare_S.shape == dm1_ao_bare.shape) else ints.S
 
@@ -3874,8 +4482,8 @@ class LocalizedVBDriver:
         else:
             z_eff_active = [float(_atomic_num(a)) for a in active_atoms]
 
-        gross_a, net_a, _ = _lowdin_atomic_charges(dm1_a_bare, S_for_pop, ints.atom_of, [0.5 * z for z in z_eff_active])
-        gross_b, _, _ = _lowdin_atomic_charges(dm1_b_bare, S_for_pop, ints.atom_of, [0.5 * z for z in z_eff_active])
+        gross_a, net_a, _ = _lowdin_atomic_charges(dm1_a_bare, S_for_pop, atom_of_bare, [0.5 * z for z in z_eff_active])
+        gross_b, _, _ = _lowdin_atomic_charges(dm1_b_bare, S_for_pop, atom_of_bare, [0.5 * z for z in z_eff_active])
         gross_tot = gross_a + gross_b
         spin_tot = gross_a - gross_b
         net_tot = np.asarray(z_eff_active, dtype=float) - gross_tot
@@ -3890,7 +4498,7 @@ class LocalizedVBDriver:
             dm1_b_bare,
             S_for_pop,
             full_active_basis,
-            ints.atom_of,
+            atom_of_bare,
             active_atom_ids_list,
             C_core_active=(C_core_active if (not uses_nico_pipeline and C_core_active.shape[1] > 0) else None),
             dm1_includes_core=(not uses_nico_pipeline and C_core_active.shape[1] > 0),
@@ -3898,7 +4506,7 @@ class LocalizedVBDriver:
 
         # Optional local atomic configuration weights (d^n, d^n s^m) for multi-config / 3d-metal runs
         valence_config_weights: Optional[Dict[str, Any]] = None
-        civec_rdm = rdm_info.get("civec")
+        civec_rdm = rdm_info.get("civecs_deg") or rdm_info.get("civec")
         n_act_orb_tot = int(rdm_info["Ca"].shape[1]) if rdm_info.get("Ca") is not None else 0
         want_cfg_weights = (
             civec_rdm is not None
@@ -3906,6 +4514,7 @@ class LocalizedVBDriver:
             and (
                 has_atom_valence_configs
                 or vb_ci_mode == "restricted_config"
+                or entangled_bath_mode != "none"
                 or any(21 <= _atomic_num(a) <= 30 for a in active_atoms if n_act_orb_tot >= 6)
             )
         )
@@ -3952,15 +4561,62 @@ class LocalizedVBDriver:
 
         # Own-atom character gauge invariant metrics per active atom
         oac_map: Dict[str, List[float]] = {}
+        oac_by_shell_map: Dict[str, Dict[str, Any]] = {}
         if orthonormal_emb.shape[1] > 0:
+            if n_bath_active > 0:
+                W_oac = orthonormal_emb[:n_bare_ao, :n_imp_bath_orbs]
+                S_oac = ints.S[:n_bare_ao, :n_bare_ao]
+                _oac_ints = type("_OACView", (), {"S": S_oac, "atom_of": atom_of_bare})()
+            else:
+                W_oac = orthonormal_emb
+                S_oac = ints.S
+                _oac_ints = ints
+            l_bare = np.array([int(f.l) for f in full_active_basis], dtype=int)
             for ia, a in enumerate(active_atoms):
                 aid = a.id or f"{a.element}{ia + 1}"
                 try:
-                    k_own = int(np.sum(ints.atom_of == ia))
-                    vals = own_atom_character(ints, orthonormal_emb, ia, min(k_own, orthonormal_emb.shape[1]))
+                    k_own = int(np.sum(atom_of_bare == ia))
+                    vals = own_atom_character(_oac_ints, W_oac, ia, min(k_own, W_oac.shape[1]))
                     oac_map[aid] = [round(float(v), 6) for v in vals]
                 except Exception:
                     oac_map[aid] = []
+                # Shell-separated locality for 3d transition metals (Stage 2 R5: Gate 7)
+                if 21 <= _atomic_num(a) <= 30 and oac_map[aid]:
+                    try:
+                        w_w, v_w = np.linalg.eigh(0.5 * (W_oac.T @ S_oac @ W_oac + (W_oac.T @ S_oac @ W_oac).T))
+                        kw = w_w > 1.0e-10
+                        Wo = W_oac @ v_w[:, kw] @ np.diag(w_w[kw] ** -0.5) @ v_w[:, kw].T
+                        # 3d subspace (l == 2) on atom ia
+                        idx_d = np.where((atom_of_bare == ia) & (l_bare == 2))[0]
+                        core_3d_list: List[float] = []
+                        if idx_d.size > 0:
+                            wd, vd = np.linalg.eigh(0.5 * (S_oac[np.ix_(idx_d, idx_d)] + S_oac[np.ix_(idx_d, idx_d)].T))
+                            kd = wd > 1.0e-10
+                            Md = (vd[:, kd] @ np.diag(wd[kd] ** -0.5) @ vd[:, kd].T) @ S_oac[idx_d, :] @ Wo
+                            sd = np.linalg.svd(Md, compute_uv=False)
+                            core_3d_list = [round(float(v), 6) for v in np.sort(sd ** 2)[::-1][: min(5, int(np.sum(kd)))]]
+                        # Core-orthogonal valence s/p subspace (l in {0, 1}) on atom ia
+                        idx_sp = np.where((atom_of_bare == ia) & ((l_bare == 0) | (l_bare == 1)))[0]
+                        diff_sp_list: List[float] = []
+                        if idx_sp.size > 0:
+                            S_sp = 0.5 * (S_oac[np.ix_(idx_sp, idx_sp)] + S_oac[np.ix_(idx_sp, idx_sp)].T)
+                            wsp, vsp = np.linalg.eigh(S_sp)
+                            ksp = wsp > 1.0e-10
+                            if np.any(ksp):
+                                Q_sp = vsp[:, ksp] @ np.diag(wsp[ksp] ** -0.5) @ vsp[:, ksp].T
+                                Msp = Q_sp @ S_oac[idx_sp, :] @ Wo
+                                ssp = np.linalg.svd(Msp, compute_uv=False)
+                                sp_sq = np.sort(ssp ** 2)[::-1]
+                                n_take_sp = min(int(max(1, W_oac.shape[1] - len(core_3d_list))), sp_sq.size)
+                                diff_sp_list = [round(float(v), 6) for v in sp_sq[:n_take_sp]]
+                        if core_3d_list:
+                            oac_by_shell_map[aid] = {
+                                "core_3d": core_3d_list,
+                                "diffuse_sp": diff_sp_list,
+                                "all_min": float(min(oac_map[aid])),
+                            }
+                    except Exception:
+                        pass
 
         # Separated-atom reference & binding energy
         sep_energy = 0.0
@@ -3986,7 +4642,7 @@ class LocalizedVBDriver:
 
         # Map local active atom index (0..len(active)-1) -> 1-based geometry index
         active_to_geom_1based = [active_indices[ia] + 1 for ia in range(len(active_atoms))]
-        iatomx = np.array([active_to_geom_1based[int(ia)] for ia in ints.atom_of], dtype=int)
+        iatomx = np.array([active_to_geom_1based[int(ia)] for ia in atom_of_bare], dtype=int)
         nx = np.array([f.n for f in full_active_basis], dtype=int)
         lx = np.array([f.l for f in full_active_basis], dtype=int)
         mlx = np.array([f.m for f in full_active_basis], dtype=int)
@@ -4036,6 +4692,9 @@ class LocalizedVBDriver:
                             C_core_active,
                             active_core_env_by_ia,
                             L_proj=None,
+                            n_bath_orbitals=n_bath_active,
+                            n_imp_orbitals=(n_imp_bath_orbs if n_bath_active > 0 else None),
+                            enforce_neutrality=(sc_neut_guard == "enforce" if run_super_cycle else False),
                         )
                         off_ia = sum(len(active_bases[j]) for j in range(ia))
                         n_ao_ia = len(active_bases[ia])
@@ -4321,6 +4980,14 @@ class LocalizedVBDriver:
             state_dict["n_determinants"] = int(rdm_info["n_determinants"])
         if rdm_info.get("s_squared") is not None:
             state_dict["s_squared"] = float(rdm_info["s_squared"])
+        if rdm_info.get("state_averaged_roots") is not None:
+            state_dict["state_averaged_roots"] = int(rdm_info["state_averaged_roots"])
+        if rdm_info.get("state_average_energies") is not None:
+            state_dict["state_average_energies"] = list(rdm_info["state_average_energies"])
+        if oac_by_shell_map:
+            state_dict["own_atom_character_by_shell"] = oac_by_shell_map
+        if entangled_bath_diag is not None:
+            state_dict["entangled_bath"] = entangled_bath_diag
         if valence_config_weights is not None:
             state_dict["valence_config_weights"] = valence_config_weights
         if super_cycle_info is not None:

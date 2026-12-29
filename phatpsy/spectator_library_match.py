@@ -66,6 +66,8 @@ _ALLOWED_QUERY_KEYS = frozenset(
         "sto_ng_primitives",
         "method",
         "net_spin",
+        "spin_tol",
+        "spin_mode",
         "net_charge",
         "local_geometry_hash",
         "role",
@@ -124,6 +126,9 @@ def _normalize_enum(val: Any, allowed: Tuple[str, ...], field_name: str) -> str:
     return s
 
 
+VALID_LIBRARY_SPIN_MODES: Tuple[str, ...] = ("exact", "emergent_polarized", "closed_shell", "any")
+
+
 def _normalize_query_params(raw: Mapping[str, Any]) -> Dict[str, Any]:
     out: Dict[str, Any] = {}
     for k_raw, v in raw.items():
@@ -145,12 +150,16 @@ def _normalize_query_params(raw: Mapping[str, Any]) -> Dict[str, Any]:
             out[k] = _normalize_enum(v, VALID_LIBRARY_BASIS_MISMATCH, "basis_mismatch")
         elif k == "role":
             out[k] = _normalize_enum(v, VALID_LIBRARY_ROLES, "role")
+        elif k == "spin_mode":
+            out[k] = _normalize_enum(v, VALID_LIBRARY_SPIN_MODES, "spin_mode")
         elif k in ("allow_experimental", "allow_spin_flip"):
             out[k] = _parse_bool(v, k)
         elif k in ("layer_index", "coordination_number", "sto_ng_primitives"):
             out[k] = _parse_int(v, k)
-        elif k in ("r_nn_bohr", "r_nn_tol_bohr", "net_spin", "net_charge"):
+        elif k in ("r_nn_bohr", "r_nn_tol_bohr", "net_spin", "spin_tol", "net_charge"):
             out[k] = _parse_float(v, k)
+            if k == "spin_tol" and out[k] < 0.0:
+                raise ValueError(f"spin_tol must be >= 0, got {out[k]!r}.")
         elif k == "element":
             s = str(v).strip().capitalize()
             if not s:
@@ -351,6 +360,8 @@ class MatchQuery:
     sto_ng_primitives: Optional[int] = 6
     method: Optional[str] = None
     net_spin: Optional[float] = None
+    spin_tol: float = 1.0e-3
+    spin_mode: Optional[str] = None
     net_charge: Optional[float] = 0.0
     local_geometry_hash: Optional[str] = None
     role: str = "frozen"
@@ -380,6 +391,11 @@ class MatchQuery:
         if not math.isfinite(float(self.r_nn_tol_bohr)) or float(self.r_nn_tol_bohr) < 0.0:
             raise ValueError(f"MatchQuery.r_nn_tol_bohr must be >= 0, got {self.r_nn_tol_bohr!r}.")
         self.r_nn_tol_bohr = float(self.r_nn_tol_bohr)
+        if not math.isfinite(float(self.spin_tol)) or float(self.spin_tol) < 0.0:
+            raise ValueError(f"MatchQuery.spin_tol must be >= 0, got {self.spin_tol!r}.")
+        self.spin_tol = float(self.spin_tol)
+        if self.spin_mode is not None:
+            self.spin_mode = _normalize_enum(self.spin_mode, VALID_LIBRARY_SPIN_MODES, "spin_mode")
 
     @property
     def effective_match_policy(self) -> str:
@@ -591,16 +607,53 @@ def match_spectator_library(
             else:
                 notes["coordination_number"] = "exact"
 
-        # Spin axis
-        if query.net_spin is not None:
+        # Spin axis (Stage 2 R5: spin_tol & emergent_polarized mode)
+        eff_spin_mode = query.spin_mode or ("exact" if query.net_spin is not None else "any")
+        r_s = float(rec.net_spin)
+        if eff_spin_mode == "closed_shell":
+            cs_tol = max(float(query.spin_tol), 1.0e-3)
+            if abs(r_s) <= cs_tol:
+                notes["spin"] = "closed_shell"
+            else:
+                if policy == "exact":
+                    continue
+                exact = False
+                score += 2.0 + abs(r_s)
+                warns.append(f"Spin mismatch: entry net_spin={r_s:+.3f} is polarized (requested closed_shell).")
+                notes["spin"] = f"{r_s:+.2f}->closed_shell"
+        elif eff_spin_mode == "emergent_polarized":
+            if abs(r_s) <= 1.0e-3:
+                if policy == "exact":
+                    continue
+                exact = False
+                score += 2.0
+                warns.append(f"Spin mismatch: entry net_spin={r_s:+.3f} is closed-shell (requested emergent_polarized).")
+                notes["spin"] = "closed_shell->emergent_polarized"
+            else:
+                if query.net_spin is not None:
+                    q_s = float(query.net_spin)
+                    if r_s * q_s < -1.0e-6 and query.allow_spin_flip:
+                        spin_flip_needed = True
+                        notes["spin"] = "emergent_polarized_spin_flip"
+                        score += 1.0e-4
+                    else:
+                        notes["spin"] = "emergent_polarized"
+                    score += 1.0e-3 * abs(abs(r_s) - abs(q_s))
+                else:
+                    notes["spin"] = "emergent_polarized"
+        elif eff_spin_mode == "exact" and query.net_spin is not None:
             q_s = float(query.net_spin)
-            r_s = float(rec.net_spin)
-            if abs(r_s - q_s) <= 1.0e-3:
-                notes["spin"] = "exact"
-            elif query.allow_spin_flip and abs(r_s + q_s) <= 1.0e-3 and abs(r_s) > 1.0e-3:
+            s_tol = max(float(query.spin_tol), 1.0e-12)
+            if abs(r_s - q_s) <= s_tol:
+                if abs(r_s - q_s) <= 1.0e-3:
+                    notes["spin"] = "exact"
+                else:
+                    notes["spin"] = f"within_tol(ds={abs(r_s - q_s):.3f})"
+                    score += 1.0e-3 * abs(r_s - q_s)
+            elif query.allow_spin_flip and abs(r_s + q_s) <= s_tol and abs(r_s) > 1.0e-3:
                 spin_flip_needed = True
                 notes["spin"] = "spin_flip"
-                score += 1.0e-4  # prefer exact sign over flipped on tie
+                score += 1.0e-4 + (1.0e-3 * abs(r_s + q_s) if abs(r_s + q_s) > 1.0e-3 else 0.0)
             else:
                 if policy == "exact":
                     continue
@@ -608,6 +661,11 @@ def match_spectator_library(
                 score += 2.0 + abs(abs(r_s) - abs(q_s))
                 warns.append(f"Spin mismatch: entry net_spin={r_s:+.3f} vs requested {q_s:+.3f}.")
                 notes["spin"] = f"{r_s:+.2f}->{q_s:+.2f}"
+        elif query.net_spin is not None and query.allow_spin_flip:
+            q_s = float(query.net_spin)
+            if r_s * q_s < -1.0e-6:
+                spin_flip_needed = True
+                notes["spin"] = "spin_flip_any"
 
         # Backend / method soft penalty (or exact when requested)
         if query.integral_backend is not None and rec.integral_backend:
@@ -683,6 +741,8 @@ def resolve_spectator_entry(
     r_nn_bohr: Optional[float] = None,
     r_nn_tol_bohr: float = 0.02,
     net_spin: Optional[float] = None,
+    spin_tol: float = 1.0e-3,
+    spin_mode: Optional[str] = None,
     net_charge: Optional[float] = 0.0,
     local_geometry_hash: Optional[str] = None,
     integral_backend: Optional[str] = "sto_ng",
@@ -749,6 +809,8 @@ def resolve_spectator_entry(
                 sto_ng_primitives=params.get("sto_ng_primitives", sto_ng_primitives),
                 method=params.get("method", method),
                 net_spin=params.get("net_spin", net_spin),
+                spin_tol=float(params.get("spin_tol", spin_tol)),
+                spin_mode=params.get("spin_mode", spin_mode),
                 net_charge=params.get("net_charge", net_charge),
                 local_geometry_hash=params.get("local_geometry_hash", local_geometry_hash),
                 role=role_norm,

@@ -249,6 +249,9 @@ VALID_LIBRARY_MATCH_POLICIES: Tuple[str, ...] = ("exact", "nearest")
 VALID_LIBRARY_BASIS_MISMATCH: Tuple[str, ...] = ("error", "project")
 VALID_INTEGRAL_BACKENDS: Tuple[str, ...] = ("prolate", "sto_ng")
 VALID_VB_CI_MODES: Tuple[str, ...] = ("cas", "restricted_config")
+VALID_SPECTATOR_PROJECTOR_MODES: Tuple[str, ...] = ("closed_shell", "core_smooth_pauli")
+VALID_SUPER_CYCLE_NEUTRALITY_GUARDS: Tuple[str, ...] = ("off", "warn", "enforce")
+VALID_ENTANGLED_BATH_MODES: Tuple[str, ...] = ("none", "oh_6orb")
 VALID_SHELL_KEYS: Tuple[str, ...] = ("s", "p", "d", "f")
 _SHELL_CAPACITY: Dict[str, int] = {"s": 2, "p": 6, "d": 10, "f": 14}
 _SHELL_LABEL_ORDER: Tuple[str, ...] = ("f", "d", "s", "p")
@@ -281,6 +284,13 @@ class ControlConfig:
     vb_ci_max_d_holes: Optional[int] = None  # Optional max local 3d holes (10 - n_d_A) in restricted_config CI (0..10)
     vb_ci_enforce_spin_complete: bool = True  # Prune strictly by spatial occupation vector so every kept config is spin-complete
     spin_sector_scan: Optional[List[int]] = None  # Optional list of candidate net_spin (2*S_z >= 0) values for variational ground-state selection
+    spectator_projector_mode: str = "closed_shell"  # Spectator projector mode ('closed_shell' or 'core_smooth_pauli')
+    super_cycle_neutrality_guard: str = "warn"  # Neutrality guard on extracted super-cycle spectators ('off', 'warn', or 'enforce')
+    entangled_bath: str = "none"  # Entangled neighbor bath mode ('none' or 'oh_6orb')
+    entangled_bath_neutrality: bool = True  # Solve bath chemical potential mu_bath so Ni1 stays neutral when entangled_bath!='none'
+    vb_ci_state_average_degeneracy: bool = False  # Equal-weight state-average degenerate CI ground-state multiplets
+    vb_ci_degeneracy_tol_ha: float = 1.0e-5  # Degeneracy window (Ha) for state-averaging CI roots
+    vb_ci_state_average_max_roots: int = 8  # Maximum number of lowest CI roots inspected for degeneracy state-averaging
     mask_hops: Optional[int] = None  # Orbital domain mask expansion hops (0=strict, 1=1-hop bonded neighbors, None=auto: 1 for OO-MC-PDFT, 0 elsewhere)
     optimize_orbitals: bool = True  # Variationally optimize MaskedVB/LocalizedVB orbitals inside their domains (False = exact zero-iteration CASCI over seeds)
     vb_orbital_grad_tol: Optional[float] = None  # Optional projected horizontal orbital-gradient infinity-norm threshold (Ha); defaults to convergence (or min(convergence, 1e-7) inside energy_and_gradient)
@@ -570,6 +580,43 @@ class ControlConfig:
                 if s_val not in seen_s:
                     seen_s.append(s_val)
             self.spin_sector_scan = seen_s
+        self.spectator_projector_mode = str(self.spectator_projector_mode).strip().lower()
+        if self.spectator_projector_mode not in VALID_SPECTATOR_PROJECTOR_MODES:
+            raise ValueError(
+                f"ControlConfig.spectator_projector_mode must be one of {VALID_SPECTATOR_PROJECTOR_MODES}, "
+                f"got {self.spectator_projector_mode!r}"
+            )
+        self.super_cycle_neutrality_guard = str(self.super_cycle_neutrality_guard).strip().lower()
+        if self.super_cycle_neutrality_guard not in VALID_SUPER_CYCLE_NEUTRALITY_GUARDS:
+            raise ValueError(
+                f"ControlConfig.super_cycle_neutrality_guard must be one of {VALID_SUPER_CYCLE_NEUTRALITY_GUARDS}, "
+                f"got {self.super_cycle_neutrality_guard!r}"
+            )
+        self.entangled_bath = str(self.entangled_bath).strip().lower()
+        if self.entangled_bath not in VALID_ENTANGLED_BATH_MODES:
+            raise ValueError(
+                f"ControlConfig.entangled_bath must be one of {VALID_ENTANGLED_BATH_MODES}, "
+                f"got {self.entangled_bath!r}"
+            )
+        self.entangled_bath_neutrality = bool(self.entangled_bath_neutrality)
+        self.vb_ci_state_average_degeneracy = bool(self.vb_ci_state_average_degeneracy)
+        deg_tol = float(self.vb_ci_degeneracy_tol_ha)
+        if not math.isfinite(deg_tol) or deg_tol <= 0.0:
+            raise ValueError(
+                "ControlConfig.vb_ci_degeneracy_tol_ha must be a positive finite float, "
+                f"got {self.vb_ci_degeneracy_tol_ha!r}"
+            )
+        self.vb_ci_degeneracy_tol_ha = deg_tol
+        if (
+            isinstance(self.vb_ci_state_average_max_roots, bool)
+            or not isinstance(self.vb_ci_state_average_max_roots, int)
+            or int(self.vb_ci_state_average_max_roots) < 1
+        ):
+            raise ValueError(
+                "ControlConfig.vb_ci_state_average_max_roots must be an integer >= 1, "
+                f"got {self.vb_ci_state_average_max_roots!r}"
+            )
+        self.vb_ci_state_average_max_roots = int(self.vb_ci_state_average_max_roots)
         self.optimize_orbitals = bool(self.optimize_orbitals)
         if self.vb_orbital_grad_tol is not None:
             tol_v = float(self.vb_orbital_grad_tol)
@@ -905,6 +952,10 @@ class ControlConfig:
             "vb_orbital_specs", "allow_large_auto_cas", "max_auto_cas_determinants",
             "vb_ci_mode", "vb_ci_max_charge_transfer", "vb_ci_max_d_holes",
             "vb_ci_enforce_spin_complete", "spin_sector_scan",
+            "spectator_projector_mode", "super_cycle_neutrality_guard",
+            "entangled_bath", "entangled_bath_neutrality",
+            "vb_ci_state_average_degeneracy", "vb_ci_degeneracy_tol_ha",
+            "vb_ci_state_average_max_roots",
             "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
