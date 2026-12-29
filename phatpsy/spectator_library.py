@@ -1603,11 +1603,13 @@ def canonical_deck_dict_for_hash(deck: Any) -> Dict[str, Any]:
     ``_resolved_embedded_state_hashes = {atom_id: content_hash}`` (sorted by atom ID)
     without mutating ``deck`` or ``AtomConfig.to_dict()``.
     """
+    from phatpsy.spectator_library_match import is_library_ref
+
     d = deck.to_dict()
     resolved_hashes: Dict[str, str] = {}
     for idx, atom in enumerate(getattr(deck, "geometry", ()) or ()):
         emb = getattr(atom, "embedded_state", None)
-        if emb is None:
+        if emb is None or is_library_ref(emb):
             continue
         aid = getattr(atom, "id", None) or f"{getattr(atom, 'element', 'X')}{idx + 1}"
         resolved_hashes[str(aid)] = compute_embedded_state_content_hash(emb)

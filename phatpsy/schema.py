@@ -245,6 +245,8 @@ VALID_CORE_EMBEDDINGS: Tuple[str, ...] = (
 VALID_ENVIRONMENT_EMBEDDINGS: Tuple[str, ...] = ("exact_joint_pk", "exact_backprojected", "model_potential", "none")
 VALID_SPECTATOR_UPDATES: Tuple[str, ...] = ("auto", "super_cycle", "frozen")
 VALID_SUPER_CYCLE_BASIS_MISMATCH: Tuple[str, ...] = ("error", "project")
+VALID_LIBRARY_MATCH_POLICIES: Tuple[str, ...] = ("exact", "nearest")
+VALID_LIBRARY_BASIS_MISMATCH: Tuple[str, ...] = ("error", "project")
 VALID_INTEGRAL_BACKENDS: Tuple[str, ...] = ("prolate", "sto_ng")
 
 
@@ -257,6 +259,9 @@ class ControlConfig:
     environment_embedding: str = "exact_joint_pk"  # Spectator environment embedding ('exact_joint_pk', 'exact_backprojected', 'model_potential', or 'none')
     spectator_update: str = "auto"  # Spectator equivalence update policy ('auto', 'super_cycle', or 'frozen' explicit opt-out)
     super_cycle_basis_mismatch: str = "error"  # Policy when a super-cycle spectator basis differs from its parent ('error' or opt-in 'project')
+    spectator_library: str = "off"  # Spectator-atom library source ('off', 'auto', or local library directory path)
+    library_match_policy: Optional[str] = None  # Library matching policy override ('exact' or 'nearest'; None = exact for frozen, nearest for cycle0)
+    library_basis_mismatch: str = "error"  # Policy when a library-resolved spectator basis differs from target ('error' or opt-in 'project')
     max_super_cycles: int = 20  # Maximum outer spectator-equivalence super-cycle iterations
     super_cycle_etol: float = 1.0e-6  # Outer super-cycle energy change tolerance (Ha)
     super_cycle_dtol: float = 1.0e-5  # Outer super-cycle pre-mixed gauge-invariant 1-RDM residual tolerance
@@ -399,6 +404,34 @@ class ControlConfig:
             raise ValueError(
                 f"ControlConfig.super_cycle_basis_mismatch must be one of "
                 f"{VALID_SUPER_CYCLE_BASIS_MISMATCH}, got {self.super_cycle_basis_mismatch!r}"
+            )
+        if self.spectator_library is None or isinstance(self.spectator_library, bool):
+            self.spectator_library = "auto" if self.spectator_library is True else "off"
+        else:
+            _sl_raw = str(self.spectator_library).strip()
+            _sl_low = _sl_raw.lower()
+            if not _sl_raw or _sl_low in ("off", "none", "false"):
+                self.spectator_library = "off"
+            elif _sl_low in ("auto", "true"):
+                self.spectator_library = "auto"
+            else:
+                self.spectator_library = _sl_raw
+        if self.library_match_policy is not None:
+            _lmp = str(self.library_match_policy).strip().lower()
+            if _lmp in ("", "none", "auto"):
+                self.library_match_policy = None
+            elif _lmp in VALID_LIBRARY_MATCH_POLICIES:
+                self.library_match_policy = _lmp
+            else:
+                raise ValueError(
+                    f"ControlConfig.library_match_policy must be one of "
+                    f"{VALID_LIBRARY_MATCH_POLICIES} or None, got {self.library_match_policy!r}"
+                )
+        self.library_basis_mismatch = str(self.library_basis_mismatch).strip().lower()
+        if self.library_basis_mismatch not in VALID_LIBRARY_BASIS_MISMATCH:
+            raise ValueError(
+                f"ControlConfig.library_basis_mismatch must be one of "
+                f"{VALID_LIBRARY_BASIS_MISMATCH}, got {self.library_basis_mismatch!r}"
             )
         if isinstance(self.max_super_cycles, bool) or int(self.max_super_cycles) < 1:
             raise ValueError(
@@ -814,6 +847,7 @@ class ControlConfig:
         valid_keys = {
             "method", "vb_wavefunction", "domain_mode", "core_embedding",
             "environment_embedding", "spectator_update", "super_cycle_basis_mismatch",
+            "spectator_library", "library_match_policy", "library_basis_mismatch",
             "max_super_cycles", "super_cycle_etol", "super_cycle_dtol", "super_cycle_damping", "super_cycle_diis",
             "integral_backend", "sto_ng_primitives",
             "vb_orbital_specs", "allow_large_auto_cas", "max_auto_cas_determinants", "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
@@ -1270,9 +1304,14 @@ class AtomConfig:
         if self.hybridization is not None:
             self.hybridization = str(self.hybridization).strip().lower()
 
-        # Resolve embedded_state if passed as file path (str/Path) or dict
+        # Resolve embedded_state if passed as library ref (URI/dict), file path (str/Path), or dict
         if self.embedded_state is not None:
-            if isinstance(self.embedded_state, (str, Path)):
+            from phatpsy.spectator_library_match import is_library_ref, parse_library_ref
+
+            if is_library_ref(self.embedded_state):
+                parse_library_ref(self.embedded_state)
+                object.__setattr__(self, "_embedded_state_library_ref", self.embedded_state)
+            elif isinstance(self.embedded_state, (str, Path)):
                 from phatpsy.state import EmbeddedAtomState
                 object.__setattr__(self, "_embedded_state_path", str(self.embedded_state))
                 p = Path(self.embedded_state)
@@ -1675,8 +1714,11 @@ class AtomConfig:
                 for o in self.valence_config
             ]
         if self.embedded_state:
+            lib_ref = getattr(self, "_embedded_state_library_ref", None)
             emb_path = getattr(self, "_embedded_state_path", None)
-            if emb_path:
+            if lib_ref is not None:
+                res["embedded_state"] = lib_ref
+            elif emb_path:
                 res["embedded_state"] = emb_path
             elif hasattr(self.embedded_state, "to_dict"):
                 res["embedded_state"] = self.embedded_state.to_dict()
@@ -1701,9 +1743,16 @@ class AtomConfig:
             spin_val = "down"
 
         emb_data = data.get("embedded_state")
-        if emb_data and isinstance(emb_data, dict):
-            from phatpsy.state import EmbeddedAtomState
-            emb = EmbeddedAtomState.from_dict(emb_data)
+        if emb_data:
+            from phatpsy.spectator_library_match import is_library_ref
+
+            if is_library_ref(emb_data):
+                emb = emb_data
+            elif isinstance(emb_data, dict):
+                from phatpsy.state import EmbeddedAtomState
+                emb = EmbeddedAtomState.from_dict(emb_data)
+            else:
+                emb = emb_data
         else:
             emb = emb_data
 

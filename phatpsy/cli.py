@@ -553,6 +553,194 @@ def handle_eom(args):
     return 0
 
 
+def handle_library(args) -> int:
+    """Handle ``phatpsy library {list,show,export,match,verify,prune}``."""
+    import json as _json
+    from phatpsy.api.storage import DEFAULT_OWNER_SUBJECT
+    from phatpsy.schema import CalculationDeck
+    from phatpsy.spectator_library import AdmissionConfig
+    from phatpsy.spectator_library_match import MatchQuery, match_spectator_library
+    from phatpsy.spectator_library_store import SpectatorLibrary
+    from phatpsy.state import CalculationState
+
+    lib = (
+        SpectatorLibrary.local(args.library_dir)
+        if args.library_dir
+        else SpectatorLibrary.from_env()
+    )
+    owner = args.owner if args.owner else DEFAULT_OWNER_SUBJECT
+    action = str(args.action)
+
+    try:
+        if action == "list":
+            rows = lib.list_records(
+                element=args.element,
+                site_class=args.site_class,
+                basis_name=args.basis,
+                tier=args.tier,
+                owner_subject=owner,
+                include_bundled=True,
+            )
+            payload = [r.to_dict() for r in rows]
+            if args.json:
+                sys.stdout.write(_json.dumps(payload, indent=2) + "\n")
+            else:
+                if not rows:
+                    sys.stdout.write("No spectator library entries found.\n")
+                else:
+                    for r in rows:
+                        sys.stdout.write(
+                            f"{r.entry_id:36s}  {r.element:2s}  {r.site_class:12s}  "
+                            f"{r.basis_name:8s}  {r.tier:12s}  {r.storage_tier}\n"
+                        )
+            return 0
+
+        if action == "show":
+            if not args.target:
+                sys.stderr.write("ERROR: 'phatpsy library show' requires an entry ID.\n")
+                return 2
+            rec = lib.get_record(args.target, owner_subject=owner, include_bundled=True)
+            if rec is None:
+                sys.stderr.write(f"ERROR: Entry '{args.target}' not found.\n")
+                return 1
+            entry, rep = lib.load_entry(
+                args.target,
+                owner_subject=(rec.owner_subject if rec.storage_tier != "bundled" else owner),
+                include_bundled=True,
+                raise_on_invalid=False,
+            )
+            out_obj = {
+                "record": rec.to_dict(),
+                "validity": rep.to_dict(),
+                "entry_summary": {
+                    "element": entry.element,
+                    "basis_name": entry.basis_name,
+                    "site_class": entry.site_class,
+                    "alpha_spin": entry.alpha_spin,
+                    "beta_spin": entry.beta_spin,
+                    "net_spin": entry.net_spin,
+                    "net_charge": entry.net_charge,
+                },
+            }
+            if args.json:
+                sys.stdout.write(_json.dumps(out_obj, indent=2) + "\n")
+            else:
+                sys.stdout.write(
+                    f"Entry:        {rec.entry_id}\n"
+                    f"Content Hash: {rec.content_hash}\n"
+                    f"Element/Site: {rec.element} / {rec.site_class}\n"
+                    f"Basis:        {rec.basis_name} ({rec.basis_hash})\n"
+                    f"Spin:         alpha={entry.alpha_spin:.6f}, beta={entry.beta_spin:.6f}, net={entry.net_spin:+.6f}\n"
+                    f"Tier/Store:   {rec.tier} / {rec.storage_tier}\n"
+                    f"Valid:        {rep.valid}\n"
+                )
+            return 0
+
+        if action == "export":
+            if not args.target or not args.atom or not args.site_class:
+                sys.stderr.write(
+                    "ERROR: 'phatpsy library export' requires <state_file>, --atom, and --site-class.\n"
+                )
+                return 2
+            state = CalculationState.load(args.target)
+            deck = None
+            if args.deck:
+                deck_p = str(args.deck)
+                if deck_p.lower().endswith(".json"):
+                    deck = CalculationDeck.from_json(deck_p)
+                else:
+                    deck = CalculationDeck.from_yaml(deck_p)
+            adm_cfg = AdmissionConfig(allow_perturbed=bool(args.allow_perturbed))
+            _, rec = state.export_spectator_state(
+                args.atom,
+                site_class=args.site_class,
+                library=lib,
+                output_path=args.output,
+                deck=deck,
+                owner_subject=owner,
+                tags=tuple(args.tag or ()),
+                entry_id=args.entry_id,
+                basis_name=args.basis,
+                crystal_structure=args.crystal_structure,
+                facet=args.facet,
+                admission_config=adm_cfg,
+            )
+            if args.json:
+                sys.stdout.write(_json.dumps(rec.to_dict(), indent=2) + "\n")
+            else:
+                sys.stdout.write(
+                    f"Exported {rec.entry_id} ({rec.content_hash}) tier={rec.tier} -> {rec.blob_uri}\n"
+                )
+            return 0
+
+        if action == "match":
+            if not args.element:
+                sys.stderr.write("ERROR: 'phatpsy library match' requires --element.\n")
+                return 2
+            q = MatchQuery(
+                element=args.element,
+                site_class=args.site_class,
+                crystal_structure=args.crystal_structure,
+                facet=args.facet,
+                r_nn_bohr=args.r_nn,
+                basis_name=args.basis,
+                role=args.role,
+                match_policy=args.match_policy,
+                basis_mismatch=args.basis_mismatch,
+                owner_subject=owner,
+                include_bundled=True,
+            )
+            hits = match_spectator_library(lib, q, top_k=10)
+            if args.json:
+                sys.stdout.write(_json.dumps([h.to_dict() for h in hits], indent=2) + "\n")
+            else:
+                if not hits:
+                    sys.stdout.write("No matching entries found.\n")
+                else:
+                    for h in hits:
+                        sys.stdout.write(
+                            f"{h.record.entry_id:36s}  score={h.score:+.4f}  exact={h.exact}  "
+                            f"proj={h.basis_projection_needed}  flip={h.spin_flip_needed}\n"
+                        )
+            return 0
+
+        if action == "verify":
+            report = lib.verify_all(owner_subject=owner, include_bundled=True)
+            if args.json:
+                sys.stdout.write(_json.dumps(report, indent=2) + "\n")
+            else:
+                sys.stdout.write(
+                    f"Verified {report['total']} entries: valid={report['valid']}, "
+                    f"invalid={report['invalid']}, stale={report['stale']}\n"
+                )
+            return 0 if report["ok"] else 1
+
+        if action == "prune":
+            pruned: List[str] = []
+            if args.invalid:
+                report = lib.verify_all(owner_subject=owner, include_bundled=False)
+                for item in report["entries"]:
+                    if not item["valid"] and item["storage_tier"] != "bundled":
+                        if lib.delete(item["entry_id"], owner_subject=owner):
+                            pruned.append(item["entry_id"])
+            elif args.target:
+                if lib.delete(args.target, owner_subject=owner):
+                    pruned.append(args.target)
+            else:
+                sys.stderr.write("ERROR: 'phatpsy library prune' requires an entry ID or --invalid.\n")
+                return 2
+            if args.json:
+                sys.stdout.write(_json.dumps({"pruned": pruned}, indent=2) + "\n")
+            else:
+                sys.stdout.write(f"Pruned {len(pruned)} entry(s): {', '.join(pruned) or 'none'}\n")
+            return 0
+
+        sys.stderr.write(f"ERROR: Unknown library action {action!r}.\n")
+        return 2
+    finally:
+        lib.close()
+
+
 def handle_chemisorption(args):
     in_path = Path(args.input)
     deck = load_deck_from_arg(in_path)
@@ -1500,6 +1688,37 @@ def main(argv=None):
         parser.add_argument("--view", action="store_true", help="Launch interactive 3D WebGL EOM visualizer in browser")
         args = parser.parse_args(argv[1:])
         return handle_eom(args)
+
+    # Handle 'library' command
+    if argv and argv[0] == "library":
+        parser = argparse.ArgumentParser(
+            prog="phatpsy library",
+            description="Manage the PHATPSY 2.0 spectator-atom library (list, show, export, match, verify, prune)."
+        )
+        parser.add_argument("action", choices=["list", "show", "export", "match", "verify", "prune"], help="Library operation")
+        parser.add_argument("target", nargs="?", default=None, help="Entry ID (show/prune) or checkpoint state file (export)")
+        parser.add_argument("--library-dir", default=None, help="Local spectator library directory path")
+        parser.add_argument("--atom", default=None, help="Atom ID to export from state")
+        parser.add_argument("--site-class", default=None, help="Site class (bulk, surface, subsurface, step_edge, defect, molecular_fragment)")
+        parser.add_argument("--element", default=None, help="Element symbol filter/query")
+        parser.add_argument("--basis", default=None, help="Basis set name filter/query")
+        parser.add_argument("--tier", default=None, help="Admission tier filter (curated, standard, experimental)")
+        parser.add_argument("--role", default="frozen", choices=["frozen", "cycle0"], help="Consumer role for match policy (default: 'frozen')")
+        parser.add_argument("--match-policy", default=None, choices=["exact", "nearest"], help="Override matching policy ('exact' or 'nearest')")
+        parser.add_argument("--basis-mismatch", default="error", choices=["error", "project"], help="Basis mismatch policy ('error' or 'project')")
+        parser.add_argument("--r-nn", type=float, default=None, help="Nearest-neighbor distance in Bohr for matching")
+        parser.add_argument("--facet", default=None, help="Surface facet descriptor (e.g. '100', '111')")
+        parser.add_argument("--crystal-structure", default=None, help="Crystal structure descriptor (e.g. 'fcc', 'bcc')")
+        parser.add_argument("--deck", default=None, help="Optional calculation deck file (.yaml/.json) providing geometry/provenance for export")
+        parser.add_argument("-o", "--output", default=None, help="Optional output JSON path for export")
+        parser.add_argument("--entry-id", default=None, help="Explicit entry ID when exporting")
+        parser.add_argument("--owner", default=None, help="Owner subject scoping library operations")
+        parser.add_argument("--allow-perturbed", action="store_true", help="Allow soft-perturbed entries into experimental tier on export")
+        parser.add_argument("--invalid", action="store_true", help="Prune entries failing verification checks")
+        parser.add_argument("--tag", action="append", default=None, help="Tag to attach on export (repeatable)")
+        parser.add_argument("--json", action="store_true", help="Emit machine-readable JSON output")
+        args = parser.parse_args(argv[1:])
+        return handle_library(args)
 
     # Handle 'chemisorption' / 'ads' command
     if argv and argv[0] in ("chemisorption", "ads", "chemi"):

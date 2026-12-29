@@ -589,6 +589,79 @@ class CalculationState(dict):
 
         return new_deck
 
+    def admit_spectator_state(
+        self,
+        atom_id: str,
+        *,
+        deck: Optional[Any] = None,
+        config: Optional[Any] = None,
+        expected_net_charge: float = 0.0,
+    ) -> Any:
+        """Evaluate spectator-atom library admission gates (R3) for ``atom_id`` on this state."""
+        from phatpsy.spectator_library import evaluate_admission_gates
+
+        eff_deck = deck if deck is not None else self._deck
+        return evaluate_admission_gates(
+            self,
+            atom_id,
+            deck=eff_deck,
+            config=config,
+            expected_net_charge=expected_net_charge,
+        )
+
+    def export_spectator_state(
+        self,
+        atom_id: str,
+        *,
+        site_class: str,
+        library: Optional[Any] = None,
+        output_path: Optional[Union[str, Path]] = None,
+        deck: Optional[Any] = None,
+        owner_subject: Optional[str] = None,
+        tags: Any = (),
+        entry_id: Optional[str] = None,
+        **kwargs: Any,
+    ) -> Any:
+        """Build, admission-gate, and optionally save/register a lossless v2 spectator entry.
+
+        Returns ``(entry, record)`` when ``library`` is supplied, or ``entry`` otherwise.
+        """
+        from phatpsy.api.storage import DEFAULT_OWNER_SUBJECT
+        from phatpsy.spectator_library import build_library_entry_from_state
+        from phatpsy.spectator_library_store import SpectatorLibrary
+
+        eff_deck = deck if deck is not None else self._deck
+        entry = build_library_entry_from_state(
+            self,
+            atom_id,
+            site_class=site_class,
+            deck=eff_deck,
+            **kwargs,
+        )
+        if output_path is not None:
+            entry.save(output_path)
+        if library is None:
+            return entry
+
+        close_lib = False
+        if isinstance(library, (str, Path)):
+            lib_obj = SpectatorLibrary.local(library)
+            close_lib = True
+        else:
+            lib_obj = library
+        try:
+            eff_owner = owner_subject if owner_subject is not None else DEFAULT_OWNER_SUBJECT
+            rec = lib_obj.add(
+                entry,
+                owner_subject=eff_owner,
+                tags=tuple(tags) if tags is not None else (),
+                entry_id=entry_id,
+            )
+            return entry, rec
+        finally:
+            if close_lib:
+                lib_obj.close()
+
 
 def extract_calculation_state(
     core_state: Any,
