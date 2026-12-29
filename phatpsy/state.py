@@ -35,35 +35,78 @@ class EmbeddedAtomState:
     dipole: List[float] = field(default_factory=lambda: [0.0, 0.0, 0.0])
     fixed: bool = False
     virtual: bool = False
+    # Optional lossless v2 / provenance fields (omitted from to_dict when None for heritage parity)
+    schema_version: Optional[str] = None
+    artifact_role: Optional[str] = None
+    basis_name: Optional[str] = None
+    spin_channels: Optional[Dict[str, List[Dict[str, Any]]]] = None
+    site_class: Optional[str] = None
+    provenance: Optional[Dict[str, Any]] = None
+    metadata: Optional[Dict[str, Any]] = None
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert state to a JSON-serializable dictionary."""
+        _opt_keys = (
+            "schema_version",
+            "artifact_role",
+            "basis_name",
+            "spin_channels",
+            "site_class",
+            "provenance",
+            "metadata",
+        )
         d = asdict(self)
         d["xyz"] = [round(float(c), 6) for c in self.xyz]
         d["nuclear_charge"] = round(float(self.nuclear_charge), 6)
-        d["electronic_charge"] = round(float(self.electronic_charge), 6)
-        d["net_charge"] = round(float(self.net_charge), 6)
-        d["alpha_spin"] = round(float(self.alpha_spin), 6)
-        d["beta_spin"] = round(float(self.beta_spin), 6)
-        d["net_spin"] = round(float(self.net_spin), 6)
-        d["dipole"] = [round(float(c), 6) for c in self.dipole]
+        if self.schema_version == "2.0":
+            d["electronic_charge"] = round(float(self.electronic_charge), 8)
+            d["net_charge"] = round(float(self.net_charge), 8)
+            d["alpha_spin"] = round(float(self.alpha_spin), 8)
+            d["beta_spin"] = round(float(self.beta_spin), 8)
+            d["net_spin"] = round(float(self.net_spin), 8)
+            d["dipole"] = [float(c) for c in self.dipole]
+        else:
+            d["electronic_charge"] = round(float(self.electronic_charge), 6)
+            d["net_charge"] = round(float(self.net_charge), 6)
+            d["alpha_spin"] = round(float(self.alpha_spin), 6)
+            d["beta_spin"] = round(float(self.beta_spin), 6)
+            d["net_spin"] = round(float(self.net_spin), 6)
+            d["dipole"] = [round(float(c), 6) for c in self.dipole]
+        for k in _opt_keys:
+            if d.get(k) is None:
+                d.pop(k, None)
         return d
 
     @classmethod
     def from_dict(cls, data: Dict[str, Any]) -> "EmbeddedAtomState":
-        """Reconstruct EmbeddedAtomState from a dictionary."""
+        """Reconstruct EmbeddedAtomState from a heritage, Stage 5 v1, or lossless v2 dictionary."""
         xyz = [float(c) for c in data.get("xyz", [0.0, 0.0, 0.0])]
+        atomic_number = int(data.get("atomic_number", 0))
+        alpha_spin = float(data.get("alpha_spin", data.get("n_alpha", 0.0)))
+        beta_spin = float(data.get("beta_spin", data.get("n_beta", 0.0)))
+        nuclear_charge = float(data.get("nuclear_charge", atomic_number))
+        electronic_charge = float(
+            data.get("electronic_charge", data.get("total_electrons", alpha_spin + beta_spin))
+        )
+        net_charge = float(data.get("net_charge", nuclear_charge - electronic_charge))
+        net_spin = float(data.get("net_spin", alpha_spin - beta_spin))
+        raw_sc = data.get("spin_channels")
+        spin_channels = dict(raw_sc) if isinstance(raw_sc, dict) else None
+        raw_prov = data.get("provenance")
+        provenance = dict(raw_prov) if isinstance(raw_prov, dict) else None
+        raw_meta = data.get("metadata")
+        metadata = dict(raw_meta) if isinstance(raw_meta, dict) else None
         return cls(
             atom_id=data.get("atom_id"),
             element=data.get("element", "").strip().capitalize(),
-            atomic_number=int(data.get("atomic_number", 0)),
+            atomic_number=atomic_number,
             xyz=xyz,
-            nuclear_charge=float(data.get("nuclear_charge", 0.0)),
-            electronic_charge=float(data.get("electronic_charge", 0.0)),
-            net_charge=float(data.get("net_charge", 0.0)),
-            alpha_spin=float(data.get("alpha_spin", 0.0)),
-            beta_spin=float(data.get("beta_spin", 0.0)),
-            net_spin=float(data.get("net_spin", 0.0)),
+            nuclear_charge=nuclear_charge,
+            electronic_charge=electronic_charge,
+            net_charge=net_charge,
+            alpha_spin=alpha_spin,
+            beta_spin=beta_spin,
+            net_spin=net_spin,
             basis_functions=list(data.get("basis_functions", [])),
             orbitals=list(data.get("orbitals", [])),
             density_matrix=data.get("density_matrix"),
@@ -71,6 +114,34 @@ class EmbeddedAtomState:
             dipole=[float(c) for c in data.get("dipole", [0.0, 0.0, 0.0])],
             fixed=bool(data.get("fixed", False)),
             virtual=bool(data.get("virtual", False)),
+            schema_version=(str(data["schema_version"]) if data.get("schema_version") is not None else None),
+            artifact_role=(str(data["artifact_role"]) if data.get("artifact_role") is not None else None),
+            basis_name=(str(data["basis_name"]) if data.get("basis_name") is not None else None),
+            spin_channels=spin_channels,
+            site_class=(str(data["site_class"]) if data.get("site_class") is not None else None),
+            provenance=provenance,
+            metadata=metadata,
+        )
+
+    def to_frozen_env(
+        self,
+        center: Optional[Union[List[float], Tuple[float, float, float]]] = None,
+        basis_name: Optional[str] = None,
+        *,
+        basis_mismatch: str = "error",
+        occ_threshold: float = 0.5,
+    ) -> Any:
+        """Convert this ``EmbeddedAtomState`` into a :class:`FrozenEnvironmentAtom`."""
+        from phatpsy.embedding import FrozenEnvironmentAtom
+
+        target_center = tuple(float(c) for c in (center if center is not None else self.xyz))
+        target_basis = basis_name if basis_name is not None else (self.basis_name or "DZP")
+        return FrozenEnvironmentAtom.from_embedded_state_dict(
+            self,
+            target_center,
+            basis_name=target_basis,
+            occ_threshold=occ_threshold,
+            basis_mismatch=basis_mismatch,
         )
 
     def save(self, filepath: Union[str, Path]) -> None:
