@@ -26,6 +26,7 @@ SCHEMA_CLASSES = [
     ("CalculationDeck", "Top level of a deck"),
     ("ControlConfig", "`control:` block"),
     ("AtomConfig", "Each entry of `geometry:`"),
+    ("ValenceConfigSpec", "Each entry of an atom's `valence_configs:`"),
     ("SymmetrySpec", "Legacy `symmetry:` form of an atom"),
     ("ElementConfig", "Each entry of `elements:`"),
     ("BasisFunction", "Each entry of an element's `functions:`"),

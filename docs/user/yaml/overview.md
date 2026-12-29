@@ -145,6 +145,15 @@ To exploit molecular point symmetry, an atom can reference another atom:
   serves as the cycle-0 initial guess; add `fixed_state: true` (or set
   `control.spectator_update: frozen`) to hold it frozen.
 
+### Multi-`valence_config` CI, Entangled $O_h$ Bath & QDPT-SOC
+
+For transition-metal clusters with competing local configurations (for example, $3d^8 4s^2$, $3d^9 4s^1$, and $3d^{10} 4s^0$ on FCC Ni), PHATPSY 2.0 supports opt-in multi-configuration CI, entangled neighbor baths, and first-principles spin-orbit coupling. All keys are default-stripped when unused (zero impact on existing `deck_hash` values); see the [generated YAML key reference](reference.md) for full types, defaults, and enum values:
+
+* **`geometry[].valence_configs`** (`ValenceConfigSpec` list): Declares candidate per-atom local configuration manifolds (for example, shell occupation ranges such as `d` in `[8, 9, 10]`) alongside or instead of a single fixed `valence_config`.
+* **`control.vb_ci_mode` & `control.spin_sector_scan`**: Selects full CAS vs. spin-complete restricted-configuration CI (bounded by `vb_ci_max_charge_transfer`, `vb_ci_max_d_holes`, and `vb_ci_enforce_spin_complete`) and optionally scans candidate `2*S_z` sectors variationally to select `argmin E(2*S_z)`.
+* **`control.entangled_bath` & `control.spectator_projector_mode`**: Enables symmetry-adapted neighbor-bath embedding (such as the 6-orbital $O_h$ bath `oh_6orb` with optional DMET neutrality via `entangled_bath_neutrality`), smooth occupation-weighted Pauli projection (`core_smooth_pauli`), degenerate-multiplet state averaging (`vb_ci_state_average_degeneracy`), and the super-cycle neutrality guard (`super_cycle_neutrality_guard`).
+* **`control.soc_mode` & `control.soc_quantization_axis`**: Enables opt-in first-principles QDPT-SOC (`qdpt_somf` or `qdpt_1e`) over spin-free CI roots (with `soc_nroots`, `soc_include_delta_ms`, and `soc_somf_primitives`) to evaluate orbital and total magnetic moments. Spin-only runs (`soc_mode: "none"`) explicitly report `orbital_moment_model: "absent_no_soc"` and `total_moment_gate_status: "blocked_on_soc"`.
+
 !!! tip "Clean-slab frozen workflow for chemisorption"
     For adsorption energies ($E_{\text{ads}}$), converge the **clean slab** with the
     spectator equivalence super-cycle first, then hold spectators frozen (`fixed_state: true`

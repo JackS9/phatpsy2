@@ -32,7 +32,7 @@ from pathlib import Path
 import platform
 import sys
 import time
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -82,7 +82,9 @@ from phatpsy.vb_driver import (  # noqa: E402
 
 CANONICAL_DECK_REL = "examples/Ni13_bulk_localized_vb.yaml"
 SUPER_CYCLE_DECK_REL = "examples/Ni13_bulk_super_cycle_localized_vb.yaml"
+MULTI_CONFIG_DECK_REL = "examples/Ni13_bulk_multi_config_localized_vb.yaml"
 BULK_SC_STATE_REL = "data/showcase/states/ni_bulk_super_cycle_sz.json"
+BULK_MC_STATE_REL = "data/showcase/states/ni_bulk_multi_config_oh_bath_sz.json"
 DEFAULT_OUTPUT = REPO_ROOT / "data" / "showcase" / "bulk_ni_showcase.json"
 DEFAULT_CACHE = REPO_ROOT / "build" / "bulk_ni_showcase_cache.json"
 
@@ -947,6 +949,546 @@ def _run_bulk_super_cycle_rungs(
     return sc_records, pricing, exported_state_info
 
 
+def _extract_mc_observables(
+    res: Mapping[str, Any],
+    *,
+    corr: str,
+    cluster_label: str,
+    soc_enabled: bool,
+    ni_atom_id: str = "Ni1",
+    include_per_atom_mean: bool = False,
+) -> Dict[str, Any]:
+    """Extract honest, standardized observables for a Stage 4 multi-valence-config CI rung."""
+    ssm = res.get("shell_spin_moments") or {}
+    if include_per_atom_mean and isinstance(ssm.get("per_atom_mean"), Mapping):
+        m_blk = ssm["per_atom_mean"]
+    else:
+        m_blk = (ssm.get("per_atom") or {}).get(ni_atom_id) or {}
+    mu_3d = float(m_blk.get("mu_3d_spin", 0.0))
+    mu_cond = float(m_blk.get("mu_cond_spin", 0.0))
+    mu_spin_tot = float(m_blk.get("mu_spin_total", mu_3d + mu_cond))
+    mu_orb = float(m_blk.get("mu_orbital", 0.0))
+    mu_tot = float(m_blk.get("mu_total", mu_spin_tot + mu_orb))
+
+    vcw = res.get("valence_config_weights") or {}
+    aw = (vcw.get("per_atom") or {}).get(ni_atom_id) or {}
+    d_w = dict(aw.get("d_weights") or {})
+    ds_w = dict(aw.get("ds_weights") or {})
+
+    e_vb = float(res["total_energy"])
+    e_tot = float(res["mc_pdft"]["energy_ha"]) if corr == "mc_pdft" and isinstance(res.get("mc_pdft"), Mapping) else e_vb
+    fc_vir = (
+        round(float(res["full_cluster_virial_ratio"]), 6)
+        if res.get("full_cluster_virial_ratio") is not None
+        else None
+    )
+    obs: Dict[str, Any] = {
+        "total_energy_ha": round(e_tot, 8),
+        "vb_reference_energy_ha": round(e_vb, 8),
+        "correlation_shift_mha": round((e_tot - e_vb) * HARTREE_TO_MHA, 4),
+        "virial_ratio": round(float(res["virial_ratio"]), 6) if res.get("virial_ratio") is not None else None,
+        "full_cluster_virial_ratio": fc_vir,
+        "cluster_label": cluster_label,
+        "lattice_constant_input_bohr": round(FCC_NI_A0_BOHR, 6),
+        "r_nn_input_bohr": round(FCC_NI_R_NN_BOHR, 6),
+        "correlation_family": "mc_pdft" if corr == "mc_pdft" else "none",
+        "spectator_treatment": "multi_config_oh_bath" if "oh_bath" in cluster_label else "all_active_multi_config",
+        "orbital_moment_model": str(ssm.get("orbital_moment_model", "absent_no_soc")),
+        "total_moment_gate_status": str(ssm.get("total_moment_gate_status", "blocked_on_soc")),
+        "partitioning_scheme": str(ssm.get("partitioning_scheme", "core_projected_valence_lowdin")),
+        "n_determinants": int(res["n_determinants"]) if res.get("n_determinants") is not None else None,
+        "shell_spin_moments": {
+            "mu_3d_spin": round(mu_3d, 8),
+            "mu_cond_spin": round(mu_cond, 8),
+            "mu_spin_total": round(mu_spin_tot, 8),
+            "mu_orbital": round(mu_orb, 8),
+            "mu_total": round(mu_tot, 8),
+            "sum_rule_residual": float(ssm.get("max_sum_rule_residual", 0.0)),
+            "n_3d_total": round(float(m_blk.get("n_3d_total", 0.0)), 6) if "n_3d_total" in m_blk else None,
+            "n_cond_total": round(float(m_blk.get("n_cond_total", 0.0)), 6) if "n_cond_total" in m_blk else None,
+            "n_valence_total": round(float(m_blk.get("n_valence_total", 0.0)), 6) if "n_valence_total" in m_blk else None,
+        },
+        "valence_config_weights": {
+            "weight_definition": str(vcw.get("weight_definition", "orthonormal_lowdin_ci_weights")),
+            "provenance_note": str(
+                vcw.get(
+                    "provenance_note",
+                    "orthonormal_lowdin_ci_weights; Jo & Sawatzky d8/d9/d10 weights are model-derived diagnostics, not measured targets",
+                )
+            ),
+            "d_weights": {k: round(float(v), 8) for k, v in sorted(d_w.items())},
+            "ds_weights": {k: round(float(v), 8) for k, v in sorted(ds_w.items())},
+            "w_d8": round(float(d_w.get("d8", 0.0)), 8),
+            "w_d9": round(float(d_w.get("d9", 0.0)), 8),
+            "w_d10": round(float(d_w.get("d10", 0.0)), 8),
+            "mean_d_occ": round(float(aw.get("mean_d_occ", 0.0)), 6),
+            "mean_s_occ": round(float(aw.get("mean_s_occ", 0.0)), 6),
+            "weight_sum": round(float(aw.get("weight_sum", 0.0)), 12),
+        },
+    }
+    if soc_enabled and isinstance(res.get("qdpt_soc"), Mapping):
+        qs = res["qdpt_soc"]
+        obs["qdpt_soc"] = {
+            "mode": str(qs["mode"]),
+            "n_spin_free_states": int(qs["n_spin_free_states"]),
+            "sectors": list(qs["sectors"]),
+            "ground_degeneracy": int(qs["ground_degeneracy"]),
+            "ground_energy_ha": round(float(qs["ground_energy_ha"]), 8),
+            "soc_energy_lowering_ha": round(float(qs["soc_energy_lowering_ha"]), 8),
+            "hermiticity_err": float(qs["hermiticity_err"]),
+            "mu_spin_so": round(float(qs["mu_spin_so"]), 8),
+            "mu_orbital_total": round(float(qs["mu_orbital_total"]), 8),
+            "mu_total_so": round(float(qs["mu_total_so"]), 8),
+            "levels_cm": list(qs.get("levels_cm", [])[:6]),
+        }
+        if isinstance(ssm.get("benchmark_gate"), Mapping):
+            obs["benchmark_gate"] = dict(ssm["benchmark_gate"])
+    if isinstance(res.get("spin_sector_scan"), Mapping):
+        scan = res["spin_sector_scan"]
+        obs["spin_sector_scan"] = {
+            "selection_rule": str(scan.get("selection_rule", "variational_min_energy")),
+            "selected_net_spin": int(scan["selected_net_spin"]),
+            "candidates": [
+                {
+                    "net_spin": int(c["net_spin"]),
+                    "energy_ha": round(float(c["energy_ha"]), 12),
+                    "converged": bool(c["converged"]),
+                    "stop_reason": str(c["stop_reason"]),
+                    "n_determinants": int(c["n_determinants"]) if c.get("n_determinants") is not None else None,
+                }
+                for c in scan.get("candidates", [])
+            ],
+        }
+    if isinstance(res.get("entangled_bath"), Mapping):
+        obs["entangled_bath"] = dict(res["entangled_bath"])
+    sc_blk = extract_super_cycle_block(res)
+    if sc_blk:
+        obs["super_cycle"] = sc_blk
+    return obs
+
+
+def _run_bulk_multi_config_rungs(
+    *,
+    export_state_path: Path = REPO_ROOT / BULK_MC_STATE_REL,
+) -> Tuple[List[Dict[str, Any]], Dict[str, Any]]:
+    """Compute Stage 4 additive multi-valence-config CI, oh_6orb, MC-PDFT, and QDPT-SOC rungs."""
+    import json
+    from phatpsy.bovb_breathing_leg import measure_ni_bovb_breathing_leg
+    from phatpsy.qdpt_soc import (
+        NI_BENCHMARK_TOL_MU_B,
+        NI_BENCHMARK_TOTAL_MU_B,
+        evaluate_atomic_ni_3f_oracle,
+    )
+    from phatpsy.schema import AtomConfig, ControlConfig
+    from phatpsy.spectator_library import build_library_entry_from_state, evaluate_admission_gates
+    from phatpsy.valence_config_ci import (
+        build_multi_config_ni_vb_specs,
+        count_restricted_determinants,
+    )
+
+    mc_cache_path = REPO_ROOT / "build" / "bulk_ni_multi_config_cache.json"
+    mc_cache = load_cache(mc_cache_path)
+    cached_rungs: Dict[str, Any] = mc_cache.setdefault("rungs", {})
+    cached_meta: Dict[str, Any] = mc_cache.setdefault("meta", {})
+
+    def _build_ni2_mc_deck(basis: str, *, soc_mode: str, max_cycles: int) -> CalculationDeck:
+        half_r = 0.5 * FCC_NI_R_NN_BOHR
+        atoms = [
+            AtomConfig(id="Ni1", element="Ni", xyz=[0.0, 0.0, -half_r], basis=basis, active=True, spin="up"),
+            AtomConfig(id="Ni2", element="Ni", xyz=[0.0, 0.0, +half_r], basis=basis, active=True, spin="up"),
+        ]
+        specs = build_multi_config_ni_vb_specs(atoms, domain_mode="bond_local", include_cores=False)
+        return CalculationDeck(
+            title=f"Ni2 CAS(20e,12o) Multi-Config ({basis})",
+            geometry=atoms,
+            control=ControlConfig(
+                method="localized_vb",
+                default_basis=basis,
+                integral_backend="sto_ng",
+                sto_ng_primitives=6,
+                core_embedding="exact_backprojected",
+                vb_orbital_specs=specs,
+                spin_sector_scan=[0, 2, 4],
+                optimize_orbitals=True,
+                max_cycles=max_cycles,
+                convergence=1.0e-5,
+                soc_mode=soc_mode,
+                soc_nroots=8,
+                soc_somf_primitives=4,
+            ),
+        )
+
+    def _build_ni13_mc_deck(
+        *,
+        basis_act: str = "SZ",
+        basis_spec: str = "SZ",
+        spin_sector_scan: Optional[List[int]] = None,
+        net_spin: int = 2,
+        mc_pdft: bool = False,
+        soc_mode: str = "none",
+        soc_nroots: int = 12,
+        mismatch: str = "error",
+    ) -> CalculationDeck:
+        dk = CalculationDeck.from_yaml(REPO_ROOT / MULTI_CONFIG_DECK_REL)
+        for atom in dk.geometry:
+            atom.basis = basis_act if atom.is_active else basis_spec
+        dk.control.default_basis = basis_spec
+        dk.control.sto_ng_primitives = 6
+        dk.control.spectator_update = "auto"
+        dk.control.super_cycle_basis_mismatch = mismatch
+        dk.control.max_super_cycles = 20
+        dk.control.super_cycle_damping = 0.5
+        dk.control.super_cycle_diis = True
+        dk.control.spin_sector_scan = list(spin_sector_scan) if spin_sector_scan is not None else None
+        if spin_sector_scan is None:
+            dk.control.target_spin = int(net_spin)
+            dk.net_spin = int(net_spin)
+        if mc_pdft:
+            dk.control.mc_pdft_functional = "ftpbe"
+            dk.control.mc_pdft_grid_level = 4
+            dk.control.mc_pdft_slab_mode = "s1"
+        dk.control.soc_mode = soc_mode
+        dk.control.soc_nroots = int(soc_nroots)
+        dk.control.soc_somf_primitives = 4
+        return dk
+
+    mc_rungs: List[Dict[str, Any]] = []
+
+    def _finalize_mc_rung(
+        rung_id: str,
+        preset: str,
+        basis_lbl: str,
+        dk: CalculationDeck,
+        res: Mapping[str, Any],
+        *,
+        corr: str,
+        cluster_label: str,
+        soc_enabled: bool,
+        wt: float,
+        summary: str,
+        notes: List[str],
+        include_per_atom_mean: bool = False,
+    ) -> Dict[str, Any]:
+        e_tot, conv, drift = extract_energy_and_conv(res, corr)
+        sc_blk = extract_super_cycle_block(res)
+        if sc_blk and not sc_blk.get("converged", False):
+            conv = ConvergenceRecord(
+                converged=False,
+                stop_reason=str(sc_blk.get("stop_reason") or "max_super_cycles_reached"),
+                grad_norm=conv.grad_norm if conv.grad_norm is not None else 0.0,
+                iterations=int(sc_blk.get("outer_cycles", conv.iterations)),
+            )
+        obs = _extract_mc_observables(
+            res,
+            corr=corr,
+            cluster_label=cluster_label,
+            soc_enabled=soc_enabled,
+            include_per_atom_mean=include_per_atom_mean,
+        )
+        obs["eda"] = extract_eda_compact(res, dk, system_name=f"Bulk Ni Multi-Config ({rung_id})")
+        interp = extract_interpretability(res, dk, drift=drift, spin_ordering="variational")
+        rec = ShowcaseRungRecord(
+            rung_id=rung_id,
+            preset=preset,
+            basis=basis_lbl,
+            deck_hash=compute_canonical_deck_hash(dk),
+            convergence=conv,
+            observables=obs,
+            interpretability=interp,
+            wall_time_s=round(float(wt), 3),
+            is_reference=False,
+            method_summary=summary,
+            notes=notes,
+        ).to_dict()
+        cached_rungs[rung_id] = rec
+        save_cache(mc_cache_path, mc_cache)
+        sm = obs["shell_spin_moments"]
+        _log(
+            f"  [done] {rung_id}: E={e_tot:.6f} Ha, mu_3d={sm['mu_3d_spin']:+.4f}, "
+            f"mu_cond={sm['mu_cond_spin']:+.4f}, mu_L={sm['mu_orbital']:+.4f}, "
+            f"mu_tot={sm['mu_total']:+.4f}, gate={obs['total_moment_gate_status']}, "
+            f"conv={conv.converged} ({conv.stop_reason}), {wt:.1f}s"
+        )
+        return rec
+
+    # Rung 1: Ni2 CAS(20e,12o) SZ exact-FCI oracle (spin-only)
+    if "mc_ni2_cas20_12_sz" in cached_rungs:
+        _log("  [cache] mc_ni2_cas20_12_sz")
+        mc_rungs.append(cached_rungs["mc_ni2_cas20_12_sz"])
+    else:
+        dk1 = _build_ni2_mc_deck("SZ", soc_mode="none", max_cycles=30)
+        _log("  [mc] mc_ni2_cas20_12_sz (Ni2 CAS(20e,12o), SZ/STO-6G, spin_sector_scan=[0,2,4])...")
+        t0 = time.perf_counter()
+        r1 = run_localized_vb(dk1, quiet=True)
+        mc_rungs.append(
+            _finalize_mc_rung(
+                "mc_ni2_cas20_12_sz",
+                "mc_ni2_cas20_12_sz",
+                "SZ",
+                dk1,
+                r1,
+                corr="none",
+                cluster_label="ni2_all_active",
+                soc_enabled=False,
+                wt=time.perf_counter() - t0,
+                summary="All-active Ni2 CAS(20e,12o) exact-FCI oracle (SZ/STO-6G, bond_local, spin_sector_scan=[0,2,4], spin-only)",
+                notes=[
+                    "Exact full-valence CAS(20e,12o) oracle over candidate 2*S_z in {0, 2, 4}; selects variational minimum E(2*S_z).",
+                    "Spin-only run (soc_mode='none'): orbital_moment_model='absent_no_soc', total_moment_gate_status='blocked_on_soc'.",
+                ],
+                include_per_atom_mean=True,
+            )
+        )
+
+    # Rung 2: Ni2 CAS(20e,12o) DZ exact-FCI oracle + QDPT-SOC
+    if "mc_ni2_cas20_12_dz_soc" in cached_rungs:
+        _log("  [cache] mc_ni2_cas20_12_dz_soc")
+        mc_rungs.append(cached_rungs["mc_ni2_cas20_12_dz_soc"])
+    else:
+        dk2 = _build_ni2_mc_deck("DZ", soc_mode="qdpt_somf", max_cycles=30)
+        _log("  [mc] mc_ni2_cas20_12_dz_soc (Ni2 CAS(20e,12o), DZ/STO-6G, QDPT-SOC)...")
+        t0 = time.perf_counter()
+        r2 = run_localized_vb(dk2, quiet=True)
+        mc_rungs.append(
+            _finalize_mc_rung(
+                "mc_ni2_cas20_12_dz_soc",
+                "mc_ni2_cas20_12_dz_soc",
+                "DZ",
+                dk2,
+                r2,
+                corr="none",
+                cluster_label="ni2_all_active",
+                soc_enabled=True,
+                wt=time.perf_counter() - t0,
+                summary="All-active Ni2 CAS(20e,12o) exact-FCI oracle + QDPT-SOC (DZ/STO-6G, bond_local, spin_sector_scan=[0,2,4])",
+                notes=[
+                    "Split 3d/4s DZ basis with first-principles AMFI/SOMF QDPT-SOC (zero empirical tuning).",
+                    "Total moment gate evaluated strictly on mu_spin_total + mu_orbital vs fixed 0.61 +/- 0.01 mu_B/atom benchmark.",
+                ],
+                include_per_atom_mean=True,
+            )
+        )
+
+    # Rung 3: Embedded FCC Ni1/Ni12 oh_6orb SZ super-cycle (variational spin_sector_scan=[0,2,4], spin-only)
+    selected_ni13_spin = cached_meta.get("selected_ni13_spin")
+    if "mc_ni1_ni12_oh_bath_sz" in cached_rungs and selected_ni13_spin is not None:
+        _log(f"  [cache] mc_ni1_ni12_oh_bath_sz (selected_net_spin={selected_ni13_spin})")
+        mc_rungs.append(cached_rungs["mc_ni1_ni12_oh_bath_sz"])
+    else:
+        dk3 = _build_ni13_mc_deck(spin_sector_scan=[0, 2, 4], soc_mode="none")
+        _log("  [mc] mc_ni1_ni12_oh_bath_sz (Ni1/Ni12 oh_6orb SZ/STO-6G, spin_sector_scan=[0,2,4])...")
+        t0 = time.perf_counter()
+        r3 = run_localized_vb(dk3, quiet=True)
+        selected_ni13_spin = int(r3["spin_sector_scan"]["selected_net_spin"])
+        cached_meta["selected_ni13_spin"] = selected_ni13_spin
+        mc_rungs.append(
+            _finalize_mc_rung(
+                "mc_ni1_ni12_oh_bath_sz",
+                "mc_ni1_ni12_oh_bath_sz",
+                "SZ",
+                dk3,
+                r3,
+                corr="none",
+                cluster_label="ni1_ni12_oh_bath",
+                soc_enabled=False,
+                wt=time.perf_counter() - t0,
+                summary="Embedded FCC Ni1/Ni12 oh_6orb CAS(20e,12o) super-cycle (SZ/STO-6G, core_smooth_pauli, variational 2*S_z, spin-only)",
+                notes=[
+                    "6-orbital O_h symmetry-adapted entangled neighbor bath with smooth occupation-weighted Pauli projection, SA-CI, and DMET neutrality.",
+                    "Non-variational outer super-cycle fixed point; spin-only run stays absent_no_soc / blocked_on_soc.",
+                ],
+            )
+        )
+
+    # Rung 4: Contract C1 post-VB unrelaxed spin-resolved MC-PDFT (ftPBE, grid 4) atop oh_6orb SZ at 2*S_z*
+    if "mc_ni1_ni12_oh_bath_mc_pdft_sz" in cached_rungs:
+        _log("  [cache] mc_ni1_ni12_oh_bath_mc_pdft_sz")
+        mc_rungs.append(cached_rungs["mc_ni1_ni12_oh_bath_mc_pdft_sz"])
+    else:
+        dk4 = _build_ni13_mc_deck(net_spin=int(selected_ni13_spin), mc_pdft=True, soc_mode="none")
+        _log(f"  [mc] mc_ni1_ni12_oh_bath_mc_pdft_sz (ftPBE grid 4, net_spin={selected_ni13_spin})...")
+        t0 = time.perf_counter()
+        r4 = run_localized_vb(dk4, quiet=True)
+        mc_rungs.append(
+            _finalize_mc_rung(
+                "mc_ni1_ni12_oh_bath_mc_pdft_sz",
+                "mc_ni1_ni12_oh_bath_mc_pdft_sz",
+                "SZ",
+                dk4,
+                r4,
+                corr="mc_pdft",
+                cluster_label="ni1_ni12_oh_bath",
+                soc_enabled=False,
+                wt=time.perf_counter() - t0,
+                summary=f"Post-VB unrelaxed spin-resolved MC-PDFT ftPBE (grid=4, s1) atop Ni1/Ni12 oh_6orb SZ super-cycle (2*S_z*={selected_ni13_spin})",
+                notes=[
+                    "Contract C1 (R10 Option A): unrelaxed spin-resolved MC-PDFT evaluated once atop converged VB super-cycle; never summed with PT2.",
+                    "Uses the converged neutral oh_6orb active RDMs directly (including mu_bath_ha shift and SA-CI averaging).",
+                ],
+            )
+        )
+
+    # Rung 5: First-principles QDPT-SOC (qdpt_somf) on converged Ni1/Ni12 oh_6orb SZ super-cycle + state export
+    exported_mc_state: Dict[str, Any] = cached_meta.get("exported_state", {})
+    if "mc_ni1_ni12_oh_bath_soc_sz" in cached_rungs and exported_mc_state and export_state_path.is_file():
+        _log("  [cache] mc_ni1_ni12_oh_bath_soc_sz")
+        mc_rungs.append(cached_rungs["mc_ni1_ni12_oh_bath_soc_sz"])
+    else:
+        dk5 = _build_ni13_mc_deck(net_spin=int(selected_ni13_spin), soc_mode="qdpt_somf", soc_nroots=12)
+        _log(f"  [mc] mc_ni1_ni12_oh_bath_soc_sz (QDPT-SOC qdpt_somf, net_spin={selected_ni13_spin})...")
+        t0 = time.perf_counter()
+        r5 = run_localized_vb(dk5, quiet=True)
+        wt5 = time.perf_counter() - t0
+        rec5 = _finalize_mc_rung(
+            "mc_ni1_ni12_oh_bath_soc_sz",
+            "mc_ni1_ni12_oh_bath_soc_sz",
+            "SZ",
+            dk5,
+            r5,
+            corr="none",
+            cluster_label="ni1_ni12_oh_bath",
+            soc_enabled=True,
+            wt=wt5,
+            summary=f"Embedded FCC Ni1/Ni12 oh_6orb SZ super-cycle + first-principles QDPT-SOC (qdpt_somf, 2*S_z*={selected_ni13_spin})",
+            notes=[
+                "Only embedded rung where total_moment_gate_status='evaluated' against fixed 0.61 +/- 0.01 mu_B/atom benchmark (zero tuning).",
+                "Exports converged lossless v2 embedded Ni1 state with valence_config_weights and QDPT-SOC provenance.",
+            ],
+        )
+        mc_rungs.append(rec5)
+
+        adm = evaluate_admission_gates(r5, "Ni1", deck=dk5)
+        entry = build_library_entry_from_state(
+            r5,
+            "Ni1",
+            site_class="bulk",
+            deck=dk5,
+            crystal_structure="fcc",
+            enforce_admission=False,
+            metadata={
+                "source_dataset": "data/showcase/bulk_ni_showcase.json",
+                "source_rung_id": "mc_ni1_ni12_oh_bath_soc_sz",
+                "source_deck": MULTI_CONFIG_DECK_REL,
+                "active_atom_id": "Ni1",
+                "selected_net_spin": int(selected_ni13_spin),
+            },
+        )
+        export_state_path.parent.mkdir(parents=True, exist_ok=True)
+        export_state_path.write_text(json.dumps(entry.to_dict(), indent=2) + "\n", encoding="utf-8")
+        exported_mc_state = {
+            "path": BULK_MC_STATE_REL,
+            "schema_version": entry.schema_version,
+            "content_hash": entry.provenance.get("content_hash"),
+            "basis_hash": (entry.provenance.get("basis") or {}).get("basis_hash"),
+            "net_spin": float(entry.net_spin),
+            "total_electrons": float(entry.electronic_charge),
+            "admission_admitted": bool(adm.admitted),
+            "admission_tier": str(adm.tier),
+            "admission_reasons": list(adm.reasons),
+        }
+        cached_meta["exported_state"] = exported_mc_state
+        save_cache(mc_cache_path, mc_cache)
+        _log(
+            f"  [export] {BULK_MC_STATE_REL}: net_spin={entry.net_spin:+.6f}, "
+            f"admitted={adm.admitted} (tier={adm.tier})"
+        )
+
+    # Diagnostics & external oracles (computed once, cached)
+    if "diagnostics" in cached_meta:
+        diag = cached_meta["diagnostics"]
+    else:
+        _log("  [diag] Computing BOVB breathing-leg (SZ, DZ), NIST Ni 3F oracle (SZ, DZ), and Ni4 guardrail counts...")
+        bovb_sz = measure_ni_bovb_breathing_leg(basis="SZ", system="ni_atom", n_prim=6)
+        bovb_dz = measure_ni_bovb_breathing_leg(basis="DZ", system="ni_atom", n_prim=6)
+        ni3f_sz = evaluate_atomic_ni_3f_oracle(basis_name="SZ", mode="qdpt_somf", n_prim_1e=6, n_prim_2e=4)
+        ni3f_dz = evaluate_atomic_ni_3f_oracle(basis_name="DZ", mode="qdpt_somf", n_prim_1e=6, n_prim_2e=4)
+        # Drop nested heavy soc_result payloads for compact showcase JSON
+        ni3f_sz.pop("soc_result", None)
+        ni3f_dz.pop("soc_result", None)
+
+        # Ni4 restricted-config determinant count guardrail comparison vs CAS(40e, 24o)
+        orb_atom_ni4 = [ia for ia in range(4) for _ in range(6)]
+        orb_shell_ni4 = ["d", "d", "d", "d", "d", "s"] * 4
+        ni4_dets_h2_q1 = count_restricted_determinants(
+            24, (20, 20), orb_atom_ni4, orb_shell_ni4, 4,
+            nominal_active_electrons=[10, 10, 10, 10],
+            max_charge_transfer=1, max_d_holes=2, is_3d_metal=[True] * 4,
+        )
+        ni4_dets_h1_q0 = count_restricted_determinants(
+            24, (20, 20), orb_atom_ni4, orb_shell_ni4, 4,
+            nominal_active_electrons=[10, 10, 10, 10],
+            max_charge_transfer=0, max_d_holes=1, is_3d_metal=[True] * 4,
+        )
+        diag = {
+            "bovb_breathing_leg": {"SZ": bovb_sz, "DZ": bovb_dz},
+            "nist_ni_3f_oracle": {"SZ": ni3f_sz, "DZ": ni3f_dz},
+            "restricted_config_ni4_guardrail": {
+                "full_cas_40_24_dets_2sz0": 112996225,
+                "guardrail_limit": 1000000,
+                "restricted_h2_q1_2sz0_dets": int(ni4_dets_h2_q1),
+                "restricted_h1_q0_2sz0_dets": int(ni4_dets_h1_q0),
+                "exceeds_guardrail_for_h2_q1": bool(ni4_dets_h2_q1 > 1000000),
+            },
+        }
+        cached_meta["diagnostics"] = diag
+        save_cache(mc_cache_path, mc_cache)
+
+    mc_prov: Dict[str, Any] = {
+        "companion_deck": MULTI_CONFIG_DECK_REL,
+        "exported_state": exported_mc_state,
+        "benchmark_contract": {
+            "total_mu_b": float(NI_BENCHMARK_TOTAL_MU_B),
+            "tol_mu_b": float(NI_BENCHMARK_TOL_MU_B),
+            "reported_components": {
+                "mu_3d_spin": 0.656,
+                "mu_orbital": 0.055,
+                "mu_cond_spin": -0.105,
+                "note": "Reported separately; acceptance gate applies strictly to total sum 0.61 +/- 0.01 mu_B/atom on QDPT-SOC rungs only.",
+            },
+            "jo_sawatzky_status": "model_derived_diagnostic_only_never_calibration_target",
+        },
+        "stretch_rung_dz_mixed": {
+            "status": "deferred_to_overnight_or_gcp",
+            "note": "Full DZ_mixed (DZ active Ni1 / SZ spectators) oh_6orb super-cycle with QDPT-SOC is deferred to overnight/GCP compute; SZ oh_6orb and DZ Ni2 exact-FCI oracle are included directly.",
+        },
+        "bovb_breathing_leg": diag["bovb_breathing_leg"],
+        "nist_ni_3f_oracle": diag["nist_ni_3f_oracle"],
+        "restricted_config_ni4_guardrail": diag["restricted_config_ni4_guardrail"],
+        "honest_gap_disclosure": (
+            "All Stage 4 multi-valence-config CI rungs are pure first-principles predictions with zero "
+            "empirical tuning toward 0.61 +/- 0.01 mu_B/atom. Finite-cluster open boundary conditions "
+            "(Ni1/Ni12 cuboctahedron, 12 NN spectators; Ni2 dimer), minimal SZ basis on the embedded "
+            "oh_6orb super-cycle (zero 3d radial breathing vs -1.827 eV d9s1-d8s2 breathing shift at DZ), "
+            "and discrete 2*S_z quantization on small finite clusters leave a measurable gap relative to "
+            "the periodic itinerant FCC bulk saturation moment."
+        ),
+        "where_ran": build_where_ran_block(sum(float(r["wall_time_s"]) for r in mc_rungs)),
+    }
+    return mc_rungs, mc_prov
+
+
+def update_bulk_ni_multi_config(output_path: Path = DEFAULT_OUTPUT) -> Dict[str, Any]:
+    """Preserve all frozen baseline (0..9) and single-config super-cycle (10..12) rungs
+    untouched and append Stage 4 multi-valence-config CI rungs (13+)."""
+    import json
+
+    t0 = time.perf_counter()
+    data = json.loads(output_path.read_text(encoding="utf-8"))
+    base_rungs = [r for r in data["rungs"] if not r["rung_id"].startswith("mc_ni")]
+    mc_rungs, mc_prov = _run_bulk_multi_config_rungs()
+    data["rungs"] = base_rungs + mc_rungs
+    mc_prov["where_ran"] = build_where_ran_block(round(time.perf_counter() - t0, 3))
+    data.setdefault("provenance", {})["multi_valence_config_ci"] = mc_prov
+    data["code_version"] = git_short_sha()
+    assert_valid_showcase_dataset(data)
+    output_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    _log(
+        f"Updated {output_path} with {len(mc_rungs)} multi-config rungs "
+        f"({len(base_rungs)} preserved + {len(mc_rungs)} appended = {len(data['rungs'])} total)."
+    )
+    return data
+
+
 def update_bulk_ni_super_cycle(output_path: Path = DEFAULT_OUTPUT) -> Dict[str, Any]:
     """Preserve frozen baseline rungs 0..9 and append computed Bulk Ni super-cycle rungs."""
     import json
@@ -983,8 +1525,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Preserve existing frozen baseline rungs 0..9 and append/refresh super-cycle rungs + ΔE_super.",
     )
+    parser.add_argument(
+        "--update-multi-config",
+        action="store_true",
+        help="Preserve frozen baseline (0..9) and super-cycle (10..12) rungs and append Stage 4 multi-config CI rungs.",
+    )
     args = parser.parse_args(argv)
 
+    if args.update_multi_config:
+        update_bulk_ni_multi_config(output_path=args.output)
+        return 0
     if args.update_super_cycle:
         update_bulk_ni_super_cycle(output_path=args.output)
         return 0

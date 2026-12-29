@@ -99,6 +99,27 @@ geometry:
   `O(3)` transformations (`symmetry_matrix` composed with frame alignment), and opposite
   spin orientations are handled via explicit `spin_flip`.
 
+### Fractional-Spin, Multi-Config & QDPT-SOC Extensions (Schema v2)
+
+Lossless v2 entries natively preserve arbitrary fractional `(w_alpha, w_beta)` occupations
+and propagate multi-configuration and spin-orbit diagnostics without changing schema
+version `2.0`:
+
+* **Shell-separated Gate 7 locality:** For $3d$ transition metals, Gate 7 evaluates
+  compact `core_3d` locality separately from more diffuse hybridized `diffuse_sp`
+  valence tails (`own_atom_character_by_shell`), preventing physically valid metallic
+  $4s$ hybridization from being falsely rejected.
+* **Fractional-spin matching (`spin_tol` and `spin_mode`):** Both `MatchQuery` and
+  `library://match?...` URIs accept `spin_tol` (for tolerance-bounded spin matching) and
+  `spin_mode` (including `emergent_polarized` for matching polarized fractional-spin
+  entries with automatic `spin_flip` alignment on opposite sign, and `closed_shell`).
+* **Multi-config & SOC provenance:** Under `provenance.spin` and
+  `provenance.electronic_structure`, admitted entries record `valence_config_weights`
+  (with Jo & Sawatzky weights explicitly tagged as model-derived diagnostics),
+  `mu_3d_spin`, `mu_cond_spin`, `mu_orbital`, `mu_total`, `orbital_moment_model`,
+  `total_moment_gate_status`, `partitioning_scheme`, and (when active) `benchmark_gate`
+  and `method.soc_mode`.
+
 !!! note "Analytical Gradients and Orbital-Optimized MC-PDFT"
     Analytical nuclear gradients are currently disabled for decks with `embedded_state`,
     spin-resolved spectators, or `spectator_library` active (falling back to finite
