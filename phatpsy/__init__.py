@@ -29,6 +29,8 @@ from phatpsy.schema import (
     ElementConfig,
     SymmetrySpec,
     ValenceOrbital,
+    ValenceConfigSpec,
+    VALID_VB_CI_MODES,
     ATOMIC_NUMBERS,
     NOBLE_CORES,
     NOBLE_NEXT,
@@ -181,6 +183,16 @@ from phatpsy.spectator_library_match import (
     match_spectator_library,
     parse_library_ref,
     resolve_spectator_entry,
+)
+from phatpsy.valence_config_ci import (
+    RestrictedConfigCISolver,
+    build_multi_config_ni_vb_specs,
+    compute_s_squared,
+    compute_shell_resolved_spin_moments,
+    count_restricted_determinants,
+    enumerate_restricted_determinants,
+    extract_atomic_config_weights,
+    solve_restricted_ci,
 )
 from phatpsy.coords import (
     BondCoordinate,
@@ -704,6 +716,16 @@ __all__ = [
     "compute_frame_alignment_matrix",
     "match_spectator_library",
     "resolve_spectator_entry",
+    "ValenceConfigSpec",
+    "VALID_VB_CI_MODES",
+    "RestrictedConfigCISolver",
+    "build_multi_config_ni_vb_specs",
+    "compute_shell_resolved_spin_moments",
+    "count_restricted_determinants",
+    "enumerate_restricted_determinants",
+    "extract_atomic_config_weights",
+    "solve_restricted_ci",
+    "compute_s_squared",
     "__version__",
 ]
 

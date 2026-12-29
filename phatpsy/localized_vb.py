@@ -470,10 +470,11 @@ def _fci_ground_state_spin_split(
 
 
 def cas_energy(inactive: np.ndarray, active: Sequence[np.ndarray], ints: AOIntegrals,
-               nelec_act: Optional[Tuple[int, int]] = None) -> float:
-    """Full CI in the span of the one-center active orbitals (covalent + all ionic
-    structures), with doubly occupied one-center inactive orbitals.  Evaluated in a
-    Loewdin-orthonormalized basis (the energy is invariant to that choice)."""
+               nelec_act: Optional[Tuple[int, int]] = None,
+               *,
+               ci_solver_config: Optional[Dict[str, Any]] = None) -> float:
+    """Full CI (or spin-complete restricted-config CI) in the span of the active orbitals
+    with doubly occupied inactive orbitals.  Evaluated in a Loewdin-orthonormalized basis."""
     from pyscf import ao2mo, fci
 
     S, h = ints.S, ints.h
@@ -507,6 +508,13 @@ def cas_energy(inactive: np.ndarray, active: Sequence[np.ndarray], ints: AOInteg
     if nelec_act is None:
         nelec_act = (nact // 2, nact - nact // 2)
     h1 = Ca.T @ fock_core @ Ca
+    if ci_solver_config is not None and str(ci_solver_config.get("mode", "cas")).lower() == "restricted_config":
+        h1a = Ca.T @ fc_a @ Ca
+        h1b = Ca.T @ fc_b @ Ca
+        _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
+        solver = ci_solver_config["solver"]
+        ci_res = solver.solve(h1a, h1b, eri4, ecore=float(e_core + ints.vnn), return_rdm2=False)
+        return float(ci_res["energy"])
     if is_spin_split:
         h1a = Ca.T @ fc_a @ Ca
         h1b = Ca.T @ fc_b @ Ca
@@ -554,7 +562,9 @@ def orthonormal_mo_guess(Xi: np.ndarray, Xa: np.ndarray, S: np.ndarray) -> np.nd
 
 
 def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegrals,
-                                  nelec_act: Optional[Tuple[int, int]] = None):
+                                  nelec_act: Optional[Tuple[int, int]] = None,
+                                  *,
+                                  ci_solver_config: Optional[Dict[str, Any]] = None):
     """Evaluate exact CAS/CI energy, spin-resolved 1-RDMs, and natural orbitals.
 
     Returns a dictionary containing:
@@ -605,10 +615,30 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
     if nelec_act is None:
         nelec_act = (nact // 2, nact - nact // 2)
 
+    civec_out: Optional[np.ndarray] = None
+    dets_a_out: Optional[np.ndarray] = None
+    dets_b_out: Optional[np.ndarray] = None
+    n_dets_out: Optional[int] = None
+    s_squared_out: Optional[float] = None
     if nact == 0:
         dm1_act_a = np.zeros((0, 0))
         dm1_act_b = np.zeros((0, 0))
         e = float(e_core + ints.vnn)
+        n_dets_out = 1
+    elif ci_solver_config is not None and str(ci_solver_config.get("mode", "cas")).lower() == "restricted_config":
+        h1a = Ca.T @ Fc_a @ Ca
+        h1b = Ca.T @ Fc_b @ Ca
+        _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
+        solver = ci_solver_config["solver"]
+        ci_res = solver.solve(h1a, h1b, eri4, ecore=float(e_core + ints.vnn), return_rdm2=False)
+        e = float(ci_res["energy"])
+        dm1_act_a = ci_res["dm1a"]
+        dm1_act_b = ci_res["dm1b"]
+        civec_out = ci_res["civec"]
+        dets_a_out = ci_res["dets_a"]
+        dets_b_out = ci_res["dets_b"]
+        n_dets_out = int(ci_res["n_determinants"])
+        s_squared_out = float(ci_res["s_squared"])
     elif is_spin_split:
         h1a = Ca.T @ Fc_a @ Ca
         h1b = Ca.T @ Fc_b @ Ca
@@ -619,21 +649,26 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
             dm1_act_b = I_a.copy()
             dm2 = 4.0 * np.einsum("pq,rs->pqrs", I_a, I_a) - 2.0 * np.einsum("ps,qr->pqrs", I_a, I_a)
             e = float(e_core + ints.vnn + np.trace(h1a + h1b) + 0.5 * np.sum(eri4 * dm2))
+            n_dets_out = 1
         elif nelec_act == (nact, 0):
             dm1_act_a = I_a.copy()
             dm1_act_b = np.zeros((nact, nact))
             dm2 = np.einsum("pq,rs->pqrs", I_a, I_a) - np.einsum("ps,qr->pqrs", I_a, I_a)
             e = float(e_core + ints.vnn + np.trace(h1a) + 0.5 * np.sum(eri4 * dm2))
+            n_dets_out = 1
         elif nelec_act == (0, nact):
             dm1_act_a = np.zeros((nact, nact))
             dm1_act_b = I_a.copy()
             dm2 = np.einsum("pq,rs->pqrs", I_a, I_a) - np.einsum("ps,qr->pqrs", I_a, I_a)
             e = float(e_core + ints.vnn + np.trace(h1b) + 0.5 * np.sum(eri4 * dm2))
+            n_dets_out = 1
         else:
             e, civec = _fci_ground_state_spin_split(
                 h1a, h1b, eri4, nact, nelec_act, float(e_core + ints.vnn)
             )
             dm1_act_a, dm1_act_b = fci.direct_uhf.make_rdm1s(civec, nact, nelec_act)
+            civec_out = civec
+            n_dets_out = int(civec.size)
     elif nelec_act == (nact, 0):
         _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
         h1 = Ca.T @ Fc @ Ca
@@ -641,6 +676,7 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
         dm1_act_b = np.zeros((nact, nact))
         dm2 = np.einsum("pq,rs->pqrs", dm1_act_a, dm1_act_a) - np.einsum("ps,qr->pqrs", dm1_act_a, dm1_act_a)
         e = float(e_core + ints.vnn + np.trace(h1) + 0.5 * np.sum(eri4 * dm2))
+        n_dets_out = 1
     else:
         h1 = Ca.T @ Fc @ Ca
         if getattr(ints, "eri", None) is not None:
@@ -650,6 +686,8 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
             eri_act = ao2mo.restore(8, eri4, nact)
         e, civec = _fci_ground_state(h1, eri_act, nact, nelec_act, float(e_core + ints.vnn))
         dm1_act_a, dm1_act_b = fci.direct_spin1.make_rdm1s(civec, nact, nelec_act)
+        civec_out = civec
+        n_dets_out = int(civec.size)
 
     dm1_act = dm1_act_a + dm1_act_b
     dm1_a = Dc + Ca @ dm1_act_a @ Ca.T
@@ -689,6 +727,11 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
         "nat_occ": nat_occ,
         "nat_occ_a": nat_occ_a,
         "nat_occ_b": nat_occ_b,
+        "civec": civec_out,
+        "dets_a": dets_a_out,
+        "dets_b": dets_b_out,
+        "n_determinants": n_dets_out,
+        "s_squared": s_squared_out,
     }
 
 
@@ -699,6 +742,7 @@ def cas_energy_and_gradient(
     nelec_act: Optional[Tuple[int, int]] = None,
     *,
     ci_state: Optional[List[Optional[np.ndarray]]] = None,
+    ci_solver_config: Optional[Dict[str, Any]] = None,
 ):
     """CI-in-active-span energy and its analytic gradient with respect to the raw
     (nonorthogonal, unnormalized) inactive and active orbital coefficients.
@@ -774,6 +818,43 @@ def cas_energy_and_gradient(
         return float(e), G_Xi, G_Xa
 
     Jc, Kc = _ints_jk_from_density(ints, Dc) if not use_dense_jk else (J(Dc), K(Dc))
+    if ci_solver_config is not None and str(ci_solver_config.get("mode", "cas")).lower() == "restricted_config":
+        Fc_a = h_a + 2 * Jc - Kc
+        Fc_b = h_b + 2 * Jc - Kc
+        Fc = 0.5 * (Fc_a + Fc_b)
+        e_core = float(np.sum(Dc * (h_avg + Fc)))
+        h1a = Ca.T @ Fc_a @ Ca
+        h1b = Ca.T @ Fc_b @ Ca
+        t3, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=True)
+        ci0_prev = ci_state[0] if (ci_state is not None and len(ci_state) == 1) else None
+        solver = ci_solver_config["solver"]
+        ci_res = solver.solve(
+            h1a, h1b, eri4, ecore=float(e_core + ints.vnn), ci0_guess=ci0_prev, return_rdm2=True
+        )
+        e = float(ci_res["energy"])
+        if ci_state is not None and len(ci_state) == 1:
+            ci_state[0] = ci_res["civec"]
+        dm1a = ci_res["dm1a"]
+        dm1b = ci_res["dm1b"]
+        dm2aa = ci_res["dm2aa"]
+        dm2ab = ci_res["dm2ab"]
+        dm2bb = ci_res["dm2bb"]
+        dm1 = dm1a + dm1b
+        dm2 = dm2aa + dm2ab + dm2ab.transpose(2, 3, 0, 1) + dm2bb
+        Q = np.einsum("mqrt,pqrt->mp", t3, dm2, optimize=True)
+        G_Ca = 2.0 * (Fc_a @ Ca @ dm1a + Fc_b @ Ca @ dm1b) + 2.0 * Q
+        # Exact symmetric Löwdin Fréchet derivative of Ca = Y (Y^T S Y)^{-1/2}
+        # (unlike full CAS, restricted_config CI is not invariant to active-active rotations).
+        B_V = v.T @ (Y.T @ G_Ca) @ v
+        denom = np.sqrt(w[:, None] * w[None, :]) * (np.sqrt(w[:, None]) + np.sqrt(w[None, :]))
+        W_M = v @ ((B_V + B_V.T) / denom) @ v.T
+        G_Y = G_Ca @ T - S @ Y @ W_M
+        G_Xa = (I - S @ Dc) @ G_Y
+        Pa = Ca @ dm1 @ Ca.T
+        Ja_p, Ka_p = _ints_jk_from_density(ints, Pa) if not use_dense_jk else (J(Pa), K(Pa))
+        A = 2.0 * Fc + 2.0 * Ja_p - Ka_p - 0.5 * (S @ Xa @ G_Y.T + G_Y @ Xa.T @ S)
+        G_Xi = 2.0 * (I - S @ Dc) @ A @ Xi @ Ni if Xi.shape[1] else np.zeros_like(Xi)
+        return float(e), G_Xi, G_Xa
     if is_spin_split:
         Fc_a = h_a + 2 * Jc - Kc
         Fc_b = h_b + 2 * Jc - Kc
@@ -1850,6 +1931,7 @@ class MaskedVB:
         masks: Sequence[np.ndarray],
         nelec_act: Tuple[int, int],
         wavefunction: str = "cas",
+        ci_solver_config: Optional[Dict[str, Any]] = None,
     ):
         wf = str(wavefunction).strip().lower()
         if wf != "cas":
@@ -1859,6 +1941,7 @@ class MaskedVB:
             )
         self.ints, self.roles, self.nelec_act = ints, list(roles), nelec_act
         self.wavefunction = wf
+        self.ci_solver_config = ci_solver_config
         self.masks = [np.asarray(m, dtype=int) for m in masks]
         self.off = np.cumsum([0] + [len(m) for m in self.masks])
         self._domain_bases_cache: Optional[
@@ -1891,7 +1974,9 @@ class MaskedVB:
 
     def energy_and_grad(self, x: np.ndarray, *, ci_state: Optional[List[Optional[np.ndarray]]] = None) -> Tuple[float, np.ndarray]:
         Xi, Xa = self.spaces(self.orbitals(x))
-        e, Gi, Ga = cas_energy_and_gradient(Xi, Xa, self.ints, self.nelec_act, ci_state=ci_state)
+        e, Gi, Ga = cas_energy_and_gradient(
+            Xi, Xa, self.ints, self.nelec_act, ci_state=ci_state, ci_solver_config=self.ci_solver_config
+        )
         gi, ga = iter(Gi.T), iter(Ga.T)
         grads = [next(gi) if r == "inactive" else next(ga) for r in self.roles]
         return e, np.concatenate([g[m] for g, m in zip(grads, self.masks)])

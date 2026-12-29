@@ -184,6 +184,13 @@ from phatpsy.multicenter_integrals import (
     sto_ng_ao_integrals,
 )
 from phatpsy.schema import ATOMIC_NUMBERS, AtomConfig, CalculationDeck
+from phatpsy.valence_config_ci import (
+    RestrictedConfigCISolver,
+    build_multi_config_ni_vb_specs,
+    compute_shell_resolved_spin_moments,
+    extract_atomic_config_weights,
+    infer_active_orbital_atom_shells,
+)
 from phatpsy.spin import build_connectivity_graph
 from phatpsy.state import CalculationState, EmbeddedAtomState
 from phatpsy.two_center_integrals import ProlateGrid, STO
@@ -946,6 +953,65 @@ def _build_setup_from_orbital_specs(
 
             if frag_ok and len(frag_data) == len(frag_groups):
                 frag_seeds: List[Optional[np.ndarray]] = [None] * len(roles)
+                # Explicit shell-tagged Ni seeding path (e.g. full-valence 3d^5 + 4s^1 multi-config specs)
+                has_explicit_ni_shells = (
+                    not ads_atom_idxs
+                    and any(isinstance(sp, dict) and sp.get("shell") for sp in vb_orbital_specs)
+                    and all(s is None for s in seeded_orbs)
+                )
+                if has_explicit_ni_shells:
+                    ni_shell_pools: Dict[int, Dict[str, List[np.ndarray]]] = {}
+                    for ai in ni_atom_idxs:
+                        idx_ni, C_ni = ni_orbs[ai]
+                        b_ni_raw = [ints.basis[p] for p in idx_ni]
+                        l_ni = np.array([int(f.l) for f in b_ni_raw], dtype=int)
+                        pools_ai: Dict[str, List[np.ndarray]] = {"s": [], "p": [], "d": []}
+                        for col_j in range(C_ni.shape[1]):
+                            c_vec = C_ni[:, col_j]
+                            w_l = {
+                                "s": float(np.sum(c_vec[l_ni == 0] ** 2)),
+                                "p": float(np.sum(c_vec[l_ni == 1] ** 2)),
+                                "d": float(np.sum(c_vec[l_ni == 2] ** 2)),
+                            }
+                            dom_l = max(w_l, key=lambda kk: w_l[kk])
+                            pools_ai[dom_l].append(c_vec)
+                        # Pick highest-energy (4s) for 's', lowest 3 (4p) for 'p', all 5 (3d) for 'd'
+                        ni_shell_pools[ai] = {
+                            "d": pools_ai["d"][:5],
+                            "s": pools_ai["s"][-1:] if pools_ai["s"] else [],
+                            "p": pools_ai["p"][:3],
+                        }
+                    ni_shell_cursor: Dict[Tuple[int, str], int] = {}
+                    for k_o, sp in enumerate(vb_orbital_specs):
+                        sh_tag = str(sp.get("shell", "")).strip().lower()
+                        raw_atoms_sp = sp.get("atoms", [])
+                        if isinstance(raw_atoms_sp, (str, int)):
+                            raw_atoms_sp = [raw_atoms_sp]
+                        cand_ni = [
+                            int(ref) if isinstance(ref, (int, np.integer)) else id_to_idx[str(ref)]
+                            for ref in raw_atoms_sp
+                        ]
+                        chosen_ai: Optional[int] = None
+                        for ai in cand_ni:
+                            if ai in ni_shell_pools and sh_tag in ni_shell_pools[ai]:
+                                cur = ni_shell_cursor.get((ai, sh_tag), 0)
+                                if cur < len(ni_shell_pools[ai][sh_tag]):
+                                    chosen_ai = ai
+                                    break
+                        if chosen_ai is None:
+                            frag_ok = False
+                            break
+                        cur = ni_shell_cursor.get((chosen_ai, sh_tag), 0)
+                        ni_shell_cursor[(chosen_ai, sh_tag)] = cur + 1
+                        idx_ni, _ = ni_orbs[chosen_ai]
+                        v_sh = np.zeros(nao, dtype=float)
+                        v_sh[idx_ni] = ni_shell_pools[chosen_ai][sh_tag][cur]
+                        v_sh /= float(np.sqrt(max(float(v_sh @ S @ v_sh), 1e-16)))
+                        if v_sh[int(np.argmax(np.abs(v_sh)))] < 0.0:
+                            v_sh *= -1.0
+                        frag_seeds[k_o] = v_sh
+                    if frag_ok and all(s is not None for s in frag_seeds):
+                        return roles, masks, (int(na_act), int(nb_act)), [s for s in frag_seeds if s is not None]
                 ni_inact_used: Dict[int, int] = {ai: 0 for ai in ni_atom_idxs}
                 ni_act_used: Dict[int, int] = {ai: 0 for ai in ni_atom_idxs}
                 assign_order = sorted(
@@ -2101,6 +2167,53 @@ class LocalizedVBDriver:
         max_auto_cas_determinants: Optional[int] = None,
     ) -> CalculationState:
         """Execute a Localized VB or MaskedVB calculation on ``deck``."""
+        ctrl = getattr(deck, "control", None)
+        scan_sectors = getattr(ctrl, "spin_sector_scan", None)
+        if scan_sectors:
+            import copy
+
+            candidates: List[Dict[str, Any]] = []
+            sector_states: List[Tuple[Dict[str, Any], CalculationState]] = []
+            for s2z in scan_sectors:
+                dk_s = copy.deepcopy(deck)
+                dk_s.control.spin_sector_scan = None
+                dk_s.control.target_spin = int(s2z)
+                dk_s.net_spin = int(s2z)
+                st_s, _ = self._solve_deck_internal(
+                    dk_s,
+                    quiet=quiet,
+                    compare_regimes=compare_regimes,
+                    warm_orbitals=warm_orbitals,
+                    return_grad_context=False,
+                    vb_orbital_specs=vb_orbital_specs,
+                    allow_large_auto_cas=allow_large_auto_cas,
+                    max_auto_cas_determinants=max_auto_cas_determinants,
+                )
+                entry = {
+                    "net_spin": int(s2z),
+                    "energy_ha": float(st_s["total_energy"]),
+                    "converged": bool(st_s.get("converged", False)),
+                    "stop_reason": str(st_s.get("stop_reason", "")),
+                    "grad_norm": float(st_s.get("optimization_grad_norm", 0.0)),
+                    "n_determinants": st_s.get("n_determinants"),
+                    "shell_spin_moments": st_s.get("shell_spin_moments"),
+                    "valence_config_weights": st_s.get("valence_config_weights"),
+                }
+                candidates.append(entry)
+                sector_states.append((entry, st_s))
+            conv_pairs = [p for p in sector_states if p[0]["converged"]]
+            pool = conv_pairs if conv_pairs else sector_states
+            best_entry, best_state = min(
+                pool,
+                key=lambda p: (round(p[0]["energy_ha"], 10), p[0]["net_spin"]),
+            )
+            best_state["spin_sector_scan"] = {
+                "candidates": candidates,
+                "selected_net_spin": int(best_entry["net_spin"]),
+                "selection_rule": "variational_min_energy",
+            }
+            return best_state
+
         state, _ = self._solve_deck_internal(
             deck,
             quiet=quiet,
@@ -2322,6 +2435,33 @@ class LocalizedVBDriver:
         eri_limit_mb = float(getattr(ctrl, "eri_memory_limit_mb", 2048.0))
         scratch_dir_cfg = getattr(ctrl, "scratch_dir", None)
         vb_orbital_specs, active_space_source = resolve_vb_orbital_specs(deck, vb_orbital_specs)
+        # Wire AtomConfig.valence_configs into LocalizedVBDriver when explicit vb_orbital_specs are omitted
+        has_atom_valence_configs = any(
+            getattr(a, "valence_configs", None) for a in active_atoms
+        )
+        if vb_orbital_specs is None and has_atom_valence_configs:
+            if all(a.element.strip().capitalize() == "Ni" for a in active_atoms):
+                inc_4p = any(
+                    (c.p_electrons or 0) > 0
+                    for a in active_atoms
+                    for c in (getattr(a, "valence_configs", None) or [])
+                )
+                vb_orbital_specs = build_multi_config_ni_vb_specs(
+                    deck,
+                    domain_mode=domain_mode,
+                    include_4p=inc_4p,
+                    include_cores=(core_mode == "all_electron"),
+                )
+                active_space_source = "valence_configs"
+            else:
+                raise NotImplementedError(
+                    "Automatic active-space generation from AtomConfig.valence_configs is currently "
+                    "implemented for pure Ni clusters; provide explicit control.vb_orbital_specs for "
+                    "other elements."
+                )
+        vb_ci_mode = str(getattr(ctrl, "vb_ci_mode", "cas") or "cas").strip().lower()
+        ci_solver_config: Optional[Dict[str, Any]] = None
+        ci_orb_meta: Optional[Tuple[List[int], List[str], List[Dict[str, int]]]] = None
         eff_allow_large_auto_cas = (
             bool(getattr(ctrl, "allow_large_auto_cas", False))
             if allow_large_auto_cas is None
@@ -3186,6 +3326,108 @@ class LocalizedVBDriver:
                 active_space_source,
                 is_quiet=is_quiet,
             )
+            if vb_ci_mode == "restricted_config":
+                nact_rc = sum(1 for r in roles if r == "active")
+                init_orbs_rc = (
+                    [np.asarray(w, dtype=float) for w in warm]
+                    if (warm is not None and len(warm) == len(masks) and np.asarray(warm).shape[1] == ints.nao)
+                    else list(x0_orbs)
+                )
+                Xi_seed = (
+                    np.column_stack([o for o, r in zip(init_orbs_rc, roles) if r == "inactive"])
+                    if "inactive" in roles
+                    else np.zeros((ints.nao, 0), dtype=float)
+                )
+                Xa_seed = (
+                    np.column_stack([o for o, r in zip(init_orbs_rc, roles) if r == "active"])
+                    if "active" in roles
+                    else np.zeros((ints.nao, 0), dtype=float)
+                )
+                # Prefer explicit spec atom/shell tags when present; otherwise infer via Löwdin pops
+                if vb_orbital_specs and all(
+                    isinstance(sp, dict) and sp.get("shell") and sp.get("role", "active") == "active"
+                    for sp in vb_orbital_specs
+                    if sp.get("role", "active") == "active"
+                ):
+                    id_to_ia_rc = {
+                        (a.id or f"{a.element.strip().capitalize()}{i + 1}"): i
+                        for i, a in enumerate(active_atoms)
+                    }
+                    orb_atom_rc: List[int] = []
+                    orb_shell_rc: List[str] = []
+                    _, _, inact_counts_rc = infer_active_orbital_atom_shells(
+                        np.zeros((ints.nao, 0), dtype=float),
+                        ints.S,
+                        ints.basis,
+                        ints.atom_of,
+                        len(active_atoms),
+                        Ci=Xi_seed,
+                    )
+                    for sp in vb_orbital_specs:
+                        if sp.get("role", "active") != "active":
+                            continue
+                        a_raw = sp.get("atoms", [])
+                        if isinstance(a_raw, (str, int)):
+                            a_raw = [a_raw]
+                        a0 = a_raw[0]
+                        ia_owner = int(a0) if isinstance(a0, (int, np.integer)) else id_to_ia_rc[str(a0)]
+                        # For multi-atom shared orbitals (e.g. 4s on Ni1..Ni2), distribute evenly by occurrence
+                        if len(a_raw) > 1:
+                            cands_ia = [
+                                int(x) if isinstance(x, (int, np.integer)) else id_to_ia_rc[str(x)]
+                                for x in a_raw
+                            ]
+                            sh_t = str(sp.get("shell")).strip().lower()
+                            cnt_by_ia = {
+                                ci_a: sum(
+                                    1
+                                    for oa, os_ in zip(orb_atom_rc, orb_shell_rc)
+                                    if oa == ci_a and os_ == sh_t
+                                )
+                                for ci_a in cands_ia
+                            }
+                            ia_owner = min(cands_ia, key=lambda ci_a: (cnt_by_ia[ci_a], ci_a))
+                        orb_atom_rc.append(ia_owner)
+                        orb_shell_rc.append(str(sp.get("shell")).strip().lower())
+                else:
+                    orb_atom_rc, orb_shell_rc, inact_counts_rc = infer_active_orbital_atom_shells(
+                        Xa_seed,
+                        ints.S,
+                        ints.basis,
+                        ints.atom_of,
+                        len(active_atoms),
+                        Ci=Xi_seed,
+                    )
+                ci_orb_meta = (orb_atom_rc, orb_shell_rc, inact_counts_rc)
+                nom_act_e = [
+                    (
+                        _atomic_num(a)
+                        - int(round(float(getattr(a, "charge", 0.0))))
+                        - 2 * _core_shells_count(_atomic_num(a))
+                        - sum(inact_counts_rc[ia].values())
+                    )
+                    for ia, a in enumerate(active_atoms)
+                ]
+                per_atom_cfgs = [getattr(a, "valence_configs", None) for a in active_atoms]
+                is_3d_list = [21 <= _atomic_num(a) <= 30 for a in active_atoms]
+                rc_solver = RestrictedConfigCISolver(
+                    nact_rc,
+                    nelec_act,
+                    orb_atom_rc,
+                    orb_shell_rc,
+                    len(active_atoms),
+                    inactive_shell_counts=inact_counts_rc,
+                    nominal_active_electrons=nom_act_e,
+                    max_charge_transfer=int(getattr(ctrl, "vb_ci_max_charge_transfer", 1)),
+                    max_d_holes=getattr(ctrl, "vb_ci_max_d_holes", None),
+                    per_atom_allowed_configs=per_atom_cfgs,
+                    is_3d_metal=is_3d_list,
+                    enforce_spin_complete=bool(getattr(ctrl, "vb_ci_enforce_spin_complete", True)),
+                    max_determinants=eff_max_auto_cas_dets,
+                    allow_large=eff_allow_large_auto_cas,
+                )
+                ci_solver_config = {"mode": "restricted_config", "solver": rc_solver}
+
             if run_general_sweep_in_place:
                 regime_comparison, selected = _solve_general_regimes(
                     active_atoms,
@@ -3204,7 +3446,7 @@ class LocalizedVBDriver:
                 )
                 model, roles, masks, nelec_act, opt_res = selected
             else:
-                model = MaskedVB(ints, roles, masks, nelec_act)
+                model = MaskedVB(ints, roles, masks, nelec_act, ci_solver_config=ci_solver_config)
                 if warm is not None and len(warm) == len(masks) and np.asarray(warm).shape[1] == ints.nao:
                     x0 = model.pack([np.asarray(w, dtype=float) for w in warm])
                 else:
@@ -3237,7 +3479,9 @@ class LocalizedVBDriver:
                     1,
                     is_core_flags=is_core_flags_mh,
                 )
-                model = MaskedVB(ints, model.roles, masks_1hop, model.nelec_act)
+                model = MaskedVB(
+                    ints, model.roles, masks_1hop, model.nelec_act, ci_solver_config=ci_solver_config
+                )
                 x0_1hop = model.pack(orbs_strict_seed)
                 if casci_no_opt:
                     opt_res = _eval_masked_vb_casci_no_opt(model, x0_1hop)
@@ -3255,7 +3499,9 @@ class LocalizedVBDriver:
                 )
             Xi, Xa = model.spaces(orbs_conv)
             Xi_opt, Xa_opt = Xi, Xa
-            rdm_info = cas_rdm1_and_natural_orbitals(Xi, Xa, ints, nelec_act)
+            rdm_info = cas_rdm1_and_natural_orbitals(
+                Xi, Xa, ints, nelec_act, ci_solver_config=ci_solver_config
+            )
             total_energy = float(opt_res.fun)
 
         if compare_regimes and not uses_nico_pipeline and regime_comparison is None:
@@ -3633,6 +3879,57 @@ class LocalizedVBDriver:
         gross_tot = gross_a + gross_b
         spin_tot = gross_a - gross_b
         net_tot = np.asarray(z_eff_active, dtype=float) - gross_tot
+
+        # Core-projected valence Löwdin shell-resolved spin partitioning (R7, R6)
+        active_atom_ids_list = [
+            (active_atoms[ia].id or f"{active_atoms[ia].element}{ia + 1}")
+            for ia in range(len(active_atoms))
+        ]
+        shell_spin_moments = compute_shell_resolved_spin_moments(
+            dm1_a_bare,
+            dm1_b_bare,
+            S_for_pop,
+            full_active_basis,
+            ints.atom_of,
+            active_atom_ids_list,
+            C_core_active=(C_core_active if (not uses_nico_pipeline and C_core_active.shape[1] > 0) else None),
+            dm1_includes_core=(not uses_nico_pipeline and C_core_active.shape[1] > 0),
+        )
+
+        # Optional local atomic configuration weights (d^n, d^n s^m) for multi-config / 3d-metal runs
+        valence_config_weights: Optional[Dict[str, Any]] = None
+        civec_rdm = rdm_info.get("civec")
+        n_act_orb_tot = int(rdm_info["Ca"].shape[1]) if rdm_info.get("Ca") is not None else 0
+        want_cfg_weights = (
+            civec_rdm is not None
+            and n_act_orb_tot > 0
+            and (
+                has_atom_valence_configs
+                or vb_ci_mode == "restricted_config"
+                or any(21 <= _atomic_num(a) <= 30 for a in active_atoms if n_act_orb_tot >= 6)
+            )
+        )
+        if want_cfg_weights:
+            try:
+                if ci_orb_meta is not None:
+                    oa_w, os_w, ic_w = ci_orb_meta
+                else:
+                    oa_w, os_w, ic_w = infer_active_orbital_atom_shells(
+                        rdm_info["Ca"], ints.S, ints.basis, ints.atom_of, len(active_atoms), Ci=rdm_info["Ci"]
+                    )
+                valence_config_weights = extract_atomic_config_weights(
+                    civec_rdm,
+                    n_act_orb_tot,
+                    nelec_act,
+                    oa_w,
+                    os_w,
+                    active_atom_ids_list,
+                    inactive_shell_counts=ic_w,
+                    dets_a=rdm_info.get("dets_a"),
+                    dets_b=rdm_info.get("dets_b"),
+                )
+            except Exception:
+                valence_config_weights = None
 
         # Dipole moment vector wrt nuclear-charge center of active atoms (translation-invariant)
         z_sum = max(float(np.sum(z_eff_active)), 1e-12)
@@ -4013,10 +4310,19 @@ class LocalizedVBDriver:
                 (active_atoms[ia].id or f"{active_atoms[ia].element}{ia + 1}"): float(net_tot[ia])
                 for ia in range(len(active_atoms))
             },
+            "shell_spin_moments": shell_spin_moments,
+            "orbital_moment_model": "absent_no_soc",
+            "vb_ci_mode": vb_ci_mode,
             "where_ran": build_where_ran(
                 eri_storage=str(getattr(ints, "eri_storage_mode", "memory"))
             ),
         }
+        if rdm_info.get("n_determinants") is not None:
+            state_dict["n_determinants"] = int(rdm_info["n_determinants"])
+        if rdm_info.get("s_squared") is not None:
+            state_dict["s_squared"] = float(rdm_info["s_squared"])
+        if valence_config_weights is not None:
+            state_dict["valence_config_weights"] = valence_config_weights
         if super_cycle_info is not None:
             state_dict["spectator_super_cycle"] = super_cycle_info
             if super_cycle_info["mode"] == "super_cycle" and not super_cycle_info["converged"]:
