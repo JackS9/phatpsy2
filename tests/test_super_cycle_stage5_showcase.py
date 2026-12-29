@@ -184,8 +184,8 @@ def test_bulk_ni_super_cycle_showcase_dataset() -> None:
     assert "where_ran" in prov
     rungs = {r["rung_id"]: r for r in data["rungs"]}
 
-    # Existing frozen baseline rungs labeled cleanly
-    frozen = [r for r in data["rungs"] if not r["rung_id"].startswith("sc_")]
+    # Existing frozen baseline rungs labeled cleanly (exclude additive super-cycle and multi-config rungs)
+    frozen = [r for r in data["rungs"] if not r["rung_id"].startswith(("sc_", "mc_ni"))]
     assert len(frozen) == 10
     for r in frozen:
         assert r["observables"]["spectator_treatment"] == "frozen_baseline"
