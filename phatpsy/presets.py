@@ -409,8 +409,17 @@ def strip_basis_locked_orbital_seeds(deck: CalculationDeck) -> int:
 
 
 def compute_canonical_deck_hash(deck: CalculationDeck) -> str:
-    """Return a deterministic SHA-256 hex digest of the deck's canonical dict."""
-    payload = json.dumps(deck.to_dict(), sort_keys=True, separators=(",", ":"))
+    """Return a deterministic SHA-256 hex digest of the deck's canonical dict.
+
+    Includes resolved ``embedded_state`` content hashes when present (closing the
+    mutable-path aliasing hole per R5) while keeping all decks without
+    ``embedded_state`` byte-for-byte hash-invariant.
+    """
+    from phatpsy.spectator_library import canonical_deck_dict_for_hash
+
+    payload = json.dumps(
+        canonical_deck_dict_for_hash(deck), sort_keys=True, separators=(",", ":")
+    )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 

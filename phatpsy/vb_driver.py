@@ -148,6 +148,7 @@ from phatpsy.embedding import (
 from phatpsy.provenance import build_where_ran
 from phatpsy.spectator_library import (
     compute_atom_one_center_dipole,
+    compute_embedded_state_content_hash,
     frozen_env_to_embedded_state,
 )
 from phatpsy.super_cycle import (
@@ -3932,6 +3933,20 @@ class LocalizedVBDriver:
             if super_cycle_info["mode"] == "super_cycle" and not super_cycle_info["converged"]:
                 state_dict["converged"] = False
                 state_dict["stop_reason"] = str(super_cycle_info["stop_reason"])
+        resolved_emb_hashes: Dict[str, str] = {}
+        for _g_i, _spec_a in zip(spectator_indices, spectator_atoms):
+            _emb_obj = getattr(_spec_a, "embedded_state", None)
+            if _emb_obj is None:
+                continue
+            _aid = _spec_a.id or f"{_spec_a.element}{_g_i + 1}"
+            try:
+                resolved_emb_hashes[str(_aid)] = compute_embedded_state_content_hash(_emb_obj)
+            except Exception:
+                pass
+        if resolved_emb_hashes:
+            state_dict["resolved_embedded_state_hashes"] = dict(
+                sorted(resolved_emb_hashes.items())
+            )
         if getattr(ints, "eri_store", None) is not None or eri_storage_req == "memmap":
             state_dict["eri_storage"] = {
                 "requested": eri_storage_req,

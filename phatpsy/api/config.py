@@ -78,6 +78,11 @@ class APIConfig:
     build_commit: Optional[str] = None
     container_digest: Optional[str] = None
 
+    # Spectator-atom library (Stage 2 R4)
+    spectator_library_dir: Optional[Path] = None
+    spectator_firestore_collection: str = "phatpsy_spectator_library"
+    spectator_gcs_prefix: str = "spectator_library"
+
     @classmethod
     def from_env(cls, environ: Optional[Mapping[str, str]] = None) -> "APIConfig":
         """Construct and validate ``APIConfig`` from ``environ`` (defaults to ``os.environ``)."""
@@ -108,6 +113,17 @@ class APIConfig:
 
         raw_scratch = env.get("PHATPSY_SCRATCH_DIR", "").strip()
         scratch_dir = Path(raw_scratch).expanduser() if raw_scratch else None
+
+        raw_spec_lib_dir = env.get("PHATPSY_SPECTATOR_LIBRARY_DIR", "").strip()
+        spectator_library_dir = Path(raw_spec_lib_dir).expanduser() if raw_spec_lib_dir else None
+        spectator_firestore_collection = (
+            env.get("PHATPSY_SPECTATOR_FIRESTORE_COLLECTION", "phatpsy_spectator_library").strip()
+            or "phatpsy_spectator_library"
+        )
+        spectator_gcs_prefix = (
+            env.get("PHATPSY_SPECTATOR_GCS_PREFIX", "spectator_library").strip().strip("/")
+            or "spectator_library"
+        )
 
         auth_mode = env.get("PHATPSY_AUTH_MODE", "local").strip().lower() or "local"
         if auth_mode not in VALID_AUTH_MODES:
@@ -164,4 +180,7 @@ class APIConfig:
             venue=env.get("PHATPSY_VENUE", "").strip() or None,
             build_commit=env.get("PHATPSY_BUILD_COMMIT", "").strip() or None,
             container_digest=env.get("PHATPSY_CONTAINER_DIGEST", "").strip() or None,
+            spectator_library_dir=spectator_library_dir,
+            spectator_firestore_collection=spectator_firestore_collection,
+            spectator_gcs_prefix=spectator_gcs_prefix,
         )

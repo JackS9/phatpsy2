@@ -39,8 +39,16 @@ class APIError(Exception):
 
 
 def compute_deck_hash(deck: CalculationDeck) -> str:
-    """Compute a deterministic SHA-256 digest of a ``CalculationDeck``."""
-    canonical = json.dumps(deck.to_dict(), sort_keys=True, separators=(",", ":"))
+    """Compute a deterministic SHA-256 digest of a ``CalculationDeck``.
+
+    Includes resolved ``embedded_state`` content hashes (when any atom carries
+    ``embedded_state``) so mutating a referenced file on disk changes ``deck_hash`` (R5).
+    """
+    from phatpsy.spectator_library import canonical_deck_dict_for_hash
+
+    canonical = json.dumps(
+        canonical_deck_dict_for_hash(deck), sort_keys=True, separators=(",", ":")
+    )
     return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
 
 

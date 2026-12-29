@@ -33,7 +33,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 import numpy as np
 
 from phatpsy.embedding import FrozenEnvironmentAtom, one_center_ao_matrices
-from phatpsy.provenance import build_where_ran, get_build_commit
+from phatpsy.provenance import build_where_ran, detect_blas_backend, get_build_commit
 from phatpsy.showcase_dataset import GUARD_STOP_REASONS
 from phatpsy.state import EmbeddedAtomState
 from phatpsy.super_cycle import _COVALENT_RADII_BOHR, _metric_sqrt_inv_sqrt
@@ -1253,3 +1253,364 @@ def build_library_entry_from_state(
         entry.provenance["spin"]["n_beta"] = float(entry.beta_spin)
         entry.provenance["spin"]["net_spin"] = float(entry.net_spin)
     return entry
+
+
+# ---------------------------------------------------------------------------
+# Stage 2 (R5): Content Hashing, Versioning, Invalidation & deck_hash Closure
+# ---------------------------------------------------------------------------
+
+
+def compute_embedded_state_content_hash(state_or_dict: Any) -> str:
+    """Compute a deterministic immutable content hash for v2, Stage 5 v1, or legacy states.
+
+    * For lossless v2 payloads carrying ``spin_channels``, delegates to
+      :func:`compute_content_hash` so the digest matches ``provenance["content_hash"]``
+      identically.
+    * For Stage 5 v1 or legacy heritage payloads carrying ``orbitals`` only, hashes
+      canonical ``(element, atomic_number, basis_functions, orbitals)``.
+    Never mutates the input object.
+    """
+    payload: Mapping[str, Any] = (
+        state_or_dict.to_dict() if hasattr(state_or_dict, "to_dict") else state_or_dict
+    )
+    element = str(payload.get("element", "")).strip().capitalize()
+    atomic_number = int(payload.get("atomic_number", 0))
+    basis_functions = payload.get("basis_functions") or []
+    spin_channels = payload.get("spin_channels")
+    if isinstance(spin_channels, Mapping) and (
+        "alpha" in spin_channels or "beta" in spin_channels
+    ):
+        return compute_content_hash(element, atomic_number, basis_functions, spin_channels)
+
+    canon_orbs: List[Dict[str, Any]] = []
+    for orb in payload.get("orbitals") or []:
+        raw_coeffs = orb.get("coefficients") or []
+        norm_coeffs: List[List[Any]] = []
+        for c in raw_coeffs:
+            if isinstance(c, Mapping):
+                isto = int(c["isto"])
+                ml = int(c["ml"])
+                ca = round(float(c.get("coeff_alpha", 0.0)), 12)
+                cb = round(float(c.get("coeff_beta", ca)), 12)
+                norm_coeffs.append([isto, ml, ca, cb])
+            elif len(c) == 3:
+                ca = round(float(c[2]), 12)
+                norm_coeffs.append([int(c[0]), int(c[1]), ca, ca])
+            elif len(c) >= 4:
+                norm_coeffs.append(
+                    [int(c[0]), int(c[1]), round(float(c[2]), 12), round(float(c[3]), 12)]
+                )
+        canon_orbs.append(
+            {
+                "occ_alpha": round(float(orb.get("occ_alpha", 0.0)), 12),
+                "occ_beta": round(float(orb.get("occ_beta", orb.get("occ_alpha", 0.0))), 12),
+                "coefficients": norm_coeffs,
+            }
+        )
+    digest_payload = {
+        "element": element,
+        "atomic_number": atomic_number,
+        "basis_functions": [
+            {"n": int(bf["n"]), "l": int(bf["l"]), "zeta": round(float(bf["zeta"]), 12)}
+            for bf in basis_functions
+        ],
+        "orbitals": canon_orbs,
+    }
+    digest = hashlib.sha256(_canonical_json(digest_payload).encode("utf-8")).hexdigest()[:24]
+    return f"sha256:{digest}"
+
+
+@dataclass
+class InvalidationReport:
+    """Result of versioning, basis, integrity, and staleness checks on a library entry (R5)."""
+
+    valid: bool
+    hard_invalid: bool
+    hard_reasons: List[str] = field(default_factory=list)
+    stale_warnings: List[str] = field(default_factory=list)
+    checks: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+class SpectatorInvalidationError(ValueError):
+    """Raised when a spectator library entry fails hard invalidation checks (R5)."""
+
+    def __init__(self, message: str, report: InvalidationReport) -> None:
+        super().__init__(message)
+        self.report = report
+
+
+def _extract_validation_fields(entry_or_record: Any) -> Dict[str, Any]:
+    """Normalize an ``EmbeddedAtomState``, raw dict, or ``SpectatorLibraryRecord`` for R5 checks."""
+    # SpectatorLibraryRecord path (has storage_tier + content_hash attributes)
+    if hasattr(entry_or_record, "storage_tier") and hasattr(entry_or_record, "content_hash"):
+        return {
+            "is_record": True,
+            "raw": None,
+            "schema_version": getattr(entry_or_record, "schema_version", None),
+            "physics_compat_version": getattr(entry_or_record, "physics_compat_version", None),
+            "basis_hash": getattr(entry_or_record, "basis_hash", None),
+            "content_hash": getattr(entry_or_record, "content_hash", None),
+            "build_commit": getattr(entry_or_record, "build_commit", None),
+            "blas_backend": getattr(entry_or_record, "blas_backend", None),
+            "has_orbitals": False,
+        }
+
+    raw: Mapping[str, Any] = (
+        entry_or_record.to_dict() if hasattr(entry_or_record, "to_dict") else entry_or_record
+    )
+    prov = raw.get("provenance") if isinstance(raw.get("provenance"), Mapping) else {}
+    code_ver = prov.get("code_version") if isinstance(prov.get("code_version"), Mapping) else {}
+    basis_blk = prov.get("basis") if isinstance(prov.get("basis"), Mapping) else {}
+    where_ran = prov.get("where_ran") if isinstance(prov.get("where_ran"), Mapping) else {}
+    schema_v = raw.get("schema_version") or code_ver.get("schema_version")
+    phys_v = code_ver.get("physics_compat_version", raw.get("physics_compat_version"))
+    b_hash = basis_blk.get("basis_hash") or raw.get("basis_hash")
+    c_hash = prov.get("content_hash") or raw.get("content_hash")
+    build_commit = code_ver.get("build_commit") or raw.get("build_commit")
+    blas_backend = where_ran.get("blas_backend") or raw.get("blas_backend")
+    has_orbs = bool(raw.get("spin_channels") or raw.get("orbitals"))
+    return {
+        "is_record": False,
+        "raw": raw,
+        "schema_version": schema_v,
+        "physics_compat_version": phys_v,
+        "basis_hash": b_hash,
+        "content_hash": c_hash,
+        "build_commit": build_commit,
+        "blas_backend": blas_backend,
+        "has_orbitals": has_orbs,
+    }
+
+
+def _major_version(ver: Any) -> Optional[str]:
+    if ver is None:
+        return None
+    s = str(ver).strip()
+    if not s:
+        return None
+    return s.split(".", 1)[0]
+
+
+def check_entry_validity(
+    entry_or_record: Any,
+    *,
+    expected_basis_functions: Optional[Sequence[Any]] = None,
+    expected_basis_hash: Optional[str] = None,
+    integral_backend: str = "sto_ng",
+    sto_ng_primitives: int = 6,
+    current_physics_compat: int = PHYSICS_COMPAT_VERSION,
+    current_build_commit: Optional[str] = None,
+    current_blas_backend: Optional[str] = None,
+    role: str = "frozen",
+    verify_content_hash: bool = True,
+    allow_legacy_schema: bool = False,
+) -> InvalidationReport:
+    """Validate a spectator library entry or index record against R5 invalidation rules.
+
+    Hard invalidation (``valid=False, hard_invalid=True``):
+      - ``schema_version`` major mismatch (must be ``"2"`` unless ``allow_legacy_schema=True``).
+      - ``physics_compat_version`` mismatch against ``current_physics_compat``.
+      - ``basis_hash`` mismatch against ``expected_basis_hash`` or ``expected_basis_functions``.
+      - ``content_hash`` integrity mismatch (tampered/corrupted payload).
+
+    Soft staleness warnings (``valid=True, stale_warnings=[...]``):
+      - ``build_commit`` drift with identical ``physics_compat_version`` and ``basis_hash``.
+      - Cross-BLAS provenance drift (e.g. ``accelerate`` vs ``openblas``).
+    """
+    info = _extract_validation_fields(entry_or_record)
+    checks: Dict[str, Dict[str, Any]] = {}
+    hard_reasons: List[str] = []
+    stale_warnings: List[str] = []
+
+    def _rec(name: str, status: str, value: Any, expected: Any, detail: str) -> None:
+        checks[name] = {
+            "status": status,
+            "value": value,
+            "expected": expected,
+            "detail": detail,
+        }
+        if status == "fail_hard":
+            hard_reasons.append(f"{name}: {detail}")
+        elif status == "warn":
+            stale_warnings.append(f"{name}: {detail}")
+
+    # 1. schema_version major check
+    sv = info["schema_version"]
+    sv_major = _major_version(sv)
+    target_major = _major_version(SPECTATOR_LIBRARY_SCHEMA_VERSION)
+    if sv_major == target_major:
+        _rec("schema_version", "pass", sv, f"{target_major}.x", "Compatible schema major version.")
+    elif allow_legacy_schema and sv_major in (None, "1"):
+        _rec(
+            "schema_version",
+            "warn",
+            sv,
+            f"{target_major}.x",
+            f"Legacy schema_version={sv!r} accepted via allow_legacy_schema=True.",
+        )
+    else:
+        _rec(
+            "schema_version",
+            "fail_hard",
+            sv,
+            f"{target_major}.x",
+            f"Incompatible schema_version={sv!r}; expected major version {target_major!r}.",
+        )
+
+    # 2. physics_compat_version check
+    pv = info["physics_compat_version"]
+    if pv is None and allow_legacy_schema:
+        _rec(
+            "physics_compat_version",
+            "warn",
+            pv,
+            int(current_physics_compat),
+            "Missing physics_compat_version on legacy entry.",
+        )
+    elif pv is not None and not isinstance(pv, bool) and int(pv) == int(current_physics_compat):
+        _rec(
+            "physics_compat_version",
+            "pass",
+            int(pv),
+            int(current_physics_compat),
+            "Physics compatibility version matches.",
+        )
+    else:
+        _rec(
+            "physics_compat_version",
+            "fail_hard",
+            pv,
+            int(current_physics_compat),
+            f"physics_compat_version={pv!r} does not match current {int(current_physics_compat)}.",
+        )
+
+    # 3. basis_hash check
+    exp_bh = expected_basis_hash
+    if exp_bh is None and expected_basis_functions is not None:
+        exp_bh = compute_basis_hash(
+            expected_basis_functions,
+            integral_backend=integral_backend,
+            sto_ng_primitives=sto_ng_primitives,
+        )
+    if exp_bh is None:
+        _rec("basis_hash", "skip", info["basis_hash"], None, "No expected basis specified.")
+    else:
+        actual_bh = info["basis_hash"]
+        if actual_bh == exp_bh:
+            _rec("basis_hash", "pass", actual_bh, exp_bh, "basis_hash matches exactly.")
+        else:
+            _rec(
+                "basis_hash",
+                "fail_hard",
+                actual_bh,
+                exp_bh,
+                f"basis_hash mismatch: entry has {actual_bh!r}, expected {exp_bh!r}.",
+            )
+
+    # 4. content_hash integrity check
+    if verify_content_hash and info["has_orbitals"] and info["content_hash"]:
+        recomputed = compute_embedded_state_content_hash(info["raw"])
+        stored = str(info["content_hash"])
+        if recomputed == stored:
+            _rec("content_hash", "pass", recomputed, stored, "Content hash verified.")
+        else:
+            _rec(
+                "content_hash",
+                "fail_hard",
+                recomputed,
+                stored,
+                f"Content hash mismatch (possible tampering/corruption): recomputed {recomputed!r} != stored {stored!r}.",
+            )
+    else:
+        _rec(
+            "content_hash",
+            "skip",
+            info["content_hash"],
+            None,
+            "Content hash integrity check skipped.",
+        )
+
+    # 5. Soft staleness: build_commit drift
+    entry_commit = str(info["build_commit"] or "").strip()
+    cur_commit = str(
+        current_build_commit if current_build_commit is not None else get_build_commit()
+    ).strip()
+    if (
+        entry_commit
+        and cur_commit
+        and entry_commit.lower() != "unknown"
+        and cur_commit.lower() != "unknown"
+        and entry_commit != cur_commit
+    ):
+        if role == "cycle0":
+            msg = (
+                f"Entry produced at build_commit={entry_commit!r} (current {cur_commit!r}); "
+                "allowed as cycle-0 seed because super-cycle relaxation will absorb drift."
+            )
+        else:
+            msg = (
+                f"Entry produced at build_commit={entry_commit!r} (current {cur_commit!r}); "
+                "physics_compat_version and basis_hash match, but note provenance drift on frozen run."
+            )
+        _rec("build_commit", "warn", entry_commit, cur_commit, msg)
+    else:
+        _rec("build_commit", "pass", entry_commit or None, cur_commit or None, "Build commit matches or unknown.")
+
+    # 6. Soft staleness: cross-BLAS provenance drift
+    entry_blas = str(info["blas_backend"] or "").strip()
+    cur_blas = str(
+        current_blas_backend if current_blas_backend is not None else detect_blas_backend()
+    ).strip()
+    if (
+        entry_blas
+        and cur_blas
+        and entry_blas.lower() != "unknown"
+        and cur_blas.lower() != "unknown"
+        and entry_blas.lower() != cur_blas.lower()
+    ):
+        _rec(
+            "blas_backend",
+            "warn",
+            entry_blas,
+            cur_blas,
+            (
+                f"Cross-BLAS provenance drift: entry produced on {entry_blas!r}, "
+                f"current runtime is {cur_blas!r} (AGENTS.md §4.6)."
+            ),
+        )
+    else:
+        _rec("blas_backend", "pass", entry_blas or None, cur_blas or None, "BLAS backend matches or unknown.")
+
+    hard_invalid = len(hard_reasons) > 0
+    return InvalidationReport(
+        valid=not hard_invalid,
+        hard_invalid=hard_invalid,
+        hard_reasons=hard_reasons,
+        stale_warnings=stale_warnings,
+        checks=checks,
+    )
+
+
+def canonical_deck_dict_for_hash(deck: Any) -> Dict[str, Any]:
+    """Return canonical deck dict for hashing, closing the mutable ``embedded_state`` path alias hole (R5).
+
+    When NO atom carries an ``embedded_state``, returns ``deck.to_dict()`` completely
+    unmodified (preserving 100% ``deck_hash`` invariance for all existing canonical decks).
+    When one or more atoms carry ``embedded_state``, attaches
+    ``_resolved_embedded_state_hashes = {atom_id: content_hash}`` (sorted by atom ID)
+    without mutating ``deck`` or ``AtomConfig.to_dict()``.
+    """
+    d = deck.to_dict()
+    resolved_hashes: Dict[str, str] = {}
+    for idx, atom in enumerate(getattr(deck, "geometry", ()) or ()):
+        emb = getattr(atom, "embedded_state", None)
+        if emb is None:
+            continue
+        aid = getattr(atom, "id", None) or f"{getattr(atom, 'element', 'X')}{idx + 1}"
+        resolved_hashes[str(aid)] = compute_embedded_state_content_hash(emb)
+    if resolved_hashes:
+        d["_resolved_embedded_state_hashes"] = dict(sorted(resolved_hashes.items()))
+    return d
