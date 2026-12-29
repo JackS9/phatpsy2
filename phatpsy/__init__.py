@@ -170,6 +170,18 @@ from phatpsy.spectator_library_store import (
     SpectatorLibraryRecord,
     SQLiteSpectatorIndexStore,
 )
+from phatpsy.spectator_library_match import (
+    VALID_LIBRARY_BASIS_MISMATCH,
+    VALID_LIBRARY_MATCH_POLICIES,
+    MatchQuery,
+    MatchResult,
+    SpectatorLibraryMatchError,
+    compute_frame_alignment_matrix,
+    is_library_ref,
+    match_spectator_library,
+    parse_library_ref,
+    resolve_spectator_entry,
+)
 from phatpsy.coords import (
     BondCoordinate,
     AngleCoordinate,
@@ -682,6 +694,16 @@ __all__ = [
     "SQLiteSpectatorIndexStore",
     "FirestoreSpectatorIndexStore",
     "SpectatorLibrary",
+    "VALID_LIBRARY_MATCH_POLICIES",
+    "VALID_LIBRARY_BASIS_MISMATCH",
+    "MatchQuery",
+    "MatchResult",
+    "SpectatorLibraryMatchError",
+    "is_library_ref",
+    "parse_library_ref",
+    "compute_frame_alignment_matrix",
+    "match_spectator_library",
+    "resolve_spectator_entry",
     "__version__",
 ]
 

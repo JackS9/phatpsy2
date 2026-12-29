@@ -2073,6 +2073,8 @@ class LocalizedVBDriver:
             env_embedding = str(getattr(ctrl, "environment_embedding", "exact_joint_pk") or "exact_joint_pk").strip().lower()
             if env_embedding != "exact_backprojected":
                 return False
+            if str(getattr(ctrl, "spectator_library", "off") or "off").strip().lower() != "off":
+                return False
             for s in spectator_atoms:
                 if getattr(s, "embedded_state", None) is not None or getattr(s, "_embedded_state_path", None) is not None:
                     return False
@@ -2179,42 +2181,118 @@ class LocalizedVBDriver:
         act_id_to_basis = {
             a.id: ab for a, ab in zip(active_atoms, active_bases) if a.id
         }
+        from phatpsy.spectator_library_match import (
+            SpectatorLibraryMatchError,
+            is_library_ref,
+            resolve_spectator_entry,
+        )
+        from phatpsy.spectator_library_store import SpectatorLibrary
+
         sc_basis_policy = str(getattr(ctrl, "super_cycle_basis_mismatch", "error") or "error").strip().lower()
+        lib_mode = str(getattr(ctrl, "spectator_library", "off") or "off").strip()
+        lib_mode_low = lib_mode.lower()
+        lib_match_policy_ctrl = getattr(ctrl, "library_match_policy", None)
+        lib_basis_mismatch_ctrl = str(getattr(ctrl, "library_basis_mismatch", "error") or "error").strip().lower()
+        integral_backend = str(getattr(ctrl, "integral_backend", "prolate") or "prolate").strip().lower()
+        sto_ng_k = int(getattr(ctrl, "sto_ng_primitives", 6))
+
+        need_spec_lib = bool(
+            spectator_atoms
+            and (
+                lib_mode_low != "off"
+                or any(is_library_ref(getattr(b, "embedded_state", None)) for b in spectator_atoms)
+            )
+        )
+        _spec_lib: Optional[SpectatorLibrary] = None
+        library_resolutions: Dict[str, Dict[str, Any]] = {}
+        library_resolved_hashes: Dict[str, str] = {}
         super_cycle_spec_indices: List[int] = []
         frozen_opt_out_indices: List[int] = []
-        for s_idx, b in enumerate(spectator_atoms):
-            stos_b, bname_b = _resolve_atom_stos(b, deck, elem_map)
-            sc_mode_b = deck.spectator_update_mode_for(b)
-            if sc_mode_b == "super_cycle":
-                super_cycle_spec_indices.append(s_idx)
-            elif sc_mode_b == "frozen_opt_out":
-                frozen_opt_out_indices.append(s_idx)
-            if sc_mode_b == "super_cycle" and b.equivalent_to in act_id_to_basis:
-                from phatpsy.symmetry_ops import match_sto_bases
+        try:
+            if need_spec_lib:
+                if lib_mode_low in ("off", "auto"):
+                    _spec_lib = SpectatorLibrary.from_env()
+                else:
+                    _spec_lib = SpectatorLibrary.local(lib_mode)
 
-                parent_stos = act_id_to_basis[b.equivalent_to]
-                if match_sto_bases(parent_stos, stos_b) is None and sc_basis_policy == "error":
-                    raise ValueError(
-                        f"Basis mismatch in super-cycle spectator '{b.id}' "
-                        f"(basis={bname_b!r}, {len(stos_b)} AOs) equivalent_to "
-                        f"'{b.equivalent_to}' ({len(parent_stos)} AOs). "
-                        "control.super_cycle_basis_mismatch='error' is the default (R3). "
-                        "Match the basis sets, mark the spectator fixed_state=True, or set "
-                        "control.super_cycle_basis_mismatch: project for opt-in SVD S-projection."
-                    )
-            spec_bases.append(stos_b)
-            spec_basis_names.append(bname_b)
-            flip_b = deck.effective_spin_flip(b)
-            use_rohf_b = (b.spin in ("up", "down")) or flip_b
-            spec_envs.append(
-                _frozen_env_from_atom(
-                    b,
-                    stos_b,
-                    bname_b,
-                    spin_flip=flip_b,
-                    use_atomic_rohf=use_rohf_b,
+            for s_idx, b in enumerate(spectator_atoms):
+                g_idx_b = spectator_indices[s_idx]
+                aid_b = str(b.id or f"{b.element}{g_idx_b + 1}")
+                stos_b, bname_b = _resolve_atom_stos(b, deck, elem_map)
+                sc_mode_b = deck.spectator_update_mode_for(b)
+                if sc_mode_b == "super_cycle":
+                    super_cycle_spec_indices.append(s_idx)
+                elif sc_mode_b == "frozen_opt_out":
+                    frozen_opt_out_indices.append(s_idx)
+                if sc_mode_b == "super_cycle" and b.equivalent_to in act_id_to_basis:
+                    from phatpsy.symmetry_ops import match_sto_bases
+
+                    parent_stos = act_id_to_basis[b.equivalent_to]
+                    if match_sto_bases(parent_stos, stos_b) is None and sc_basis_policy == "error":
+                        raise ValueError(
+                            f"Basis mismatch in super-cycle spectator '{b.id}' "
+                            f"(basis={bname_b!r}, {len(stos_b)} AOs) equivalent_to "
+                            f"'{b.equivalent_to}' ({len(parent_stos)} AOs). "
+                            "control.super_cycle_basis_mismatch='error' is the default (R3). "
+                            "Match the basis sets, mark the spectator fixed_state=True, or set "
+                            "control.super_cycle_basis_mismatch: project for opt-in SVD S-projection."
+                        )
+                spec_bases.append(stos_b)
+                spec_basis_names.append(bname_b)
+                flip_b = deck.effective_spin_flip(b)
+                role_b = "cycle0" if sc_mode_b == "super_cycle" else "frozen"
+                has_lib_ref_b = is_library_ref(getattr(b, "embedded_state", None))
+                try_lib_auto_b = (
+                    (not has_lib_ref_b)
+                    and getattr(b, "embedded_state", None) is None
+                    and not getattr(b, "_embedded_state_path", None)
+                    and _spec_lib is not None
+                    and lib_mode_low != "off"
                 )
-            )
+                if has_lib_ref_b or try_lib_auto_b:
+                    assert _spec_lib is not None
+                    ref_arg = b.embedded_state if has_lib_ref_b else {"library": "auto"}
+                    try:
+                        R_sym_b = deck.resolve_symmetry_matrix(b)
+                        env_b, match_res_b, _ = resolve_spectator_entry(
+                            _spec_lib,
+                            ref_arg,
+                            target_basis=stos_b,
+                            target_center=(float(b.xyz[0]), float(b.xyz[1]), float(b.xyz[2])),
+                            element=b.element,
+                            basis_name=bname_b,
+                            spin_flip=flip_b,
+                            symmetry_matrix=R_sym_b,
+                            role=role_b,
+                            match_policy=lib_match_policy_ctrl,
+                            basis_mismatch=lib_basis_mismatch_ctrl,
+                            integral_backend=integral_backend,
+                            sto_ng_primitives=sto_ng_k,
+                            net_charge=float(getattr(b, "charge", 0.0)),
+                        )
+                        import warnings as _warnings
+                        for _lw in match_res_b.warnings:
+                            _warnings.warn(_lw, UserWarning, stacklevel=2)
+                        spec_envs.append(env_b)
+                        library_resolutions[aid_b] = match_res_b.to_dict()
+                        library_resolved_hashes[aid_b] = str(match_res_b.record.content_hash)
+                        continue
+                    except SpectatorLibraryMatchError:
+                        if has_lib_ref_b:
+                            raise
+                use_rohf_b = (b.spin in ("up", "down")) or flip_b
+                spec_envs.append(
+                    _frozen_env_from_atom(
+                        b,
+                        stos_b,
+                        bname_b,
+                        spin_flip=flip_b,
+                        use_atomic_rohf=use_rohf_b,
+                    )
+                )
+        finally:
+            if _spec_lib is not None:
+                _spec_lib.close()
         run_super_cycle = len(super_cycle_spec_indices) > 0
         sc_polarization_warnings: List[str] = []
         if run_super_cycle:
@@ -2227,8 +2305,6 @@ class LocalizedVBDriver:
         env_mode = getattr(ctrl, "environment_embedding", "exact_joint_pk")
         domain_mode = getattr(ctrl, "domain_mode", "bond_local")
         vb_wf = getattr(ctrl, "vb_wavefunction", "cas")
-        integral_backend = str(getattr(ctrl, "integral_backend", "prolate") or "prolate").strip().lower()
-        sto_ng_k = int(getattr(ctrl, "sto_ng_primitives", 6))
         eri_storage_req = str(getattr(ctrl, "eri_storage", "auto") or "auto").strip().lower()
         eri_limit_mb = float(getattr(ctrl, "eri_memory_limit_mb", 2048.0))
         scratch_dir_cfg = getattr(ctrl, "scratch_dir", None)
@@ -3933,10 +4009,10 @@ class LocalizedVBDriver:
             if super_cycle_info["mode"] == "super_cycle" and not super_cycle_info["converged"]:
                 state_dict["converged"] = False
                 state_dict["stop_reason"] = str(super_cycle_info["stop_reason"])
-        resolved_emb_hashes: Dict[str, str] = {}
+        resolved_emb_hashes: Dict[str, str] = dict(library_resolved_hashes)
         for _g_i, _spec_a in zip(spectator_indices, spectator_atoms):
             _emb_obj = getattr(_spec_a, "embedded_state", None)
-            if _emb_obj is None:
+            if _emb_obj is None or is_library_ref(_emb_obj):
                 continue
             _aid = _spec_a.id or f"{_spec_a.element}{_g_i + 1}"
             try:
@@ -3946,6 +4022,10 @@ class LocalizedVBDriver:
         if resolved_emb_hashes:
             state_dict["resolved_embedded_state_hashes"] = dict(
                 sorted(resolved_emb_hashes.items())
+            )
+        if library_resolutions:
+            state_dict["spectator_library_resolutions"] = dict(
+                sorted(library_resolutions.items())
             )
         if getattr(ints, "eri_store", None) is not None or eri_storage_req == "memmap":
             state_dict["eri_storage"] = {
