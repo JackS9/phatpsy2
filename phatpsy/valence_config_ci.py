@@ -845,6 +845,7 @@ def solve_restricted_ci(
     state_average_degeneracy: bool = False,
     degeneracy_tol_ha: float = 1.0e-5,
     max_roots: int = 8,
+    nroots: int = 1,
 ) -> Dict[str, Any]:
     """Solve exact variational CI and spin-resolved 1-/2-RDMs in ``(dets_a, dets_b)``.
 
@@ -1007,13 +1008,14 @@ def solve_restricted_ci(
                     cols.extend((i, j))
                     vals.extend((v_ij, v_ij))
 
-    # Solve lowest eigenpair (or equal-weight degenerate ground-state manifold) deterministically
+    # Solve lowest eigenpair (or equal-weight degenerate ground-state manifold / nroots) deterministically
+    nroots_req = max(1, int(nroots))
     if use_dense:
         evals, evecs = np.linalg.eigh(0.5 * (H + H.T))
     else:
         H_sp = sparse.csr_matrix((vals, (rows, cols)), shape=(n_dets, n_dets), dtype=float)
-        if state_average_degeneracy and n_dets > 1:
-            k_req = min(max(1, int(max_roots)), n_dets)
+        if (state_average_degeneracy or nroots_req > 1) and n_dets > 1:
+            k_req = min(max(nroots_req, max(1, int(max_roots)) if state_average_degeneracy else 1), n_dets)
             if n_dets <= k_req + 1:
                 evals, evecs = np.linalg.eigh(H_sp.toarray())
             else:
@@ -1193,6 +1195,10 @@ def solve_restricted_ci(
         "dm1b": dm1b,
         "s_squared": s2_avg,
     }
+    if nroots_req > 1:
+        k_out = min(nroots_req, int(evals.size))
+        out["evals_nroots"] = [float(evals[r]) for r in range(k_out)]
+        out["civecs_nroots"] = [_canon_ci_sign(evecs[:, r].copy()) for r in range(k_out)]
     if return_rdm2:
         assert dm2aa is not None and dm2ab is not None and dm2bb is not None
         out["dm2aa"] = dm2aa
@@ -1240,6 +1246,17 @@ class RestrictedConfigCISolver:
         self.orb_atom = [int(a) for a in orb_atom]
         self.orb_shell = [str(s).strip().lower() for s in orb_shell]
         self.n_atoms = int(n_atoms)
+        self.enum_kwargs: Dict[str, Any] = {
+            "inactive_shell_counts": inactive_shell_counts,
+            "nominal_active_electrons": nominal_active_electrons,
+            "max_charge_transfer": max_charge_transfer,
+            "max_d_holes": max_d_holes,
+            "per_atom_allowed_configs": per_atom_allowed_configs,
+            "is_3d_metal": is_3d_metal,
+            "enforce_spin_complete": enforce_spin_complete,
+            "max_determinants": max_determinants,
+            "allow_large": allow_large,
+        }
         self.dets_a, self.dets_b = enumerate_restricted_determinants(
             self.nact,
             self.nelec_act,

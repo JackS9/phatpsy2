@@ -1270,9 +1270,13 @@ def build_library_entry_from_state(
             spin_prov["mu_3d_spin"] = float(am.get("mu_3d_spin", 0.0))
             spin_prov["mu_cond_spin"] = float(am.get("mu_cond_spin", 0.0))
             spin_prov["mu_orbital"] = float(am.get("mu_orbital", 0.0))
+            if "mu_total" in am:
+                spin_prov["mu_total"] = float(am["mu_total"])
             spin_prov["orbital_moment_model"] = ssm.get("orbital_moment_model", "absent_no_soc")
             spin_prov["partitioning_scheme"] = ssm.get("partitioning_scheme", "core_projected_valence_lowdin")
             spin_prov["total_moment_gate_status"] = ssm.get("total_moment_gate_status", "blocked_on_soc")
+            if isinstance(ssm.get("benchmark_gate"), Mapping):
+                spin_prov["benchmark_gate"] = dict(ssm["benchmark_gate"])
 
     vcw_prov: Optional[Dict[str, Any]] = None
     vcw = state.get("valence_config_weights")
@@ -1320,6 +1324,17 @@ def build_library_entry_from_state(
     if vcw_prov is not None:
         elec_prov["valence_config_weights"] = vcw_prov
 
+    method_prov: Dict[str, Any] = {
+        "method": state.get("method"),
+        "vb_wavefunction": state.get("vb_wavefunction"),
+        "mc_pdft_functional": (getattr(ctrl, "mc_pdft_functional", None) if ctrl else None),
+        "pt2_method": (getattr(ctrl, "pt2_method", None) if ctrl else None),
+        "variational_status": sc_map.get("variational_status"),
+    }
+    soc_mode_prov = str(getattr(ctrl, "soc_mode", "none") or "none").strip().lower() if ctrl else "none"
+    if soc_mode_prov != "none":
+        method_prov["soc_mode"] = soc_mode_prov
+
     provenance: Dict[str, Any] = {
         "site": {
             "site_class": site_class,
@@ -1342,13 +1357,7 @@ def build_library_entry_from_state(
             "core_embedding": state.get("core_embedding"),
             "environment_embedding": state.get("environment_embedding"),
         },
-        "method": {
-            "method": state.get("method"),
-            "vb_wavefunction": state.get("vb_wavefunction"),
-            "mc_pdft_functional": (getattr(ctrl, "mc_pdft_functional", None) if ctrl else None),
-            "pt2_method": (getattr(ctrl, "pt2_method", None) if ctrl else None),
-            "variational_status": sc_map.get("variational_status"),
-        },
+        "method": method_prov,
         "symmetry": {
             "point_group": point_group,
             "local_frame": local_frame,
