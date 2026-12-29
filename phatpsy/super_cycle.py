@@ -522,6 +522,7 @@ class SuperCycleMixer:
 
         alpha_used = self.alpha
         x_next = (1.0 - alpha_used) * x_k + alpha_used * f_k
+        picard_step = float(np.linalg.norm(x_next - x_k))
         diis_used = False
 
         if self.use_diis and cycle_1based >= self.diis_start_cycle and len(self.history) >= 3:
@@ -537,15 +538,18 @@ class SuperCycleMixer:
             c = np.zeros(m, dtype=float)
             c[-1] = 1.0
             c += Z @ y
-            if np.all(np.isfinite(c)) and float(np.sum(np.abs(c))) <= 10.0:
+            if np.all(np.isfinite(c)) and float(np.sum(np.abs(c))) <= 5.0:
                 x_cand = np.zeros_like(x_k)
                 for j, (xj, fj, _) in enumerate(self.history):
                     x_cand += float(c[j]) * ((1.0 - alpha_used) * xj + alpha_used * fj)
+                cand_step = float(np.linalg.norm(x_cand - x_k))
                 cand_blocks = self._unpack_blocks(x_cand)
                 prev_blocks = self._unpack_blocks(x_k)
                 tgt_blocks = self._unpack_blocks(f_k)
-                if self._is_n_representable(cand_blocks) and self._preserves_spin_sign(
-                    prev_blocks, tgt_blocks, cand_blocks
+                if (
+                    cand_step <= 2.5 * max(picard_step, 1.0e-12)
+                    and self._is_n_representable(cand_blocks)
+                    and self._preserves_spin_sign(prev_blocks, tgt_blocks, cand_blocks)
                 ):
                     x_next = x_cand
                     diis_used = True

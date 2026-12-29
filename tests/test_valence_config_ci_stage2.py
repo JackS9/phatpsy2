@@ -649,7 +649,9 @@ def test_ni7_oh_bath_super_cycle_convergence_physics_and_rotation_invariance(ni7
         state_average=True,
     )
     res_rot = run_localized_vb(dk_rot, quiet=True)
-    assert res_rot["spectator_super_cycle"]["converged"] is True
+    assert res_rot["spectator_super_cycle"]["converged"] is True, (
+        f"Rotated Ni7 bath super-cycle did not converge: {res_rot['spectator_super_cycle']}"
+    )
     # Rotation tolerance is 10x super_cycle_etol (1e-6 Ha); measured 2.43e-6 Ha on -10,508 Ha (~2.3e-10 rel)
     assert abs(float(res_rot["total_energy"]) - float(res["total_energy"])) <= 1.0e-5
     m_rot = res_rot["shell_spin_moments"]["per_atom"]["Ni1"]

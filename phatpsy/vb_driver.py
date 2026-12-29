@@ -144,6 +144,7 @@ from phatpsy.embedding import (
     one_center_ao_matrices,
     one_center_coulomb_potential,
     solve_atomic_ni_rohf,
+    spherical_atomic_rhf_orbitals,
 )
 from phatpsy.provenance import build_where_ran
 from phatpsy.spectator_library import (
@@ -2374,6 +2375,47 @@ class LocalizedVBDriver:
                 flip_b = deck.effective_spin_flip(b)
                 role_b = "cycle0" if sc_mode_b == "super_cycle" else "frozen"
                 has_lib_ref_b = is_library_ref(getattr(b, "embedded_state", None))
+                entangled_bath_mode_early = str(getattr(ctrl, "entangled_bath", "none") or "none").strip().lower()
+                z_b_int = int(round(float(_atomic_num(b))))
+                if (
+                    entangled_bath_mode_early == "oh_6orb"
+                    and sc_mode_b == "super_cycle"
+                    and not has_lib_ref_b
+                    and getattr(b, "embedded_state", None) is None
+                    and not getattr(b, "_embedded_state_path", None)
+                    and 21 <= z_b_int <= 30
+                ):
+                    n_d_tot = max(0.0, min(10.0, float(z_b_int - 20)))
+                    d_occ_sph = n_d_tot / 5.0
+                    d_a_sph = min(1.0, n_d_tot / 5.0)
+                    d_b_sph = max(0.0, (n_d_tot - 5.0) / 5.0)
+                    C_core_s = spherical_atomic_rhf_orbitals(
+                        float(z_b_int),
+                        stos_b,
+                        shell_occs_by_l={0: [2.0, 2.0, 2.0, 2.0], 1: [2.0, 2.0], 2: [d_occ_sph]},
+                        return_occs={0: 3, 1: 2, 2: 0},
+                    )
+                    C_val_s = _spherical_tm_valence_orbitals(float(z_b_int), stos_b, 9)
+                    if C_core_s.shape[1] == 9 and C_val_s.shape[1] >= 6:
+                        C_all_s = np.hstack([C_core_s, C_val_s[:, :6]])
+                        w_a_s = np.array([1.0] * 9 + [d_a_sph] * 5 + [1.0], dtype=float)
+                        w_b_s = np.array([1.0] * 9 + [d_b_sph] * 5 + [1.0], dtype=float)
+                        w_avg_s = 0.5 * (w_a_s + w_b_s)
+                        env_iso = FrozenEnvironmentAtom(
+                            z_nuc=float(z_b_int),
+                            center=tuple(float(v) for v in b.xyz),
+                            basis=list(stos_b),
+                            C_occ=C_all_s,
+                            occ_weights=w_avg_s,
+                            C_occ_alpha=C_all_s,
+                            occ_weights_alpha=w_a_s,
+                            C_occ_beta=C_all_s,
+                            occ_weights_beta=w_b_s,
+                        )
+                        if flip_b or b.spin == "down":
+                            env_iso = env_iso.with_spin_flip(warn_zero_spin=False)
+                        spec_envs.append(env_iso)
+                        continue
                 try_lib_auto_b = (
                     (not has_lib_ref_b)
                     and getattr(b, "embedded_state", None) is None
