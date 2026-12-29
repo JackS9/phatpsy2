@@ -252,6 +252,7 @@ VALID_VB_CI_MODES: Tuple[str, ...] = ("cas", "restricted_config")
 VALID_SPECTATOR_PROJECTOR_MODES: Tuple[str, ...] = ("closed_shell", "core_smooth_pauli")
 VALID_SUPER_CYCLE_NEUTRALITY_GUARDS: Tuple[str, ...] = ("off", "warn", "enforce")
 VALID_ENTANGLED_BATH_MODES: Tuple[str, ...] = ("none", "oh_6orb")
+VALID_SOC_MODES: Tuple[str, ...] = ("none", "qdpt_somf", "qdpt_1e")
 VALID_SHELL_KEYS: Tuple[str, ...] = ("s", "p", "d", "f")
 _SHELL_CAPACITY: Dict[str, int] = {"s": 2, "p": 6, "d": 10, "f": 14}
 _SHELL_LABEL_ORDER: Tuple[str, ...] = ("f", "d", "s", "p")
@@ -291,6 +292,11 @@ class ControlConfig:
     vb_ci_state_average_degeneracy: bool = False  # Equal-weight state-average degenerate CI ground-state multiplets
     vb_ci_degeneracy_tol_ha: float = 1.0e-5  # Degeneracy window (Ha) for state-averaging CI roots
     vb_ci_state_average_max_roots: int = 8  # Maximum number of lowest CI roots inspected for degeneracy state-averaging
+    soc_mode: str = "none"  # Spin-orbit coupling mode ('none', 'qdpt_somf', or 'qdpt_1e')
+    soc_nroots: int = 16  # Lowest spin-free roots per spin sector included in QDPT-SOC state interaction
+    soc_include_delta_ms: bool = True  # Include Delta M_S = +/-1 (and symmetric multiplet) spin sectors in QDPT-SOC
+    soc_quantization_axis: Optional[List[float]] = None  # Optional 3-vector magnetization quantization axis (default [0,0,1])
+    soc_somf_primitives: int = 4  # Gaussian primitives per STO shell for 2e atomic Breit-Pauli SOMF integrals (3, 4, or 6)
     mask_hops: Optional[int] = None  # Orbital domain mask expansion hops (0=strict, 1=1-hop bonded neighbors, None=auto: 1 for OO-MC-PDFT, 0 elsewhere)
     optimize_orbitals: bool = True  # Variationally optimize MaskedVB/LocalizedVB orbitals inside their domains (False = exact zero-iteration CASCI over seeds)
     vb_orbital_grad_tol: Optional[float] = None  # Optional projected horizontal orbital-gradient infinity-norm threshold (Ha); defaults to convergence (or min(convergence, 1e-7) inside energy_and_gradient)
@@ -617,6 +623,53 @@ class ControlConfig:
                 f"got {self.vb_ci_state_average_max_roots!r}"
             )
         self.vb_ci_state_average_max_roots = int(self.vb_ci_state_average_max_roots)
+        self.soc_mode = str(self.soc_mode or "none").strip().lower()
+        if self.soc_mode not in VALID_SOC_MODES:
+            raise ValueError(
+                f"ControlConfig.soc_mode must be one of {VALID_SOC_MODES}, got {self.soc_mode!r}"
+            )
+        if (
+            isinstance(self.soc_nroots, bool)
+            or not isinstance(self.soc_nroots, int)
+            or int(self.soc_nroots) < 1
+        ):
+            raise ValueError(
+                f"ControlConfig.soc_nroots must be an integer >= 1, got {self.soc_nroots!r}"
+            )
+        self.soc_nroots = int(self.soc_nroots)
+        self.soc_include_delta_ms = bool(self.soc_include_delta_ms)
+        if (
+            isinstance(self.soc_somf_primitives, bool)
+            or not isinstance(self.soc_somf_primitives, int)
+            or int(self.soc_somf_primitives) not in (3, 4, 6)
+        ):
+            raise ValueError(
+                f"ControlConfig.soc_somf_primitives must be 3, 4, or 6, got {self.soc_somf_primitives!r}"
+            )
+        self.soc_somf_primitives = int(self.soc_somf_primitives)
+        if self.soc_quantization_axis is not None:
+            if (
+                isinstance(self.soc_quantization_axis, (str, bytes))
+                or not isinstance(self.soc_quantization_axis, Sequence)
+                or len(self.soc_quantization_axis) != 3
+            ):
+                raise ValueError(
+                    "ControlConfig.soc_quantization_axis must be a 3-element sequence of finite floats, "
+                    f"got {self.soc_quantization_axis!r}"
+                )
+            axis_vals = [float(v) for v in self.soc_quantization_axis]
+            if not all(math.isfinite(v) for v in axis_vals):
+                raise ValueError(
+                    "ControlConfig.soc_quantization_axis entries must be finite floats, "
+                    f"got {self.soc_quantization_axis!r}"
+                )
+            axis_norm = math.sqrt(sum(v * v for v in axis_vals))
+            if axis_norm <= 1.0e-12:
+                raise ValueError(
+                    "ControlConfig.soc_quantization_axis must have non-zero Euclidean norm, "
+                    f"got {self.soc_quantization_axis!r}"
+                )
+            self.soc_quantization_axis = axis_vals
         self.optimize_orbitals = bool(self.optimize_orbitals)
         if self.vb_orbital_grad_tol is not None:
             tol_v = float(self.vb_orbital_grad_tol)
@@ -862,6 +915,15 @@ class ControlConfig:
     def to_dict(self, include_retired: bool = False) -> Dict[str, Any]:
         d = asdict(self)
         defaults = asdict(ControlConfig())
+        if self.soc_mode == "none":
+            for k in (
+                "soc_mode",
+                "soc_nroots",
+                "soc_include_delta_ms",
+                "soc_quantization_axis",
+                "soc_somf_primitives",
+            ):
+                d.pop(k, None)
         if self.mc_pdft_functional is None:
             for k in (
                 "mc_pdft_functional",
@@ -956,6 +1018,8 @@ class ControlConfig:
             "entangled_bath", "entangled_bath_neutrality",
             "vb_ci_state_average_degeneracy", "vb_ci_degeneracy_tol_ha",
             "vb_ci_state_average_max_roots",
+            "soc_mode", "soc_nroots", "soc_include_delta_ms",
+            "soc_quantization_axis", "soc_somf_primitives",
             "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",

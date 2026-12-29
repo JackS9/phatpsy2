@@ -5038,6 +5038,117 @@ class LocalizedVBDriver:
         except Exception:
             pass
 
+        # Optional post-VB first-principles QDPT-SOC orbital magnetic moment (Stage 3, R6)
+        soc_mode = str(getattr(ctrl, "soc_mode", "none") or "none").strip().lower()
+        if (
+            soc_mode != "none"
+            and not uses_nico_pipeline
+            and rdm_info is not None
+            and Ca_emb.shape[1] > 0
+        ):
+            from phatpsy.localized_vb import (
+                _ints_active_eri_and_t3 as _soc_active_eri_and_t3,
+                _ints_jk_from_density as _soc_jk_from_density,
+                _spin_split_h as _soc_spin_split_h,
+            )
+            from phatpsy.qdpt_soc import (
+                NI_BENCHMARK_TOL_MU_B,
+                NI_BENCHMARK_TOTAL_MU_B,
+                build_molecular_amfi_so_ao,
+                build_one_center_angular_momentum_ao,
+                solve_qdpt_soc,
+            )
+
+            h_a_soc, h_b_soc, is_sp_soc = _soc_spin_split_h(ints)
+            h_avg_soc = 0.5 * (h_a_soc + h_b_soc) if is_sp_soc else ints.h
+            if Ci_emb.shape[1] > 0:
+                Dc_soc = Ci_emb @ Ci_emb.T
+                Jc_soc, Kc_soc = _soc_jk_from_density(ints, Dc_soc)
+                Fc_a_soc = h_a_soc + 2.0 * Jc_soc - Kc_soc
+                Fc_b_soc = h_b_soc + 2.0 * Jc_soc - Kc_soc
+                e_core_soc = float(np.sum(Dc_soc * (h_avg_soc + 0.5 * (Fc_a_soc + Fc_b_soc))))
+            else:
+                Fc_a_soc = h_a_soc
+                Fc_b_soc = h_b_soc
+                e_core_soc = 0.0
+            h1a_soc = 0.5 * (Ca_emb.T @ Fc_a_soc @ Ca_emb + (Ca_emb.T @ Fc_a_soc @ Ca_emb).T)
+            h1b_soc = 0.5 * (Ca_emb.T @ Fc_b_soc @ Ca_emb + (Ca_emb.T @ Fc_b_soc @ Ca_emb).T)
+            if n_bath_active > 0 and entangled_bath_diag is not None:
+                mu_bath_soc = float(entangled_bath_diag.get("mu_bath_ha", 0.0))
+                if mu_bath_soc != 0.0:
+                    for b_k in range(n_bath_active):
+                        idx_b = n_imp_bath_orbs + b_k
+                        if idx_b < h1a_soc.shape[0]:
+                            h1a_soc[idx_b, idx_b] += mu_bath_soc
+                            h1b_soc[idx_b, idx_b] += mu_bath_soc
+            _, eri4_soc = _soc_active_eri_and_t3(ints, Ca_emb, need_t3=False)
+
+            n_prim_1e_soc = int(sto_ng_k) if integral_backend == "sto_ng" else 6
+            n_prim_2e_soc = int(getattr(ctrl, "soc_somf_primitives", 4))
+            h_so_ao = build_molecular_amfi_so_ao(
+                active_bases,
+                [float(_atomic_num(a)) for a in active_atoms],
+                dm1_ao_bare,
+                ints.nao,
+                mode=soc_mode,
+                n_prim_1e=n_prim_1e_soc,
+                n_prim_2e=n_prim_2e_soc,
+            )
+            L_ao_by_atom: Dict[str, np.ndarray] = {}
+            for ia_soc, aid_soc in enumerate(active_atom_ids_list):
+                L_ao_by_atom[aid_soc] = build_one_center_angular_momentum_ao(
+                    full_active_basis,
+                    S_for_pop,
+                    atom_of=atom_of_bare,
+                    atom_idx=ia_soc,
+                    total_nao=ints.nao,
+                )
+            soc_res = solve_qdpt_soc(
+                h1a_soc,
+                h1b_soc,
+                eri4_soc,
+                Ca_emb,
+                nelec_act,
+                h_so_ao,
+                L_ao_by_atom,
+                mode=soc_mode,
+                nroots=int(getattr(ctrl, "soc_nroots", 16)),
+                include_delta_ms=bool(getattr(ctrl, "soc_include_delta_ms", True)),
+                quantization_axis=getattr(ctrl, "soc_quantization_axis", None),
+                ci_solver_config=(ci_solver_config if vb_ci_mode == "restricted_config" else None),
+                ecore=float(e_core_soc + float(getattr(ints, "vnn", 0.0))),
+            )
+            state_dict["qdpt_soc"] = soc_res
+            soc_model_lbl = str(soc_res["orbital_moment_model"])
+            state_dict["orbital_moment_model"] = soc_model_lbl
+            shell_spin_moments["orbital_moment_model"] = soc_model_lbl
+            shell_spin_moments["total_moment_gate_status"] = "evaluated"
+            tot_mu_l = 0.0
+            tot_mu_all = 0.0
+            pa_ssm = shell_spin_moments["per_atom"]
+            for aid_soc in active_atom_ids_list:
+                mu_l_a = float(soc_res["per_atom"][aid_soc]["mu_orbital"])
+                mu_s_a = float(pa_ssm[aid_soc]["mu_spin_total"])
+                pa_ssm[aid_soc]["mu_orbital"] = mu_l_a
+                pa_ssm[aid_soc]["mu_total"] = mu_s_a + mu_l_a
+                pa_ssm[aid_soc]["orbital_moment_model"] = soc_model_lbl
+                pa_ssm[aid_soc]["total_moment_gate_status"] = "evaluated"
+                tot_mu_l += mu_l_a
+                tot_mu_all += mu_s_a + mu_l_a
+            n_act_soc = max(len(active_atom_ids_list), 1)
+            shell_spin_moments["cluster_totals"]["mu_orbital"] = tot_mu_l
+            shell_spin_moments["cluster_totals"]["mu_total"] = tot_mu_all
+            shell_spin_moments["per_atom_mean"]["mu_orbital"] = tot_mu_l / n_act_soc
+            shell_spin_moments["per_atom_mean"]["mu_total"] = tot_mu_all / n_act_soc
+            mu_per_atom = tot_mu_all / n_act_soc
+            shell_spin_moments["benchmark_gate"] = {
+                "benchmark_total_mu_b": float(NI_BENCHMARK_TOTAL_MU_B),
+                "benchmark_tol_mu_b": float(NI_BENCHMARK_TOL_MU_B),
+                "computed_total_mu_b_per_active_atom": float(mu_per_atom),
+                "delta_mu_b": float(mu_per_atom - NI_BENCHMARK_TOTAL_MU_B),
+                "within_gate": bool(abs(mu_per_atom - NI_BENCHMARK_TOTAL_MU_B) <= NI_BENCHMARK_TOL_MU_B),
+            }
+
         # Optional post-VB MC-PDFT evaluation (opt-in; zero overhead when mc_pdft_functional is None)
         state_dict["mask_hops"] = int(eff_mask_hops)
         if tail_weights_info is not None:

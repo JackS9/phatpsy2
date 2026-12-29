@@ -1162,3 +1162,426 @@ def run_bovb_breathing_leg(
             output_path.write_text(json.dumps(_build_payload(entries), indent=2) + "\n", encoding="utf-8")
 
     return _build_payload(entries)
+
+
+# ---------------------------------------------------------------------------
+# Stage 3 (R8): Diagnostic Ni d8/d9/d10 & Ni2 L-BOVB Breathing-Leg Helpers
+# ---------------------------------------------------------------------------
+
+
+def _sto_mean_r_matrix(basis: Sequence[Any], idxs: Sequence[int]) -> np.ndarray:
+    """Exact analytic 1-center radial dipole matrix <chi_i | r | chi_j> for same-(l, m) STOs."""
+    import math as _m
+
+    n = len(idxs)
+    Rmat = np.zeros((n, n), dtype=float)
+    for a, i in enumerate(idxs):
+        fi = basis[i]
+        ni, zi = int(fi.n), float(fi.zeta)
+        norm_i = (2.0 * zi) ** (ni + 0.5) / _m.sqrt(float(_m.factorial(2 * ni)))
+        for b, j in enumerate(idxs):
+            fj = basis[j]
+            if int(fi.l) != int(fj.l) or int(fi.m) != int(fj.m):
+                continue
+            nj, zj = int(fj.n), float(fj.zeta)
+            norm_j = (2.0 * zj) ** (nj + 0.5) / _m.sqrt(float(_m.factorial(2 * nj)))
+            Rmat[a, b] = norm_i * norm_j * float(_m.factorial(ni + nj + 1)) / ((zi + zj) ** (ni + nj + 2))
+    return 0.5 * (Rmat + Rmat.T)
+
+
+def measure_ni_atomic_config_breathing(
+    basis: str = "DZ",
+    *,
+    n_prim: int = 6,
+    maxiter: int = 120,
+) -> Dict[str, Any]:
+    """Measure pure radial ``3d/4s`` breathing across Ni ``d8s2``, ``d9s1``, ``d10s0``.
+
+    Uses exact 1-center ``STO-kG`` integrals and spherical-average-of-configuration
+    energies with shared ``3d^8 4s^2`` orbitals vs configuration-specific radially
+    relaxed ``(3d, 4s)`` orbitals strictly orthogonal to the frozen ``1s..3p`` core.
+
+    In ``SZ``, ``n_3d_radial_funcs == 1`` and ``n_4s_radial_funcs == 1`` (zero free
+    radial degrees of freedom), so ``delta_breath_ha`` is identically ``0.0``
+    (exact zero-breathing control). In ``DZ`` and ``ADF-DZ``, split ``3d``/``4s``
+    STOs allow radial contraction/expansion across ``d8 -> d9 -> d10``.
+    """
+    from phatpsy.embedding import spherical_atomic_rhf_orbitals
+    from phatpsy.localized_vb import atom_basis
+    from phatpsy.multicenter_integrals import sto_ng_ao_integrals
+    from phatpsy.valence_config_ci import _spherical_tm_valence_orbitals
+
+    b = atom_basis((0.0, 0.0, 0.0), "Ni", str(basis))
+    ints, _ = sto_ng_ao_integrals(
+        [(28.0, (0.0, 0.0, 0.0), b)],
+        n_prim=int(n_prim),
+        build_eri=True,
+        return_pyscf_context=True,
+    )
+    S = 0.5 * (ints.S + ints.S.T)
+    h = 0.5 * (ints.h + ints.h.T)
+    Jm, Km = ints.jk_matrices()
+    n_ao = ints.nao
+
+    def _s_orth(C: np.ndarray) -> np.ndarray:
+        G = 0.5 * (C.T @ S @ C + (C.T @ S @ C).T)
+        w, v = np.linalg.eigh(G)
+        keep = w > 1.0e-12
+        return C @ (v[:, keep] * (w[keep] ** -0.5)[None, :])
+
+    # Frozen 1s..3p core (18 electrons) from spherical Ni 3d8 4s2 reference
+    C_core_raw = spherical_atomic_rhf_orbitals(
+        28.0,
+        b,
+        shell_occs_by_l={0: [2, 2, 2, 2], 1: [2, 2], 2: [1.6]},
+        return_occs={0: 3, 1: 2, 2: 0},
+    )
+    C_core = _s_orth(C_core_raw)
+    D_core = C_core @ C_core.T
+
+    # Build orthonormal radial bases for 3d (l=2) and core-orthogonal s (l=0)
+    d_by_m: Dict[int, List[int]] = {m: [] for m in range(-2, 3)}
+    s_idxs: List[int] = []
+    for idx, f in enumerate(b):
+        if int(f.l) == 2:
+            d_by_m[int(f.m)].append(idx)
+        elif int(f.l) == 0:
+            s_idxs.append(idx)
+    n_rad_d = len(d_by_m[0])
+    # S-orthonormal radial basis for each m in l=2 using m=0 radial metric
+    S_d0 = 0.5 * (S[np.ix_(d_by_m[0], d_by_m[0])] + S[np.ix_(d_by_m[0], d_by_m[0])].T)
+    wd, vd = np.linalg.eigh(S_d0)
+    keep_d = wd > 1.0e-12
+    U_d_rad = vd[:, keep_d] * (wd[keep_d] ** -0.5)[None, :]
+    n_d_free = int(U_d_rad.shape[1])
+
+    # Exact radial <r> matrix in the orthonormal 3d radial basis
+    R_d0 = _sto_mean_r_matrix(b, d_by_m[0])
+    R_d_orth = U_d_rad.T @ R_d0 @ U_d_rad
+
+    # Core-orthogonal s subspace basis
+    s_basis_full = np.zeros((n_ao, len(s_idxs)), dtype=float)
+    for col, idx in enumerate(s_idxs):
+        s_basis_full[idx, col] = 1.0
+    s_proj = s_basis_full - D_core @ (S @ s_basis_full)
+    Gs = 0.5 * (s_proj.T @ S @ s_proj + (s_proj.T @ S @ s_proj).T)
+    ws, vs = np.linalg.eigh(Gs)
+    keep_s = ws > 1.0e-10
+    U_s_orth = s_proj @ (vs[:, keep_s] * (ws[keep_s] ** -0.5)[None, :])
+    n_s_free = int(U_s_orth.shape[1])
+
+    # Reference shared valence orbitals from spherical Ni 3d8 4s2
+    C_val_ref = _spherical_tm_valence_orbitals(28.0, b, 9)
+    C_d_ref_m0 = C_val_ref[:, [k for k in range(5) if int(b[int(np.argmax(np.abs(C_val_ref[:, k])))].m) == 0][0]]
+    u_d_ref = np.linalg.lstsq(U_d_rad, C_d_ref_m0[d_by_m[0]], rcond=None)[0]
+    u_d_ref = u_d_ref / max(float(np.linalg.norm(u_d_ref)), 1.0e-14)
+    C_s_ref_p = C_val_ref[:, 5] - D_core @ (S @ C_val_ref[:, 5])
+    u_s_ref = U_s_orth.T @ (S @ C_s_ref_p)
+    u_s_ref = u_s_ref / max(float(np.linalg.norm(u_s_ref)), 1.0e-14)
+
+    def _build_Cd_Cs(u_d: np.ndarray, u_s: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+        ud = u_d / max(float(np.linalg.norm(u_d)), 1.0e-14)
+        us = u_s / max(float(np.linalg.norm(u_s)), 1.0e-14)
+        c_d_rad = U_d_rad @ ud
+        C_d = np.zeros((n_ao, 5), dtype=float)
+        for col, m in enumerate(range(-2, 3)):
+            for r_i, ao_idx in enumerate(d_by_m[m]):
+                C_d[ao_idx, col] = c_d_rad[r_i]
+        C_s = (U_s_orth @ us).reshape(n_ao, 1)
+        return C_d, C_s
+
+    def _eval_config(u_d: np.ndarray, u_s: np.ndarray, w_da: float, w_db: float, w_sa: float, w_sb: float) -> float:
+        C_d, C_s = _build_Cd_Cs(u_d, u_s)
+        D_d = C_d @ C_d.T
+        D_s = C_s @ C_s.T
+        Da = D_core + w_da * D_d + w_sa * D_s
+        Db = D_core + w_db * D_d + w_sb * D_s
+        D_tot = Da + Db
+        J_tot = (Jm @ D_tot.ravel()).reshape(n_ao, n_ao)
+        Ka = (Km @ Da.ravel()).reshape(n_ao, n_ao)
+        Kb = (Km @ Db.ravel()).reshape(n_ao, n_ao)
+        e_1 = float(np.sum(D_tot * h))
+        e_j = 0.5 * float(np.sum(D_tot * J_tot))
+        e_k = -0.5 * float(np.sum(Da * Ka) + np.sum(Db * Kb))
+        return e_1 + e_j + e_k
+
+    # Reference shared orbitals relaxed specifically for the reference d8s2 configuration
+    # (so d8s2 is a clean baseline and d9s1/d10s0 measure exact relative radial breathing)
+    cfg_defs = {
+        "d8s2": (1.0, 0.6, 1.0, 1.0),
+        "d9s1": (1.0, 0.8, 1.0, 0.0),
+        "d10s0": (1.0, 1.0, 0.0, 0.0),
+    }
+
+    def _optimize_cfg(w_da: float, w_db: float, w_sa: float, w_sb: float, u_d0: np.ndarray, u_s0: np.ndarray) -> Tuple[np.ndarray, np.ndarray, float]:
+        # Build tangent basis perpendicular to u_d0 and u_s0 (trivial when n_free == 1)
+        def _orth_compl(u0: np.ndarray) -> np.ndarray:
+            n_u = u0.size
+            if n_u <= 1:
+                return np.zeros((n_u, 0), dtype=float)
+            M = np.eye(n_u) - np.outer(u0, u0)
+            evals, evecs = np.linalg.eigh(M)
+            return evecs[:, evals > 0.5]
+
+        B_d = _orth_compl(u_d0)
+        B_s = _orth_compl(u_s0) if (w_sa > 0.0 or w_sb > 0.0) else np.zeros((u_s0.size, 0), dtype=float)
+        nd_p = B_d.shape[1]
+        ns_p = B_s.shape[1]
+        if nd_p + ns_p == 0:
+            return u_d0.copy(), u_s0.copy(), _eval_config(u_d0, u_s0, w_da, w_db, w_sa, w_sb)
+
+        def _unpack(p: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+            ud = u_d0 + (B_d @ p[:nd_p] if nd_p > 0 else 0.0)
+            ud = ud / max(float(np.linalg.norm(ud)), 1.0e-14)
+            us = u_s0 + (B_s @ p[nd_p:] if ns_p > 0 else 0.0)
+            us = us / max(float(np.linalg.norm(us)), 1.0e-14)
+            return ud, us
+
+        res = minimize(
+            lambda p: _eval_config(*_unpack(p), w_da, w_db, w_sa, w_sb),
+            np.zeros(nd_p + ns_p, dtype=float),
+            method="BFGS",
+            options={"gtol": 1.0e-9, "maxiter": int(maxiter)},
+        )
+        ud_opt, us_opt = _unpack(res.x)
+        e_opt = float(_eval_config(ud_opt, us_opt, w_da, w_db, w_sa, w_sb))
+        return ud_opt, us_opt, e_opt
+
+    # First converge the shared reference orbitals on d8s2
+    u_d_shared, u_s_shared, _ = _optimize_cfg(*cfg_defs["d8s2"], u_d_ref, u_s_ref)
+    mean_r_shared = float(u_d_shared @ R_d_orth @ u_d_shared)
+
+    configs_out: Dict[str, Dict[str, Any]] = {}
+    for name, occs in cfg_defs.items():
+        e_sh = _eval_config(u_d_shared, u_s_shared, *occs)
+        u_d_opt, u_s_opt, e_rel = _optimize_cfg(*occs, u_d_shared, u_s_shared)
+        if e_rel > e_sh:
+            u_d_opt, u_s_opt, e_rel = u_d_shared.copy(), u_s_shared.copy(), e_sh
+        delta = float(e_rel - e_sh)
+        if -1.0e-12 < delta < 0.0:
+            delta = 0.0
+        mean_r_rel = float(u_d_opt @ R_d_orth @ u_d_opt)
+        configs_out[name] = {
+            "e_shared_ha": float(e_sh),
+            "e_relaxed_ha": float(e_rel),
+            "delta_breath_ha": float(delta),
+            "delta_breath_mha": float(delta * HARTREE_TO_MHA),
+            "mean_r_3d_shared_bohr": mean_r_shared,
+            "mean_r_3d_relaxed_bohr": mean_r_rel,
+            "delta_mean_r_3d_bohr": float(mean_r_rel - mean_r_shared),
+        }
+
+    gap_shared_ev = (configs_out["d9s1"]["e_shared_ha"] - configs_out["d8s2"]["e_shared_ha"]) * HARTREE_TO_EV
+    gap_relaxed_ev = (configs_out["d9s1"]["e_relaxed_ha"] - configs_out["d8s2"]["e_relaxed_ha"]) * HARTREE_TO_EV
+    gap_d10_shared_ev = (configs_out["d10s0"]["e_shared_ha"] - configs_out["d8s2"]["e_shared_ha"]) * HARTREE_TO_EV
+    gap_d10_relaxed_ev = (configs_out["d10s0"]["e_relaxed_ha"] - configs_out["d8s2"]["e_relaxed_ha"]) * HARTREE_TO_EV
+
+    return {
+        "system": "ni_atom",
+        "basis": str(basis),
+        "n_prim": int(n_prim),
+        "n_3d_radial_funcs": int(n_rad_d),
+        "n_3d_free_dof": max(0, n_d_free - 1),
+        "n_4s_free_dof": max(0, n_s_free - 1),
+        "shared_reference_config": "d8s2",
+        "configs": configs_out,
+        "gap_d9_d8_shared_ev": float(gap_shared_ev),
+        "gap_d9_d8_relaxed_ev": float(gap_relaxed_ev),
+        "breathing_gap_shift_ev": float(gap_relaxed_ev - gap_shared_ev),
+        "gap_d10_d8_shared_ev": float(gap_d10_shared_ev),
+        "gap_d10_d8_relaxed_ev": float(gap_d10_relaxed_ev),
+        "breathing_gap_d10_shift_ev": float(gap_d10_relaxed_ev - gap_d10_shared_ev),
+        "bovb_promotion_decision": (
+            "zero_breathing_control"
+            if n_d_free <= 1
+            else "diagnostic_only_pending_stage4_showcase"
+        ),
+    }
+
+
+def measure_ni_bovb_breathing_leg(
+    basis: str = "DZ",
+    system: str = "ni_atom",
+    *,
+    r_bohr: float = 4.71,
+    n_prim: int = 6,
+    endpoint_maxiter: int = 60,
+    endpoint_gtol: float = 1.0e-5,
+) -> Dict[str, Any]:
+    """Unified Stage 3 (R8) diagnostic L-BOVB breathing-leg measurement for Ni systems.
+
+    Supports:
+    - ``system="ni_atom"``: isolated Ni ``d8s2/d9s1/d10s0`` radial breathing measurement
+      (exact zero-breathing control in ``SZ``, split-radial breathing in ``DZ``/``ADF-DZ``).
+    - ``system="ni2"``: variational 1D non-orthogonal ``generalized_ci_energy(dets(alpha))``
+      breathing scan on ``Ni2`` ``CAS(2e, 2o)`` (``4s`` bond pair atop localized ``1s..3d``
+      frozen shells) reusing the locked BOVB breathing-leg estimators and exact
+      ``(B)`` 1-RDM / ``(A)`` 2-RDM cumulant closure check.
+    """
+    sys_low = str(system).strip().lower()
+    if sys_low == "ni_atom":
+        return measure_ni_atomic_config_breathing(basis=basis, n_prim=n_prim)
+    if sys_low != "ni2":
+        raise ValueError(f"Unsupported Ni breathing-leg system {system!r}; expected 'ni_atom' or 'ni2'.")
+
+    from pyscf import fci
+    from phatpsy.embedding import spherical_atomic_rhf_orbitals
+    from phatpsy.localized_vb import atom_basis
+    from phatpsy.multicenter_integrals import sto_ng_ao_integrals
+    from phatpsy.valence_config_ci import _spherical_tm_valence_orbitals
+
+    half_r = 0.5 * float(r_bohr)
+    cA = (0.0, 0.0, -half_r)
+    cB = (0.0, 0.0, +half_r)
+    bA = atom_basis(cA, "Ni", str(basis))
+    bB = atom_basis(cB, "Ni", str(basis))
+    ints, _ = sto_ng_ao_integrals(
+        [(28.0, cA, bA), (28.0, cB, bB)],
+        n_prim=int(n_prim),
+        build_eri=True,
+        return_pyscf_context=True,
+    )
+    nA = len(bA)
+    n_ao = ints.nao
+    idxA = np.arange(nA, dtype=int)
+    idxB = np.arange(nA, n_ao, dtype=int)
+
+    # Localized 1s..3d (14 inactive orbitals per Ni = 28 inactive = 56 electrons? No: 1s..3p = 9 + 4 d = 13 + 1 4s = 14)
+    # Use 14 inactive (1s..3p + 4 closed 3d) + 1 active 4s per atom -> CAS(2e, 2o) covalent/ionic breathing!
+    C_core_1c = spherical_atomic_rhf_orbitals(
+        28.0, bA, shell_occs_by_l={0: [2, 2, 2, 2], 1: [2, 2], 2: [2.0]}, return_occs={0: 3, 1: 2, 2: 1}
+    )
+    C_val_1c = _spherical_tm_valence_orbitals(28.0, bA, 9)
+    # C_core_1c has 9 (1s..3p) + 5 (3d) = 14 orbitals per atom
+    C_in_list: List[np.ndarray] = []
+    m_inact: List[np.ndarray] = []
+    for sl_idx in (idxA, idxB):
+        for k in range(C_core_1c.shape[1]):
+            v = np.zeros(n_ao, dtype=float)
+            v[sl_idx] = C_core_1c[:, k]
+            C_in_list.append(v)
+            m_inact.append(sl_idx)
+    C_sA = np.zeros(n_ao, dtype=float)
+    C_sA[idxA] = C_val_1c[:, 5]
+    C_sB = np.zeros(n_ao, dtype=float)
+    C_sB[idxB] = C_val_1c[:, 5]
+    Xi_0 = np.column_stack(C_in_list)
+    Xa_0 = np.column_stack([C_sA, C_sB])
+    full_mask = np.arange(n_ao, dtype=int)
+    m_inact = [full_mask for _ in range(Xi_0.shape[1])]
+    m_act = [full_mask, full_mask]
+
+    Ci_0, Ca_0 = _orthonormalize_spaces(Xi_0, Xa_0, ints.S)
+    Dc = Ci_0 @ Ci_0.T
+    Jc, Kc = ints.jk_from_density(Dc)
+    Fc = ints.h + 2.0 * Jc - Kc
+    h1_eff = Ca_0.T @ Fc @ Ca_0
+    _, eri_mo = ints.active_eri_and_t3(Ca_0, need_t3=False)
+    e_core = float(np.sum(Dc * (ints.h + Fc))) + float(ints.vnn)
+    _, civec = fci.direct_spin1.kernel(h1_eff, eri_mo, 2, (1, 1), ecore=e_core)
+    w_info = extract_configuration_weights_and_rdms(civec, 2, (1, 1), weight_target=1.0, max_dets=4)
+
+    n_i = Ci_0.shape[1]
+    orbs_breath: Dict[Tuple[int, ...], Tuple[np.ndarray, np.ndarray]] = {}
+    for cfg in w_info["selected_configs"]:
+        occ = cfg["occ"]
+        orbs_breath[occ] = _compute_config_breathing_endpoint(
+            ints,
+            Ci_0,
+            Ca_0,
+            m_inact,
+            m_act,
+            occ,
+            cfg["dm2"],
+            maxiter=int(endpoint_maxiter),
+            gtol=float(endpoint_gtol),
+        )
+
+    def _make_det(Ci_x: np.ndarray, Ca_x: np.ndarray, sa: int, sb: int) -> Tuple[np.ndarray, np.ndarray, float]:
+        a_cols = [Ci_x[:, k] for k in range(n_i)] + [Ca_x[:, p] for p in range(Ca_x.shape[1]) if (int(sa) >> p) & 1]
+        b_cols = [Ci_x[:, k] for k in range(n_i)] + [Ca_x[:, p] for p in range(Ca_x.shape[1]) if (int(sb) >> p) & 1]
+        return np.column_stack(a_cols), np.column_stack(b_cols), 1.0
+
+    sel_dets = w_info["selected_dets"]
+
+    def _build_dets(alpha: float):
+        oa: Dict[Tuple[int, ...], Tuple[np.ndarray, np.ndarray]] = {}
+        for cfg in w_info["selected_configs"]:
+            occ = cfg["occ"]
+            Xi_b, Xa_b = orbs_breath[occ]
+            oa[occ] = _orthonormalize_spaces((1.0 - alpha) * Ci_0 + alpha * Xi_b, (1.0 - alpha) * Ca_0 + alpha * Xa_b, ints.S)
+        return [_make_det(*oa[d["occ"]], d["sa"], d["sb"]) for d in sel_dets], oa
+
+    e_sub_0, _ = generalized_ci_energy(_build_dets(0.0)[0], ints)
+    best_e = e_sub_0
+    best_idx = 0
+    curve: List[Dict[str, float]] = []
+    for idx_a, a_val in enumerate(ALPHA_COARSE_GRID):
+        ea = e_sub_0 if a_val == 0.0 else float(generalized_ci_energy(_build_dets(a_val)[0], ints)[0])
+        curve.append({"alpha": float(a_val), "delta_e_mha": float((ea - e_sub_0) * HARTREE_TO_MHA)})
+        if ea < best_e:
+            best_e = ea
+            best_idx = idx_a
+
+    lo = ALPHA_COARSE_GRID[max(0, best_idx - 1)]
+    hi = ALPHA_COARSE_GRID[min(len(ALPHA_COARSE_GRID) - 1, best_idx + 1)]
+    opt = minimize_scalar(
+        lambda a: float(generalized_ci_energy(_build_dets(float(a))[0], ints)[0]),
+        bounds=(lo, hi),
+        method="bounded",
+        options={"xatol": 1.0e-3, "maxiter": 15},
+    )
+    if float(opt.fun) < best_e:
+        alpha_opt = float(opt.x)
+        e_opt = float(opt.fun)
+    else:
+        alpha_opt = float(ALPHA_COARSE_GRID[best_idx])
+        e_opt = float(best_e)
+    if e_opt > e_sub_0:
+        alpha_opt = 0.0
+        e_opt = e_sub_0
+
+    dets_opt, orbs_opt = _build_dets(alpha_opt)
+    _, S_opt, _ = expectation(dets_opt, ints)
+    _, c_opt = generalized_ci_energy(dets_opt, ints)
+    w_cc = (c_opt * (S_opt @ c_opt)) / float(c_opt @ S_opt @ c_opt)
+    w_cov_cc = float(sum(float(w_cc[i]) for i, d in enumerate(sel_dets) if d["ionicity"] == 0))
+    w_ion_cc = float(sum(float(w_cc[i]) for i, d in enumerate(sel_dets) if d["ionicity"] >= 1))
+
+    max_closure = 0.0
+    structures: List[Dict[str, Any]] = []
+    act_Z = [28.0, 28.0]
+    act_xyz = [list(cA), list(cB)]
+    for cfg in w_info["selected_configs"]:
+        occ = cfg["occ"]
+        Ci_o, Ca_o = orbs_opt[occ]
+        cl = _config_1rdm_2rdm_closure(
+            ints, Ci_0, Ca_0, Ci_o, Ca_o, occ, cfg["dm1a"], cfg["dm1b"], cfg["dm1"], cfg["dm2"], act_Z, act_xyz
+        )
+        max_closure = max(max_closure, float(cl["closure_residual_ha"]))
+        structures.append({"occ": list(occ), "ionicity": int(cfg["ionicity"]), "weight_lowdin": float(cfg["weight"]), **cl})
+
+    delta_breath = float(e_opt - e_sub_0)
+    if -1.0e-12 < delta_breath < 0.0:
+        delta_breath = 0.0
+
+    return {
+        "system": "ni2",
+        "basis": str(basis),
+        "r_bohr": float(r_bohr),
+        "n_prim": int(n_prim),
+        "active_space": "CAS(2e,2o)",
+        "e_sub_common_ha": float(e_sub_0),
+        "e_sub_breath_ha": float(e_opt),
+        "alpha_opt": float(alpha_opt),
+        "delta_breath_var_ha": float(delta_breath),
+        "delta_breath_var_mha": float(delta_breath * HARTREE_TO_MHA),
+        "breathing_curve_mha": curve,
+        "w_covalent_common": float(w_info["w_covalent"]),
+        "w_ionic_common": float(w_info["w_ionic"]),
+        "w_covalent_cc_breathed": w_cov_cc,
+        "w_ionic_cc_breathed": w_ion_cc,
+        "max_config_closure_residual_ha": float(max_closure),
+        "top_structures": structures,
+        "bovb_promotion_decision": "diagnostic_only_pending_stage4_showcase",
+    }

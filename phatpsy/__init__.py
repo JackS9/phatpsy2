@@ -31,6 +31,7 @@ from phatpsy.schema import (
     ValenceOrbital,
     ValenceConfigSpec,
     VALID_ENTANGLED_BATH_MODES,
+    VALID_SOC_MODES,
     VALID_SPECTATOR_PROJECTOR_MODES,
     VALID_SUPER_CYCLE_NEUTRALITY_GUARDS,
     VALID_VB_CI_MODES,
@@ -199,6 +200,15 @@ from phatpsy.valence_config_ci import (
     extract_atomic_config_weights,
     solve_bath_chemical_potential,
     solve_restricted_ci,
+)
+from phatpsy.qdpt_soc import (
+    NIST_NI_3F_ORACLE_CM,
+    build_atomic_breit_pauli_so_ao,
+    build_molecular_amfi_so_ao,
+    build_one_center_angular_momentum_ao,
+    evaluate_atomic_ni_3f_oracle,
+    real_spherical_angular_momentum,
+    solve_qdpt_soc,
 )
 from phatpsy.coords import (
     BondCoordinate,
@@ -724,6 +734,7 @@ __all__ = [
     "resolve_spectator_entry",
     "ValenceConfigSpec",
     "VALID_ENTANGLED_BATH_MODES",
+    "VALID_SOC_MODES",
     "VALID_LIBRARY_SPIN_MODES",
     "VALID_SPECTATOR_PROJECTOR_MODES",
     "VALID_SUPER_CYCLE_NEUTRALITY_GUARDS",
@@ -738,6 +749,13 @@ __all__ = [
     "extract_atomic_config_weights",
     "solve_restricted_ci",
     "compute_s_squared",
+    "NIST_NI_3F_ORACLE_CM",
+    "build_atomic_breit_pauli_so_ao",
+    "build_molecular_amfi_so_ao",
+    "build_one_center_angular_momentum_ao",
+    "evaluate_atomic_ni_3f_oracle",
+    "real_spherical_angular_momentum",
+    "solve_qdpt_soc",
     "__version__",
 ]
 
