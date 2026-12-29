@@ -6,7 +6,7 @@ import inspect
 import json
 import os
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import TYPE_CHECKING, Any, Dict, Optional, Union
 
 from fastapi import Depends, FastAPI, Query, Request
 from fastapi.exceptions import RequestValidationError
@@ -30,6 +30,9 @@ from phatpsy.provenance import detect_venue, get_build_commit
 from phatpsy.api.routes_stage2 import router as v1_stage2_router
 from phatpsy.api.routes_stage3 import router as v1_stage3_router
 from phatpsy.api.storage import InMemoryJobStore, JobStore, SQLiteJobStore, build_job_store
+
+if TYPE_CHECKING:
+    from phatpsy.spectator_library_store import SpectatorLibrary
 
 
 CONSOLE_DIABATIC_EXAMPLES: tuple[Dict[str, Any], ...] = (
@@ -229,6 +232,7 @@ def create_app(
     artifact_store: Optional[ArtifactStore] = None,
     config: Optional[APIConfig] = None,
     dispatcher: Optional[JobDispatcher] = None,
+    spectator_library: Optional[SpectatorLibrary] = None,
 ) -> FastAPI:
     """Construct the PHATPSY 2.0 FastAPI application."""
     _pin_single_thread_env()
@@ -266,6 +270,28 @@ def create_app(
     else:
         resolved_auth = LocalAllowAllAuthProvider()
 
+    from phatpsy.spectator_library_store import SpectatorLibrary as _SpectatorLibrary
+
+    if spectator_library is not None:
+        resolved_spec_lib = spectator_library
+    elif config is not None:
+        if (
+            resolved_data_dir is not None
+            and config.storage_backend == "sqlite"
+            and config.spectator_library_dir is None
+        ):
+            resolved_spec_lib = _SpectatorLibrary.local(
+                Path(resolved_data_dir) / "spectator_library"
+            )
+        else:
+            resolved_spec_lib = _SpectatorLibrary.from_api_config(config)
+    elif resolved_data_dir is not None:
+        resolved_spec_lib = _SpectatorLibrary.local(
+            Path(resolved_data_dir) / "spectator_library"
+        )
+    else:
+        resolved_spec_lib = _SpectatorLibrary.in_memory()
+
     app.state.config = config if config is not None else APIConfig()
     app.state.job_store = store
     app.state.job_manager = JobManager(
@@ -277,6 +303,7 @@ def create_app(
     )
     app.state.artifact_store = app.state.job_manager.artifact_store
     app.state.auth_provider = resolved_auth
+    app.state.spectator_library = resolved_spec_lib
 
     @app.exception_handler(APIError)
     async def _handle_api_error(request: Request, exc: APIError):
@@ -311,9 +338,12 @@ def create_app(
             field=field,
         )
 
+    from phatpsy.api.routes_spectator_library import router as v1_spectator_library_router
+
     app.include_router(v1_router)
     app.include_router(v1_stage2_router)
     app.include_router(v1_stage3_router)
+    app.include_router(v1_spectator_library_router)
 
     @app.get("/healthz", include_in_schema=False)
     async def _healthz():
@@ -778,4 +808,5 @@ def run_server(
         uvicorn.run(app, host=resolved_host, port=resolved_port)
     finally:
         store.close()
+        app.state.spectator_library.close()
     return 0

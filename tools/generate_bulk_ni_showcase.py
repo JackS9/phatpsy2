@@ -52,7 +52,7 @@ from tools._tm_showcase_common import (  # noqa: E402  (pins BLAS threads on imp
     compute_cas_determinants,
     compute_isolated_ni_reference,
     configure_tm_deck,
-    extract_active_atom_env_from_result,
+    export_showcase_spectator_state,
     extract_eda_compact,
     extract_energy_and_conv,
     extract_interpretability,
@@ -64,7 +64,6 @@ from tools._tm_showcase_common import (  # noqa: E402  (pins BLAS threads on imp
     make_ni2_deck,
     make_ni5_1978_deck,
     save_cache,
-    save_embedded_atom_state_json,
     utc_now_iso,
 )
 from phatpsy.presets import compute_canonical_deck_hash  # noqa: E402
@@ -829,13 +828,14 @@ def _run_bulk_super_cycle_rungs(
 
         # Export converged SZ bulk Ni1 state for Ni(100) subsurface Ni5 & CO/Ni(100) seeding
         if rung_id == "sc_l0_strict_1c_sz":
-            ni1_env = extract_active_atom_env_from_result(res, dk, "Ni1", basis_name="SZ")
-            exported_state_info = save_embedded_atom_state_json(
-                ni1_env,
+            exported_state_info = export_showcase_spectator_state(
+                res,
+                dk,
+                "Ni1",
                 export_state_path,
-                element="Ni",
-                atomic_number=28,
+                site_class="bulk",
                 basis_name="SZ",
+                crystal_structure="fcc",
                 metadata={
                     "source_dataset": "data/showcase/bulk_ni_showcase.json",
                     "source_rung_id": rung_id,

@@ -47,12 +47,24 @@ def render_openapi_reference_markdown(openapi_schema: Dict[str, Any]) -> str:
     paths: Dict[str, Any] = openapi_schema.get("paths", {})
     components: Dict[str, Any] = openapi_schema.get("components", {})
 
+    method_order = ("get", "post", "put", "patch", "delete")
+    ordered_ops: List[tuple[str, str, Dict[str, Any]]] = []
+    summary_rows: List[str] = []
+    for path in sorted(paths.keys()):
+        methods = paths[path]
+        for method in method_order:
+            if method in methods:
+                op = methods[method]
+                ordered_ops.append((method.upper(), path, op))
+                summary = str(op.get("summary", "")).replace("|", "\\|")
+                summary_rows.append(f"| `{method.upper()}` | `{path}` | {summary} |")
+
     lines: List[str] = [
         "# REST API Reference",
         "",
         "<!-- Auto-generated from the live FastAPI OpenAPI schema by phatpsy/api/openapi_docs.py. -->",
         "",
-        "This reference documents all 25 `/api/v1` endpoints exposed by `phatpsy serve`.",
+        f"This reference documents all {len(ordered_ops)} `/api/v1` endpoints exposed by `phatpsy serve`.",
         "Every response includes a `provenance` block (`engine_version`, `build_commit`,",
         "and calculation metadata where applicable), and supports content negotiation via",
         "`?format=json|yaml|html` or the `Accept` header.",
@@ -79,18 +91,8 @@ def render_openapi_reference_markdown(openapi_schema: Dict[str, Any]) -> str:
         "",
         "| Method | Path | Summary |",
         "| :--- | :--- | :--- |",
+        *summary_rows,
     ]
-
-    method_order = ("get", "post", "put", "patch", "delete")
-    ordered_ops: List[tuple[str, str, Dict[str, Any]]] = []
-    for path in sorted(paths.keys()):
-        methods = paths[path]
-        for method in method_order:
-            if method in methods:
-                op = methods[method]
-                ordered_ops.append((method.upper(), path, op))
-                summary = str(op.get("summary", "")).replace("|", "\\|")
-                lines.append(f"| `{method.upper()}` | `{path}` | {summary} |")
 
     lines.extend(["", "## Endpoints", ""])
 

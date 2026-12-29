@@ -85,7 +85,7 @@ def test_console_serves_logo_assets_and_preserves_openapi(tmp_path: Path) -> Non
         assert "/favicon.ico" not in schema["paths"]
         assert "/assets" not in schema["paths"]
         total_ops = sum(len(methods) for methods in schema["paths"].values())
-        assert total_ops == 25
+        assert total_ops == 30
 
 
 def test_console_html_logo_busy_indicator_and_pane_context() -> None:

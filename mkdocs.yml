@@ -131,6 +131,7 @@ nav:
           - user/bulk_ni.md
           - user/ni100_slab.md
           - user/co_ni100.md
+          - user/spectator_library.md
           - user/python/reference.md
       - Practical Guidance:
           - user/guide/troubleshooting.md

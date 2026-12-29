@@ -367,7 +367,20 @@ phatpsy assemble -r O --hybridization sp3 --localized-vb -o h2o_assembled_vb.yam
 phatpsy build h2.xyz --basis ADF-TZP --localized-vb -o h2_vb.yaml
 ```
 
-See the [CLI Reference](reference.md) for all subcommand flags and allowed options.
+---
+
+### 17. `phatpsy library`
+
+Manages the local spectator-atom library (`list`, `show`, `export`, `match`, `verify`, and `prune`):
+
+```bash
+python -m phatpsy library list --element Ni --site-class surface
+python -m phatpsy library export ni2_state.json --atom Ni1 --site-class surface --facet 100
+python -m phatpsy library match --element Ni --site-class surface --basis SZ --role frozen
+python -m phatpsy library verify
+```
+
+See the [Spectator-Atom Library guide](../spectator_library.md) for workflows and the [CLI Reference](reference.md) for all generated flags and defaults.
 
 
 

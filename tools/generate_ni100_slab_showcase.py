@@ -54,6 +54,7 @@ from tools._tm_showcase_common import (  # noqa: E402  (pins BLAS threads on imp
     compute_cas_determinants,
     compute_isolated_ni_reference,
     configure_tm_deck,
+    export_showcase_spectator_state,
     extract_active_atom_env_from_result,
     extract_eda_compact,
     extract_energy_and_conv,
@@ -66,7 +67,6 @@ from tools._tm_showcase_common import (  # noqa: E402  (pins BLAS threads on imp
     make_ni2_deck,
     make_ni5_1978_deck,
     save_cache,
-    save_embedded_atom_state_json,
     utc_now_iso,
 )
 from phatpsy.presets import compute_canonical_deck_hash  # noqa: E402
@@ -836,18 +836,20 @@ def _run_slab_super_cycle_rungs(
 
         # Build record & cache rung BEFORE state export so export tweaks never discard compute
         if rung_id == "sc_l0_strict_1c_sz":
-            ni1_env = extract_active_atom_env_from_result(res, dk, "Ni1", basis_name="SZ")
             corner_nelec = {}
             for cid in ACTIVE_NI4_IDS:
                 ce = extract_active_atom_env_from_result(res, dk, cid, basis_name="SZ")
                 _, cwa, _, cwb = ce.spin_channels()
                 corner_nelec[cid] = round(float(np.sum(cwa) + np.sum(cwb)), 6)
-            exported_state_info = save_embedded_atom_state_json(
-                ni1_env,
+            exported_state_info = export_showcase_spectator_state(
+                res,
+                dk,
+                "Ni1",
                 export_state_path,
-                element="Ni",
-                atomic_number=28,
+                site_class="surface",
                 basis_name="SZ",
+                crystal_structure="fcc",
+                facet="100",
                 metadata={
                     "source_dataset": "data/showcase/ni100_slab_showcase.json",
                     "source_rung_id": rung_id,

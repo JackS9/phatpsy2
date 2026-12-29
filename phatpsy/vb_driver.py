@@ -2203,17 +2203,25 @@ class LocalizedVBDriver:
                 or any(is_library_ref(getattr(b, "embedded_state", None)) for b in spectator_atoms)
             )
         )
+        _ext_spec_lib = getattr(deck, "_spectator_library_override", None)
+        _ext_spec_owner = getattr(deck, "_spectator_library_owner", None)
         _spec_lib: Optional[SpectatorLibrary] = None
+        _owns_spec_lib = False
         library_resolutions: Dict[str, Dict[str, Any]] = {}
         library_resolved_hashes: Dict[str, str] = {}
         super_cycle_spec_indices: List[int] = []
         frozen_opt_out_indices: List[int] = []
         try:
             if need_spec_lib:
-                if lib_mode_low in ("off", "auto"):
+                if lib_mode_low in ("off", "auto") and _ext_spec_lib is not None:
+                    _spec_lib = _ext_spec_lib
+                    _owns_spec_lib = False
+                elif lib_mode_low in ("off", "auto"):
                     _spec_lib = SpectatorLibrary.from_env()
+                    _owns_spec_lib = True
                 else:
                     _spec_lib = SpectatorLibrary.local(lib_mode)
+                    _owns_spec_lib = True
 
             for s_idx, b in enumerate(spectator_atoms):
                 g_idx_b = spectator_indices[s_idx]
@@ -2254,9 +2262,7 @@ class LocalizedVBDriver:
                     ref_arg = b.embedded_state if has_lib_ref_b else {"library": "auto"}
                     try:
                         R_sym_b = deck.resolve_symmetry_matrix(b)
-                        env_b, match_res_b, _ = resolve_spectator_entry(
-                            _spec_lib,
-                            ref_arg,
+                        _resolve_kw: Dict[str, Any] = dict(
                             target_basis=stos_b,
                             target_center=(float(b.xyz[0]), float(b.xyz[1]), float(b.xyz[2])),
                             element=b.element,
@@ -2269,6 +2275,13 @@ class LocalizedVBDriver:
                             integral_backend=integral_backend,
                             sto_ng_primitives=sto_ng_k,
                             net_charge=float(getattr(b, "charge", 0.0)),
+                        )
+                        if _ext_spec_owner is not None:
+                            _resolve_kw["owner_subject"] = _ext_spec_owner
+                        env_b, match_res_b, _ = resolve_spectator_entry(
+                            _spec_lib,
+                            ref_arg,
+                            **_resolve_kw,
                         )
                         import warnings as _warnings
                         for _lw in match_res_b.warnings:
@@ -2291,7 +2304,7 @@ class LocalizedVBDriver:
                     )
                 )
         finally:
-            if _spec_lib is not None:
+            if _spec_lib is not None and _owns_spec_lib:
                 _spec_lib.close()
         run_super_cycle = len(super_cycle_spec_indices) > 0
         sc_polarization_warnings: List[str] = []

@@ -1430,6 +1430,177 @@
     }
   }
 
+  let spectatorLibraryEntries = [];
+
+  function renderSpectatorEntryInfo() {
+    const sel = $("speclib-entry-select");
+    const pre = $("speclib-entry-info");
+    if (!sel || !pre) return;
+    const eid = sel.value;
+    const entry = spectatorLibraryEntries.find((e) => e.entry_id === eid);
+    pre.textContent = entry ? JSON.stringify(entry, null, 2) : "{}";
+  }
+
+  async function refreshSpectatorLibrary() {
+    const sel = $("speclib-entry-select");
+    const status = $("speclib-status");
+    if (!sel || !status) return;
+    const params = new URLSearchParams();
+    const elem = ($("speclib-filter-element")?.value || "").trim();
+    const sc = ($("speclib-filter-site-class")?.value || "").trim();
+    const basis = ($("speclib-filter-basis")?.value || "").trim();
+    if (elem) params.set("element", elem);
+    if (sc) params.set("site_class", sc);
+    if (basis) params.set("basis_name", basis);
+    const qs = params.toString();
+    try {
+      const res = await fetch(`/api/v1/spectator-library${qs ? `?${qs}` : ""}`);
+      if (!res.ok) {
+        status.textContent = `Failed to load spectator library (${res.status}).`;
+        status.className = "msg err";
+        return;
+      }
+      const data = await res.json();
+      spectatorLibraryEntries = Array.isArray(data.entries) ? data.entries : [];
+      sel.innerHTML = "";
+      for (const e of spectatorLibraryEntries) {
+        const opt = document.createElement("option");
+        opt.value = e.entry_id;
+        opt.textContent = `${e.entry_id} (${e.element}/${e.site_class}, ${e.basis_name}, ${e.tier})`;
+        sel.appendChild(opt);
+      }
+      if (!spectatorLibraryEntries.length) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "(no matching library entries)";
+        sel.appendChild(opt);
+      }
+      status.textContent = `Loaded ${spectatorLibraryEntries.length} spectator library entr${spectatorLibraryEntries.length === 1 ? "y" : "ies"}.`;
+      status.className = "msg ok";
+      renderSpectatorEntryInfo();
+    } catch (err) {
+      status.textContent = `Error loading spectator library: ${err}`;
+      status.className = "msg err";
+    }
+  }
+
+  async function insertSpectatorRefIntoYaml() {
+    const sel = $("speclib-entry-select");
+    const status = $("speclib-status");
+    const editor = $("deck-editor");
+    if (!sel || !status || !editor) return;
+    const entryId = (sel.value || "").trim();
+    const atomId = ($("speclib-target-atom")?.value || "").trim();
+    const mode = ($("speclib-insert-mode")?.value || "frozen").trim();
+    if (!entryId) {
+      status.textContent = "Select a spectator library entry first.";
+      status.className = "msg err";
+      return;
+    }
+    if (!atomId) {
+      status.textContent = "Enter a target atom ID (e.g. Ni2).";
+      status.className = "msg err";
+      return;
+    }
+    let yamlText = editor.value || "";
+    if (!yamlText.trim()) {
+      status.textContent = "Load or paste a YAML deck in the Deck Editor first.";
+      status.className = "msg err";
+      return;
+    }
+
+    const lines = yamlText.split(/\r?\n/);
+    const refUri = `library://${entryId}`;
+
+    // Ensure control.spectator_library: auto is present if not already set
+    if (!/^\s*spectator_library\s*:/m.test(yamlText)) {
+      const ctrlIdx = lines.findIndex((l) => /^control\s*:\s*$/.test(l));
+      if (ctrlIdx >= 0) {
+        lines.splice(ctrlIdx + 1, 0, "  spectator_library: auto");
+      } else {
+        lines.unshift("control:", "  spectator_library: auto");
+      }
+    }
+
+    // Locate target atom block by `id: <atomId>`
+    const idRe = new RegExp(`^(\\s*)(?:-\\s*)?id\\s*:\\s*['"]?${atomId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}['"]?\\s*$`);
+    const idIdx = lines.findIndex((l) => idRe.test(l));
+    if (idIdx < 0) {
+      status.textContent = `Atom id '${atomId}' not found in the YAML Deck Editor.`;
+      status.className = "msg err";
+      return;
+    }
+
+    const mIndent = lines[idIdx].match(/^(\s*)(?:-\s*)?id\s*:/);
+    const propIndent = `${mIndent ? mIndent[1] : "    "}${/^\s*-/.test(lines[idIdx]) ? "  " : ""}`;
+    let blockStart = idIdx;
+    while (blockStart > 0 && !/^\s*-\s/.test(lines[blockStart]) && !/^geometry\s*:/.test(lines[blockStart])) {
+      blockStart -= 1;
+    }
+    let blockEnd = idIdx + 1;
+    while (blockEnd < lines.length && !/^\s*-\s/.test(lines[blockEnd]) && !/^[A-Za-z_][A-Za-z0-9_]*\s*:/.test(lines[blockEnd])) {
+      blockEnd += 1;
+    }
+
+    // Update or append embedded_state and fixed_state (when frozen)
+    const embIdx = lines.findIndex((l, i) => i >= blockStart && i < blockEnd && /^\s*embedded_state\s*:/.test(l));
+    if (embIdx >= 0) {
+      lines[embIdx] = `${propIndent}embedded_state: "${refUri}"`;
+    } else {
+      lines.splice(blockEnd, 0, `${propIndent}embedded_state: "${refUri}"`);
+      blockEnd += 1;
+    }
+    if (mode === "frozen") {
+      const fxIdx = lines.findIndex((l, i) => i >= blockStart && i < blockEnd && /^\s*fixed_state\s*:/.test(l));
+      if (fxIdx >= 0) {
+        lines[fxIdx] = `${propIndent}fixed_state: true`;
+      } else {
+        lines.splice(blockEnd, 0, `${propIndent}fixed_state: true`);
+      }
+    }
+
+    editor.value = lines.join("\n");
+    status.textContent = `Inserted ${refUri} on atom '${atomId}' (${mode}). Validating deck…`;
+    status.className = "msg ok";
+    await validateDeck();
+  }
+
+  async function exportActiveJobSpectator() {
+    const status = $("speclib-status");
+    if (!status) return;
+    if (!activeJobId) {
+      status.textContent = "Select a completed job from Job History before exporting a spectator state.";
+      status.className = "msg err";
+      return;
+    }
+    const atomId = ($("speclib-export-atom")?.value || "").trim();
+    const siteClass = ($("speclib-export-site-class")?.value || "surface").trim();
+    if (!atomId) {
+      status.textContent = "Enter a source atom ID (e.g. Ni1).";
+      status.className = "msg err";
+      return;
+    }
+    try {
+      const res = await fetch(`/api/v1/jobs/${encodeURIComponent(activeJobId)}/export-spectator`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ atom_id: atomId, site_class: siteClass }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        status.textContent = `Export failed (${res.status}): ${data.error?.message || "error"}`;
+        status.className = "msg err";
+        return;
+      }
+      status.textContent = `Exported ${data.entry_id} (${data.content_hash}) from job ${activeJobId}.`;
+      status.className = "msg ok";
+      await refreshSpectatorLibrary();
+    } catch (err) {
+      status.textContent = `Export error: ${err}`;
+      status.className = "msg err";
+    }
+  }
+
   function triggerDownload(filename, text, mime) {
     const blob = new Blob([text], { type: mime });
     const url = URL.createObjectURL(blob);
@@ -1575,6 +1746,14 @@
     $("vb-export-btn").addEventListener("click", exportBuiltStructure);
     $("slab-build-btn").addEventListener("click", buildSlabDeck);
     $("slab-run-chemisorption-btn").addEventListener("click", runChemisorptionOnBuiltDeck);
+    const speclibRefreshBtn = $("speclib-refresh-btn");
+    if (speclibRefreshBtn) speclibRefreshBtn.addEventListener("click", refreshSpectatorLibrary);
+    const speclibSelect = $("speclib-entry-select");
+    if (speclibSelect) speclibSelect.addEventListener("change", renderSpectatorEntryInfo);
+    const speclibInsertBtn = $("speclib-insert-btn");
+    if (speclibInsertBtn) speclibInsertBtn.addEventListener("click", insertSpectatorRefIntoYaml);
+    const speclibExportBtn = $("speclib-export-btn");
+    if (speclibExportBtn) speclibExportBtn.addEventListener("click", exportActiveJobSpectator);
 
     // Responsive collapsible cards, viewer tabs, and height presets
     for (const btn of document.querySelectorAll("[data-collapse-target]")) {
@@ -1595,7 +1774,7 @@
     const expandAllBtn = $("layout-expand-all-btn");
     if (expandAllBtn) {
       expandAllBtn.addEventListener("click", () => {
-        for (const id of ["deck-editor-panel", "run-panel", "results-panel", "vb-builder-panel", "slab-builder-panel"]) {
+        for (const id of ["deck-editor-panel", "run-panel", "results-panel", "vb-builder-panel", "slab-builder-panel", "spectator-library-panel"]) {
           setPanelCollapsed(id, false);
         }
       });
@@ -1627,5 +1806,6 @@
     initChrome();
     seedAssemblerIframe();
     refreshJobs();
+    refreshSpectatorLibrary();
   });
 })();

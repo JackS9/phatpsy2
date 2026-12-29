@@ -2,7 +2,7 @@
 
 <!-- Auto-generated from the live FastAPI OpenAPI schema by phatpsy/api/openapi_docs.py. -->
 
-This reference documents all 25 `/api/v1` endpoints exposed by `phatpsy serve`.
+This reference documents all 30 `/api/v1` endpoints exposed by `phatpsy serve`.
 Every response includes a `provenance` block (`engine_version`, `build_commit`,
 and calculation metadata where applicable), and supports content negotiation via
 `?format=json|yaml|html` or the `Accept` header.
@@ -47,10 +47,15 @@ All 4xx/5xx responses return JSON with the uniform error envelope:
 | `GET` | `/api/v1/jobs` | List submitted calculation jobs |
 | `GET` | `/api/v1/jobs/{job_id}` | Inspect job status, progress, error, and inline result |
 | `DELETE` | `/api/v1/jobs/{job_id}` | Cancel a queued/running job or delete a finished job |
+| `POST` | `/api/v1/jobs/{job_id}/export-spectator` | Admission-gate and register a converged job atom in the spectator-atom library |
 | `POST` | `/api/v1/md` | Submit a Born-Oppenheimer Molecular Dynamics (BOMD) simulation |
 | `POST` | `/api/v1/neb` | Submit a Climbing-Image NEB reaction pathway search |
 | `POST` | `/api/v1/opt` | Submit a BFGS ground-state geometry optimization |
 | `POST` | `/api/v1/scan` | Submit a 1D or 2D Potential Energy Surface (PES) scan |
+| `GET` | `/api/v1/spectator-library` | List spectator-atom library entries (owner-scoped plus bundled curated) |
+| `POST` | `/api/v1/spectator-library/match` | Match spectator-atom library entries using exact or nearest policies |
+| `GET` | `/api/v1/spectator-library/{entry_id}` | Inspect a spectator-atom library entry, validity report, and optional payload |
+| `DELETE` | `/api/v1/spectator-library/{entry_id}` | Delete an owner-scoped spectator-atom library entry |
 | `POST` | `/api/v1/supercell` | Generate a periodic bulk supercell or surface slab with optional adsorbate |
 | `POST` | `/api/v1/vb` | Submit a Localized VB / MaskedVB calculation (with optional --cube export) |
 | `GET` | `/api/v1/version` | API version, engine version, and build commit |
@@ -100,7 +105,7 @@ Build a CalculationDeck from XYZ text or inline geometry
 | `basis` | `string` | no | `'DZP'` | STO basis set (e.g. DZP, DZ, SZ, ADF-TZP). |
 | `title` | `string | null` | no | — | Calculation title. |
 | `units` | `string` | no | `'angstrom'` | Coordinate units: angstrom or bohr. |
-| `spins` | `array[string] | string | null` | no | — | Per-atom spins (list or comma-separated string). |
+| `spins` | `string | array[string] | null` | no | — | Per-atom spins (list or comma-separated string). |
 | `net_spin` | `integer | null` | no | — | Total net spin (2S). |
 | `localized_vb` | `boolean` | no | `False` | Build a closed-shell Localized VB deck. |
 
@@ -350,6 +355,37 @@ Cancel a queued/running job or delete a finished job
 
 **Responses:** `200`, `422`
 
+### `POST /api/v1/jobs/{job_id}/export-spectator`
+
+Admission-gate and register a converged job atom in the spectator-atom library
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `job_id` | path | yes | — |  |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `atom_id` | `string` | yes | — | Atom ID inside the completed job result to export (e.g. 'Ni1'). |
+| `site_class` | `string` | yes | — | Site class: bulk, surface, subsurface, step_edge, defect, or molecular_fragment. |
+| `basis_name` | `string | null` | no | — | Optional basis name override. |
+| `crystal_structure` | `string | null` | no | — | Crystal structure descriptor (e.g. 'fcc'). |
+| `facet` | `string | null` | no | — | Surface facet descriptor (e.g. '100'). |
+| `layer_index` | `integer | null` | no | — | Optional slab layer index. |
+| `point_group` | `string | null` | no | — | Optional local site point group. |
+| `local_frame` | `object | null` | no | — | Optional local frame descriptor ({'axes': [[...]]} or {'normal': [x,y,z]}). |
+| `entry_id` | `string | null` | no | — | Optional explicit immutable entry ID. |
+| `tags` | `array[string]` | no | — | Optional list of user tags. |
+| `allow_perturbed` | `boolean` | no | `False` | Allow soft-perturbed entries into the quarantined 'experimental' tier. |
+| `canonicalize_spin` | `boolean` | no | `True` | Canonicalize stored spin sign to M_S >= 0. |
+| `expected_net_charge` | `number` | no | `0.0` | Expected formal net charge for electron-conservation gate. |
+
+**Responses:** `201`, `422`
+
 ### `POST /api/v1/md`
 
 Submit a Born-Oppenheimer Molecular Dynamics (BOMD) simulation
@@ -430,6 +466,93 @@ Submit a 1D or 2D Potential Energy Surface (PES) scan
 
 **Responses:** `202`, `422`
 
+### `GET /api/v1/spectator-library`
+
+List spectator-atom library entries (owner-scoped plus bundled curated)
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `element` | query | no | — | Filter by element symbol. |
+| `site_class` | query | no | — | Filter by site class. |
+| `basis_name` | query | no | — | Filter by basis set name. |
+| `basis_hash` | query | no | — | Filter by canonical basis hash. |
+| `tier` | query | no | — | Filter by tier (curated, standard, experimental). |
+| `include_bundled` | query | no | `True` | Include read-only bundled curated catalog. |
+| `limit` | query | no | `200` | Maximum entries to return. |
+| `offset` | query | no | `0` | Pagination offset. |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Responses:** `200`, `422`
+
+### `POST /api/v1/spectator-library/match`
+
+Match spectator-atom library entries using exact or nearest policies
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Request Body (`application/json`):**
+
+| Field | Type | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `element` | `string` | yes | — | Target element symbol (e.g. 'Ni', 'C', 'O'). |
+| `site_class` | `string | null` | no | — | Site class filter/target: bulk, surface, subsurface, step_edge, defect, molecular_fragment. |
+| `crystal_structure` | `string | null` | no | — | Crystal structure descriptor (e.g. 'fcc'). |
+| `facet` | `string | null` | no | — | Surface facet descriptor (e.g. '100', '111'). |
+| `coordination_number` | `integer | null` | no | — | Local coordination number. |
+| `r_nn_bohr` | `number | null` | no | — | Nearest-neighbor distance in Bohr. |
+| `r_nn_tol_bohr` | `number` | no | `0.02` | Exact-match tolerance on r_nn_bohr (Bohr). |
+| `basis_name` | `string | null` | no | — | Target STO basis name (e.g. 'SZ', 'DZ', 'DZP'). |
+| `basis_hash` | `string | null` | no | — | Target canonical basis SHA-256 hash. |
+| `integral_backend` | `string | null` | no | `'sto_ng'` | Integral backend ('sto_ng' or 'prolate'). |
+| `sto_ng_primitives` | `integer | null` | no | `6` | Gaussian primitives per STO when sto_ng. |
+| `method` | `string | null` | no | — | Optional method filter (e.g. 'masked_vb'). |
+| `net_spin` | `number | null` | no | — | Target net spin (n_alpha - n_beta). |
+| `net_charge` | `number | null` | no | `0.0` | Target formal/net charge. |
+| `local_geometry_hash` | `string | null` | no | — | Optional local geometry SHA-256 hash. |
+| `role` | `string` | no | `'frozen'` | Consumer role: 'frozen' (exact default) or 'cycle0' (nearest default). |
+| `match_policy` | `string | null` | no | — | Override policy: 'exact' or 'nearest'. |
+| `basis_mismatch` | `string` | no | `'error'` | Basis mismatch policy: 'error' or 'project'. |
+| `allow_experimental` | `boolean` | no | `False` | Include quarantined experimental-tier entries. |
+| `allow_spin_flip` | `boolean` | no | `True` | Allow matching opposite-sign spin via spin_flip. |
+| `include_bundled` | `boolean` | no | `True` | Include read-only bundled curated entries. |
+| `top_k` | `integer` | no | `5` | Maximum number of ranked matches to return. |
+
+**Responses:** `200`, `422`
+
+### `GET /api/v1/spectator-library/{entry_id}`
+
+Inspect a spectator-atom library entry, validity report, and optional payload
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `entry_id` | path | yes | — |  |
+| `include_payload` | query | no | `False` | Include full lossless v2 orbital payload. |
+| `include_bundled` | query | no | `True` | Include read-only bundled curated catalog. |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Responses:** `200`, `422`
+
+### `DELETE /api/v1/spectator-library/{entry_id}`
+
+Delete an owner-scoped spectator-atom library entry
+
+**Parameters:**
+
+| Name | In | Required | Default | Description |
+| :--- | :--- | :--- | :--- | :--- |
+| `entry_id` | path | yes | — |  |
+| `format` | query | no | — | Response format: json, yaml, html |
+
+**Responses:** `200`, `422`
+
 ### `POST /api/v1/supercell`
 
 Generate a periodic bulk supercell or surface slab with optional adsorbate
@@ -480,6 +603,16 @@ Submit a Localized VB / MaskedVB calculation (with optional --cube export)
 | `domain` | `string | null` | no | — | Per-orbital AO domain mode. |
 | `core_embedding` | `string | null` | no | — | Core embedding treatment. |
 | `environment_embedding` | `string | null` | no | — | Frozen spectator environment embedding. |
+| `spectator_update` | `string | null` | no | — | Spectator equivalence update policy: 'auto', 'super_cycle', or 'frozen'. |
+| `super_cycle_basis_mismatch` | `string | null` | no | — | Policy when a super-cycle spectator basis differs from its parent: 'error' or 'project'. |
+| `spectator_library` | `string | null` | no | — | Spectator-atom library mode: 'off', 'auto', or local directory path. |
+| `library_match_policy` | `string | null` | no | — | Override spectator library matching policy: 'exact' or 'nearest'. |
+| `library_basis_mismatch` | `string | null` | no | — | Basis mismatch policy for library-resolved spectators: 'error' or 'project'. |
+| `max_super_cycles` | `integer | null` | no | — | Maximum outer super-cycle iterations. |
+| `super_cycle_etol` | `number | null` | no | — | Outer super-cycle energy tolerance (Ha). |
+| `super_cycle_dtol` | `number | null` | no | — | Outer super-cycle pre-mixed 1-RDM tolerance. |
+| `super_cycle_damping` | `number | null` | no | — | Outer super-cycle linear damping alpha. |
+| `super_cycle_diis` | `boolean | null` | no | — | Enable SVD-regularized DIIS from outer cycle 3. |
 | `allow_large_auto_cas` | `boolean | null` | no | — | Explicit opt-in override to bypass the auto-generated CAS determinant-count guardrail when vb_orbital_specs is omitted. |
 | `max_auto_cas_determinants` | `integer | null` | no | — | Safety ceiling on Slater determinants for auto-generated CAS active spaces when vb_orbital_specs is omitted (default 1000000). |
 | `compare_regimes` | `boolean` | no | `False` | Evaluate domain regime ladder. |
