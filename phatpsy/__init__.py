@@ -142,6 +142,20 @@ from phatpsy.assembler import (
 )
 
 from phatpsy.state import CalculationState, EmbeddedAtomState
+from phatpsy.spectator_library import (
+    PHYSICS_COMPAT_VERSION,
+    SPECTATOR_LIBRARY_SCHEMA_VERSION,
+    VALID_SITE_CLASSES,
+    AdmissionConfig,
+    AdmissionResult,
+    SpectatorAdmissionError,
+    build_library_entry_from_state,
+    compute_basis_hash,
+    compute_content_hash,
+    compute_local_geometry_hash,
+    evaluate_admission_gates,
+    frozen_env_to_embedded_state,
+)
 from phatpsy.coords import (
     BondCoordinate,
     AngleCoordinate,
@@ -630,6 +644,18 @@ __all__ = [
     "run_masked_trust_region",
     "evaluate_pair_domain_pt2_and_grad",
     "optimize_pair_domain_pt2_orbitals",
+    "SPECTATOR_LIBRARY_SCHEMA_VERSION",
+    "PHYSICS_COMPAT_VERSION",
+    "VALID_SITE_CLASSES",
+    "AdmissionConfig",
+    "AdmissionResult",
+    "SpectatorAdmissionError",
+    "frozen_env_to_embedded_state",
+    "evaluate_admission_gates",
+    "build_library_entry_from_state",
+    "compute_basis_hash",
+    "compute_content_hash",
+    "compute_local_geometry_hash",
     "__version__",
 ]
 

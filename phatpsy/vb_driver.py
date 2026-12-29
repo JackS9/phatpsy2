@@ -145,6 +145,11 @@ from phatpsy.embedding import (
     one_center_coulomb_potential,
     solve_atomic_ni_rohf,
 )
+from phatpsy.provenance import build_where_ran
+from phatpsy.spectator_library import (
+    compute_atom_one_center_dipole,
+    frozen_env_to_embedded_state,
+)
 from phatpsy.super_cycle import (
     SuperCycleMixer,
     compute_environment_energy_shift,
@@ -3631,57 +3636,115 @@ class LocalizedVBDriver:
                 atom_dip = [0.0, 0.0, 0.0]
                 if ia == 0 and len(active_atoms) == 1:
                     atom_dip = dipole_vec_au.tolist()
-                atom_dipoles_all[:, g_idx] = np.asarray(atom_dip, dtype=float)
                 radial = [{"n": f.n, "l": f.l, "zeta": float(f.zeta)} for f in active_bases[ia] if f.m == 0]
-                embedded_atoms[aid] = EmbeddedAtomState(
-                    atom_id=aid,
-                    element=atom.element.strip().capitalize(),
-                    atomic_number=int(round(z_a)),
-                    xyz=[float(v) for v in atom.xyz],
-                    nuclear_charge=z_a,
-                    electronic_charge=q_el,
-                    net_charge=z_a - q_el,
-                    alpha_spin=sp_a,
-                    beta_spin=sp_b,
-                    net_spin=sp_net,
-                    basis_functions=radial,
-                    orbitals=[],
-                    model_potential=None,
-                    dipole=atom_dip,
-                    fixed=bool(atom.fixed),
-                    virtual=bool(atom.virtual),
-                )
+                emb_act: Optional[EmbeddedAtomState] = None
+                if not uses_nico_pipeline and bare_S is not None and rdm_info is not None:
+                    try:
+                        act_env_i = extract_active_atom_frozen_env(
+                            ia,
+                            active_atoms,
+                            active_bases,
+                            rdm_info,
+                            bare_S,
+                            C_core_active,
+                            active_core_env_by_ia,
+                            L_proj=None,
+                        )
+                        off_ia = sum(len(active_bases[j]) for j in range(ia))
+                        n_ao_ia = len(active_bases[ia])
+                        S_1c_ia = bare_S[off_ia:off_ia + n_ao_ia, off_ia:off_ia + n_ao_ia]
+                        if len(active_atoms) > 1:
+                            atom_dip = compute_atom_one_center_dipole(act_env_i, S_1c=S_1c_ia)
+                        emb_act = frozen_env_to_embedded_state(
+                            act_env_i,
+                            element=atom.element.strip().capitalize(),
+                            basis_name=active_basis_names[ia],
+                            atom_id=aid,
+                            S_1c=S_1c_ia,
+                            fixed=bool(atom.fixed),
+                            virtual=bool(atom.virtual),
+                        )
+                        # Keep emb_act's exact spin_channels electron/spin counts (do not overwrite
+                        # with charge_all's legacy core_e double-count in exact_backprojected).
+                        emb_act.dipole = list(atom_dip)
+                    except Exception:
+                        emb_act = None
+                atom_dipoles_all[:, g_idx] = np.asarray(atom_dip, dtype=float)
+                if emb_act is not None:
+                    embedded_atoms[aid] = emb_act
+                else:
+                    embedded_atoms[aid] = EmbeddedAtomState(
+                        atom_id=aid,
+                        element=atom.element.strip().capitalize(),
+                        atomic_number=int(round(z_a)),
+                        xyz=[float(v) for v in atom.xyz],
+                        nuclear_charge=z_a,
+                        electronic_charge=q_el,
+                        net_charge=z_a - q_el,
+                        alpha_spin=sp_a,
+                        beta_spin=sp_b,
+                        net_spin=sp_net,
+                        basis_functions=radial,
+                        orbitals=[],
+                        model_potential=None,
+                        dipole=atom_dip,
+                        fixed=bool(atom.fixed),
+                        virtual=bool(atom.virtual),
+                    )
             else:
                 q_el = 0.0 if atom.virtual else z_a
                 a_spin = 0.5 * q_el
                 b_spin = 0.5 * q_el
                 net_sp = 0.0
+                emb_spec: Optional[EmbeddedAtomState] = None
                 if not atom.virtual and g_idx in spec_idx_by_gidx:
-                    se_rep = spec_envs[spec_idx_by_gidx[g_idx]]
+                    s_i_rep = spec_idx_by_gidx[g_idx]
+                    se_rep = spec_envs[s_i_rep]
                     if se_rep.has_spin_channels or se_rep.occ_weights is not None:
                         a_spin, b_spin, q_el = se_rep.electron_counts()
                         net_sp = a_spin - b_spin
+                    try:
+                        emb_spec = frozen_env_to_embedded_state(
+                            se_rep,
+                            element=atom.element.strip().capitalize(),
+                            basis_name=spec_basis_names[s_i_rep],
+                            atom_id=aid,
+                            fixed=True,
+                            virtual=False,
+                        )
+                        emb_spec.nuclear_charge = z_a
+                        emb_spec.electronic_charge = q_el
+                        emb_spec.net_charge = z_a - q_el
+                        emb_spec.alpha_spin = a_spin
+                        emb_spec.beta_spin = b_spin
+                        emb_spec.net_spin = net_sp
+                    except Exception:
+                        emb_spec = None
                 charge_all[0, g_idx] = z_a if not atom.virtual else 0.0
                 charge_all[1, g_idx] = q_el
                 charge_all[2, g_idx] = net_sp
-                embedded_atoms[aid] = EmbeddedAtomState(
-                    atom_id=aid,
-                    element=atom.element.strip().capitalize(),
-                    atomic_number=int(round(z_a)),
-                    xyz=[float(v) for v in atom.xyz],
-                    nuclear_charge=z_a if not atom.virtual else 0.0,
-                    electronic_charge=q_el,
-                    net_charge=(0.0 if atom.virtual else z_a - q_el),
-                    alpha_spin=a_spin,
-                    beta_spin=b_spin,
-                    net_spin=net_sp,
-                    basis_functions=[],
-                    orbitals=[],
-                    model_potential=None,
-                    dipole=[0.0, 0.0, 0.0],
-                    fixed=True if not atom.virtual else False,
-                    virtual=bool(atom.virtual),
-                )
+                if emb_spec is not None:
+                    embedded_atoms[aid] = emb_spec
+                    atom_dipoles_all[:, g_idx] = np.asarray(emb_spec.dipole, dtype=float)
+                else:
+                    embedded_atoms[aid] = EmbeddedAtomState(
+                        atom_id=aid,
+                        element=atom.element.strip().capitalize(),
+                        atomic_number=int(round(z_a)),
+                        xyz=[float(v) for v in atom.xyz],
+                        nuclear_charge=z_a if not atom.virtual else 0.0,
+                        electronic_charge=q_el,
+                        net_charge=(0.0 if atom.virtual else z_a - q_el),
+                        alpha_spin=a_spin,
+                        beta_spin=b_spin,
+                        net_spin=net_sp,
+                        basis_functions=[],
+                        orbitals=[],
+                        model_potential=None,
+                        dipole=[0.0, 0.0, 0.0],
+                        fixed=True if not atom.virtual else False,
+                        virtual=bool(atom.virtual),
+                    )
 
         # Packed identity/zero placeholders matching CalculationState fields
         n2orbt = (norbt * (norbt + 1)) // 2
@@ -3860,6 +3923,9 @@ class LocalizedVBDriver:
                 (active_atoms[ia].id or f"{active_atoms[ia].element}{ia + 1}"): float(net_tot[ia])
                 for ia in range(len(active_atoms))
             },
+            "where_ran": build_where_ran(
+                eri_storage=str(getattr(ints, "eri_storage_mode", "memory"))
+            ),
         }
         if super_cycle_info is not None:
             state_dict["spectator_super_cycle"] = super_cycle_info

@@ -1615,35 +1615,180 @@ class FrozenEnvironmentAtom:
         cls,
         raw: Union[Mapping[str, Any], Any],
         center: Sequence[float],
-        basis_name: str = "DZP",
+        basis_name: Optional[str] = "DZP",
         occ_threshold: float = 0.5,
+        *,
+        basis_mismatch: str = "error",
     ) -> "FrozenEnvironmentAtom":
         """Build a spin-polarized or closed-shell :class:`FrozenEnvironmentAtom` directly
         from an in-memory ``EmbeddedAtomState`` or dict (zero temporary-file I/O).
 
-        Reads both ``coeff_alpha`` and ``coeff_beta`` when present and populates
-        spin-resolved ``C_occ_alpha`` and ``C_occ_beta`` orthonormalized independently
-        under the one-center metric ``S_EE``.
+        Supports:
+        * **Lossless v2** payloads carrying ``spin_channels`` (``alpha``/``beta`` natural
+          orbitals with arbitrary fractional occupations down to ``1e-12``; no ``occ_threshold``
+          truncation and no Cholesky coupling).
+        * **Legacy / Stage 5 v1** payloads carrying ``orbitals`` with ``[isto, ml, c_a, c_b]``
+          or dict entries (preserving existing ``occ_threshold`` behavior).
+
+        Basis matching compares the source ``basis_functions`` against ``target_basis``
+        via :func:`phatpsy.symmetry_ops.match_sto_bases`. Under ``basis_mismatch="error"``
+        (default) a descriptive ``ValueError`` is raised instead of a raw ``KeyError``;
+        under ``basis_mismatch="project"`` SVD polar Löwdin S-projection transfers orbitals
+        onto ``target_basis``.
         """
         from phatpsy.localized_vb import atom_basis
+        from phatpsy.symmetry_ops import match_sto_bases
+
+        if basis_mismatch not in ("error", "project"):
+            raise ValueError(
+                f"Invalid basis_mismatch policy {basis_mismatch!r}; expected 'error' or 'project'."
+            )
 
         payload: Mapping[str, Any] = raw.to_dict() if hasattr(raw, "to_dict") else raw
-        symbol = str(payload["element"])
+        symbol = str(payload["element"]).strip().capitalize()
         z_nuc = float(payload["atomic_number"])
         c_tup = tuple(float(x) for x in center)
-        basis = atom_basis(c_tup, symbol, basis_name)
-        n_ao = len(basis)
+        eff_basis_name = basis_name if basis_name is not None else (payload.get("basis_name") or "DZP")
+        target_basis = atom_basis(c_tup, symbol, eff_basis_name)
 
         bfs = payload["basis_functions"]
-        sto_map: Dict[Tuple[int, int], int] = {}
+        src_basis: List[STO] = []
+        sto_map_src: Dict[Tuple[int, int], int] = {}
         for isto, bf in enumerate(bfs, start=1):
             n_q, l_q, zeta_q = int(bf["n"]), int(bf["l"]), float(bf["zeta"])
             for m_q in range(-l_q, l_q + 1):
-                for j, f in enumerate(basis):
-                    if f.n == n_q and f.l == l_q and f.m == m_q and abs(f.zeta - zeta_q) < 1e-4:
-                        sto_map[(isto, m_q)] = j
-                        break
+                sto_map_src[(isto, m_q)] = len(src_basis)
+                src_basis.append(STO(c_tup, n_q, l_q, m_q, zeta_q))
 
+        perm = match_sto_bases(src_basis, target_basis, zeta_tol=1.0e-4)
+        needs_projection = perm is None
+        if needs_projection and basis_mismatch == "error":
+            src_label = payload.get("basis_name") or f"{len(src_basis)}-AO"
+            raise ValueError(
+                f"Basis mismatch loading embedded state for {symbol} (Z={int(round(z_nuc))}): "
+                f"source basis {src_label!r} ({len(src_basis)} AOs) does not match target basis "
+                f"{eff_basis_name!r} ({len(target_basis)} AOs). "
+                "Match the basis sets or pass basis_mismatch='project' for opt-in SVD S-projection."
+            )
+
+        work_basis = src_basis if needs_projection else target_basis
+        n_src = len(src_basis)
+        n_ao = len(work_basis)
+        inv_perm: Optional[np.ndarray] = None
+        if perm is not None:
+            inv_perm = np.empty(n_src, dtype=int)
+            for dst_i, src_j in enumerate(perm):
+                inv_perm[int(src_j)] = int(dst_i)
+
+        def _map_idx(isto: int, ml: int) -> int:
+            key = (isto, ml)
+            if key not in sto_map_src:
+                raise ValueError(
+                    f"Embedded state orbital references unknown STO slot (isto={isto}, ml={ml}) "
+                    f"for {symbol} ({len(bfs)} radial basis functions)."
+                )
+            src_i = sto_map_src[key]
+            return int(inv_perm[src_i]) if inv_perm is not None else src_i
+
+        # --- Lossless v2 branch (explicit spin_channels) ---
+        raw_spin_channels = payload.get("spin_channels")
+        if isinstance(raw_spin_channels, Mapping) and (
+            "alpha" in raw_spin_channels or "beta" in raw_spin_channels
+        ):
+            S_EE, _, _, _ = one_center_ao_matrices(work_basis, z_nuc)
+            S_EE_sym = 0.5 * (S_EE + S_EE.T)
+            ws, vs = np.linalg.eigh(S_EE_sym)
+            keep_s = ws > 1.0e-12
+            if np.any(keep_s):
+                S_half = (vs[:, keep_s] * np.sqrt(ws[keep_s])[None, :]) @ vs[:, keep_s].T
+                S_mhalf = (vs[:, keep_s] / np.sqrt(ws[keep_s])[None, :]) @ vs[:, keep_s].T
+            else:
+                S_half = np.zeros((n_ao, n_ao), dtype=float)
+                S_mhalf = np.zeros((n_ao, n_ao), dtype=float)
+            S_half = 0.5 * (S_half + S_half.T)
+            S_mhalf = 0.5 * (S_mhalf + S_mhalf.T)
+
+            def _load_v2_channel(entries: Sequence[Mapping[str, Any]]) -> Tuple[np.ndarray, np.ndarray]:
+                cols_ch: List[np.ndarray] = []
+                w_ch: List[float] = []
+                for orb in entries:
+                    occ = float(orb.get("occ", 0.0))
+                    if occ <= 1.0e-12:
+                        continue
+                    v = np.zeros(n_ao, dtype=float)
+                    for c_entry in orb.get("coefficients", []):
+                        if isinstance(c_entry, Mapping):
+                            isto = int(c_entry["isto"])
+                            ml = int(c_entry["ml"])
+                            c_val = float(c_entry.get("coeff", c_entry.get("coeff_alpha", 0.0)))
+                        else:
+                            isto = int(c_entry[0])
+                            ml = int(c_entry[1])
+                            c_val = float(c_entry[2])
+                        v[_map_idx(isto, ml)] = c_val
+                    cols_ch.append(v)
+                    w_ch.append(min(max(occ, 0.0), 1.0))
+                if not cols_ch:
+                    return np.zeros((n_ao, 0), dtype=float), np.zeros(0, dtype=float)
+                C_raw = np.column_stack(cols_ch)
+                w_arr = np.asarray(w_ch, dtype=float)
+                # Preserve exact S_EE-orthonormal NOs verbatim; otherwise symmetric-orthonormalize
+                # via eigh (never Cholesky / normal equations).
+                G = 0.5 * (C_raw.T @ S_EE_sym @ C_raw + (C_raw.T @ S_EE_sym @ C_raw).T)
+                eye_err = float(np.linalg.norm(G - np.eye(G.shape[0]), ord="fro"))
+                if eye_err <= 1.0e-10:
+                    return C_raw, w_arr
+                wg, vg = np.linalg.eigh(G)
+                keep_g = wg > 1.0e-12
+                if not np.any(keep_g):
+                    return np.zeros((n_ao, 0), dtype=float), np.zeros(0, dtype=float)
+                inv_half = (vg[:, keep_g] * (wg[keep_g] ** -0.5)[None, :]) @ vg[:, keep_g].T
+                C_orth = C_raw @ inv_half
+                if int(np.sum(keep_g)) == len(w_arr):
+                    return C_orth, w_arr
+                D_ch = (C_raw * w_arr[None, :]) @ C_raw.T
+                X_ch = 0.5 * (S_half @ D_ch @ S_half + (S_half @ D_ch @ S_half).T)
+                ex, vx = np.linalg.eigh(X_ch)
+                kx = ex > 1.0e-12
+                if not np.any(kx):
+                    return np.zeros((n_ao, 0), dtype=float), np.zeros(0, dtype=float)
+                ord_x = np.argsort(ex[kx])[::-1]
+                return S_mhalf @ vx[:, kx][:, ord_x], np.clip(ex[kx][ord_x], 0.0, 1.0)
+
+            C_a, w_a = _load_v2_channel(raw_spin_channels.get("alpha") or [])
+            C_b, w_b = _load_v2_channel(raw_spin_channels.get("beta") or [])
+            D_a = (C_a * w_a[None, :]) @ C_a.T if C_a.shape[1] > 0 else np.zeros((n_ao, n_ao), dtype=float)
+            D_b = (C_b * w_b[None, :]) @ C_b.T if C_b.shape[1] > 0 else np.zeros((n_ao, n_ao), dtype=float)
+            X_avg = 0.5 * (S_half @ (D_a + D_b) @ S_half + (S_half @ (D_a + D_b) @ S_half).T) * 0.5
+            ea, va_avg = np.linalg.eigh(X_avg)
+            ka = ea > 1.0e-12
+            if np.any(ka):
+                ord_a = np.argsort(ea[ka])[::-1]
+                C_occ = S_mhalf @ va_avg[:, ka][:, ord_a]
+                w_occ = np.clip(ea[ka][ord_a], 0.0, 1.0)
+            else:
+                C_occ = np.zeros((n_ao, 0), dtype=float)
+                w_occ = np.zeros(0, dtype=float)
+
+            env_v2 = cls(
+                z_nuc,
+                c_tup,
+                list(work_basis),
+                C_occ,
+                w_occ,
+                C_occ_alpha=C_a,
+                C_occ_beta=C_b,
+                occ_weights_alpha=w_a,
+                occ_weights_beta=w_b,
+            )
+            if needs_projection:
+                env_proj, _ = env_v2.transfer_to_basis(
+                    target_basis, c_tup, basis_mismatch="project"
+                )
+                return env_proj
+            return env_v2
+
+        # --- Legacy / Stage 5 v1 branch (orbitals list with occ_threshold) ---
         cols: List[np.ndarray] = []
         cols_a: List[np.ndarray] = []
         cols_b: List[np.ndarray] = []
@@ -1670,7 +1815,7 @@ class FrozenEnvironmentAtom:
                     ml = int(c_entry[1])
                     ca = float(c_entry[2])
                     cb = float(c_entry[3]) if len(c_entry) >= 4 else ca
-                idx = sto_map[(isto, ml)]
+                idx = _map_idx(isto, ml)
                 va[idx] = ca
                 vb[idx] = cb
             cols.append(va if oa >= occ_threshold else vb)
@@ -1682,7 +1827,7 @@ class FrozenEnvironmentAtom:
                 cols_b.append(vb)
                 weights_b.append(ob)
 
-        S_EE, _, _, _ = one_center_ao_matrices(basis, z_nuc)
+        S_EE, _, _, _ = one_center_ao_matrices(work_basis, z_nuc)
         S_EE_sym = 0.5 * (S_EE + S_EE.T)
 
         if cols:
@@ -1707,10 +1852,10 @@ class FrozenEnvironmentAtom:
 
         C_occ_alpha = _sym_orth_channel(cols_a)
         C_occ_beta = _sym_orth_channel(cols_b)
-        return cls(
+        env_v1 = cls(
             z_nuc,
             c_tup,
-            basis,
+            list(work_basis),
             C_occ,
             np.array(weights, dtype=float),
             C_occ_alpha=C_occ_alpha,
@@ -1718,25 +1863,38 @@ class FrozenEnvironmentAtom:
             occ_weights_alpha=(np.array(weights_a, dtype=float) if C_occ_alpha.shape[1] == len(weights_a) else None),
             occ_weights_beta=(np.array(weights_b, dtype=float) if C_occ_beta.shape[1] == len(weights_b) else None),
         )
+        if needs_projection:
+            env_proj, _ = env_v1.transfer_to_basis(
+                target_basis, c_tup, basis_mismatch="project"
+            )
+            return env_proj
+        return env_v1
 
     @classmethod
     def from_embedded_state(
         cls,
         state_path: str,
         center: Sequence[float],
-        basis_name: str = "DZP",
+        basis_name: Optional[str] = "DZP",
         occ_threshold: float = 0.5,
+        *,
+        basis_mismatch: str = "error",
     ) -> "FrozenEnvironmentAtom":
         """Load a spin-polarized or closed-shell :class:`FrozenEnvironmentAtom` from a
         saved PHATPSY :class:`phatpsy.state.EmbeddedAtomState` JSON file (e.g.
         ``data/ni_surf_embedded.json``, ``data/ni_sub_embedded.json``,
-        ``data/ni_bulk_embedded.json``) placed at ``center``."""
+        ``data/ni_bulk_embedded.json``, or lossless v2 spectator-library entries)
+        placed at ``center``."""
         import json
 
         with open(state_path, "r", encoding="utf-8") as fh:
             raw = json.load(fh)
         return cls.from_embedded_state_dict(
-            raw, center, basis_name=basis_name, occ_threshold=occ_threshold
+            raw,
+            center,
+            basis_name=basis_name,
+            occ_threshold=occ_threshold,
+            basis_mismatch=basis_mismatch,
         )
 
     @classmethod
