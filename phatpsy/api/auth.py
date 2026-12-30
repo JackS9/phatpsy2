@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import logging
 from dataclasses import dataclass
 from typing import Any, Callable, Iterable, Mapping, Optional, Protocol, Sequence, Tuple
 
@@ -32,6 +33,7 @@ IAP_ISSUER = "https://cloud.google.com/iap"
 IAP_CERTS_URL = "https://www.gstatic.com/iap/verify/public_key-jwk"
 
 IAPTokenVerifier = Callable[[str, str], Mapping[str, Any]]
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -127,6 +129,7 @@ class IAPAuthProvider:
         except APIError:
             raise
         except Exception as exc:
+            logger.warning("IAP JWT verification failed: %s", exc)
             raise APIError(
                 status_code=401,
                 code="INVALID_IAP_TOKEN",

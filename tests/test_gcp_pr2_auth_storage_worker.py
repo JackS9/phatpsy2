@@ -40,6 +40,7 @@ from phatpsy.api.jobs import (
     JobCancelledError,
     JobManager,
     SubprocessJobDispatcher,
+    build_job_dispatcher,
 )
 from phatpsy.api.storage import (
     FirestoreJobStore,
@@ -554,6 +555,218 @@ def test_cloud_run_job_dispatcher_fake_client() -> None:
     assert disp.cancel("job-xyz") is True
     assert calls["cancel_execution"]["name"].endswith("/executions/exec-1")
     assert disp.cancel("job-xyz") is False
+
+
+def test_build_job_dispatcher_and_cross_instance_cancel() -> None:
+    assert build_job_dispatcher(APIConfig.from_env({"PHATPSY_DISPATCHER": "in_process"})) is None
+
+    with pytest.raises(ValueError, match="PHATPSY_CLOUD_RUN_JOB_NAME"):
+        build_job_dispatcher(
+            APIConfig.from_env(
+                {
+                    "PHATPSY_DISPATCHER": "cloud_run_job",
+                    "PHATPSY_GCP_PROJECT": "p",
+                    "PHATPSY_GCP_REGION": "us-central1",
+                }
+            )
+        )
+
+    store = InMemoryJobStore()
+    store.create(
+        JobRecord(
+            job_id="job-stateless",
+            endpoint="/api/v1/vb",
+            status="queued",
+            created_at="2026-12-29T00:00:00Z",
+            deck_yaml="title: x\n",
+            deck_hash="sha256:x",
+        )
+    )
+    cancelled: List[str] = []
+
+    class _FakeJobsClient:
+        def run_job(self, request: Dict[str, Any]) -> Any:
+            return SimpleNamespace(
+                metadata=SimpleNamespace(
+                    name="projects/p/locations/us-central1/jobs/w/executions/exec-persisted"
+                )
+            )
+
+    class _FakeExecutionsClient:
+        def cancel_execution(self, request: Dict[str, Any]) -> None:
+            cancelled.append(request["name"])
+
+    cfg = APIConfig.from_env(
+        {
+            "PHATPSY_DISPATCHER": "cloud_run_job",
+            "PHATPSY_GCP_PROJECT": "p",
+            "PHATPSY_GCP_REGION": "us-central1",
+            "PHATPSY_CLOUD_RUN_JOB_NAME": "w",
+        }
+    )
+    disp1 = build_job_dispatcher(
+        cfg, store=store, client=_FakeJobsClient(), executions_client=_FakeExecutionsClient()
+    )
+    assert isinstance(disp1, CloudRunJobDispatcher)
+    disp1.dispatch("job-stateless", lambda _: {}, None)
+    assert store.get("job-stateless").progress["cloud_run_execution"].endswith("/exec-persisted")
+
+    # Separate dispatcher instance (simulates Cloud Run instance restart) cancels via store
+    disp2 = build_job_dispatcher(
+        cfg, store=store, client=_FakeJobsClient(), executions_client=_FakeExecutionsClient()
+    )
+    assert isinstance(disp2, CloudRunJobDispatcher)
+    assert disp2.cancel("job-stateless") is True
+    assert cancelled == ["projects/p/locations/us-central1/jobs/w/executions/exec-persisted"]
+
+
+def test_killswitch_handler_noop_dryrun_and_trip() -> None:
+    import base64
+    import importlib.util
+
+    ks_path = REPO_ROOT / "deploy" / "gcp" / "killswitch" / "main.py"
+    spec = importlib.util.spec_from_file_location("phatpsy_killswitch_main", ks_path)
+    assert spec is not None and spec.loader is not None
+    ks = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ks)
+
+    def _envelope(payload: Dict[str, Any]) -> Dict[str, Any]:
+        encoded = base64.b64encode(json.dumps(payload).encode("utf-8")).decode("utf-8")
+        return {"message": {"data": encoded}}
+
+    env = {
+        "PHATPSY_GCP_PROJECT": "phatpsy-test",
+        "PHATPSY_GCP_REGION": "us-central1",
+        "PHATPSY_CLOUD_RUN_JOB_NAME": "phatpsy-worker",
+        "PHATPSY_API_SA_EMAIL": "phatpsy-api-sa@phatpsy-test.iam.gserviceaccount.com",
+        "PHATPSY_TARGET_SERVICES": "phatpsy-api,phatpsy-console",
+    }
+
+    # 1. Below budget -> noop
+    res_noop = ks.handle_budget_event(
+        _envelope({"costAmount": 25.0, "budgetAmount": 50.0, "alertThresholdExceeded": 0.5}),
+        env=env,
+    )
+    assert res_noop["status"] == "noop"
+    assert res_noop["tripped"] is False
+
+    # 2. Over budget with dryRun=True -> dry_run with planned actions, no side effects
+    res_dry = ks.handle_budget_event(
+        _envelope(
+            {
+                "costAmount": 55.0,
+                "budgetAmount": 50.0,
+                "alertThresholdExceeded": 1.0,
+                "dryRun": True,
+            }
+        ),
+        env=env,
+    )
+    assert res_dry["status"] == "dry_run"
+    assert res_dry["tripped"] is False
+    assert res_dry["storage_preserved"] is True
+    assert any("phatpsy-worker" in a for a in res_dry["planned_actions"])
+    assert any("phatpsy-api" in a for a in res_dry["planned_actions"])
+
+    # 3. Over budget live -> cancels active executions, strips IAM, sets ingress internal
+    calls: List[Any] = []
+    fake_fs = _FakeFirestoreClient()
+
+    class _FakeBinding:
+        def __init__(self, role: str, members: List[str]) -> None:
+            self.role = role
+            self.members = list(members)
+
+    class _FakePolicy:
+        def __init__(self, bindings: List[_FakeBinding]) -> None:
+            self.bindings = bindings
+
+    class _FakeService:
+        def __init__(self, name: str, ingress: str) -> None:
+            self.name = name
+            self.ingress = ingress
+
+    services_state = {
+        "projects/phatpsy-test/locations/us-central1/services/phatpsy-api": _FakeService(
+            "phatpsy-api", "INGRESS_TRAFFIC_ALL"
+        ),
+        "projects/phatpsy-test/locations/us-central1/services/phatpsy-console": _FakeService(
+            "phatpsy-console", "INGRESS_TRAFFIC_ALL"
+        ),
+    }
+    svc_policies = {
+        "projects/phatpsy-test/locations/us-central1/services/phatpsy-api": _FakePolicy(
+            [_FakeBinding("roles/run.invoker", ["allUsers"])]
+        ),
+        "projects/phatpsy-test/locations/us-central1/services/phatpsy-console": _FakePolicy(
+            [_FakeBinding("roles/iap.httpsResourceAccessor", ["user:jack@example.com"])]
+        ),
+    }
+    job_policy = _FakePolicy(
+        [
+            _FakeBinding(
+                "roles/run.developer",
+                ["serviceAccount:phatpsy-api-sa@phatpsy-test.iam.gserviceaccount.com"],
+            )
+        ]
+    )
+
+    class _FakeExecClient:
+        def list_executions(self, request: Dict[str, Any]) -> List[Any]:
+            return [
+                SimpleNamespace(name="exec-running", completion_time=None),
+                SimpleNamespace(name="exec-done", completion_time="2026-12-29T00:00:00Z"),
+            ]
+
+        def cancel_execution(self, request: Dict[str, Any]) -> None:
+            calls.append(("cancel_exec", request["name"]))
+
+    class _FakeJobsClient:
+        def get_iam_policy(self, request: Dict[str, Any]) -> _FakePolicy:
+            return job_policy
+
+        def set_iam_policy(self, request: Dict[str, Any]) -> None:
+            calls.append(("set_job_iam", request["resource"]))
+
+    class _FakeServicesClient:
+        def get_service(self, request: Dict[str, Any]) -> _FakeService:
+            return services_state[request["name"]]
+
+        def update_service(self, request: Dict[str, Any]) -> Any:
+            svc = request["service"]
+            calls.append(("update_ingress", svc.name, svc.ingress))
+            return SimpleNamespace(result=lambda timeout=120: svc)
+
+        def get_iam_policy(self, request: Dict[str, Any]) -> _FakePolicy:
+            return svc_policies[request["resource"]]
+
+        def set_iam_policy(self, request: Dict[str, Any]) -> None:
+            calls.append(("set_svc_iam", request["resource"]))
+
+    res_trip = ks.handle_budget_event(
+        _envelope({"costAmount": 50.0, "budgetAmount": 50.0, "alertThresholdExceeded": 1.0}),
+        env=env,
+        services_client=_FakeServicesClient(),
+        jobs_client=_FakeJobsClient(),
+        executions_client=_FakeExecClient(),
+        firestore_client=fake_fs,
+        internal_ingress_value="INGRESS_TRAFFIC_INTERNAL_ONLY",
+    )
+    assert res_trip["status"] == "tripped"
+    assert res_trip["tripped"] is True
+    assert res_trip["storage_preserved"] is True
+    assert res_trip["billing_unlinked"] is False
+    assert ("cancel_exec", "exec-running") in calls
+    assert ("cancel_exec", "exec-done") not in calls
+    assert job_policy.bindings[0].members == []
+    assert services_state[
+        "projects/phatpsy-test/locations/us-central1/services/phatpsy-api"
+    ].ingress == "INGRESS_TRAFFIC_INTERNAL_ONLY"
+    assert svc_policies[
+        "projects/phatpsy-test/locations/us-central1/services/phatpsy-api"
+    ].bindings[0].members == []
+    audit = fake_fs.collection("phatpsy_ops").document("killswitch_state").get().to_dict()
+    assert audit is not None and audit["tripped"] is True
 
 
 # ---------------------------------------------------------------------------

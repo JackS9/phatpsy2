@@ -39,7 +39,13 @@ RUN pip install --upgrade pip \
         "ase>=3.22,<4" \
         "fastapi>=0.110,<1" \
         "uvicorn>=0.27,<1" \
-        "httpx>=0.27,<1"
+        "httpx>=0.27,<1" \
+        "google-auth>=2.29,<3" \
+        "PyJWT[crypto]>=2.8,<3" \
+        "requests>=2.31,<3" \
+        "google-cloud-firestore>=2.16,<3" \
+        "google-cloud-storage>=2.16,<3" \
+        "google-cloud-run>=0.10,<1"
 
 WORKDIR /app
 COPY . /app

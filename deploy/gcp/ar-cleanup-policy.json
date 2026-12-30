@@ -1,0 +1,21 @@
+[
+  {
+    "name": "delete-untagged-after-14d",
+    "action": {
+      "type": "Delete"
+    },
+    "condition": {
+      "tagState": "UNTAGGED",
+      "olderThan": "1209600s"
+    }
+  },
+  {
+    "name": "keep-5-most-recent",
+    "action": {
+      "type": "Keep"
+    },
+    "mostRecentVersions": {
+      "keepCount": 5
+    }
+  }
+]
