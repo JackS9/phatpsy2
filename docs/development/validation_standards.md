@@ -125,7 +125,7 @@ PYTHONPATH=. .venv/bin/python -m phatpsy.benchmarks
 
 ## 8. PySCF Parity Bridge & Composite L2 Metric (Phase 10)
 
-`tools/benchmark_pyscf_bridge.py` runs a real PySCF (v2.14.0, cc-pVDZ) RHF reference alongside PHATPSY 2.0 for the benchmark suite (N₂, H₂O, CO, NO) and compares total energies, dipoles, and virial ratios. The composite L2 error norm (`phatpsy.benchmarks.compute_l2_error_norm`) aggregates relative errors across all quantities:
+`tools/benchmark_pyscf_bridge.py` runs a real PySCF (v2.15.1, cc-pVDZ — pinned for the PySCF 2.15.0 #3440 state-specific MC-PDFT fix) RHF reference alongside PHATPSY 2.0 for the benchmark suite (N₂, H₂O, CO, NO) and compares total energies, dipoles, and virial ratios. The composite L2 error norm (`phatpsy.benchmarks.compute_l2_error_norm`) aggregates relative errors across all quantities:
 
 $$\|\epsilon\|_2 = \sqrt{\sum_k w_k \left(\frac{P_k^{\text{calc}} - P_k^{\text{ref}}}{P_k^{\text{ref}}}\right)^2}$$
 

@@ -35,7 +35,7 @@ RUN pip install --upgrade pip \
         "meson>=1.3,<2" \
         "ninja>=1.11,<2" \
         "setuptools>=61.0" \
-        "pyscf>=2.4,<3" \
+        "pyscf==2.15.1" \
         "ase>=3.22,<4" \
         "fastapi>=0.110,<1" \
         "uvicorn>=0.27,<1" \

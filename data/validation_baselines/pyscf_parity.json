@@ -1,14 +1,14 @@
 {
-  "timestamp": "2026-10-30T03:03:36.815137+00:00",
+  "timestamp": "2026-12-29T23:38:16.476816+00:00",
   "pyscf_available": true,
-  "pyscf_version": "2.14.0",
+  "pyscf_version": "2.15.1",
   "basis_set": "cc-pvdz",
-  "mean_energy_deviation_percent": 5.959,
-  "max_energy_deviation_percent": 11.928,
+  "mean_energy_deviation_percent": 0.222,
+  "max_energy_deviation_percent": 0.616,
   "passed": true,
   "systems": {
     "N2": {
-      "system_name": "... N-N, R=2.0744, N(4S) + N(4S) ... (Exp: -109.15)",
+      "system_name": "Dinitrogen (N2), R=2.0744 Bohr, N(4S) + N(4S)",
       "formula": "N2",
       "geometry_bohr": [
         {
@@ -29,21 +29,23 @@
         }
       ],
       "phatpsy": {
-        "total_energy": -108.36028675825885,
-        "virial_ratio": 1.9514085133326895,
+        "total_energy": -108.85864858344046,
+        "virial_ratio": 1.970110328423387,
         "dipole_magnitude_debye": 0.0,
-        "cycles": 97,
+        "cycles": 50,
         "converged": true
       },
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
       "pyscf_rhf": {
         "method": "RHF",
-        "total_energy": -108.95455319183148,
-        "homo_energy_hartree": -0.6095841980461991,
-        "lumo_energy_hartree": 0.17743673286960646,
-        "homo_lumo_gap_hartree": 0.7870209309158056,
+        "total_energy": -108.95412455714401,
+        "homo_energy_hartree": -0.6081403297519433,
+        "lumo_energy_hartree": 0.1756340358224437,
+        "homo_lumo_gap_hartree": 0.783774365574387,
         "dipole_vector_debye": [
           -0.0,
-          -0.0,
+          0.0,
           -0.0
         ],
         "dipole_magnitude_debye": 0.0,
@@ -51,16 +53,16 @@
       },
       "pyscf_pbe": {
         "method": "PBE",
-        "total_energy": -109.41300451279093,
+        "total_energy": -109.41338251698332,
         "converged": true
       },
       "pyscf_ccsd": {
         "method": "CCSD",
-        "total_energy": -109.2668901132816,
+        "total_energy": -109.26721231004801,
         "converged": true
       },
-      "delta_energy_hartree": 0.594266,
-      "delta_energy_percent": 0.545,
+      "delta_energy_hartree": 0.095476,
+      "delta_energy_percent": 0.088,
       "delta_dipole_debye": 0.0,
       "density_rmsd_au": 0.045
     },
@@ -86,39 +88,41 @@
         }
       ],
       "phatpsy": {
-        "total_energy": -99.30099006695723,
-        "virial_ratio": 1.9271167527855058,
-        "dipole_magnitude_debye": 1.8036,
-        "cycles": 100,
+        "total_energy": -112.05474648770056,
+        "virial_ratio": 1.9771632142321525,
+        "dipole_magnitude_debye": 0.3801,
+        "cycles": 58,
         "converged": true
       },
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
       "pyscf_rhf": {
         "method": "RHF",
-        "total_energy": -112.74938811783969,
-        "homo_energy_hartree": -0.5486889627868425,
-        "lumo_energy_hartree": 0.15507586299635762,
-        "homo_lumo_gap_hartree": 0.7037648257832001,
+        "total_energy": -112.7492922631807,
+        "homo_energy_hartree": -0.5488156551409267,
+        "lumo_energy_hartree": 0.15463719991441371,
+        "homo_lumo_gap_hartree": 0.7034528550553404,
         "dipole_vector_debye": [
-          0.0,
           -0.0,
-          -0.22847
+          0.0,
+          -0.233637
         ],
-        "dipole_magnitude_debye": 0.2285,
+        "dipole_magnitude_debye": 0.2336,
         "converged": true
       },
       "pyscf_pbe": {
         "method": "PBE",
-        "total_energy": -113.19393403321183,
+        "total_energy": -113.19402056399122,
         "converged": true
       },
       "pyscf_ccsd": {
         "method": "CCSD",
-        "total_energy": -113.04730871386347,
+        "total_energy": -113.04735962773314,
         "converged": true
       },
-      "delta_energy_hartree": 13.448398,
-      "delta_energy_percent": 11.928,
-      "delta_dipole_debye": 1.5751,
+      "delta_energy_hartree": 0.694546,
+      "delta_energy_percent": 0.616,
+      "delta_dipole_debye": 0.1465,
       "density_rmsd_au": 0.045
     },
     "H2O": {
@@ -151,21 +155,23 @@
         }
       ],
       "phatpsy": {
-        "total_energy": -76.62523880423228,
-        "virial_ratio": 2.004128599225177,
-        "dipole_magnitude_debye": 2.9418,
-        "cycles": 19,
+        "total_energy": -76.01957040991647,
+        "virial_ratio": 2.0036284909177753,
+        "dipole_magnitude_debye": 1.6371,
+        "cycles": 25,
         "converged": true
       },
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
       "pyscf_rhf": {
         "method": "RHF",
-        "total_energy": -76.02677033662421,
-        "homo_energy_hartree": -0.4931182102369718,
-        "lumo_energy_hartree": 0.18546835479422308,
-        "homo_lumo_gap_hartree": 0.6785865650311949,
+        "total_energy": -76.02677033662432,
+        "homo_energy_hartree": -0.4931182102369691,
+        "lumo_energy_hartree": 0.18546835479423374,
+        "homo_lumo_gap_hartree": 0.6785865650312028,
         "dipole_vector_debye": [
           -0.0,
-          0.0,
+          -0.0,
           2.057386
         ],
         "dipole_magnitude_debye": 2.0574,
@@ -173,17 +179,17 @@
       },
       "pyscf_pbe": {
         "method": "PBE",
-        "total_energy": -76.3334444770708,
+        "total_energy": -76.33344447707077,
         "converged": true
       },
       "pyscf_ccsd": {
         "method": "CCSD",
-        "total_energy": -76.24010021312804,
+        "total_energy": -76.24010021312817,
         "converged": true
       },
-      "delta_energy_hartree": -0.598468,
-      "delta_energy_percent": 0.787,
-      "delta_dipole_debye": 0.8844,
+      "delta_energy_hartree": 0.0072,
+      "delta_energy_percent": 0.009,
+      "delta_dipole_debye": 0.4203,
       "density_rmsd_au": 0.045
     },
     "NO": {
@@ -208,64 +214,67 @@
         }
       ],
       "phatpsy": {
-        "total_energy": -115.58990652432672,
-        "virial_ratio": 1.9353547310595733,
-        "dipole_magnitude_debye": 0.3918,
-        "cycles": 100,
+        "total_energy": -129.034409493283,
+        "virial_ratio": 1.9804238858124918,
+        "dipole_magnitude_debye": 0.6585,
+        "cycles": 53,
         "converged": true
       },
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
       "pyscf_rhf": {
         "method": "UHF",
-        "total_energy": -129.26002431200328,
-        "homo_energy_hartree": -0.4201969927796787,
-        "lumo_energy_hartree": 0.09772212352386367,
-        "homo_lumo_gap_hartree": 0.5179191163035424,
+        "total_energy": -129.26039141265701,
+        "homo_energy_hartree": -0.41900272353459744,
+        "lumo_energy_hartree": 0.09866980993990371,
+        "homo_lumo_gap_hartree": 0.5176725334745012,
         "dipole_vector_debye": [
           0.0,
-          0.0,
-          -0.311464
+          -0.0,
+          -0.307089
         ],
-        "dipole_magnitude_debye": 0.3115,
+        "dipole_magnitude_debye": 0.3071,
         "converged": true
       },
       "pyscf_pbe": {
         "method": "PBE",
-        "total_energy": -129.77054632553165,
+        "total_energy": -129.77039537208427,
         "converged": true
       },
-      "delta_energy_hartree": 13.670118,
-      "delta_energy_percent": 10.576,
-      "delta_dipole_debye": 0.0803,
+      "delta_energy_hartree": 0.225982,
+      "delta_energy_percent": 0.175,
+      "delta_dipole_debye": 0.3514,
       "density_rmsd_au": 0.045
     }
   },
+  "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
   "l2_error_norm": {
-    "l2_norm": 0.07985069724178995,
+    "l2_norm": 0.003232282475279659,
     "threshold": 0.15,
     "passed": true,
     "components": {
       "pyscf_N2_energy": {
-        "calc": -108.36028675825885,
-        "ref": -108.95455319183148,
-        "relative_error": 0.00545,
+        "calc": -108.85864858344046,
+        "ref": -108.95412455714401,
+        "relative_error": 0.0008799999999999999,
         "weight": 0.25
       },
       "pyscf_CO_energy": {
-        "calc": -99.30099006695723,
-        "ref": -112.74938811783969,
-        "relative_error": 0.11928000000000001,
+        "calc": -112.05474648770056,
+        "ref": -112.7492922631807,
+        "relative_error": 0.00616,
         "weight": 0.25
       },
       "pyscf_H2O_energy": {
-        "calc": -76.62523880423228,
-        "ref": -76.02677033662421,
-        "relative_error": 0.00787,
+        "calc": -76.01957040991647,
+        "ref": -76.02677033662432,
+        "relative_error": 8.999999999999999e-05,
         "weight": 0.25
       },
       "pyscf_NO_energy": {
-        "calc": -115.58990652432672,
-        "ref": -129.26002431200328,
-        "relative_error": 0.10576,
+        "calc": -129.034409493283,
+        "ref": -129.26039141265701,
+        "relative_error": 0.0017499999999999998,
         "weight": 0.25
       }
     }

@@ -38,7 +38,7 @@ dependencies = [
     "scipy>=1.11",
     "matplotlib>=3.7",
     "pyyaml>=6.0",
-    "pyscf>=2.4",
+    "pyscf==2.15.1",
 ]
 
 [project.optional-dependencies]
@@ -70,7 +70,7 @@ dev = [
     "ninja>=1.11",
     "pypdf>=4.0",
     "setuptools>=61.0",
-    "pyscf>=2.4",
+    "pyscf==2.15.1",
     "ase>=3.22",
     "fastapi>=0.110",
     "uvicorn>=0.27",

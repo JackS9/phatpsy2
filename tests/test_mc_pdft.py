@@ -179,6 +179,68 @@ def test_internal_ao_evaluator_and_grid_vs_pyscf_oracle() -> None:
     assert abs(r_int.e_ot_ha - ot_py["e_ot_ha"]) * 1.0e3 < 1.0e-2  # < 0.01 mHa
 
 
+def test_pyscf_mcpdft_ground_and_state_specific_oracle() -> None:
+    """Direct cross-backend oracle against pyscf.mcpdft.CASCI (GS and state_specific_(1), #3440)."""
+    from pyscf import mcpdft, scf  # test-only oracle
+    from phatpsy.correlation_remainder import _atomic_num, _resolve_active_atoms, build_block_a_deck
+    from phatpsy.multicenter_integrals import sto_ng_ao_integrals
+    from phatpsy.vb_driver import atom_basis
+
+    deck = build_block_a_deck("H2O", "DZ", 1.8088)
+    atoms = _resolve_active_atoms(list(deck.geometry))
+    specs = [
+        (float(_atomic_num(a)), tuple(float(c) for c in a.xyz), atom_basis(tuple(float(c) for c in a.xyz), a.element, "DZ"))
+        for a in atoms
+    ]
+    ints, ctx = sto_ng_ao_integrals(specs, n_prim=6, return_pyscf_context=True)
+    mf = scf.RHF(ctx.mol).run(verbose=0)
+    C_phat_all = np.linalg.solve(ctx.ao_map, mf.mo_coeff)
+    Ci = C_phat_all[:, :3]
+    Ca = C_phat_all[:, 3:7]
+    atom_z = [int(_atomic_num(a)) for a in atoms]
+    atom_xyz = [list(a.xyz) for a in atoms]
+    ao_eval = STO6GAOEvaluator(ints.basis, n_prim=6)
+
+    for fn_py, fn_ph in (("tPBE", "tpbe"), ("ftPBE", "ftpbe")):
+        mc0 = mcpdft.CASCI(mf, fn_py, 4, 4, grids_level=4)
+        mc0.verbose = 0
+        mc0.kernel()
+        mg = MolecularGrid(
+            coords=mc0.grids.coords,
+            weights=mc0.grids.weights,
+            grid_level=4,
+            grid_prune="nwchem_prune",
+            radii_adjust="treutler",
+        )
+        dm1_0, dm2_0 = mc0.fcisolver.make_rdm12(mc0.ci, 4, 4)
+        r0_same = evaluate_mc_pdft(
+            ints, atom_z, atom_xyz, Ci, Ca, dm1_0, dm2_0,
+            functional=fn_ph, grid_level=4, evaluator=ao_eval, grid=mg,
+        )
+        r0_int = evaluate_mc_pdft(
+            ints, atom_z, atom_xyz, Ci, Ca, dm1_0, dm2_0,
+            functional=fn_ph, grid_level=4, evaluator=ao_eval,
+        )
+        assert abs(r0_same.energy_ha - float(mc0.e_tot)) < 1.0e-11
+        assert abs(r0_int.energy_ha - float(mc0.e_tot)) < 1.0e-5
+
+        # Exercises PySCF 2.15.0 #3440 fix for StateSpecificFCISolver
+        mc1 = mcpdft.CASCI(mf, fn_py, 4, 4, grids_level=4).state_specific_(1)
+        mc1.verbose = 0
+        mc1.kernel()
+        dm1_1, dm2_1 = mc1.fcisolver.make_rdm12(mc1.ci, 4, 4)
+        r1_same = evaluate_mc_pdft(
+            ints, atom_z, atom_xyz, Ci, Ca, dm1_1, dm2_1,
+            functional=fn_ph, grid_level=4, evaluator=ao_eval, grid=mg,
+        )
+        r1_int = evaluate_mc_pdft(
+            ints, atom_z, atom_xyz, Ci, Ca, dm1_1, dm2_1,
+            functional=fn_ph, grid_level=4, evaluator=ao_eval,
+        )
+        assert abs(r1_same.energy_ha - float(mc1.e_tot)) < 1.0e-11
+        assert abs(r1_int.energy_ha - float(mc1.e_tot)) < 1.0e-5
+
+
 def test_mc_pdft_validation_dataset_gates() -> None:
     """Validate Stage 2b dataset gates: grid convergence, Block (a) null, Block (c) size consistency, Block (d) nulls & S1/S2."""
     assert VALIDATION_PATH.is_file(), f"Missing Stage 2b validation dataset: {VALIDATION_PATH}"
