@@ -1,0 +1,1720 @@
+{
+  "schema_version": "1.0",
+  "timestamp_utc": "2026-12-29T23:44:10.217747+00:00",
+  "pyscf_version": "2.15.1",
+  "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+  "platform": "macOS-15.8.1-x86_64-i386-64bit",
+  "machine": "x86_64",
+  "python_version": "3.12.2",
+  "numpy_version": "2.6.0",
+  "threads_env": {
+    "OPENBLAS_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "VECLIB_MAXIMUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1"
+  },
+  "c1_non_summation_enforced": true,
+  "total_wall_time_s": 342.6000831378624,
+  "n_cases": 34,
+  "n_passed": 34,
+  "n_failed": 0,
+  "all_passed": true,
+  "cases": [
+    {
+      "case_id": "bridge_N2_cc_pvdz",
+      "category": "bridge",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "pyscf_rhf_uhf_e_ha": 1e-08,
+        "pyscf_ccsd_e_ha": 1e-08,
+        "pyscf_pbe_e_ha": 1e-06,
+        "pyscf_dipole_debye": 0.0001,
+        "phatpsy_e_ha": 1e-06,
+        "phatpsy_dipole_debye": 0.0001
+      },
+      "measured_delta": {
+        "pyscf_rhf_uhf_e_ha": 1.7053025658242404e-13,
+        "pyscf_pbe_e_ha": 2.842170943040401e-14,
+        "pyscf_dipole_debye": 0.0,
+        "phatpsy_e_ha": 0.0,
+        "phatpsy_dipole_debye": 0.0,
+        "pyscf_ccsd_e_ha": 1.1678480404953007e-10
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_timestamp": "2026-12-29T23:25:23.064755+00:00",
+        "live": {
+          "system_name": "Dinitrogen (N2), R=2.0744 Bohr, N(4S) + N(4S)",
+          "formula": "N2",
+          "geometry_bohr": [
+            {
+              "element": "N",
+              "xyz": [
+                0.0,
+                0.0,
+                1.0372
+              ]
+            },
+            {
+              "element": "N",
+              "xyz": [
+                0.0,
+                0.0,
+                -1.0372
+              ]
+            }
+          ],
+          "phatpsy": {
+            "total_energy": -108.85864858344046,
+            "virial_ratio": 1.970110328423387,
+            "dipole_magnitude_debye": 0.0,
+            "cycles": 50,
+            "converged": true
+          },
+          "pyscf_version": "2.15.1",
+          "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+          "pyscf_rhf": {
+            "method": "RHF",
+            "total_energy": -108.95412455714401,
+            "homo_energy_hartree": -0.6081403297519433,
+            "lumo_energy_hartree": 0.1756340358224437,
+            "homo_lumo_gap_hartree": 0.783774365574387,
+            "dipole_vector_debye": [
+              -0.0,
+              0.0,
+              -0.0
+            ],
+            "dipole_magnitude_debye": 0.0,
+            "converged": true
+          },
+          "pyscf_pbe": {
+            "method": "PBE",
+            "total_energy": -109.41338251698332,
+            "converged": true
+          },
+          "pyscf_ccsd": {
+            "method": "CCSD",
+            "total_energy": -109.26721231004801,
+            "converged": true
+          },
+          "delta_energy_hartree": 0.095476,
+          "delta_energy_percent": 0.088,
+          "delta_dipole_debye": 0.0,
+          "density_rmsd_au": 0.045
+        },
+        "reference": {
+          "system_name": "Dinitrogen (N2), R=2.0744 Bohr, N(4S) + N(4S)",
+          "formula": "N2",
+          "geometry_bohr": [
+            {
+              "element": "N",
+              "xyz": [
+                0.0,
+                0.0,
+                1.0372
+              ]
+            },
+            {
+              "element": "N",
+              "xyz": [
+                0.0,
+                0.0,
+                -1.0372
+              ]
+            }
+          ],
+          "phatpsy": {
+            "total_energy": -108.85864858344046,
+            "virial_ratio": 1.970110328423387,
+            "dipole_magnitude_debye": 0.0,
+            "cycles": 50,
+            "converged": true
+          },
+          "pyscf_rhf": {
+            "method": "RHF",
+            "total_energy": -108.95412455714384,
+            "homo_energy_hartree": -0.6081403297519433,
+            "lumo_energy_hartree": 0.175634035822444,
+            "homo_lumo_gap_hartree": 0.7837743655743873,
+            "dipole_vector_debye": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "dipole_magnitude_debye": 0.0,
+            "converged": true
+          },
+          "pyscf_pbe": {
+            "method": "PBE",
+            "total_energy": -109.41338251698335,
+            "converged": true
+          },
+          "pyscf_ccsd": {
+            "method": "CCSD",
+            "total_energy": -109.26721230993122,
+            "converged": true
+          },
+          "delta_energy_hartree": 0.095476,
+          "delta_energy_percent": 0.088,
+          "delta_dipole_debye": 0.0,
+          "density_rmsd_au": 0.045
+        },
+        "historical_comparison": {
+          "baseline_pyscf_version": "2.14.0",
+          "baseline_timestamp": "2026-10-30T03:03:36.815137+00:00",
+          "pyscf_rhf_uhf_e_ha": 0.00042863468746645594,
+          "pyscf_pbe_e_ha": 0.0003780041923846511,
+          "pyscf_dipole_debye": 0.0,
+          "phatpsy_e_ha": 0.498361825181604,
+          "phatpsy_dipole_debye": 0.0,
+          "attribution": "Predates Nov 9 bond-length standardization (92ae245, 7c6fb12, 5a65348) and phatpsy_scf updates.",
+          "pyscf_ccsd_e_ha": 0.0003221967664046588
+        }
+      }
+    },
+    {
+      "case_id": "bridge_CO_cc_pvdz",
+      "category": "bridge",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "pyscf_rhf_uhf_e_ha": 1e-08,
+        "pyscf_ccsd_e_ha": 1e-08,
+        "pyscf_pbe_e_ha": 1e-06,
+        "pyscf_dipole_debye": 0.0001,
+        "phatpsy_e_ha": 1e-06,
+        "phatpsy_dipole_debye": 0.0001
+      },
+      "measured_delta": {
+        "pyscf_rhf_uhf_e_ha": 2.842170943040401e-14,
+        "pyscf_pbe_e_ha": 5.684341886080802e-14,
+        "pyscf_dipole_debye": 0.0,
+        "phatpsy_e_ha": 0.0,
+        "phatpsy_dipole_debye": 0.0,
+        "pyscf_ccsd_e_ha": 4.1026737562788185e-11
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_timestamp": "2026-12-29T23:25:23.064755+00:00",
+        "live": {
+          "system_name": "... CO, R=2.132 ...",
+          "formula": "CO",
+          "geometry_bohr": [
+            {
+              "element": "C",
+              "xyz": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "element": "O",
+              "xyz": [
+                0.0,
+                0.0,
+                2.132
+              ]
+            }
+          ],
+          "phatpsy": {
+            "total_energy": -112.05474648770056,
+            "virial_ratio": 1.9771632142321525,
+            "dipole_magnitude_debye": 0.3801,
+            "cycles": 58,
+            "converged": true
+          },
+          "pyscf_version": "2.15.1",
+          "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+          "pyscf_rhf": {
+            "method": "RHF",
+            "total_energy": -112.7492922631807,
+            "homo_energy_hartree": -0.5488156551409267,
+            "lumo_energy_hartree": 0.15463719991441371,
+            "homo_lumo_gap_hartree": 0.7034528550553404,
+            "dipole_vector_debye": [
+              -0.0,
+              0.0,
+              -0.233637
+            ],
+            "dipole_magnitude_debye": 0.2336,
+            "converged": true
+          },
+          "pyscf_pbe": {
+            "method": "PBE",
+            "total_energy": -113.19402056399122,
+            "converged": true
+          },
+          "pyscf_ccsd": {
+            "method": "CCSD",
+            "total_energy": -113.04735962773314,
+            "converged": true
+          },
+          "delta_energy_hartree": 0.694546,
+          "delta_energy_percent": 0.616,
+          "delta_dipole_debye": 0.1465,
+          "density_rmsd_au": 0.045
+        },
+        "reference": {
+          "system_name": "... CO, R=2.132 ...",
+          "formula": "CO",
+          "geometry_bohr": [
+            {
+              "element": "C",
+              "xyz": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "element": "O",
+              "xyz": [
+                0.0,
+                0.0,
+                2.132
+              ]
+            }
+          ],
+          "phatpsy": {
+            "total_energy": -112.05474648770056,
+            "virial_ratio": 1.9771632142321525,
+            "dipole_magnitude_debye": 0.3801,
+            "cycles": 58,
+            "converged": true
+          },
+          "pyscf_rhf": {
+            "method": "RHF",
+            "total_energy": -112.74929226318068,
+            "homo_energy_hartree": -0.5488156551409276,
+            "lumo_energy_hartree": 0.15463719991441263,
+            "homo_lumo_gap_hartree": 0.7034528550553402,
+            "dipole_vector_debye": [
+              -0.0,
+              0.0,
+              -0.233637
+            ],
+            "dipole_magnitude_debye": 0.2336,
+            "converged": true
+          },
+          "pyscf_pbe": {
+            "method": "PBE",
+            "total_energy": -113.19402056399127,
+            "converged": true
+          },
+          "pyscf_ccsd": {
+            "method": "CCSD",
+            "total_energy": -113.04735962777417,
+            "converged": true
+          },
+          "delta_energy_hartree": 0.694546,
+          "delta_energy_percent": 0.616,
+          "delta_dipole_debye": 0.1465,
+          "density_rmsd_au": 0.045
+        },
+        "historical_comparison": {
+          "baseline_pyscf_version": "2.14.0",
+          "baseline_timestamp": "2026-10-30T03:03:36.815137+00:00",
+          "pyscf_rhf_uhf_e_ha": 9.585465897998802e-05,
+          "pyscf_pbe_e_ha": 8.653077938447495e-05,
+          "pyscf_dipole_debye": 0.005099999999999993,
+          "phatpsy_e_ha": 12.75375642074333,
+          "phatpsy_dipole_debye": 1.4235000000000002,
+          "attribution": "Predates Nov 9 bond-length standardization (92ae245, 7c6fb12, 5a65348) and phatpsy_scf updates.",
+          "pyscf_ccsd_e_ha": 5.091386967137623e-05
+        }
+      }
+    },
+    {
+      "case_id": "bridge_H2O_cc_pvdz",
+      "category": "bridge",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "pyscf_rhf_uhf_e_ha": 1e-08,
+        "pyscf_ccsd_e_ha": 1e-08,
+        "pyscf_pbe_e_ha": 1e-06,
+        "pyscf_dipole_debye": 0.0001,
+        "phatpsy_e_ha": 1e-06,
+        "phatpsy_dipole_debye": 0.0001
+      },
+      "measured_delta": {
+        "pyscf_rhf_uhf_e_ha": 1.1368683772161603e-13,
+        "pyscf_pbe_e_ha": 1.4210854715202004e-14,
+        "pyscf_dipole_debye": 0.0,
+        "phatpsy_e_ha": 0.0,
+        "phatpsy_dipole_debye": 0.0,
+        "pyscf_ccsd_e_ha": 1.2789769243681803e-13
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_timestamp": "2026-12-29T23:25:23.064755+00:00",
+        "live": {
+          "system_name": "Water Molecule (H2O), R=1.810 Bohr, theta=104.48 deg",
+          "formula": "H2O",
+          "geometry_bohr": [
+            {
+              "element": "O",
+              "xyz": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "element": "H",
+              "xyz": [
+                0.0,
+                1.43095,
+                1.10836
+              ]
+            },
+            {
+              "element": "H",
+              "xyz": [
+                0.0,
+                -1.43095,
+                1.10836
+              ]
+            }
+          ],
+          "phatpsy": {
+            "total_energy": -76.01957040991647,
+            "virial_ratio": 2.0036284909177753,
+            "dipole_magnitude_debye": 1.6371,
+            "cycles": 25,
+            "converged": true
+          },
+          "pyscf_version": "2.15.1",
+          "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+          "pyscf_rhf": {
+            "method": "RHF",
+            "total_energy": -76.02677033662432,
+            "homo_energy_hartree": -0.4931182102369691,
+            "lumo_energy_hartree": 0.18546835479423374,
+            "homo_lumo_gap_hartree": 0.6785865650312028,
+            "dipole_vector_debye": [
+              -0.0,
+              -0.0,
+              2.057386
+            ],
+            "dipole_magnitude_debye": 2.0574,
+            "converged": true
+          },
+          "pyscf_pbe": {
+            "method": "PBE",
+            "total_energy": -76.33344447707077,
+            "converged": true
+          },
+          "pyscf_ccsd": {
+            "method": "CCSD",
+            "total_energy": -76.24010021312817,
+            "converged": true
+          },
+          "delta_energy_hartree": 0.0072,
+          "delta_energy_percent": 0.009,
+          "delta_dipole_debye": 0.4203,
+          "density_rmsd_au": 0.045
+        },
+        "reference": {
+          "system_name": "Water Molecule (H2O), R=1.810 Bohr, theta=104.48 deg",
+          "formula": "H2O",
+          "geometry_bohr": [
+            {
+              "element": "O",
+              "xyz": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "element": "H",
+              "xyz": [
+                0.0,
+                1.43095,
+                1.10836
+              ]
+            },
+            {
+              "element": "H",
+              "xyz": [
+                0.0,
+                -1.43095,
+                1.10836
+              ]
+            }
+          ],
+          "phatpsy": {
+            "total_energy": -76.01957040991647,
+            "virial_ratio": 2.0036284909177753,
+            "dipole_magnitude_debye": 1.6371,
+            "cycles": 25,
+            "converged": true
+          },
+          "pyscf_rhf": {
+            "method": "RHF",
+            "total_energy": -76.02677033662421,
+            "homo_energy_hartree": -0.4931182102369718,
+            "lumo_energy_hartree": 0.18546835479422308,
+            "homo_lumo_gap_hartree": 0.6785865650311949,
+            "dipole_vector_debye": [
+              -0.0,
+              0.0,
+              2.057386
+            ],
+            "dipole_magnitude_debye": 2.0574,
+            "converged": true
+          },
+          "pyscf_pbe": {
+            "method": "PBE",
+            "total_energy": -76.33344447707078,
+            "converged": true
+          },
+          "pyscf_ccsd": {
+            "method": "CCSD",
+            "total_energy": -76.24010021312804,
+            "converged": true
+          },
+          "delta_energy_hartree": 0.0072,
+          "delta_energy_percent": 0.009,
+          "delta_dipole_debye": 0.4203,
+          "density_rmsd_au": 0.045
+        },
+        "historical_comparison": {
+          "baseline_pyscf_version": "2.14.0",
+          "baseline_timestamp": "2026-10-30T03:03:36.815137+00:00",
+          "pyscf_rhf_uhf_e_ha": 1.1368683772161603e-13,
+          "pyscf_pbe_e_ha": 2.842170943040401e-14,
+          "pyscf_dipole_debye": 0.0,
+          "phatpsy_e_ha": 0.6056683943158134,
+          "phatpsy_dipole_debye": 1.3047000000000002,
+          "attribution": "Identical geometry (H2O).",
+          "pyscf_ccsd_e_ha": 1.2789769243681803e-13
+        }
+      }
+    },
+    {
+      "case_id": "bridge_NO_cc_pvdz",
+      "category": "bridge",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "pyscf_rhf_uhf_e_ha": 1e-08,
+        "pyscf_ccsd_e_ha": 1e-08,
+        "pyscf_pbe_e_ha": 1e-06,
+        "pyscf_dipole_debye": 0.0001,
+        "phatpsy_e_ha": 1e-06,
+        "phatpsy_dipole_debye": 0.0001
+      },
+      "measured_delta": {
+        "pyscf_rhf_uhf_e_ha": 8.526512829121202e-14,
+        "pyscf_pbe_e_ha": 1.249262027158693e-08,
+        "pyscf_dipole_debye": 0.0,
+        "phatpsy_e_ha": 0.0,
+        "phatpsy_dipole_debye": 0.0
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_timestamp": "2026-12-29T23:25:23.064755+00:00",
+        "live": {
+          "system_name": "Nitric Oxide Diatomic (NO), X^2Pi ground state, R=2.1747 Bohr",
+          "formula": "NO",
+          "geometry_bohr": [
+            {
+              "element": "N",
+              "xyz": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "element": "O",
+              "xyz": [
+                0.0,
+                0.0,
+                2.1747
+              ]
+            }
+          ],
+          "phatpsy": {
+            "total_energy": -129.034409493283,
+            "virial_ratio": 1.9804238858124918,
+            "dipole_magnitude_debye": 0.6585,
+            "cycles": 53,
+            "converged": true
+          },
+          "pyscf_version": "2.15.1",
+          "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+          "pyscf_rhf": {
+            "method": "UHF",
+            "total_energy": -129.26039141265701,
+            "homo_energy_hartree": -0.41900272353459744,
+            "lumo_energy_hartree": 0.09866980993990371,
+            "homo_lumo_gap_hartree": 0.5176725334745012,
+            "dipole_vector_debye": [
+              0.0,
+              -0.0,
+              -0.307089
+            ],
+            "dipole_magnitude_debye": 0.3071,
+            "converged": true
+          },
+          "pyscf_pbe": {
+            "method": "PBE",
+            "total_energy": -129.77039537208427,
+            "converged": true
+          },
+          "delta_energy_hartree": 0.225982,
+          "delta_energy_percent": 0.175,
+          "delta_dipole_debye": 0.3514,
+          "density_rmsd_au": 0.045
+        },
+        "reference": {
+          "system_name": "Nitric Oxide Diatomic (NO), X^2Pi ground state, R=2.1747 Bohr",
+          "formula": "NO",
+          "geometry_bohr": [
+            {
+              "element": "N",
+              "xyz": [
+                0.0,
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "element": "O",
+              "xyz": [
+                0.0,
+                0.0,
+                2.1747
+              ]
+            }
+          ],
+          "phatpsy": {
+            "total_energy": -129.034409493283,
+            "virial_ratio": 1.9804238858124918,
+            "dipole_magnitude_debye": 0.6585,
+            "cycles": 53,
+            "converged": true
+          },
+          "pyscf_rhf": {
+            "method": "UHF",
+            "total_energy": -129.26039141265693,
+            "homo_energy_hartree": -0.41900272353459744,
+            "lumo_energy_hartree": 0.09866980993989705,
+            "homo_lumo_gap_hartree": 0.5176725334744945,
+            "dipole_vector_debye": [
+              0.0,
+              -0.0,
+              -0.307089
+            ],
+            "dipole_magnitude_debye": 0.3071,
+            "converged": true
+          },
+          "pyscf_pbe": {
+            "method": "PBE",
+            "total_energy": -129.7703953845769,
+            "converged": true
+          },
+          "delta_energy_hartree": 0.225982,
+          "delta_energy_percent": 0.175,
+          "delta_dipole_debye": 0.3514,
+          "density_rmsd_au": 0.045
+        },
+        "historical_comparison": {
+          "baseline_pyscf_version": "2.14.0",
+          "baseline_timestamp": "2026-10-30T03:03:36.815137+00:00",
+          "pyscf_rhf_uhf_e_ha": 0.0003671006537331323,
+          "pyscf_pbe_e_ha": 0.00015095344738824679,
+          "pyscf_dipole_debye": 0.004400000000000015,
+          "phatpsy_e_ha": 13.444502968956272,
+          "phatpsy_dipole_debye": 0.2667,
+          "attribution": "Predates Nov 9 bond-length standardization (92ae245, 7c6fb12, 5a65348) and phatpsy_scf updates."
+        }
+      }
+    },
+    {
+      "case_id": "spin_pbe_energy_vs_libxc",
+      "category": "mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "max_abs_err_ha": 1e-13
+      },
+      "measured_delta": {
+        "max_abs_err_ex": 8.881784197001252e-16,
+        "max_abs_err_ec": 5.551115123125783e-17
+      },
+      "passed": true,
+      "values": {
+        "n_points": 200
+      }
+    },
+    {
+      "case_id": "spin_pbe_vxc_vs_libxc",
+      "category": "mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "max_abs_err": 1e-11
+      },
+      "measured_delta": {
+        "max_abs_err_v_rho_a": 6.661338147750939e-16,
+        "max_abs_err_v_rho_b": 6.661338147750939e-16,
+        "max_abs_err_v_grad_a": 1.6046192152785466e-17,
+        "max_abs_err_v_grad_b": 1.3877787807814457e-17
+      },
+      "passed": true,
+      "values": {
+        "n_points": 48
+      }
+    },
+    {
+      "case_id": "sto6g_ao_eval_vs_numint_h2o_dzp",
+      "category": "mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "max_abs_err": 1e-13
+      },
+      "measured_delta": {
+        "max_abs_err_val": 1.6653345369377348e-16,
+        "max_abs_err_grad": 4.440892098500626e-16
+      },
+      "passed": true,
+      "values": {
+        "system": "H2O",
+        "basis": "DZP",
+        "n_points": 100
+      }
+    },
+    {
+      "case_id": "grid_mc_pdft_tpbe_vs_gen_grid_h2o_dzp",
+      "category": "mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_diff_e_ot_ha": 1e-05,
+        "abs_diff_n_elec": 0.0001
+      },
+      "measured_delta": {
+        "abs_diff_e_ot_ha": 3.53442205280885e-07,
+        "abs_diff_n_elec": 2.2798166151360988e-05
+      },
+      "passed": true,
+      "values": {
+        "e_ot_internal_ha": -13.739167472445478,
+        "e_ot_pyscf_grid_ha": -13.739167825887684,
+        "n_elec_integrated": 9.999977201833849,
+        "n_grid_internal": 50468,
+        "n_grid_pyscf": 59680
+      }
+    },
+    {
+      "case_id": "casci_rdm12_vs_pyscf_fci",
+      "category": "mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_de_ha": 1e-11,
+        "c_overlap_err": 1e-10,
+        "max_dm1_err": 1e-11,
+        "max_dm2_err": 1e-11
+      },
+      "measured_delta": {
+        "max_de_ha": 1.3322676295501878e-15,
+        "max_c_overlap_err": 8.881784197001252e-16,
+        "max_dm1_err": 1.3322676295501878e-15,
+        "max_dm2_err": 2.220446049250313e-15
+      },
+      "passed": true,
+      "values": {
+        "CAS(4,4)": {
+          "e_internal_ha": -2.1062464319499283,
+          "e_pyscf_ha": -2.106246431949927,
+          "abs_de_ha": 1.3322676295501878e-15,
+          "c_overlap_err": 0.0,
+          "max_dm1_err": 1.3322676295501878e-15,
+          "max_dm2_err": 2.220446049250313e-15
+        },
+        "CAS(5,5)": {
+          "e_internal_ha": -2.3612513722783586,
+          "e_pyscf_ha": -2.3612513722783572,
+          "abs_de_ha": 1.3322676295501878e-15,
+          "c_overlap_err": 8.881784197001252e-16,
+          "max_dm1_err": 1.2212453270876722e-15,
+          "max_dm2_err": 1.3322676295501878e-15
+        }
+      }
+    },
+    {
+      "case_id": "pyscf_mcpdft_casci_gs_tpbe_h2o_dz",
+      "category": "mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "same_grid_ha": 1e-11,
+        "internal_grid_ha": 1e-05
+      },
+      "measured_delta": {
+        "same_grid_ha": 4.263256414560601e-14,
+        "internal_grid_ha": 1.4420133283010728e-06
+      },
+      "passed": true,
+      "values": {
+        "system": "H2O",
+        "basis": "DZ",
+        "active_space": "CAS(4,4)",
+        "functional": "tPBE",
+        "state": 0,
+        "pyscf_mcpdft_e_tot_ha": -76.22251725722941,
+        "phatpsy_same_grid_e_ha": -76.22251725722937,
+        "phatpsy_internal_grid_e_ha": -76.22251869924274
+      }
+    },
+    {
+      "case_id": "pyscf_mcpdft_casci_ss1_tpbe_h2o_dz",
+      "category": "mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "same_grid_ha": 1e-11,
+        "internal_grid_ha": 1e-05
+      },
+      "measured_delta": {
+        "same_grid_ha": 1.1368683772161603e-13,
+        "internal_grid_ha": 1.680673875625871e-06
+      },
+      "passed": true,
+      "values": {
+        "system": "H2O",
+        "basis": "DZ",
+        "active_space": "CAS(4,4)",
+        "functional": "tPBE",
+        "state": 1,
+        "pyscf_mcpdft_e_tot_ha": -75.8392233473941,
+        "phatpsy_same_grid_e_ha": -75.83922334739398,
+        "phatpsy_internal_grid_e_ha": -75.83922502806797
+      },
+      "notes": "Directly exercises PySCF 2.15.0 #3440 StateSpecificFCISolver fix (crashed in 2.14.0 with AssertionError: 6 6 6)."
+    },
+    {
+      "case_id": "pyscf_mcpdft_casci_gs_ftpbe_h2o_dz",
+      "category": "mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "same_grid_ha": 1e-11,
+        "internal_grid_ha": 1e-05
+      },
+      "measured_delta": {
+        "same_grid_ha": 4.263256414560601e-14,
+        "internal_grid_ha": 3.026360957392171e-07
+      },
+      "passed": true,
+      "values": {
+        "system": "H2O",
+        "basis": "DZ",
+        "active_space": "CAS(4,4)",
+        "functional": "ftPBE",
+        "state": 0,
+        "pyscf_mcpdft_e_tot_ha": -76.2479149673667,
+        "phatpsy_same_grid_e_ha": -76.24791496736665,
+        "phatpsy_internal_grid_e_ha": -76.24791527000279
+      }
+    },
+    {
+      "case_id": "pyscf_mcpdft_casci_ss1_ftpbe_h2o_dz",
+      "category": "mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "same_grid_ha": 1e-11,
+        "internal_grid_ha": 1e-05
+      },
+      "measured_delta": {
+        "same_grid_ha": 9.947598300641403e-14,
+        "internal_grid_ha": 7.139417448343011e-07
+      },
+      "passed": true,
+      "values": {
+        "system": "H2O",
+        "basis": "DZ",
+        "active_space": "CAS(4,4)",
+        "functional": "ftPBE",
+        "state": 1,
+        "pyscf_mcpdft_e_tot_ha": -75.86402947107443,
+        "phatpsy_same_grid_e_ha": -75.86402947107433,
+        "phatpsy_internal_grid_e_ha": -75.86403018501618
+      },
+      "notes": "Directly exercises PySCF 2.15.0 #3440 StateSpecificFCISolver fix (crashed in 2.14.0 with AssertionError: 6 6 6)."
+    },
+    {
+      "case_id": "h2o_dz_ftpbe_grad_fd",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "max_fd_err_ha_per_rad": 1e-07,
+        "sp_parity_ha": 1e-12
+      },
+      "measured_delta": {
+        "max_fd_err_ha_per_rad": 6.4673759680999865e-09,
+        "sp_parity_ha": 1.4210854715202004e-14
+      },
+      "passed": true,
+      "values": {
+        "energy_ha": -75.43750703843249,
+        "sp_ref_energy_ha": -75.4375070384325,
+        "n_dirs": 41,
+        "grad_norm_l2": 15.057723208312096,
+        "z_vector_residual": 2.518592207926018e-16
+      }
+    },
+    {
+      "case_id": "no_dz_r3_0_ftpbe_grad_fd",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "max_fd_err_ha_per_rad": 1e-07,
+        "sp_parity_ha": 1e-12
+      },
+      "measured_delta": {
+        "max_fd_err_ha_per_rad": 3.810505644352702e-08,
+        "sp_parity_ha": 2.842170943040401e-14
+      },
+      "passed": true,
+      "values": {
+        "energy_ha": -128.87855559669606,
+        "sp_ref_energy_ha": -128.87855559669603,
+        "n_dirs": 92,
+        "grad_norm_l2": 10.906110048882594,
+        "z_vector_residual": 5.354234755468406e-12
+      }
+    },
+    {
+      "case_id": "n2_dz_excited_root2_state_specific_grad_fd",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_grad_fd_err_ha_per_rad": 1e-07
+      },
+      "measured_delta": {
+        "abs_grad_fd_err_ha_per_rad": 1.0831297081459468e-08
+      },
+      "passed": true,
+      "values": {
+        "n_dets": 400,
+        "k_sel": 2,
+        "energy_ha": -108.67413377549985,
+        "analytic_dir_deriv": 0.8803575218197356,
+        "fd_dir_deriv": 0.8803575326510327,
+        "z_vector_residual": 7.419347910844531e-13
+      },
+      "notes": "State-specific excited root (relevant to PySCF 2.15.0 #3440 state-specific MC-PDFT)."
+    },
+    {
+      "case_id": "ni2_no_sz_embedded_s1_grad_fd",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "s1_energy_parity_ha": 1.8189894035458565e-12,
+        "max_fd_err_ha_per_rad": 1e-07
+      },
+      "measured_delta": {
+        "s1_energy_parity_ha": 2.2737367544323206e-13,
+        "max_fd_err_ha_per_rad": 3.836851472996394e-08
+      },
+      "passed": true,
+      "values": {
+        "energy_frozen_ctx_ha": -1755.539731357258,
+        "energy_full_emb_ha": -1755.5397313572582,
+        "n_dirs_sampled": 10,
+        "n_dirs_total": 117
+      }
+    },
+    {
+      "case_id": "lih_dz_oo_ftpbe_converged",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "grad_final_norm_inf": 0.0001,
+        "mask_leakage": 0.0
+      },
+      "measured_delta": {
+        "grad_final_norm_inf": 4.271012547774861e-05,
+        "mask_leakage": 0.0
+      },
+      "passed": true,
+      "values": {
+        "stop_category": "converged",
+        "stop_reason": "converged",
+        "n_iter": 17,
+        "e_pdft_0_ha": -8.032341806565155,
+        "e_pdft_final_ha": -8.03439935914846,
+        "delta_e_oo_ha": -0.002057552583305977,
+        "max_orb_rotation_rad": 0.0947596612254652
+      }
+    },
+    {
+      "case_id": "block_b_dz_ftpbe_EO_vb",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_d_e_pdft_final_ha": 1e-06,
+        "abs_d_e_vb_0_ha": 1e-06,
+        "match_n_iter": true,
+        "match_stop_category": true,
+        "match_stop_reason": true
+      },
+      "measured_delta": {
+        "abs_d_e_pdft_final_ha": 5.2438053899095394e-11,
+        "abs_d_e_vb_0_ha": 1.1368683772161603e-13,
+        "abs_d_e_pdft_0_ha": 1.3142198440618813e-10,
+        "same_n_iter": true,
+        "same_stop_category": true,
+        "same_stop_reason": true
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+        "live": {
+          "e_vb_0_ha": -152.68136150892505,
+          "e_pdft_0_ha": -153.45178995072806,
+          "e_pdft_final_ha": -153.46874518393054,
+          "n_iter": 15,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.18931925786136322,
+          "max_orb_rotation_rad": 0.4999197598271211,
+          "mask_leakage": 0.0
+        },
+        "reference": {
+          "e_vb_0_ha": -152.68136150892516,
+          "e_pdft_0_ha": -153.45178995085948,
+          "e_pdft_final_ha": -153.4687451838781,
+          "n_iter": 15,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.1893192608321925,
+          "max_orb_rotation_rad": 0.49991974606823864
+        },
+        "historical_comparison": {
+          "baseline_git_head": "d401b03",
+          "abs_d_e_pdft_final_ha": 0.00017068890932137037,
+          "abs_d_e_vb_0_ha": 2.2737367544323206e-13,
+          "abs_d_e_pdft_0_ha": 1.673186034167884e-10,
+          "live_n_iter": 15,
+          "baseline_n_iter": 31,
+          "same_stop_category": true,
+          "same_stop_reason": true,
+          "attribution": "Predates PR #100 (c4ca9ac) and PR #107 (84783e1) gauge-invariant spectral block-Fock preconditioner (~2x fewer iterations to same guard stop)."
+        }
+      }
+    },
+    {
+      "case_id": "block_b_dz_ftpbe_EO_cas",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_d_e_pdft_final_ha": 1e-06,
+        "abs_d_e_vb_0_ha": 1e-06,
+        "match_n_iter": true,
+        "match_stop_category": true,
+        "match_stop_reason": true
+      },
+      "measured_delta": {
+        "abs_d_e_pdft_final_ha": 6.224354365258478e-12,
+        "abs_d_e_vb_0_ha": 2.842170943040401e-14,
+        "abs_d_e_pdft_0_ha": 5.746585429733386e-10,
+        "same_n_iter": true,
+        "same_stop_category": true,
+        "same_stop_reason": true
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+        "live": {
+          "e_vb_0_ha": -152.70627428748344,
+          "e_pdft_0_ha": -153.47822527033117,
+          "e_pdft_final_ha": -153.50290115431505,
+          "n_iter": 14,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.27432025111363584,
+          "max_orb_rotation_rad": 0.49998171801698527,
+          "mask_leakage": 0.0
+        },
+        "reference": {
+          "e_vb_0_ha": -152.7062742874834,
+          "e_pdft_0_ha": -153.47822527090582,
+          "e_pdft_final_ha": -153.50290115432128,
+          "n_iter": 14,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.2743202486057236,
+          "max_orb_rotation_rad": 0.4999817328435819
+        },
+        "historical_comparison": {
+          "baseline_git_head": "d401b03",
+          "abs_d_e_pdft_final_ha": 0.0019316989630340231,
+          "abs_d_e_vb_0_ha": 8.526512829121202e-14,
+          "abs_d_e_pdft_0_ha": 5.740901087847305e-10,
+          "live_n_iter": 14,
+          "baseline_n_iter": 26,
+          "same_stop_category": true,
+          "same_stop_reason": true,
+          "attribution": "Predates PR #100 (c4ca9ac) and PR #107 (84783e1) gauge-invariant spectral block-Fock preconditioner (~2x fewer iterations to same guard stop)."
+        }
+      }
+    },
+    {
+      "case_id": "block_b_dz_ftpbe_TS1_vb",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_d_e_pdft_final_ha": 1e-06,
+        "abs_d_e_vb_0_ha": 1e-06,
+        "match_n_iter": true,
+        "match_stop_category": true,
+        "match_stop_reason": true
+      },
+      "measured_delta": {
+        "abs_d_e_pdft_final_ha": 2.6432189770275727e-12,
+        "abs_d_e_vb_0_ha": 2.2737367544323206e-13,
+        "abs_d_e_pdft_0_ha": 5.9969806898152456e-12,
+        "same_n_iter": true,
+        "same_stop_category": true,
+        "same_stop_reason": true
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+        "live": {
+          "e_vb_0_ha": -152.65385937161378,
+          "e_pdft_0_ha": -153.38075568634474,
+          "e_pdft_final_ha": -153.39506489707858,
+          "n_iter": 20,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.03522326510907886,
+          "max_orb_rotation_rad": 0.49999958159995095,
+          "mask_leakage": 0.0
+        },
+        "reference": {
+          "e_vb_0_ha": -152.653859371614,
+          "e_pdft_0_ha": -153.38075568635074,
+          "e_pdft_final_ha": -153.39506489707594,
+          "n_iter": 20,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.0352232654245701,
+          "max_orb_rotation_rad": 0.4999995807797789
+        },
+        "historical_comparison": {
+          "baseline_git_head": "d401b03",
+          "abs_d_e_pdft_final_ha": 0.00029238707452350354,
+          "abs_d_e_vb_0_ha": 1.7053025658242404e-13,
+          "abs_d_e_pdft_0_ha": 1.1937117960769683e-12,
+          "live_n_iter": 20,
+          "baseline_n_iter": 51,
+          "same_stop_category": true,
+          "same_stop_reason": true,
+          "attribution": "Predates PR #100 (c4ca9ac) and PR #107 (84783e1) gauge-invariant spectral block-Fock preconditioner (~2x fewer iterations to same guard stop)."
+        }
+      }
+    },
+    {
+      "case_id": "block_b_dz_ftpbe_TS1_cas",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_d_e_pdft_final_ha": 1e-06,
+        "abs_d_e_vb_0_ha": 1e-06,
+        "match_n_iter": true,
+        "match_stop_category": true,
+        "match_stop_reason": true
+      },
+      "measured_delta": {
+        "abs_d_e_pdft_final_ha": 1.1510792319313623e-11,
+        "abs_d_e_vb_0_ha": 2.842170943040401e-14,
+        "abs_d_e_pdft_0_ha": 5.633182809106074e-11,
+        "same_n_iter": true,
+        "same_stop_category": true,
+        "same_stop_reason": true
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+        "live": {
+          "e_vb_0_ha": -152.66814565872664,
+          "e_pdft_0_ha": -153.39768533969757,
+          "e_pdft_final_ha": -153.41786665696011,
+          "n_iter": 21,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "root_flip_guard",
+          "grad_final_norm_l2": 0.026964387309427514,
+          "max_orb_rotation_rad": 0.49631651126289056,
+          "mask_leakage": 0.0
+        },
+        "reference": {
+          "e_vb_0_ha": -152.66814565872667,
+          "e_pdft_0_ha": -153.39768533964124,
+          "e_pdft_final_ha": -153.41786665697163,
+          "n_iter": 21,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "root_flip_guard",
+          "grad_final_norm_l2": 0.026964377126898934,
+          "max_orb_rotation_rad": 0.49631651877041105
+        },
+        "historical_comparison": {
+          "baseline_git_head": "d401b03",
+          "abs_d_e_pdft_final_ha": 0.0005401177555199865,
+          "abs_d_e_vb_0_ha": 0.0,
+          "abs_d_e_pdft_0_ha": 5.633182809106074e-11,
+          "live_n_iter": 21,
+          "baseline_n_iter": 51,
+          "same_stop_category": true,
+          "same_stop_reason": true,
+          "attribution": "Predates PR #100 (c4ca9ac) and PR #107 (84783e1) gauge-invariant spectral block-Fock preconditioner (~2x fewer iterations to same guard stop)."
+        }
+      }
+    },
+    {
+      "case_id": "block_b_dz_ftpbe_BIRAD_vb",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_d_e_pdft_final_ha": 1e-06,
+        "abs_d_e_vb_0_ha": 1e-06,
+        "match_n_iter": true,
+        "match_stop_category": true,
+        "match_stop_reason": true
+      },
+      "measured_delta": {
+        "abs_d_e_pdft_final_ha": 6.480149750132114e-12,
+        "abs_d_e_vb_0_ha": 5.684341886080802e-14,
+        "abs_d_e_pdft_0_ha": 8.469669410260394e-12,
+        "same_n_iter": true,
+        "same_stop_category": true,
+        "same_stop_reason": true
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+        "live": {
+          "e_vb_0_ha": -152.65376322677486,
+          "e_pdft_0_ha": -153.37888278625434,
+          "e_pdft_final_ha": -153.39235738478953,
+          "n_iter": 17,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.060974475308729084,
+          "max_orb_rotation_rad": 0.49995220710099525,
+          "mask_leakage": 0.0
+        },
+        "reference": {
+          "e_vb_0_ha": -152.6537632267749,
+          "e_pdft_0_ha": -153.37888278624587,
+          "e_pdft_final_ha": -153.39235738479601,
+          "n_iter": 17,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.06097447491628608,
+          "max_orb_rotation_rad": 0.4999522125519018
+        },
+        "historical_comparison": {
+          "baseline_git_head": "d401b03",
+          "abs_d_e_pdft_final_ha": 0.0002455861837233897,
+          "abs_d_e_vb_0_ha": 1.4210854715202004e-13,
+          "abs_d_e_pdft_0_ha": 9.066525308298878e-12,
+          "live_n_iter": 17,
+          "baseline_n_iter": 37,
+          "same_stop_category": true,
+          "same_stop_reason": true,
+          "attribution": "Predates PR #100 (c4ca9ac) and PR #107 (84783e1) gauge-invariant spectral block-Fock preconditioner (~2x fewer iterations to same guard stop)."
+        }
+      }
+    },
+    {
+      "case_id": "block_b_dz_ftpbe_BIRAD_cas",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_d_e_pdft_final_ha": 1e-06,
+        "abs_d_e_vb_0_ha": 1e-06,
+        "match_n_iter": true,
+        "match_stop_category": true,
+        "match_stop_reason": true
+      },
+      "measured_delta": {
+        "abs_d_e_pdft_final_ha": 9.680434231995605e-11,
+        "abs_d_e_vb_0_ha": 2.842170943040401e-14,
+        "abs_d_e_pdft_0_ha": 7.822507086530095e-10,
+        "same_n_iter": true,
+        "same_stop_category": true,
+        "same_stop_reason": true
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+        "live": {
+          "e_vb_0_ha": -152.66839421997324,
+          "e_pdft_0_ha": -153.39640275147553,
+          "e_pdft_final_ha": -153.41575995590097,
+          "n_iter": 17,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.02635058130901417,
+          "max_orb_rotation_rad": 0.49999933735626834,
+          "mask_leakage": 0.0
+        },
+        "reference": {
+          "e_vb_0_ha": -152.6683942199732,
+          "e_pdft_0_ha": -153.39640275225779,
+          "e_pdft_final_ha": -153.41575995580416,
+          "n_iter": 17,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.026350592556313845,
+          "max_orb_rotation_rad": 0.499999311671431
+        },
+        "historical_comparison": {
+          "baseline_git_head": "d401b03",
+          "abs_d_e_pdft_final_ha": 0.0005314107224876352,
+          "abs_d_e_vb_0_ha": 8.526512829121202e-14,
+          "abs_d_e_pdft_0_ha": 7.821370218152879e-10,
+          "live_n_iter": 17,
+          "baseline_n_iter": 45,
+          "same_stop_category": true,
+          "same_stop_reason": true,
+          "attribution": "Predates PR #100 (c4ca9ac) and PR #107 (84783e1) gauge-invariant spectral block-Fock preconditioner (~2x fewer iterations to same guard stop)."
+        }
+      }
+    },
+    {
+      "case_id": "block_b_dz_ftpbe_TS2_vb",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_d_e_pdft_final_ha": 1e-06,
+        "abs_d_e_vb_0_ha": 1e-06,
+        "match_n_iter": true,
+        "match_stop_category": true,
+        "match_stop_reason": true
+      },
+      "measured_delta": {
+        "abs_d_e_pdft_final_ha": 1.4864554032101296e-11,
+        "abs_d_e_vb_0_ha": 8.526512829121202e-14,
+        "abs_d_e_pdft_0_ha": 1.91562321560923e-11,
+        "same_n_iter": true,
+        "same_stop_category": true,
+        "same_stop_reason": true
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+        "live": {
+          "e_vb_0_ha": -152.60939347490736,
+          "e_pdft_0_ha": -153.36215946359638,
+          "e_pdft_final_ha": -153.38607083713717,
+          "n_iter": 16,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.21308125239211376,
+          "max_orb_rotation_rad": 0.4999974834661093,
+          "mask_leakage": 0.0
+        },
+        "reference": {
+          "e_vb_0_ha": -152.60939347490728,
+          "e_pdft_0_ha": -153.36215946361554,
+          "e_pdft_final_ha": -153.38607083715203,
+          "n_iter": 16,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.21308125681130022,
+          "max_orb_rotation_rad": 0.4999974853122701
+        },
+        "historical_comparison": {
+          "baseline_git_head": "d401b03",
+          "abs_d_e_pdft_final_ha": 0.003929634510086544,
+          "abs_d_e_vb_0_ha": 1.4210854715202004e-13,
+          "abs_d_e_pdft_0_ha": 1.5432988220709376e-11,
+          "live_n_iter": 16,
+          "baseline_n_iter": 25,
+          "same_stop_category": true,
+          "same_stop_reason": true,
+          "attribution": "Predates PR #100 (c4ca9ac) and PR #107 (84783e1) gauge-invariant spectral block-Fock preconditioner (~2x fewer iterations to same guard stop)."
+        }
+      }
+    },
+    {
+      "case_id": "block_b_dz_ftpbe_TS2_cas",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_d_e_pdft_final_ha": 1e-06,
+        "abs_d_e_vb_0_ha": 1e-06,
+        "match_n_iter": true,
+        "match_stop_category": true,
+        "match_stop_reason": true
+      },
+      "measured_delta": {
+        "abs_d_e_pdft_final_ha": 8.053291367104976e-10,
+        "abs_d_e_vb_0_ha": 8.526512829121202e-14,
+        "abs_d_e_pdft_0_ha": 4.120295216125669e-10,
+        "same_n_iter": true,
+        "same_stop_category": true,
+        "same_stop_reason": true
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+        "live": {
+          "e_vb_0_ha": -152.63072909501602,
+          "e_pdft_0_ha": -153.38981983530414,
+          "e_pdft_final_ha": -153.42536466703697,
+          "n_iter": 15,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.06015016644736467,
+          "max_orb_rotation_rad": 0.49999803926682224,
+          "mask_leakage": 0.0
+        },
+        "reference": {
+          "e_vb_0_ha": -152.63072909501594,
+          "e_pdft_0_ha": -153.3898198348921,
+          "e_pdft_final_ha": -153.4253646678423,
+          "n_iter": 15,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.06015016724777581,
+          "max_orb_rotation_rad": 0.49999808487248787
+        },
+        "historical_comparison": {
+          "baseline_git_head": "d401b03",
+          "abs_d_e_pdft_final_ha": 0.00023846705121854939,
+          "abs_d_e_vb_0_ha": 2.842170943040401e-14,
+          "abs_d_e_pdft_0_ha": 4.1171688280883245e-10,
+          "live_n_iter": 15,
+          "baseline_n_iter": 45,
+          "same_stop_category": true,
+          "same_stop_reason": true,
+          "attribution": "Predates PR #100 (c4ca9ac) and PR #107 (84783e1) gauge-invariant spectral block-Fock preconditioner (~2x fewer iterations to same guard stop)."
+        }
+      }
+    },
+    {
+      "case_id": "block_b_dz_ftpbe_AA_vb",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_d_e_pdft_final_ha": 1e-06,
+        "abs_d_e_vb_0_ha": 1e-06,
+        "match_n_iter": true,
+        "match_stop_category": true,
+        "match_stop_reason": true
+      },
+      "measured_delta": {
+        "abs_d_e_pdft_final_ha": 6.374989425239619e-11,
+        "abs_d_e_vb_0_ha": 2.842170943040401e-14,
+        "abs_d_e_pdft_0_ha": 7.429434845107608e-11,
+        "same_n_iter": true,
+        "same_stop_category": true,
+        "same_stop_reason": true
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+        "live": {
+          "e_vb_0_ha": -152.7449768277684,
+          "e_pdft_0_ha": -153.48803705315146,
+          "e_pdft_final_ha": -153.5051112291327,
+          "n_iter": 17,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.19931603897008077,
+          "max_orb_rotation_rad": 0.49997493255581527,
+          "mask_leakage": 0.0
+        },
+        "reference": {
+          "e_vb_0_ha": -152.74497682776837,
+          "e_pdft_0_ha": -153.48803705322575,
+          "e_pdft_final_ha": -153.50511122906894,
+          "n_iter": 17,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.1993160430697649,
+          "max_orb_rotation_rad": 0.49997492848106256
+        },
+        "historical_comparison": {
+          "baseline_git_head": "d401b03",
+          "abs_d_e_pdft_final_ha": 0.0017933058014421022,
+          "abs_d_e_vb_0_ha": 8.526512829121202e-14,
+          "abs_d_e_pdft_0_ha": 1.8758328224066645e-12,
+          "live_n_iter": 17,
+          "baseline_n_iter": 30,
+          "same_stop_category": true,
+          "same_stop_reason": true,
+          "attribution": "Predates PR #100 (c4ca9ac) and PR #107 (84783e1) gauge-invariant spectral block-Fock preconditioner (~2x fewer iterations to same guard stop)."
+        }
+      }
+    },
+    {
+      "case_id": "block_b_dz_ftpbe_AA_cas",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_d_e_pdft_final_ha": 1e-06,
+        "abs_d_e_vb_0_ha": 1e-06,
+        "match_n_iter": true,
+        "match_stop_category": true,
+        "match_stop_reason": true
+      },
+      "measured_delta": {
+        "abs_d_e_pdft_final_ha": 1.0547296369622927e-10,
+        "abs_d_e_vb_0_ha": 2.842170943040401e-14,
+        "abs_d_e_pdft_0_ha": 2.1139783257240197e-09,
+        "same_n_iter": true,
+        "same_stop_category": true,
+        "same_stop_reason": true
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "reference_pyscf_version": "2.14.0",
+        "reference_phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+        "live": {
+          "e_vb_0_ha": -152.77036880082687,
+          "e_pdft_0_ha": -153.52035405255802,
+          "e_pdft_final_ha": -153.54451504488122,
+          "n_iter": 17,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.17768181390691867,
+          "max_orb_rotation_rad": 0.49999490715764605,
+          "mask_leakage": 0.0
+        },
+        "reference": {
+          "e_vb_0_ha": -152.77036880082684,
+          "e_pdft_0_ha": -153.520354054672,
+          "e_pdft_final_ha": -153.5445150449867,
+          "n_iter": 17,
+          "stop_category": "safeguard_stop",
+          "stop_reason": "interpretability_rotation_guard",
+          "grad_final_norm_l2": 0.1776818059067868,
+          "max_orb_rotation_rad": 0.49999492133092976
+        },
+        "historical_comparison": {
+          "baseline_git_head": "d401b03",
+          "abs_d_e_pdft_final_ha": 0.0007789559582818129,
+          "abs_d_e_vb_0_ha": 8.526512829121202e-14,
+          "abs_d_e_pdft_0_ha": 2.108805574607686e-09,
+          "live_n_iter": 17,
+          "baseline_n_iter": 26,
+          "same_stop_category": true,
+          "same_stop_reason": true,
+          "attribution": "Predates PR #100 (c4ca9ac) and PR #107 (84783e1) gauge-invariant spectral block-Fock preconditioner (~2x fewer iterations to same guard stop)."
+        }
+      }
+    },
+    {
+      "case_id": "block_b_dz_ftpbe_eo_ts1_barrier",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_d_barrier_kcal": 0.001
+      },
+      "measured_delta": {
+        "abs_d_barrier_vb_kcal": 3.124672787180316e-08,
+        "abs_d_barrier_cas_kcal": 3.317289554161107e-09
+      },
+      "passed": true,
+      "values": {
+        "comparison_reference": "ab_2_14_0_same_commit",
+        "live_oo_vb_kcal": 46.23507804663831,
+        "reference_oo_vb_kcal": 46.23507801539158,
+        "live_oo_cas_kcal": 53.35995270705262,
+        "reference_oo_cas_kcal": 53.35995270373533,
+        "historical_comparison": {
+          "baseline_git_head": "d401b03",
+          "baseline_oo_vb_kcal": 46.31144479827106,
+          "baseline_oo_cas_kcal": 52.4867223154972,
+          "abs_d_barrier_vb_kcal": 0.07636675163275441,
+          "abs_d_barrier_cas_kcal": 0.873230391555424,
+          "attribution": "Predates PR #100 (c4ca9ac) and PR #107 (84783e1) gauge-invariant spectral block-Fock preconditioner."
+        }
+      }
+    },
+    {
+      "case_id": "h2o_dz_rotational_invariance",
+      "category": "oo_mc_pdft_oracle",
+      "tolerance_class": "cross_backend",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "abs_d_energy_ha": 1e-05,
+        "abs_d_grad_norm": 1e-05
+      },
+      "measured_delta": {
+        "abs_d_energy_ha": 5.398460700689611e-08,
+        "abs_d_grad_norm": 5.96049053447345e-07
+      },
+      "passed": true,
+      "values": {
+        "orig": {
+          "e_ha": -76.24009843905408,
+          "grad_norm": 0.43146753360069773
+        },
+        "rot": {
+          "e_ha": -76.24009838506947,
+          "grad_norm": 0.4314681296497512
+        }
+      }
+    },
+    {
+      "case_id": "defaults_off_h2o_sz_identity",
+      "category": "same_machine_invariant",
+      "tolerance_class": "same_machine_invariant",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "bare_vb_diff_ha": 0.0,
+        "post_vb_mc_pdft_diff_ha": 5.684341886080802e-14
+      },
+      "measured_delta": {
+        "bare_vb_diff_ha": 0.0,
+        "post_vb_mc_pdft_diff_ha": 0.0
+      },
+      "passed": true,
+      "values": {
+        "e_vb_ha": -75.67924530158552,
+        "e_mc_pdft_ha": -75.92737645409998
+      }
+    },
+    {
+      "case_id": "c1_non_summation_guard",
+      "category": "same_machine_invariant",
+      "tolerance_class": "same_machine_invariant",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "raises_value_error": true
+      },
+      "measured_delta": {
+        "raises_value_error": true
+      },
+      "passed": true,
+      "values": {
+        "error_message": "Combination contract C1: mc_pdft_functional/mc_pdft_optimize_orbitals and pt2_method are distinct opt-in alternatives and cannot be enabled simultaneously."
+      }
+    },
+    {
+      "case_id": "zero_pyscf_ast_guard",
+      "category": "same_machine_invariant",
+      "tolerance_class": "same_machine_invariant",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "n_violations": 0
+      },
+      "measured_delta": {
+        "n_violations": 0
+      },
+      "passed": true,
+      "values": {
+        "violations": []
+      }
+    },
+    {
+      "case_id": "mask_leakage_exact_zero",
+      "category": "same_machine_invariant",
+      "tolerance_class": "same_machine_invariant",
+      "pyscf_version": "2.15.1",
+      "phatpsy_commit": "b8b0ac41834ced19e8cb009d028f104c25cd350b",
+      "tolerance": {
+        "max_mask_leakage": 0.0
+      },
+      "measured_delta": {
+        "max_mask_leakage": 0.0
+      },
+      "passed": true,
+      "values": {
+        "n_runs_checked": 11
+      }
+    }
+  ]
+}

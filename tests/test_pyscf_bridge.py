@@ -144,3 +144,41 @@ def test_parity_suite_serialization_and_markdown():
     assert "# PHATPSY 2.0 vs PySCF High-Level ab initio Parity Report" in md
     assert "Composite $L_2$ Error Vector Norm Metric" in md
     assert "N2" in md
+
+
+def test_parity_provenance_pyscf_version_and_phatpsy_commit():
+    """Verify ParityComparisonRecord and ParitySuiteResult record pyscf_version and phatpsy_commit."""
+    sha = "b8b0ac4" + "0" * 33
+    rec = ParityComparisonRecord(
+        system_name="Test N2",
+        formula="N2",
+        geometry_bohr=[{"element": "N", "xyz": [0, 0, 1.0372]}, {"element": "N", "xyz": [0, 0, -1.0372]}],
+        phatpsy={"total_energy": -108.8586, "virial_ratio": 2.0, "dipole_magnitude_debye": 0.0},
+        pyscf_rhf={"method": "RHF", "total_energy": -108.9541, "dipole_magnitude_debye": 0.0},
+        pyscf_version="2.15.1",
+        phatpsy_commit=sha,
+    )
+    rec_d = rec.to_dict()
+    assert rec_d["pyscf_version"] == "2.15.1"
+    assert rec_d["phatpsy_commit"] == sha
+
+    suite = ParitySuiteResult(
+        timestamp="2026-12-29T00:00:00+00:00",
+        pyscf_available=True,
+        pyscf_version="2.15.1",
+        basis_set="cc-pvdz",
+        systems={"N2": rec},
+        mean_energy_deviation_percent=0.09,
+        max_energy_deviation_percent=0.09,
+        passed=True,
+        phatpsy_commit=sha,
+    )
+    suite_d = suite.to_dict()
+    assert suite_d["pyscf_version"] == "2.15.1"
+    assert suite_d["phatpsy_commit"] == sha
+    assert suite_d["systems"]["N2"]["pyscf_version"] == "2.15.1"
+    assert suite_d["systems"]["N2"]["phatpsy_commit"] == sha
+
+    md = suite.generate_markdown_report()
+    assert "2.15.1" in md
+    assert f"**PHATPSY Commit:** `{sha}`" in md

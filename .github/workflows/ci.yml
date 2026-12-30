@@ -145,7 +145,7 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest pytest-xdist pytest-cov meson ninja pypdf setuptools pyscf ase fastapi uvicorn httpx
+          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest pytest-xdist pytest-cov meson ninja pypdf setuptools pyscf==2.15.1 ase fastapi uvicorn httpx
           if [ "${{ steps.mode.outputs.run_docs }}" = "true" ]; then
             .venv/bin/pip install -r docs/requirements.txt
           fi

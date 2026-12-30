@@ -20,6 +20,7 @@ import argparse
 import copy
 import json
 import math
+import subprocess
 import sys
 import numpy as np
 
@@ -43,6 +44,59 @@ BOHR_PER_ANGSTROM = 1.889726125
 DEBYE_PER_AU = 2.541746
 
 
+def _git_commit_sha(repo_root: Optional[Path] = None) -> str:
+    """Return the exact 40-char HEAD commit SHA (supports linked worktrees)."""
+    root = Path(repo_root or Path(__file__).resolve().parent.parent)
+    for git_bin in ("git", "/Library/Developer/CommandLineTools/usr/bin/git"):
+        try:
+            out = subprocess.check_output(
+                [git_bin, "rev-parse", "HEAD"],
+                cwd=root,
+                text=True,
+                stderr=subprocess.DEVNULL,
+            ).strip()
+            if len(out) == 40 and all(c in "0123456789abcdef" for c in out):
+                return out
+        except Exception:
+            continue
+
+    dot_git = root / ".git"
+    if dot_git.is_file():
+        content = dot_git.read_text(encoding="utf-8").strip()
+        if content.startswith("gitdir:"):
+            gitdir = Path(content.split("gitdir:", 1)[1].strip())
+            if not gitdir.is_absolute():
+                gitdir = (root / gitdir).resolve()
+        else:
+            raise RuntimeError(f"Unrecognized .git file format: {content!r}")
+    else:
+        gitdir = dot_git
+
+    head_text = (gitdir / "HEAD").read_text(encoding="utf-8").strip()
+    if len(head_text) == 40 and all(c in "0123456789abcdef" for c in head_text):
+        return head_text
+    if head_text.startswith("ref:"):
+        ref_name = head_text.split("ref:", 1)[1].strip()
+        ref_file = gitdir / ref_name
+        if ref_file.is_file():
+            return ref_file.read_text(encoding="utf-8").strip()
+        commondir_file = gitdir / "commondir"
+        if commondir_file.is_file():
+            commondir = (gitdir / commondir_file.read_text(encoding="utf-8").strip()).resolve()
+            ref_file = commondir / ref_name
+            if ref_file.is_file():
+                return ref_file.read_text(encoding="utf-8").strip()
+            packed = commondir / "packed-refs"
+            if packed.is_file():
+                for line in packed.read_text(encoding="utf-8").splitlines():
+                    if not line or line.startswith(("#", "^")):
+                        continue
+                    parts = line.split()
+                    if len(parts) == 2 and parts[1] == ref_name:
+                        return parts[0]
+    raise RuntimeError(f"Could not resolve HEAD SHA from {root}")
+
+
 @dataclass
 class ParityComparisonRecord:
     """Parity comparison record for a single molecular system."""
@@ -58,6 +112,8 @@ class ParityComparisonRecord:
     delta_dipole_debye: Optional[float] = None
     density_rmsd_au: Optional[float] = None
     localized_vb: Optional[Dict[str, Any]] = None
+    pyscf_version: Optional[str] = None
+    phatpsy_commit: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert record to a serializable dictionary."""
@@ -67,6 +123,10 @@ class ParityComparisonRecord:
             "geometry_bohr": self.geometry_bohr,
             "phatpsy": self.phatpsy,
         }
+        if self.pyscf_version is not None:
+            d["pyscf_version"] = self.pyscf_version
+        if self.phatpsy_commit is not None:
+            d["phatpsy_commit"] = self.phatpsy_commit
         if self.pyscf_rhf is not None:
             d["pyscf_rhf"] = self.pyscf_rhf
         if self.pyscf_pbe is not None:
@@ -98,6 +158,7 @@ class ParitySuiteResult:
     max_energy_deviation_percent: float
     passed: bool
     l2_error_norm: Optional[Dict[str, Any]] = None
+    phatpsy_commit: Optional[str] = None
 
     def to_dict(self) -> Dict[str, Any]:
         """Convert suite result to a serializable dictionary."""
@@ -111,6 +172,8 @@ class ParitySuiteResult:
             "passed": bool(self.passed),
             "systems": {k: v.to_dict() for k, v in self.systems.items()},
         }
+        if self.phatpsy_commit is not None:
+            d["phatpsy_commit"] = self.phatpsy_commit
         if self.l2_error_norm is not None:
             d["l2_error_norm"] = self.l2_error_norm
         return d
@@ -128,6 +191,7 @@ class ParitySuiteResult:
             "# PHATPSY 2.0 vs PySCF High-Level ab initio Parity Report",
             "",
             f"- **PySCF Available:** `{self.pyscf_available}`" + (f" (version `{self.pyscf_version}`)" if self.pyscf_version else ""),
+            *([f"- **PHATPSY Commit:** `{self.phatpsy_commit}`"] if self.phatpsy_commit else []),
             f"- **Comparative Basis Set:** `{self.basis_set}`",
             f"- **Mean Energy Deviation:** `{self.mean_energy_deviation_percent:.2f}%`",
             f"- **Max Energy Deviation:** `{self.max_energy_deviation_percent:.2f}%`",
@@ -401,6 +465,8 @@ def run_system_parity(
         delta_dipole_debye=delta_dip,
         density_rmsd_au=density_rmsd,
         localized_vb=lvb_dict,
+        pyscf_version=getattr(pyscf, "__version__", None) if HAS_PYSCF else None,
+        phatpsy_commit=_git_commit_sha(),
     )
 
 
@@ -464,6 +530,7 @@ def run_pyscf_parity_suite(
         max_energy_deviation_percent=max_dev,
         passed=passed,
         l2_error_norm=l2_result,
+        phatpsy_commit=_git_commit_sha(root),
     )
 
 

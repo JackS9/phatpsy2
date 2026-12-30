@@ -49,7 +49,7 @@ jobs:
         run: |
           python -m venv .venv
           .venv/bin/pip install --upgrade pip
-          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest meson ninja pypdf setuptools pyscf ase jupyter nbconvert ipykernel ipywidgets
+          .venv/bin/pip install numpy scipy matplotlib pyyaml pytest meson ninja pypdf setuptools pyscf==2.15.1 ase jupyter nbconvert ipykernel ipywidgets
           .venv/bin/python -m ipykernel install --user --name python3 --display-name "Python 3"
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
 
