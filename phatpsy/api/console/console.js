@@ -206,6 +206,51 @@
 
   const $ = (id) => document.getElementById(id);
 
+  const API_KEY_STORAGE_KEY = "phatpsy_api_key";
+
+  function getStoredApiKey() {
+    try {
+      return (sessionStorage.getItem(API_KEY_STORAGE_KEY) || "").trim();
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function setStoredApiKey(value) {
+    try {
+      const v = String(value || "").trim();
+      if (v) sessionStorage.setItem(API_KEY_STORAGE_KEY, v);
+      else sessionStorage.removeItem(API_KEY_STORAGE_KEY);
+    } catch (_) {}
+  }
+
+  function handleAuthFailure(res) {
+    if (res && (res.status === 401 || res.status === 403)) {
+      const hp = $("health-pill");
+      if (hp) {
+        hp.textContent =
+          res.status === 401
+            ? "auth: 401 (sign in via IAP or enter API Key)"
+            : "auth: 403 (account not allowlisted)";
+        hp.classList.remove("ok");
+        hp.classList.add("err");
+      }
+    }
+  }
+
+  async function apiFetch(url, options = {}) {
+    const key = getStoredApiKey();
+    const opts = { ...options };
+    const headers = new Headers(options.headers || {});
+    if (key && !headers.has("X-API-Key") && !headers.has("Authorization")) {
+      headers.set("X-API-Key", key);
+    }
+    opts.headers = headers;
+    const res = await fetch(url, opts);
+    handleAuthFailure(res);
+    return res;
+  }
+
   function normalizeDeckKey(yamlText) {
     return String(yamlText || "").trim();
   }
@@ -464,13 +509,13 @@
   async function initChrome() {
     try {
       const [hRes, vRes, eRes, exRes, dExRes, tExRes, pRes] = await Promise.all([
-        fetch("/api/v1/health"),
-        fetch("/api/v1/version"),
-        fetch("/api/v1/elements"),
-        fetch("/api/v1/examples"),
-        fetch("/console/diabatic-examples"),
-        fetch("/console/tutorial-examples"),
-        fetch("/console/presets"),
+        apiFetch("/api/v1/health"),
+        apiFetch("/api/v1/version"),
+        apiFetch("/api/v1/elements"),
+        apiFetch("/api/v1/examples"),
+        apiFetch("/console/diabatic-examples"),
+        apiFetch("/console/tutorial-examples"),
+        apiFetch("/console/presets"),
       ]);
       const h = await hRes.json();
       const v = await vRes.json();
@@ -556,7 +601,7 @@
   }
 
   async function loadDiabaticExample(exampleId) {
-    const res = await fetch(`/console/diabatic-examples?id=${encodeURIComponent(exampleId)}`);
+    const res = await apiFetch(`/console/diabatic-examples?id=${encodeURIComponent(exampleId)}`);
     const data = await res.json();
     if (!res.ok) {
       const e = data.error || {};
@@ -567,7 +612,7 @@
 
     let loadedYaml = "";
     if (data.default_deck) {
-      const deckRes = await fetch(`/api/v1/examples?name=${encodeURIComponent(data.default_deck)}`);
+      const deckRes = await apiFetch(`/api/v1/examples?name=${encodeURIComponent(data.default_deck)}`);
       const deckData = deckRes.ok ? await deckRes.json() : null;
       if (deckData && deckData.yaml) {
         loadedYaml = deckData.yaml;
@@ -652,7 +697,7 @@
   }
 
   async function loadTutorialExample(exampleId) {
-    const res = await fetch(`/console/tutorial-examples?id=${encodeURIComponent(exampleId)}`);
+    const res = await apiFetch(`/console/tutorial-examples?id=${encodeURIComponent(exampleId)}`);
     const data = await res.json();
     if (!res.ok) {
       const e = data.error || {};
@@ -660,7 +705,7 @@
       $("validate-status").className = "msg err";
       return;
     }
-    const deckRes = await fetch(`/api/v1/examples?name=${encodeURIComponent(data.default_deck)}`);
+    const deckRes = await apiFetch(`/api/v1/examples?name=${encodeURIComponent(data.default_deck)}`);
     const deckData = deckRes.ok ? await deckRes.json() : null;
     if (!deckData || !deckData.yaml) {
       $("validate-status").textContent = `Failed to load deck ${data.default_deck}.`;
@@ -693,7 +738,7 @@
       await loadDiabaticExample(name.slice("diabatic:".length));
       return;
     }
-    const res = await fetch(`/api/v1/examples?name=${encodeURIComponent(name)}`);
+    const res = await apiFetch(`/api/v1/examples?name=${encodeURIComponent(name)}`);
     const data = await res.json();
     if (res.ok && data.yaml) {
       $("deck-editor").value = data.yaml;
@@ -707,7 +752,7 @@
     const yamlText = $("deck-editor").value;
     const body = { deck: yamlText, input_format: "yaml", target_format: "json" };
     setSentRequest("POST", "/api/v1/convert", body, "phatpsy convert deck.yaml -o deck.json");
-    const res = await fetch("/api/v1/convert", {
+    const res = await apiFetch("/api/v1/convert", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -779,7 +824,7 @@
       return false;
     }
     const seq = ++structurePreviewSeq;
-    const res = await fetch("/console/viewer", {
+    const res = await apiFetch("/console/viewer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ deck: yamlText, input_format: "yaml" }),
@@ -812,7 +857,7 @@
       params.xyz = params.xyz.replace(/\\n/g, "\n");
     }
     setSentRequest("POST", path, params, `phatpsy ${path.split("/").pop()}`);
-    const res = await fetch(path, {
+    const res = await apiFetch(path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(params),
@@ -1003,7 +1048,7 @@
       payload = { deck: job.deck_yaml, input_format: "yaml" };
     }
     setSentRequest("POST", job.endpoint, payload, `# Re-run of job ${job.job_id} via POST ${job.endpoint}`);
-    const res = await fetch(job.endpoint, {
+    const res = await apiFetch(job.endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -1036,7 +1081,7 @@
   }
 
   async function refreshJobs() {
-    const res = await fetch("/api/v1/jobs");
+    const res = await apiFetch("/api/v1/jobs");
     const data = await res.json();
     const jobs = data.jobs || [];
     runningJobIds.clear();
@@ -1081,7 +1126,7 @@
 
   async function pollJobOnce(jobId, opts) {
     const forceRender = Boolean(opts && opts.forceRender);
-    const res = await fetch(`/api/v1/jobs/${encodeURIComponent(jobId)}`);
+    const res = await apiFetch(`/api/v1/jobs/${encodeURIComponent(jobId)}`);
     if (!res.ok) return;
     const data = await res.json();
 
@@ -1171,7 +1216,7 @@
       .join(" ");
     setSentRequest("POST", ep.path, payload, `${ep.cliBase}${flagStr ? " " + flagStr : ""}`);
 
-    const res = await fetch(ep.path, {
+    const res = await apiFetch(ep.path, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
@@ -1235,7 +1280,7 @@
     if (basis) body.basis = basis;
     const cli = `phatpsy assemble --root ${root} --hybridization ${hyb} --cap H${localizedVb ? " --localized-vb" : ""}`;
     setSentRequest("POST", "/api/v1/assemble", body, cli);
-    const res = await fetch("/api/v1/assemble", {
+    const res = await apiFetch("/api/v1/assemble", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -1314,7 +1359,7 @@
 
     const cli = `phatpsy assemble --root ${root} --hybridization ${hyb} --interactive`;
     setSentRequest("POST", "/api/v1/assemble", body, cli);
-    const res = await fetch("/api/v1/assemble", {
+    const res = await apiFetch("/api/v1/assemble", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -1360,7 +1405,7 @@
     cli += ` --basis ${body.basis}`;
 
     setSentRequest("POST", "/api/v1/supercell", body, cli);
-    const res = await fetch("/api/v1/supercell", {
+    const res = await apiFetch("/api/v1/supercell", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -1392,7 +1437,7 @@
     };
     const cli = `phatpsy chemisorption slab.yaml --site ${body.site} --lattice ${body.lattice}`;
     setSentRequest("POST", "/api/v1/chemisorption", body, cli);
-    const res = await fetch("/api/v1/chemisorption", {
+    const res = await apiFetch("/api/v1/chemisorption", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
@@ -1454,7 +1499,7 @@
     if (basis) params.set("basis_name", basis);
     const qs = params.toString();
     try {
-      const res = await fetch(`/api/v1/spectator-library${qs ? `?${qs}` : ""}`);
+      const res = await apiFetch(`/api/v1/spectator-library${qs ? `?${qs}` : ""}`);
       if (!res.ok) {
         status.textContent = `Failed to load spectator library (${res.status}).`;
         status.className = "msg err";
@@ -1581,7 +1626,7 @@
       return;
     }
     try {
-      const res = await fetch(`/api/v1/jobs/${encodeURIComponent(activeJobId)}/export-spectator`, {
+      const res = await apiFetch(`/api/v1/jobs/${encodeURIComponent(activeJobId)}/export-spectator`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ atom_id: atomId, site_class: siteClass }),
@@ -1644,14 +1689,14 @@
     $("refresh-jobs-btn").addEventListener("click", refreshJobs);
     $("cancel-job-btn").addEventListener("click", async () => {
       if (!activeJobId) return;
-      const res = await fetch(`/api/v1/jobs/${encodeURIComponent(activeJobId)}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/v1/jobs/${encodeURIComponent(activeJobId)}`, { method: "DELETE" });
       const data = await res.json();
       $("job-status-line").textContent = `DELETE ${activeJobId}: ${data.action || res.status}`;
       refreshJobs();
     });
     $("inspect-element-btn").addEventListener("click", async () => {
       const sym = $("elements-select").value;
-      const res = await fetch(`/api/v1/elements/${encodeURIComponent(sym)}`);
+      const res = await apiFetch(`/api/v1/elements/${encodeURIComponent(sym)}`);
       const data = await res.json();
       setSentRequest("GET", `/api/v1/elements/${sym}`, null, `phatpsy elements ${sym}`);
       renderResultsTable(data);
@@ -1662,7 +1707,7 @@
     });
     $("download-yaml-btn").addEventListener("click", async () => {
       if (!activeJobId) return;
-      const res = await fetch(`/api/v1/jobs/${encodeURIComponent(activeJobId)}?format=yaml`);
+      const res = await apiFetch(`/api/v1/jobs/${encodeURIComponent(activeJobId)}?format=yaml`);
       if (res.ok) {
         triggerDownload(`${activeJobId}.yaml`, await res.text(), "application/yaml");
       }
@@ -1691,7 +1736,7 @@
           return;
         }
         try {
-          const res = await fetch("/console/apply-preset", {
+          const res = await apiFetch("/console/apply-preset", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ yaml: yamlText, preset: presetSel.value }),
@@ -1803,6 +1848,16 @@
     }
     setViewerMode("structure");
 
+    const apiKeyInput = $("api-key-input");
+    if (apiKeyInput) {
+      apiKeyInput.value = getStoredApiKey();
+      apiKeyInput.addEventListener("change", () => {
+        setStoredApiKey(apiKeyInput.value);
+        initChrome();
+        refreshJobs();
+        refreshSpectatorLibrary();
+      });
+    }
     initChrome();
     seedAssemblerIframe();
     refreshJobs();

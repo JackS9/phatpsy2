@@ -219,6 +219,7 @@ class CloudRunJobDispatcher:
         project: str,
         region: str,
         job_name: str,
+        store: Optional[JobStore] = None,
         client: Any = None,
         executions_client: Any = None,
     ) -> None:
@@ -229,6 +230,7 @@ class CloudRunJobDispatcher:
         self.project = project
         self.region = region
         self.job_name = job_name
+        self._store = store
         if client is None:
             try:
                 from google.cloud import run_v2
@@ -272,14 +274,61 @@ class CloudRunJobDispatcher:
         if isinstance(exec_name, str) and exec_name:
             with self._lock:
                 self._executions[job_id] = exec_name
+            if self._store is not None:
+                cur = self._store.get(job_id)
+                progress = dict(cur.progress) if cur is not None and isinstance(cur.progress, dict) else {"stage": "queued"}
+                progress["cloud_run_execution"] = exec_name
+                self._store.update(job_id, progress=progress)
 
     def cancel(self, job_id: str) -> bool:
         with self._lock:
             exec_name = self._executions.pop(job_id, None)
+        if not exec_name and self._store is not None:
+            rec = self._store.get(job_id)
+            if rec is not None and isinstance(rec.progress, dict):
+                persisted = rec.progress.get("cloud_run_execution")
+                if isinstance(persisted, str) and persisted:
+                    exec_name = persisted
         if not exec_name or self._executions_client is None:
             return False
         self._executions_client.cancel_execution(request={"name": exec_name})
         return True
+
+
+def build_job_dispatcher(
+    config: APIConfig,
+    *,
+    store: Optional[JobStore] = None,
+    client: Any = None,
+    executions_client: Any = None,
+) -> Optional[JobDispatcher]:
+    """Construct the configured ``JobDispatcher`` from ``APIConfig``."""
+    mode = config.dispatcher
+    if mode == "in_process":
+        return None
+    if mode == "cloud_run_job":
+        missing = [
+            key
+            for key, val in (
+                ("PHATPSY_GCP_PROJECT", config.gcp_project),
+                ("PHATPSY_GCP_REGION", config.gcp_region),
+                ("PHATPSY_CLOUD_RUN_JOB_NAME", config.cloud_run_job_name),
+            )
+            if not val
+        ]
+        if missing:
+            raise ValueError(
+                f"{', '.join(missing)} required when PHATPSY_DISPATCHER=cloud_run_job."
+            )
+        return CloudRunJobDispatcher(
+            project=str(config.gcp_project),
+            region=str(config.gcp_region),
+            job_name=str(config.cloud_run_job_name),
+            store=store,
+            client=client,
+            executions_client=executions_client,
+        )
+    raise ValueError(f"Unsupported dispatcher: {mode!r}")
 
 
 class JobManager:

@@ -23,7 +23,7 @@ from phatpsy.api.auth import (
     require_principal,
 )
 from phatpsy.api.config import APIConfig
-from phatpsy.api.jobs import DEFAULT_DATA_DIR, JobDispatcher, JobManager
+from phatpsy.api.jobs import DEFAULT_DATA_DIR, JobDispatcher, JobManager, build_job_dispatcher
 from phatpsy.api.responses import API_VERSION, ENGINE_VERSION, APIError, error_response
 from phatpsy.api.routes import _check_fortran_core, router as v1_router
 from phatpsy.provenance import detect_venue, get_build_commit
@@ -292,6 +292,10 @@ def create_app(
     else:
         resolved_spec_lib = _SpectatorLibrary.in_memory()
 
+    resolved_dispatcher = dispatcher
+    if resolved_dispatcher is None and config is not None:
+        resolved_dispatcher = build_job_dispatcher(config, store=store)
+
     app.state.config = config if config is not None else APIConfig()
     app.state.job_store = store
     app.state.job_manager = JobManager(
@@ -299,7 +303,7 @@ def create_app(
         data_dir=resolved_data_dir,
         artifact_store=resolved_artifacts,
         config=app.state.config,
-        dispatcher=dispatcher,
+        dispatcher=resolved_dispatcher,
     )
     app.state.artifact_store = app.state.job_manager.artifact_store
     app.state.auth_provider = resolved_auth
@@ -797,12 +801,14 @@ def run_server(
     store = build_job_store(cfg, data_dir=resolved_dir)
     artifacts = build_artifact_store(cfg, data_dir=resolved_dir)
     auth_provider = build_auth_provider(cfg)
+    dispatcher = build_job_dispatcher(cfg, store=store)
     app = create_app(
         job_store=store,
         artifact_store=artifacts,
         auth_provider=auth_provider,
         data_dir=resolved_dir,
         config=cfg,
+        dispatcher=dispatcher,
     )
     try:
         uvicorn.run(app, host=resolved_host, port=resolved_port)
