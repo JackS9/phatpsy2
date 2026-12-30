@@ -188,7 +188,7 @@ def test_dockerfile_hardening_invariants() -> None:
     assert "USER phatpsy" in text
     assert "EXPOSE 8080" in text
     assert "HEALTHCHECK" in text and "/healthz" in text
-    for pkg in ("google-auth", "google-cloud-firestore", "google-cloud-storage", "google-cloud-run"):
+    for pkg in ("google-auth", "PyJWT", "google-cloud-firestore", "google-cloud-storage", "google-cloud-run"):
         assert pkg in text, f"Missing GCP runtime package {pkg!r} in Dockerfile"
     # Runtime stage must not copy tests/ or tools/
     runtime_section = text.split("AS runtime", 1)[1]

@@ -519,14 +519,29 @@
       ]);
       const h = await hRes.json();
       const v = await vRes.json();
+      const hp = $("health-pill");
+      if (!hRes.ok || !vRes.ok) {
+        const msg = (h && h.error && h.error.message) || (v && v.error && v.error.message);
+        if (hRes.status === 401 || vRes.status === 401) {
+          hp.textContent = msg ? `auth: 401 (${msg})` : "auth: 401 (sign in via IAP or enter API Key)";
+        } else if (hRes.status === 403 || vRes.status === 403) {
+          hp.textContent = msg ? `auth: 403 (${msg})` : "auth: 403 (account not allowlisted)";
+        } else {
+          hp.textContent = `health: HTTP ${hRes.status}`;
+        }
+        hp.classList.remove("ok");
+        hp.classList.add("err");
+        $("version-pill").textContent = "api: unauthorized";
+        return;
+      }
       const el = await eRes.json();
       const ex = await exRes.json();
       const dEx = dExRes.ok ? await dExRes.json() : { examples: [] };
       const tEx = tExRes.ok ? await tExRes.json() : { examples: [] };
       const pData = pRes.ok ? await pRes.json() : { presets: [] };
 
-      const hp = $("health-pill");
       hp.textContent = `health: ${h.status} (core=${h.fortran_core_available})`;
+      hp.classList.remove("err");
       hp.classList.add(h.status === "ok" ? "ok" : "err");
       $("version-pill").textContent = `api ${v.api_version} | engine ${v.engine_version} (${v.build_commit})`;
 
