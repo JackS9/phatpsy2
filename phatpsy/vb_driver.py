@@ -391,7 +391,25 @@ def _frozen_env_from_atom(
     if use_atomic_rohf:
         return FrozenEnvironmentAtom.from_atomic_rohf(z_nuc, center, sto_basis, spin_flip=spin_flip)
 
-    n_occ = (int(round(z_nuc)) + 1) // 2
+    z_int = int(round(z_nuc))
+    if z_int % 2 != 0:
+        # Guard odd-Z neutral spectators so e.g. Ag (Z=47) never silently becomes a
+        # closed-shell 48e Ag^- anion: use exact neutral spin-averaged atomic occupations
+        # (e.g. 23 closed + 0.5*2 5s^1 = 47.000e, zero net spin).
+        rohf_env = FrozenEnvironmentAtom.from_atomic_rohf(
+            z_nuc, center, sto_basis, spin_flip=False
+        )
+        return FrozenEnvironmentAtom(
+            z_nuc=rohf_env.z_nuc,
+            center=rohf_env.center,
+            basis=list(rohf_env.basis),
+            C_occ=rohf_env.C_occ.copy(),
+            occ_weights=(
+                rohf_env.occ_weights.copy() if rohf_env.occ_weights is not None else None
+            ),
+        )
+
+    n_occ = z_int // 2
     env = FrozenEnvironmentAtom.from_atomic_rhf(z_nuc, center, sto_basis, n_occ=n_occ)
     return env.with_spin_flip(warn_zero_spin=True) if spin_flip else env
 
@@ -2137,6 +2155,12 @@ class LocalizedVBDriver:
             return False
         if hasattr(deck, "has_super_cycle_spectators") and deck.has_super_cycle_spectators():
             return False
+        if str(getattr(ctrl, "vb_ci_mode", "cas") or "cas").strip().lower() != "cas":
+            return False
+        if bool(getattr(ctrl, "vb_ci_state_average_degeneracy", False)):
+            return False
+        if str(getattr(ctrl, "entangled_bath", "none") or "none").strip().lower() != "none":
+            return False
         if (
             integral_backend != "sto_ng"
             or core_embedding not in ("all_electron", "exact_backprojected")
@@ -2152,15 +2176,9 @@ class LocalizedVBDriver:
             env_embedding = str(getattr(ctrl, "environment_embedding", "exact_joint_pk") or "exact_joint_pk").strip().lower()
             if env_embedding != "exact_backprojected":
                 return False
-            if str(getattr(ctrl, "spectator_library", "off") or "off").strip().lower() != "off":
+            proj_mode = str(getattr(ctrl, "spectator_projector_mode", "closed_shell") or "closed_shell").strip().lower()
+            if proj_mode != "closed_shell":
                 return False
-            for s in spectator_atoms:
-                if getattr(s, "embedded_state", None) is not None or getattr(s, "_embedded_state_path", None) is not None:
-                    return False
-                if _atomic_num(s) % 2 != 0:
-                    return False
-                if getattr(s, "spin", None) in ("up", "down") or deck.effective_spin_flip(s):
-                    return False
         act_syms = [a.element.strip().capitalize() for a in active_atoms]
         if len(active_atoms) == 3 and act_syms == ["Ni", "C", "O"] and domain_mode.startswith("blyholder"):
             return False
@@ -2809,11 +2827,14 @@ class LocalizedVBDriver:
                 ab_ints = molecular_ao_integrals(all_specs, n_eta=32, n_phi=16, lmax=16, mmax=4)
                 pyscf_ctx_ab = None
 
+            env_grad_ref: List[Optional[Dict[str, Any]]] = [None]
+
             def _build_embedded_from_spec_envs(
                 cur_spec_envs: List[FrozenEnvironmentAtom],
             ) -> Tuple[Any, Optional[np.ndarray], Optional[np.ndarray]]:
                 _C_env_all: Optional[np.ndarray] = None
                 _D_env_tot_ab: Optional[np.ndarray] = None
+                env_grad_ref[0] = None
                 if spectator_atoms and env_mode == "exact_joint_pk":
                     _ints = embed_polyatomic_in_environment(
                         full_ints,
@@ -2927,6 +2948,17 @@ class LocalizedVBDriver:
                             )
                         if C_bath_use is None:
                             env_spin_channels_ref[0] = (C_env_a_orth, w_a_kept, C_env_b_orth, w_b_kept)
+                        env_grad_ref[0] = (
+                            {
+                                "C_env_alpha": C_env_alpha,
+                                "w_env_alpha": w_env_alpha,
+                                "C_env_beta": C_env_beta,
+                                "w_env_beta": w_env_beta,
+                                "C_env_proj": C_env_proj,
+                            }
+                            if (not use_smooth_pauli and C_bath_use is None)
+                            else None
+                        )
                         _D_env_tot_ab = D_env_a_ab + D_env_b_ab
                         _ints = embed_from_full_integrals(
                             ab_ints,
@@ -3025,6 +3057,17 @@ class LocalizedVBDriver:
                         C_env_proj = np.column_stack(proj_cols) if proj_cols else np.zeros((n_total_ao_l, 0))
                         D_env_half_ab, _ = _weighted_orth_density(ab_ints.S, _C_env_all, w_env_all)
                         _D_env_tot_ab = 2.0 * D_env_half_ab
+                        env_grad_ref[0] = (
+                            {
+                                "C_env_alpha": _C_env_all,
+                                "w_env_alpha": w_env_all,
+                                "C_env_beta": _C_env_all,
+                                "w_env_beta": w_env_all,
+                                "C_env_proj": C_env_proj,
+                            }
+                            if (not use_smooth_pauli and C_bath_use is None)
+                            else None
+                        )
                         _ints = embed_from_full_integrals(
                             ab_ints,
                             _C_env_all,
@@ -5714,6 +5757,10 @@ class LocalizedVBDriver:
             return_grad_context
             and not uses_nico_pipeline
             and not used_localized_vb_model
+            and not run_super_cycle
+            and vb_ci_mode == "cas"
+            and not vb_ci_sa_deg
+            and entangled_bath_mode == "none"
             and integral_backend == "sto_ng"
             and vb_wf == "cas"
             and core_mode in ("all_electron", "exact_backprojected")
@@ -5723,12 +5770,7 @@ class LocalizedVBDriver:
                 not spectator_atoms
                 or (
                     env_mode == "exact_backprojected"
-                    and all(
-                        (_atomic_num(s) % 2 == 0)
-                        and getattr(s, "embedded_state", None) is None
-                        and getattr(s, "_embedded_state_path", None) is None
-                        for s in spectator_atoms
-                    )
+                    and sc_proj_mode == "closed_shell"
                 )
             )
         )
@@ -5785,14 +5827,16 @@ class LocalizedVBDriver:
                 free_local_indices = [
                     k for k, di in enumerate(atom_deck_indices) if not deck.geometry[di].fixed
                 ]
+                env_spin_grad_ctx = env_grad_ref[0] if spectator_atoms else None
                 grad_ctx = {
                     "ints": grad_ints,
                     "pyscf_ctx": grad_pyscf_ctx,
-                    "Xi": Xi_grad,
+                    "Xi": (Xi_act_pad if (env_spin_grad_ctx is not None and (core_mode == "exact_backprojected" or spectator_atoms)) else Xi_grad),
                     "Xa": Xa_grad,
                     "nelec_act": nelec_act,
                     "atom_deck_indices": atom_deck_indices,
                     "free_local_indices": free_local_indices,
+                    "env_spin_grad": env_spin_grad_ctx,
                 }
         if grad_ctx is None:
             if hasattr(ints, "close"):
@@ -5898,7 +5942,12 @@ class LocalizedVBDriver:
         grad = np.zeros((n_atoms, 3), dtype=float)
 
         if use_analytic and grad_ctx is not None:
-            grad_local = _compute_sto_ng_nuclear_gradient(grad_ctx)
+            try:
+                grad_local = _compute_sto_ng_nuclear_gradient(grad_ctx)
+            finally:
+                _gctx_py = grad_ctx.get("pyscf_ctx")
+                if _gctx_py is not None and hasattr(_gctx_py, "close"):
+                    _gctx_py.close()
             for loc_i, deck_idx in enumerate(grad_ctx["atom_deck_indices"]):
                 if not base_deck.geometry[deck_idx].fixed:
                     grad[deck_idx] = grad_local[loc_i]
@@ -5983,7 +6032,9 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
     if len(free_local) == 0:
         return np.zeros((n_all_atoms, 3), dtype=float)
 
-    inter = cas_nuclear_gradient_intermediates(Xi, Xa, ints, nelec_act, pyscf_ctx=ctx)
+    inter = cas_nuclear_gradient_intermediates(
+        Xi, Xa, ints, nelec_act, pyscf_ctx=ctx, env_spin_grad=grad_ctx.get("env_spin_grad")
+    )
     if getattr(ctx, "_eri_s8", None) is not None:
         ctx._eri_s8 = None
     D_tot = inter["D_tot"]
@@ -5991,6 +6042,7 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
     Pa = inter["Pa"]
     Ca = inter["Ca"]
     dm2 = inter["dm2"]
+    is_spin_split = bool(inter.get("is_spin_split", False))
 
     ao_map = ctx.ao_map
     nao_py = int(ao_map.shape[0])
@@ -6000,6 +6052,20 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
     dS_py = ao_map @ dE_dS @ ao_map.T
     Pa_py = ao_map @ Pa @ ao_map.T
     Ca_py = ao_map @ Ca if n_act > 0 else np.zeros((nao_py, 0), dtype=float)
+    if is_spin_split:
+        Da_py = ao_map @ inter["D_tot_a"] @ ao_map.T
+        Db_py = ao_map @ inter["D_tot_b"] @ ao_map.T
+        if n_act > 0:
+            Pa_a_py = ao_map @ inter["Pa_a"] @ ao_map.T
+            Pa_b_py = ao_map @ inter["Pa_b"] @ ao_map.T
+        else:
+            Pa_a_py = None
+            Pa_b_py = None
+    else:
+        Da_py = None
+        Db_py = None
+        Pa_a_py = None
+        Pa_b_py = None
 
     s1 = -mol.intor("int1e_ipovlp")
     h1_ip = -(mol.intor("int1e_ipkin") + mol.intor("int1e_ipnuc"))
@@ -6069,7 +6135,24 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
         Ca_q = Ca_py[q0:q1, :] if n_act > 0 else None
 
         buf = np.empty((np_ia, nq_c, nao_py, nao_py), dtype=float)
-        if n_act > 0:
+        if is_spin_split:
+            Da_p = Da_py[p0:p1, :]
+            Db_p = Db_py[p0:p1, :]
+            if n_act > 0:
+                Pa_a_p = Pa_a_py[p0:p1, :]
+                Pa_b_p = Pa_b_py[p0:p1, :]
+                ex_rhs = np.column_stack((
+                    Da_py[q0:q1, :].ravel(),
+                    Db_py[q0:q1, :].ravel(),
+                    Pa_a_py[q0:q1, :].ravel(),
+                    Pa_b_py[q0:q1, :].ravel(),
+                ))
+            else:
+                ex_rhs = np.column_stack((
+                    Da_py[q0:q1, :].ravel(),
+                    Db_py[q0:q1, :].ravel(),
+                ))
+        elif n_act > 0:
             DPa_qr = np.column_stack((D_qr_flat, Pa_qr_flat))
         for x in range(3):
             ip_x = ip_slice[x]
@@ -6082,7 +6165,30 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
             buf[:, :, tril_r, tril_c] = ip_x
             buf[:, :, tril_c, tril_r] = ip_x
             buf_ex_2d = buf.transpose(0, 3, 1, 2).reshape(np_ia * nao_py, nq_c * nao_py)
-            if n_act > 0:
+            if is_spin_split:
+                K_all = buf_ex_2d @ ex_rhs
+                K_Da = K_all[:, 0].reshape(np_ia, nao_py)
+                K_Db = K_all[:, 1].reshape(np_ia, nao_py)
+                if n_act > 0:
+                    K_Pa_a = K_all[:, 2].reshape(np_ia, nao_py)
+                    K_Pa_b = K_all[:, 3].reshape(np_ia, nao_py)
+                    W_pt = np.einsum("pqvw,tuvw,qu->pt", V_pqvw, dm2, Ca_q, optimize=True)
+                    val = (
+                        2.0 * float(np.sum(D_pq * J_D))
+                        - 2.0 * float(np.sum(Pa_pq * J_P))
+                        - 2.0 * float(np.sum(Da_p * K_Da))
+                        - 2.0 * float(np.sum(Db_p * K_Db))
+                        + 2.0 * float(np.sum(Pa_a_p * K_Pa_a))
+                        + 2.0 * float(np.sum(Pa_b_p * K_Pa_b))
+                        + 2.0 * float(np.sum(Ca_p * W_pt))
+                    )
+                else:
+                    val = (
+                        2.0 * float(np.sum(D_pq * J_D))
+                        - 2.0 * float(np.sum(Da_p * K_Da))
+                        - 2.0 * float(np.sum(Db_p * K_Db))
+                    )
+            elif n_act > 0:
                 K_both = buf_ex_2d @ DPa_qr
                 K_D = K_both[:, 0].reshape(np_ia, nao_py)
                 K_P = K_both[:, 1].reshape(np_ia, nao_py)

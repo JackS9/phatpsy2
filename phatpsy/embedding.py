@@ -584,6 +584,62 @@ def _weighted_orth_density(
     return D, C_orth
 
 
+def _weighted_orth_density_dS(
+    S_full: np.ndarray,
+    C_mat: Optional[np.ndarray],
+    weights: Optional[Sequence[float]],
+    A_mat: np.ndarray,
+    *,
+    weight_tol: float = 1.0e-12,
+    eig_tol: float = 1.0e-12,
+) -> np.ndarray:
+    """Exact ``d/dS Tr(A_mat @ D(S))`` where ``D(S) = _weighted_orth_density(S, C_mat, weights)``.
+
+    Uses the exact Daleckii-Krein / Sylvester derivative of ``G^{-1/2}`` in the eigenbasis
+    of ``G = C_use^T S C_use`` (well-conditioned ``eigh``, no normal-equation inversion),
+    handling arbitrary non-uniform occupation weights ``weights`` and reducing identically
+    to ``-D @ A_mat @ D`` when ``weights == 1``.
+    """
+    n_full = int(S_full.shape[0])
+    if C_mat is None or C_mat.shape[1] == 0:
+        return np.zeros((n_full, n_full), dtype=float)
+    C_arr = np.asarray(C_mat, dtype=float)
+    if weights is None:
+        w_arr = np.ones(C_arr.shape[1], dtype=float)
+    else:
+        w_arr = np.asarray(weights, dtype=float)
+        if w_arr.shape != (C_arr.shape[1],):
+            raise ValueError(
+                f"weights shape {w_arr.shape} does not match orbital count ({C_arr.shape[1]},)."
+            )
+    keep_w = w_arr > weight_tol
+    if not np.any(keep_w):
+        return np.zeros((n_full, n_full), dtype=float)
+    C_use = C_arr[:, keep_w]
+    w_use = w_arr[keep_w]
+    S_sym = 0.5 * (np.asarray(S_full, dtype=float) + np.asarray(S_full, dtype=float).T)
+    A_sym = 0.5 * (np.asarray(A_mat, dtype=float) + np.asarray(A_mat, dtype=float).T)
+    G = C_use.T @ S_sym @ C_use
+    G = 0.5 * (G + G.T)
+    evals, evecs = np.linalg.eigh(G)
+    keep_g = evals > eig_tol
+    if not np.any(keep_g):
+        return np.zeros((n_full, n_full), dtype=float)
+    ev = evals[keep_g]
+    U = evecs[:, keep_g]
+    G_mhalf = (U * (ev ** -0.5)[None, :]) @ U.T
+    M = C_use.T @ A_sym @ C_use
+    M = 0.5 * (M + M.T)
+    WGM = (w_use[:, None] * G_mhalf) @ M
+    K_sym = WGM + WGM.T
+    K_eig = U.T @ K_sym @ U
+    K_eig = 0.5 * (K_eig + K_eig.T)
+    denom = np.sqrt(ev[:, None] * ev[None, :]) * (np.sqrt(ev[:, None]) + np.sqrt(ev[None, :]))
+    R_mat = U @ (K_eig / denom) @ U.T
+    dS = -(C_use @ R_mat @ C_use.T)
+    return 0.5 * (dS + dS.T)
+
+
 def _closed_projector_from_avg_density(
     S_full: np.ndarray,
     D_avg: np.ndarray,
