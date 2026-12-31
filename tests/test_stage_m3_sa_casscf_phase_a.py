@@ -479,3 +479,46 @@ def test_eo_to_aa_ts1_and_no_ni_ts_diss_smooth_sa2_scans() -> None:
     assert 0.0 < gaps_ev["idpp_image_2"] < 1.0
     assert gaps_ev["idpp_image_2"] < gaps_ev["idpp_image_1"]
     assert gaps_ev["idpp_image_2"] < gaps_ev["probe3_r_3p1500"]
+
+
+def test_isolated_ni_atomic_seed_is_canonical_and_nondegenerate() -> None:
+    """Verify isolated Ni seed breaks SO(3) 3d degeneracy canonically (t2g inactive, e_g active)."""
+    from phatpsy.localized_vb import atom_basis
+    from phatpsy.vb_driver import _ATOMIC_NI_SEED_CACHE, _build_setup_from_orbital_specs
+
+    dk = CalculationDeck.from_yaml(NO_NI2_DECK)
+    b_ni = atom_basis((0.0, 0.0, 0.0), "Ni", "SZ")
+    ni_key = (
+        tuple((int(f.n), int(f.l), int(f.m), round(float(f.zeta), 8)) for f in b_ni),
+        int(dk.control.sto_ng_primitives),
+    )
+    _ATOMIC_NI_SEED_CACHE.pop(ni_key, None)
+
+    ni_specs = [
+        {"role": "inactive", "atoms": ["Ni1"]},
+        {"role": "inactive", "atoms": ["Ni1"]},
+        {"role": "inactive", "atoms": ["Ni1"]},
+        {"role": "inactive", "atoms": ["Ni1"]},
+        {"role": "active", "atoms": ["Ni1"]},
+        {"role": "active", "atoms": ["Ni1"]},
+    ]
+    fi_ni = sto_ng_ao_integrals([(28.0, [0.0, 0.0, 0.0], b_ni)], n_prim=int(dk.control.sto_ng_primitives))
+    _build_setup_from_orbital_specs(
+        [dk.geometry[0]],
+        fi_ni,
+        ni_specs,
+        core_embedding="exact_backprojected",
+        net_spin_override=2,
+        charge=0,
+        sto_ng_primitives=int(dk.control.sto_ng_primitives),
+    )
+
+    assert ni_key in _ATOMIC_NI_SEED_CACHE
+    C_ni = _ATOMIC_NI_SEED_CACHE[ni_key]
+    expected_m = {1: -2, 2: -1, 3: 1, 4: 0, 5: 2}
+    for col, m_exp in expected_m.items():
+        vec = C_ni[:, col]
+        w_m = float(sum(vec[i] ** 2 for i, f in enumerate(b_ni) if int(f.l) == 2 and int(f.m) == m_exp))
+        assert w_m > 0.999999, f"col {col} expected pure 3d m={m_exp}, got weight {w_m}"
+        lead = int(np.argmax(np.abs(vec)))
+        assert vec[lead] > 0.0

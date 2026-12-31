@@ -880,15 +880,64 @@ def _build_setup_from_orbital_specs(
                         return_pyscf_context=True,
                         build_eri=True,
                     )
-                    fe_ni = FrozenEnvironmentAtom.from_atomic_rhf(28.0, (0.0, 0.0, 0.0), b_ni_0, n_occ=9)
-                    emb_ni = embed_from_full_integrals(
-                        fi_ni, fe_ni.C_occ, mode="exact_backprojected", pyscf_ctx=ctx_ni
-                    )
-                    with warnings.catch_warnings():
-                        warnings.simplefilter("ignore")
-                        mf_ni = pyscf_mean_field(emb_ni, (6, 4), kind="ROHF")
-                    C_ni_cached = np.asarray(mf_ni.mo_coeff, dtype=float)
-                    _ATOMIC_NI_SEED_CACHE[ni_key] = C_ni_cached
+                    try:
+                        fe_ni = FrozenEnvironmentAtom.from_atomic_rhf(28.0, (0.0, 0.0, 0.0), b_ni_0, n_occ=9)
+                        emb_ni = embed_from_full_integrals(
+                            fi_ni, fe_ni.C_occ, mode="exact_backprojected", pyscf_ctx=ctx_ni
+                        )
+                        # Break exact spherical SO(3) 3d degeneracy in the seed-only solve so
+                        # inactive (t2g) vs. active (e_g) assignment and MO orientations are
+                        # invariant across LAPACK/BLAS backends (OpenBLAS vs. Accelerate).
+                        # Never touches the physical molecular Hamiltonian ints.
+                        delta_m = {-2: -3.0e-6, -1: -2.0e-6, 1: -1.0e-6, 0: 1.0e-6, 2: 2.0e-6}
+                        h_seed = np.asarray(emb_ni.h, dtype=float).copy()
+                        S_seed = np.asarray(emb_ni.S, dtype=float)
+                        b_seed = emb_ni.basis
+                        for p_i in range(len(b_seed)):
+                            fp = b_seed[p_i]
+                            if int(fp.l) != 2:
+                                continue
+                            mp = int(fp.m)
+                            dm = delta_m.get(mp, 0.0)
+                            if dm == 0.0:
+                                continue
+                            for q_i in range(len(b_seed)):
+                                fq = b_seed[q_i]
+                                if int(fq.l) == 2 and int(fq.m) == mp:
+                                    h_seed[p_i, q_i] += dm * S_seed[p_i, q_i]
+                        emb_ni_seed = EmbeddedAOIntegrals(
+                            basis=emb_ni.basis,
+                            atom_of=emb_ni.atom_of,
+                            S=emb_ni.S,
+                            h=h_seed,
+                            eri=emb_ni.eri,
+                            vnn=float(emb_ni.vnn),
+                            S_bare=emb_ni.S_bare,
+                            h_bare=emb_ni.h_bare,
+                            L_backproj=emb_ni.L_backproj,
+                            h_alpha=emb_ni.h_alpha,
+                            h_beta=emb_ni.h_beta,
+                            _Jmat=emb_ni._Jmat,
+                            _Kmat=emb_ni._Kmat,
+                            _eri_s8=emb_ni._eri_s8,
+                            eri_store=emb_ni.eri_store,
+                            _owns_eri_store=False,
+                            eri_storage_mode=emb_ni.eri_storage_mode,
+                            n_bath_orbitals=emb_ni.n_bath_orbitals,
+                            C_bath_full=emb_ni.C_bath_full,
+                            bath_info=emb_ni.bath_info,
+                        )
+                        with warnings.catch_warnings():
+                            warnings.simplefilter("ignore")
+                            mf_ni = pyscf_mean_field(emb_ni_seed, (6, 4), kind="ROHF")
+                        C_ni_cached = np.asarray(mf_ni.mo_coeff, dtype=float).copy()
+                        for col_j in range(C_ni_cached.shape[1]):
+                            lead = int(np.argmax(np.abs(C_ni_cached[:, col_j])))
+                            if C_ni_cached[lead, col_j] < 0.0:
+                                C_ni_cached[:, col_j] *= -1.0
+                        _ATOMIC_NI_SEED_CACHE[ni_key] = C_ni_cached
+                    finally:
+                        ctx_ni.close()
                 ni_orbs[ai] = (idx_ni, C_ni_cached)
 
             # Group adsorbate atoms into connected covalent fragments (< 3.4 Bohr)
