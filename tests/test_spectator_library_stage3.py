@@ -555,7 +555,9 @@ def test_cli_library_subcommands_end_to_end(tmp_path: Path, capsys: pytest.Captu
     assert rc == 0
     verified = json.loads(capsys.readouterr().out)
     assert verified["ok"] is True
-    assert verified["valid"] == 1
+    n_bundled = len(SpectatorLibrary.in_memory(include_bundled=True).list_records(include_bundled=True))
+    assert verified["valid"] == 1 + n_bundled
+    assert verified["invalid"] == 0
 
     # prune by ID
     rc = cli_main(["library", "prune", eid, "--library-dir", str(lib_dir), "--json"])

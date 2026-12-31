@@ -283,6 +283,138 @@ def one_center_ao_matrices(basis: Sequence[STO], z_nuc: float):
 # Embedded active-region AO integrals
 # ---------------------------------------------------------------------------
 
+_PYSCF_INCORE_AO_LIMIT: int = 220
+
+
+def _mol_L_disk_key(pyscf_ctx: object, L: np.ndarray) -> Optional[str]:
+    """Compute a SHA-256 hex digest identifying ``(mol, ao_map, L)`` for opt-in disk caching."""
+    import hashlib
+
+    mol = getattr(pyscf_ctx, "mol", None)
+    ao_map = getattr(pyscf_ctx, "ao_map", None)
+    if mol is None or ao_map is None:
+        return None
+    h = hashlib.sha256()
+    for arr in (
+        np.ascontiguousarray(mol.atom_coords(), dtype=np.float64),
+        np.ascontiguousarray(mol._atm, dtype=np.int64),
+        np.ascontiguousarray(mol._bas, dtype=np.int64),
+        np.ascontiguousarray(mol._env, dtype=np.float64),
+        np.ascontiguousarray(ao_map, dtype=np.float64),
+        np.ascontiguousarray(L.shape, dtype=np.int64),
+        np.ascontiguousarray(L, dtype=np.float64),
+    ):
+        h.update(str(arr.shape).encode("ascii"))
+        h.update(arr.tobytes())
+    return h.hexdigest()[:24]
+
+
+def _lookup_cached_eri_L(
+    pyscf_ctx: object,
+    L: np.ndarray,
+    eff_eri_mode: str,
+    tol: float = 1.0e-13,
+) -> Optional[Tuple[Optional[np.ndarray], Optional[np.ndarray], Optional[object]]]:
+    """Return cached ``(eri_eff, eri_eff_s8, eri_store)`` when ``L`` and storage mode match."""
+    import os
+    import sys
+    from pathlib import Path
+
+    cache = getattr(pyscf_ctx, "_eri_L_cache", None)
+    if isinstance(cache, dict) and cache.get("eff_eri_mode") == eff_eri_mode:
+        cached_L = cache.get("L")
+        if cached_L is not None and cached_L.shape == L.shape and float(np.max(np.abs(cached_L - L))) <= tol:
+            store = cache.get("eri_store")
+            if eff_eri_mode != "memmap" or (store is not None and not getattr(store, "closed", False)):
+                return cache.get("eri_eff"), cache.get("eri_eff_s8"), store
+
+    cache_dir_str = os.environ.get("PHATPSY_ERI_L_CACHE_DIR", "").strip()
+    if eff_eri_mode == "memory" and cache_dir_str:
+        key = _mol_L_disk_key(pyscf_ctx, L)
+        if key is not None:
+            cache_path = Path(cache_dir_str) / f"eri_L_{key}.npz"
+            if cache_path.is_file():
+                try:
+                    from pyscf import ao2mo
+
+                    with np.load(cache_path, allow_pickle=False) as z:
+                        L_disk = np.asarray(z["L"], dtype=float)
+                        if L_disk.shape == L.shape and float(np.max(np.abs(L_disk - L))) <= tol:
+                            eri_eff_s8 = np.asarray(z["eri_eff_s8"], dtype=float)
+                            n_eff = int(L.shape[1])
+                            eri_eff = np.asarray(ao2mo.restore(1, eri_eff_s8, n_eff), dtype=float)
+                            pyscf_ctx._eri_L_cache = {
+                                "L": np.array(L, dtype=float, copy=True),
+                                "eff_eri_mode": eff_eri_mode,
+                                "eri_eff": eri_eff,
+                                "eri_eff_s8": eri_eff_s8,
+                                "eri_store": None,
+                            }
+                            if os.environ.get("PHATPSY_PROGRESS_LOG") == "1":
+                                print(
+                                    f"[embedding] loaded eri_L from disk cache ({cache_path.name}, n_eff={n_eff})",
+                                    file=sys.stderr,
+                                    flush=True,
+                                )
+                            return eri_eff, eri_eff_s8, None
+                except Exception:
+                    return None
+    return None
+
+
+def _store_cached_eri_L(
+    pyscf_ctx: object,
+    L: np.ndarray,
+    eff_eri_mode: str,
+    eri_eff: Optional[np.ndarray],
+    eri_eff_s8: Optional[np.ndarray],
+    eri_store: Optional[object],
+) -> None:
+    """Store back-projected ``(eri_eff, eri_eff_s8, eri_store)`` keyed by ``L`` on ``pyscf_ctx``."""
+    import os
+    import sys
+    from pathlib import Path
+
+    old_cache = getattr(pyscf_ctx, "_eri_L_cache", None)
+    if isinstance(old_cache, dict):
+        old_store = old_cache.get("eri_store")
+        if old_store is not None and old_store is not eri_store and hasattr(old_store, "close"):
+            old_store.close()
+    pyscf_ctx._eri_L_cache = {
+        "L": np.array(L, dtype=float, copy=True),
+        "eff_eri_mode": eff_eri_mode,
+        "eri_eff": eri_eff,
+        "eri_eff_s8": eri_eff_s8,
+        "eri_store": eri_store,
+    }
+    cache_dir_str = os.environ.get("PHATPSY_ERI_L_CACHE_DIR", "").strip()
+    if eff_eri_mode == "memory" and eri_eff_s8 is not None and cache_dir_str:
+        key = _mol_L_disk_key(pyscf_ctx, L)
+        if key is not None:
+            cache_dir = Path(cache_dir_str)
+            cache_dir.mkdir(parents=True, exist_ok=True)
+            cache_path = cache_dir / f"eri_L_{key}.npz"
+            tmp_path = cache_dir / f".eri_L_{key}.{os.getpid()}.tmp.npz"
+            try:
+                with open(tmp_path, "wb") as fh:
+                    np.savez(
+                        fh,
+                        L=np.asarray(L, dtype=np.float64),
+                        eri_eff_s8=np.asarray(eri_eff_s8, dtype=np.float64),
+                    )
+                os.replace(tmp_path, cache_path)
+                if os.environ.get("PHATPSY_PROGRESS_LOG") == "1":
+                    mb = cache_path.stat().st_size / (1024.0 * 1024.0)
+                    print(
+                        f"[embedding] saved eri_L to disk cache ({cache_path.name}, {mb:.2f} MB)",
+                        file=sys.stderr,
+                        flush=True,
+                    )
+            except Exception:
+                if tmp_path.exists():
+                    tmp_path.unlink(missing_ok=True)
+
+
 @dataclass
 class EmbeddedAOIntegrals:
     """Effective active-region integrals produced by embedding an active space A in a
@@ -304,6 +436,7 @@ class EmbeddedAOIntegrals:
     _Kmat: Optional[np.ndarray] = field(default=None, repr=False)
     _eri_s8: Optional[np.ndarray] = field(default=None, repr=False)
     eri_store: Optional[object] = field(default=None, repr=False)
+    _owns_eri_store: bool = field(default=True, repr=False)
     eri_storage_mode: str = "memory"
     n_bath_orbitals: int = 0
     C_bath_full: Optional[np.ndarray] = field(default=None, repr=False)
@@ -378,7 +511,7 @@ class EmbeddedAOIntegrals:
         raise ValueError("active_eri_and_t3 requires materialized ERI or MemmapERIStore.")
 
     def close(self) -> None:
-        if self.eri_store is not None:
+        if self.eri_store is not None and self._owns_eri_store:
             self.eri_store.close()
 
 
@@ -715,6 +848,7 @@ def _embed_from_full_integrals_weighted_or_spin(
         from phatpsy.multicenter_integrals import (
             _pyscf_jk_and_ao2mo_direct_parallel,
             build_pyscf_eri_s8_parallel,
+            pyscf_direct_jk,
         )
 
         ao_map = pyscf_ctx.ao_map
@@ -726,71 +860,182 @@ def _embed_from_full_integrals_weighted_or_spin(
 
         if mode == "exact_backprojected":
             L_py = ao_map @ L
-            if nao_py <= 220:
-                eri_s8_full = getattr(pyscf_ctx, "_eri_s8", None)
-                if eri_s8_full is None:
-                    eri_s8_full = build_pyscf_eri_s8_parallel(
-                        pyscf_ctx.mol,
-                        fixed_atom_indices=getattr(pyscf_ctx, "fixed_atom_indices", None),
-                    )
-                    pyscf_ctx._eri_s8 = eri_s8_full
-                if is_spin_resolved and has_env:
-                    D_a_py = ao_map @ D_B_a @ ao_map.T
-                    D_b_py = ao_map @ D_B_b @ ao_map.T
-                    vj, vk = scf._vhf.incore(eri_s8_full, np.array([D_a_py, D_b_py]), 1, 1, 1)
-                    J_tot = _back_sym(vj[0] + vj[1])
-                    K_a = _back_sym(vk[0])
-                    K_b = _back_sym(vk[1])
-                elif not is_spin_resolved and has_env:
-                    D_B_py = ao_map @ D_B @ ao_map.T
-                    vj, vk = scf._vhf.incore(eri_s8_full, D_B_py, 1, 1, 1)
-                    J_DB = _back_sym(vj)
-                    K_DB = _back_sym(vk)
-                else:
-                    J_tot = np.zeros((n_full, n_full), dtype=float)
-                    K_a = np.zeros((n_full, n_full), dtype=float)
-                    K_b = np.zeros((n_full, n_full), dtype=float)
-                    J_DB = np.zeros((n_full, n_full), dtype=float)
-                    K_DB = np.zeros((n_full, n_full), dtype=float)
-                eri_s4_L = np.asarray(ao2mo.incore.full(eri_s8_full, L_py, compact=True), dtype=float)
-            else:
-                if eff_eri_mode == "memmap":
-                    eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
-                    s4_target = eri_store.s4
-                else:
-                    s4_target = None
-                if is_spin_resolved:
-                    D_a_py = ao_map @ D_B_a @ ao_map.T
-                    D_b_py = ao_map @ D_B_b @ ao_map.T
-                    vj_a, vk_a, eri_s4_L = _pyscf_jk_and_ao2mo_direct_parallel(
-                        pyscf_ctx.mol, D_a_py, mo_L_py=L_py, eri_s4_out=s4_target, compute_jk=has_env
-                    )
-                    if has_env:
-                        vj_b, vk_b, _ = _pyscf_jk_and_ao2mo_direct_parallel(
-                            pyscf_ctx.mol, D_b_py, mo_L_py=None, compute_jk=True
+            cached_L_eri = _lookup_cached_eri_L(pyscf_ctx, L, eff_eri_mode)
+            owns_eri_store = True
+            if cached_L_eri is not None:
+                eri_eff, eri_eff_s8, eri_store = cached_L_eri
+                owns_eri_store = eri_store is None
+                pyscf_ctx._eri_L_cache_hits = int(getattr(pyscf_ctx, "_eri_L_cache_hits", 0)) + 1
+                if nao_py <= _PYSCF_INCORE_AO_LIMIT:
+                    eri_s8_full = getattr(pyscf_ctx, "_eri_s8", None)
+                    if eri_s8_full is None and has_env:
+                        eri_s8_full = build_pyscf_eri_s8_parallel(
+                            pyscf_ctx.mol,
+                            fixed_atom_indices=getattr(pyscf_ctx, "fixed_atom_indices", None),
                         )
-                        J_tot = _back_sym(vj_a + vj_b)
-                        K_a = _back_sym(vk_a)
-                        K_b = _back_sym(vk_b)
+                        pyscf_ctx._eri_s8 = eri_s8_full
+                    if is_spin_resolved and has_env:
+                        D_a_py = ao_map @ D_B_a @ ao_map.T
+                        D_b_py = ao_map @ D_B_b @ ao_map.T
+                        vj, vk = scf._vhf.incore(eri_s8_full, np.array([D_a_py, D_b_py]), 1, 1, 1)
+                        J_tot = _back_sym(vj[0] + vj[1])
+                        K_a = _back_sym(vk[0])
+                        K_b = _back_sym(vk[1])
+                    elif not is_spin_resolved and has_env:
+                        D_B_py = ao_map @ D_B @ ao_map.T
+                        vj, vk = scf._vhf.incore(eri_s8_full, D_B_py, 1, 1, 1)
+                        J_DB = _back_sym(vj)
+                        K_DB = _back_sym(vk)
                     else:
                         J_tot = np.zeros((n_full, n_full), dtype=float)
                         K_a = np.zeros((n_full, n_full), dtype=float)
                         K_b = np.zeros((n_full, n_full), dtype=float)
+                        J_DB = np.zeros((n_full, n_full), dtype=float)
+                        K_DB = np.zeros((n_full, n_full), dtype=float)
                 else:
-                    D_B_py = ao_map @ D_B @ ao_map.T
-                    vj, vk, eri_s4_L = _pyscf_jk_and_ao2mo_direct_parallel(
-                        pyscf_ctx.mol, D_B_py, mo_L_py=L_py, eri_s4_out=s4_target, compute_jk=has_env
-                    )
-                    if has_env:
+                    import os as _os_em
+                    import sys as _sys_em
+                    import time as _time_em
+
+                    _t_jk0 = _time_em.perf_counter()
+                    if is_spin_resolved and has_env:
+                        D_a_py = ao_map @ D_B_a @ ao_map.T
+                        D_b_py = ao_map @ D_B_b @ ao_map.T
+                        vj, vk = pyscf_direct_jk(
+                            pyscf_ctx,
+                            np.array([D_a_py, D_b_py]),
+                            incremental_key="spin_env",
+                        )
+                        J_tot = _back_sym(vj[0] + vj[1])
+                        K_a = _back_sym(vk[0])
+                        K_b = _back_sym(vk[1])
+                    elif not is_spin_resolved and has_env:
+                        D_B_py = ao_map @ D_B @ ao_map.T
+                        vj, vk = pyscf_direct_jk(
+                            pyscf_ctx,
+                            D_B_py,
+                            incremental_key="closed_env",
+                        )
                         J_DB = _back_sym(vj)
                         K_DB = _back_sym(vk)
                     else:
+                        J_tot = np.zeros((n_full, n_full), dtype=float)
+                        K_a = np.zeros((n_full, n_full), dtype=float)
+                        K_b = np.zeros((n_full, n_full), dtype=float)
                         J_DB = np.zeros((n_full, n_full), dtype=float)
                         K_DB = np.zeros((n_full, n_full), dtype=float)
+                    if _os_em.environ.get("PHATPSY_PROGRESS_LOG") == "1":
+                        print(
+                            f"[embedding] get_jk done t={_time_em.perf_counter() - _t_jk0:.2f}s (hit=True)",
+                            file=_sys_em.stderr,
+                            flush=True,
+                        )
+            else:
+                pyscf_ctx._eri_L_cache_misses = int(getattr(pyscf_ctx, "_eri_L_cache_misses", 0)) + 1
+                if nao_py <= _PYSCF_INCORE_AO_LIMIT:
+                    eri_s8_full = getattr(pyscf_ctx, "_eri_s8", None)
+                    if eri_s8_full is None:
+                        eri_s8_full = build_pyscf_eri_s8_parallel(
+                            pyscf_ctx.mol,
+                            fixed_atom_indices=getattr(pyscf_ctx, "fixed_atom_indices", None),
+                        )
+                        pyscf_ctx._eri_s8 = eri_s8_full
+                    if is_spin_resolved and has_env:
+                        D_a_py = ao_map @ D_B_a @ ao_map.T
+                        D_b_py = ao_map @ D_B_b @ ao_map.T
+                        vj, vk = scf._vhf.incore(eri_s8_full, np.array([D_a_py, D_b_py]), 1, 1, 1)
+                        J_tot = _back_sym(vj[0] + vj[1])
+                        K_a = _back_sym(vk[0])
+                        K_b = _back_sym(vk[1])
+                    elif not is_spin_resolved and has_env:
+                        D_B_py = ao_map @ D_B @ ao_map.T
+                        vj, vk = scf._vhf.incore(eri_s8_full, D_B_py, 1, 1, 1)
+                        J_DB = _back_sym(vj)
+                        K_DB = _back_sym(vk)
+                    else:
+                        J_tot = np.zeros((n_full, n_full), dtype=float)
+                        K_a = np.zeros((n_full, n_full), dtype=float)
+                        K_b = np.zeros((n_full, n_full), dtype=float)
+                        J_DB = np.zeros((n_full, n_full), dtype=float)
+                        K_DB = np.zeros((n_full, n_full), dtype=float)
+                    eri_s4_L = np.asarray(ao2mo.incore.full(eri_s8_full, L_py, compact=True), dtype=float)
+                else:
+                    import os as _os_em
+                    import sys as _sys_em
+                    import time as _time_em
+
+                    if eff_eri_mode == "memmap":
+                        eri_store = MemmapERIStore(n_eff, scratch_dir=scratch_dir)
+                        s4_target = eri_store.s4
+                    else:
+                        s4_target = None
+                    _t_ao0 = _time_em.perf_counter()
+                    _, _, eri_s4_L = _pyscf_jk_and_ao2mo_direct_parallel(
+                        pyscf_ctx.mol,
+                        np.zeros((nao_py, nao_py), dtype=float),
+                        mo_L_py=L_py,
+                        eri_s4_out=s4_target,
+                        compute_jk=False,
+                    )
+                    if _os_em.environ.get("PHATPSY_PROGRESS_LOG") == "1":
+                        print(
+                            f"[embedding] ao2mo done t={_time_em.perf_counter() - _t_ao0:.2f}s (nao_py={nao_py}, n_eff={n_eff})",
+                            file=_sys_em.stderr,
+                            flush=True,
+                        )
+                    _t_jk0 = _time_em.perf_counter()
+                    if is_spin_resolved and has_env:
+                        D_a_py = ao_map @ D_B_a @ ao_map.T
+                        D_b_py = ao_map @ D_B_b @ ao_map.T
+                        vj, vk = pyscf_direct_jk(
+                            pyscf_ctx,
+                            np.array([D_a_py, D_b_py]),
+                            incremental_key="spin_env",
+                        )
+                        J_tot = _back_sym(vj[0] + vj[1])
+                        K_a = _back_sym(vk[0])
+                        K_b = _back_sym(vk[1])
+                    elif not is_spin_resolved and has_env:
+                        D_B_py = ao_map @ D_B @ ao_map.T
+                        vj, vk = pyscf_direct_jk(
+                            pyscf_ctx,
+                            D_B_py,
+                            incremental_key="closed_env",
+                        )
+                        J_DB = _back_sym(vj)
+                        K_DB = _back_sym(vk)
+                    else:
+                        J_tot = np.zeros((n_full, n_full), dtype=float)
+                        K_a = np.zeros((n_full, n_full), dtype=float)
+                        K_b = np.zeros((n_full, n_full), dtype=float)
+                        J_DB = np.zeros((n_full, n_full), dtype=float)
+                        K_DB = np.zeros((n_full, n_full), dtype=float)
+                    if _os_em.environ.get("PHATPSY_PROGRESS_LOG") == "1":
+                        print(
+                            f"[embedding] get_jk done t={_time_em.perf_counter() - _t_jk0:.2f}s (hit=False)",
+                            file=_sys_em.stderr,
+                            flush=True,
+                        )
+                    if eff_eri_mode == "memmap":
+                        eri_s4_L = None
+
                 if eff_eri_mode == "memmap":
-                    eri_s4_L = None
+                    if eri_store is None:
+                        eri_store = MemmapERIStore(n_eff, scratch_dir=scratch_dir)
+                        eri_store.load_from_s4(eri_s4_L)
+                        del eri_s4_L
+                    eri_eff = None
+                    eri_eff_s8 = None
+                else:
+                    eri_eff = np.asarray(ao2mo.restore(1, eri_s4_L, n_eff), dtype=float)
+                    eri_eff_s8 = np.asarray(ao2mo.restore(8, eri_s4_L, n_eff), dtype=float)
+                    del eri_s4_L
+                _store_cached_eri_L(pyscf_ctx, L, eff_eri_mode, eri_eff, eri_eff_s8, eri_store)
+                owns_eri_store = eri_store is None
 
             if is_spin_resolved:
+                if has_env:
+                    pyscf_ctx._last_jk_cache = ((D_B_a + D_B_b).copy(), J_tot.copy(), (K_a + K_b).copy())
                 F_B_a = h + J_tot - K_a
                 F_B_b = h + J_tot - K_b
                 e_core_B = 0.5 * (
@@ -802,18 +1047,6 @@ def _embed_from_full_integrals_weighted_or_spin(
                     pyscf_ctx._last_jk_cache = (D_B.copy(), J_DB.copy(), K_DB.copy())
                 F_B = h + 2.0 * J_DB - K_DB
                 e_core_B = float(np.sum(D_B * (h + F_B)))
-
-            if eff_eri_mode == "memmap":
-                if eri_store is None:
-                    eri_store = MemmapERIStore(n_eff, scratch_dir=scratch_dir)
-                    eri_store.load_from_s4(eri_s4_L)
-                    del eri_s4_L
-                eri_eff = None
-                eri_eff_s8 = None
-            else:
-                eri_eff = np.asarray(ao2mo.restore(1, eri_s4_L, n_eff), dtype=float)
-                eri_eff_s8 = np.asarray(ao2mo.restore(8, eri_s4_L, n_eff), dtype=float)
-                del eri_s4_L
         else:
             if is_spin_resolved and has_env:
                 D_a_py = ao_map @ D_B_a @ ao_map.T
@@ -958,6 +1191,11 @@ def _embed_from_full_integrals_weighted_or_spin(
         h_beta=h_beta,
         _eri_s8=eri_eff_s8,
         eri_store=eri_store,
+        _owns_eri_store=(
+            owns_eri_store
+            if (pyscf_ctx is not None and mode == "exact_backprojected" and getattr(full_ints, "eri", None) is None and getattr(full_ints, "eri_store", None) is None)
+            else True
+        ),
         eri_storage_mode=eff_eri_mode,
         n_bath_orbitals=n_bath,
         C_bath_full=C_bath_orth,
@@ -1096,6 +1334,7 @@ def embed_from_full_integrals(
         from phatpsy.multicenter_integrals import (
             _pyscf_jk_and_ao2mo_direct_parallel,
             build_pyscf_eri_s8_parallel,
+            pyscf_direct_jk,
         )
 
         ao_map = pyscf_ctx.ao_map
@@ -1104,34 +1343,83 @@ def embed_from_full_integrals(
 
         if mode == "exact_backprojected":
             L_py = ao_map @ L
-            if nao_py <= 220:
-                eri_s8_full = getattr(pyscf_ctx, "_eri_s8", None)
-                if eri_s8_full is None:
-                    eri_s8_full = build_pyscf_eri_s8_parallel(
-                        pyscf_ctx.mol,
-                        fixed_atom_indices=getattr(pyscf_ctx, "fixed_atom_indices", None),
-                    )
-                    pyscf_ctx._eri_s8 = eri_s8_full
+            cached_L_eri = _lookup_cached_eri_L(pyscf_ctx, L, eff_eri_mode)
+            owns_eri_store = True
+            if cached_L_eri is not None:
+                eri_eff, eri_eff_s8, eri_store = cached_L_eri
+                owns_eri_store = eri_store is None
+                pyscf_ctx._eri_L_cache_hits = int(getattr(pyscf_ctx, "_eri_L_cache_hits", 0)) + 1
                 if C_env.shape[1] > 0:
-                    vj, vk = scf._vhf.incore(eri_s8_full, D_B_py, 1, 1, 1)
+                    if nao_py <= _PYSCF_INCORE_AO_LIMIT:
+                        eri_s8_full = getattr(pyscf_ctx, "_eri_s8", None)
+                        if eri_s8_full is None:
+                            eri_s8_full = build_pyscf_eri_s8_parallel(
+                                pyscf_ctx.mol,
+                                fixed_atom_indices=getattr(pyscf_ctx, "fixed_atom_indices", None),
+                            )
+                            pyscf_ctx._eri_s8 = eri_s8_full
+                        vj, vk = scf._vhf.incore(eri_s8_full, D_B_py, 1, 1, 1)
+                    else:
+                        vj, vk = pyscf_direct_jk(
+                            pyscf_ctx, D_B_py, incremental_key="closed_env"
+                        )
                 else:
                     vj = np.zeros((nao_py, nao_py), dtype=float)
                     vk = np.zeros((nao_py, nao_py), dtype=float)
-                eri_s4_L = np.asarray(ao2mo.incore.full(eri_s8_full, L_py, compact=True), dtype=float)
             else:
-                if eff_eri_mode == "memmap":
-                    eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
-                    vj, vk, _ = _pyscf_jk_and_ao2mo_direct_parallel(
-                        pyscf_ctx.mol,
-                        D_B_py,
-                        mo_L_py=L_py,
-                        eri_s4_out=eri_store.s4,
-                    )
-                    eri_s4_L = None
+                pyscf_ctx._eri_L_cache_misses = int(getattr(pyscf_ctx, "_eri_L_cache_misses", 0)) + 1
+                if nao_py <= _PYSCF_INCORE_AO_LIMIT:
+                    eri_s8_full = getattr(pyscf_ctx, "_eri_s8", None)
+                    if eri_s8_full is None:
+                        eri_s8_full = build_pyscf_eri_s8_parallel(
+                            pyscf_ctx.mol,
+                            fixed_atom_indices=getattr(pyscf_ctx, "fixed_atom_indices", None),
+                        )
+                        pyscf_ctx._eri_s8 = eri_s8_full
+                    if C_env.shape[1] > 0:
+                        vj, vk = scf._vhf.incore(eri_s8_full, D_B_py, 1, 1, 1)
+                    else:
+                        vj = np.zeros((nao_py, nao_py), dtype=float)
+                        vk = np.zeros((nao_py, nao_py), dtype=float)
+                    eri_s4_L = np.asarray(ao2mo.incore.full(eri_s8_full, L_py, compact=True), dtype=float)
                 else:
-                    vj, vk, eri_s4_L = _pyscf_jk_and_ao2mo_direct_parallel(
-                        pyscf_ctx.mol, D_B_py, mo_L_py=L_py
-                    )
+                    if eff_eri_mode == "memmap":
+                        eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
+                        _, _, _ = _pyscf_jk_and_ao2mo_direct_parallel(
+                            pyscf_ctx.mol,
+                            np.zeros((nao_py, nao_py), dtype=float),
+                            mo_L_py=L_py,
+                            eri_s4_out=eri_store.s4,
+                            compute_jk=False,
+                        )
+                        eri_s4_L = None
+                    else:
+                        _, _, eri_s4_L = _pyscf_jk_and_ao2mo_direct_parallel(
+                            pyscf_ctx.mol,
+                            np.zeros((nao_py, nao_py), dtype=float),
+                            mo_L_py=L_py,
+                            compute_jk=False,
+                        )
+                    if C_env.shape[1] > 0:
+                        vj, vk = pyscf_direct_jk(
+                            pyscf_ctx, D_B_py, incremental_key="closed_env"
+                        )
+                    else:
+                        vj = np.zeros((nao_py, nao_py), dtype=float)
+                        vk = np.zeros((nao_py, nao_py), dtype=float)
+                if eff_eri_mode == "memmap":
+                    if eri_store is None:
+                        eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
+                        eri_store.load_from_s4(eri_s4_L)
+                        del eri_s4_L
+                    eri_eff = None
+                    eri_eff_s8 = None
+                else:
+                    eri_eff = np.asarray(ao2mo.restore(1, eri_s4_L, n_A), dtype=float)
+                    eri_eff_s8 = np.asarray(ao2mo.restore(8, eri_s4_L, n_A), dtype=float)
+                    del eri_s4_L
+                _store_cached_eri_L(pyscf_ctx, L, eff_eri_mode, eri_eff, eri_eff_s8, eri_store)
+                owns_eri_store = eri_store is None
             J_DB = (
                 0.5 * ((ao_map.T @ np.asarray(vj, dtype=float) @ ao_map) + (ao_map.T @ np.asarray(vj, dtype=float) @ ao_map).T)
                 if C_env.shape[1] > 0
@@ -1148,17 +1436,6 @@ def embed_from_full_integrals(
             e_core_B = float(np.sum(D_B * (h + F_B)))
             S_eff = L.T @ S @ L
             h_eff = L.T @ F_B @ L
-            if eff_eri_mode == "memmap":
-                if eri_store is None:
-                    eri_store = MemmapERIStore(n_A, scratch_dir=scratch_dir)
-                    eri_store.load_from_s4(eri_s4_L)
-                    del eri_s4_L
-                eri_eff = None
-                eri_eff_s8 = None
-            else:
-                eri_eff = np.asarray(ao2mo.restore(1, eri_s4_L, n_A), dtype=float)
-                eri_eff_s8 = np.asarray(ao2mo.restore(8, eri_s4_L, n_A), dtype=float)
-                del eri_s4_L
         else:
             if C_env.shape[1] > 0:
                 vj, vk = scf.hf.get_jk(pyscf_ctx.mol, D_B_py)
@@ -1219,6 +1496,11 @@ def embed_from_full_integrals(
         L_backproj=L,
         _eri_s8=eri_eff_s8,
         eri_store=eri_store,
+        _owns_eri_store=(
+            owns_eri_store
+            if (pyscf_ctx is not None and mode == "exact_backprojected" and getattr(full_ints, "eri", None) is None and getattr(full_ints, "eri_store", None) is None)
+            else True
+        ),
         eri_storage_mode=eff_eri_mode,
     )
 

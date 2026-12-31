@@ -3088,14 +3088,31 @@ class LocalizedVBDriver:
                         )
                 return _ints, _C_env_all, _D_env_tot_ab
 
+            import os as _os_prog
+            import sys as _sys_prog
+            import time as _time_prog
+
+            _t_emb_init0 = _time_prog.perf_counter()
             ints, C_env_all, D_env_tot_ab = _build_embedded_from_spec_envs(spec_envs)
+            _t_emb_init = _time_prog.perf_counter() - _t_emb_init0
             if spectator_atoms and env_mode == "exact_joint_pk":
                 pyscf_ctx = None
+            if _os_prog.environ.get("PHATPSY_PROGRESS_LOG") == "1":
+                _ch = int(getattr(pyscf_ctx_ab, "_eri_L_cache_hits", 0)) if pyscf_ctx_ab is not None else 0
+                _cm = int(getattr(pyscf_ctx_ab, "_eri_L_cache_misses", 0)) if pyscf_ctx_ab is not None else 0
+                print(
+                    f"[embedding] initial build done (t={_t_emb_init:.2f}s, nao_eff={ints.nao}, cache={_ch}h/{_cm}m)",
+                    file=_sys_prog.stderr,
+                    flush=True,
+                )
 
         embedding_diag["lmin_S_eff"] = float(np.min(np.linalg.eigvalsh(ints.S)))
         embedding_diag["eri_storage"] = str(getattr(ints, "eri_storage_mode", "memory"))
         if getattr(ints, "eri_store", None) is not None:
             embedding_diag["eri_disk_mb"] = float(ints.eri_store.disk_mb)
+        if pyscf_ctx_ab is not None:
+            embedding_diag["eri_L_cache_hits"] = int(getattr(pyscf_ctx_ab, "_eri_L_cache_hits", 0))
+            embedding_diag["eri_L_cache_misses"] = int(getattr(pyscf_ctx_ab, "_eri_L_cache_misses", 0))
 
         # ------------------------------------------------------------------
         # 2. Wavefunction Build & Optimization
@@ -4109,12 +4126,24 @@ class LocalizedVBDriver:
             sc_ci_state: List[Optional[np.ndarray]] = [None]
             sc_total_cycles = 0
 
+            import os as _os_sc
+            import sys as _sys_sc
+            import time as _time_sc
+
+            _sc_wall0 = _time_sc.perf_counter()
+            _sc_prog_on = _os_sc.environ.get("PHATPSY_PROGRESS_LOG") == "1" or not quiet
+
             for sc_iter in range(sc_max):
                 sc_total_cycles = sc_iter + 1
+                _t_emb_s = 0.0
+                _t_inner_s = 0.0
                 if sc_iter > 0:
                     if hasattr(ints, "close"):
                         ints.close()
+                    _t0_emb = _time_sc.perf_counter()
                     ints, C_env_all, D_env_tot_ab = _build_embedded_from_spec_envs(spec_envs)
+                    _t_emb_s = _time_sc.perf_counter() - _t0_emb
+                    _t0_in = _time_sc.perf_counter()
                     embedding_diag["lmin_S_eff"] = float(np.min(np.linalg.eigvalsh(ints.S)))
                     embedding_diag["eri_storage"] = str(getattr(ints, "eri_storage_mode", "memory"))
                     if entangled_bath_mode == "oh_6orb":
@@ -4204,6 +4233,8 @@ class LocalizedVBDriver:
                 else:
                     inner_ok = bool(getattr(opt_res, "success", False))
                 if not inner_ok:
+                    if sc_iter > 0:
+                        _t_inner_s = _time_sc.perf_counter() - _t0_in
                     sc_converged = False
                     sc_stop_reason = "inner_not_converged"
                     sc_history.append({
@@ -4217,6 +4248,8 @@ class LocalizedVBDriver:
                         "inner_converged": False,
                     })
                     break
+                if sc_iter > 0:
+                    _t_inner_s = _time_sc.perf_counter() - _t0_in
 
                 # Extract active parent states and transfer with O(3) + spin_flip + basis policy
                 extracted_by_ia: Dict[int, FrozenEnvironmentAtom] = {}
@@ -4276,6 +4309,17 @@ class LocalizedVBDriver:
                 sc_final_de = delta_e
                 sc_final_dd = float(delta_d)
                 sc_final_dp = float(delta_p)
+                if _sc_prog_on:
+                    _ch_sc = int(getattr(pyscf_ctx_ab, "_eri_L_cache_hits", 0)) if pyscf_ctx_ab is not None else 0
+                    _cm_sc = int(getattr(pyscf_ctx_ab, "_eri_L_cache_misses", 0)) if pyscf_ctx_ab is not None else 0
+                    _de_str = f"{delta_e:.2e}" if delta_e is not None else "n/a"
+                    print(
+                        f"[super_cycle] cycle={sc_total_cycles}/{sc_max} E={float(total_energy):.8f} "
+                        f"dE={_de_str} dD={float(delta_d):.2e} cache={_ch_sc}h/{_cm_sc}m "
+                        f"t_emb={_t_emb_s:.2f}s t_inner={_t_inner_s:.2f}s elapsed={_time_sc.perf_counter() - _sc_wall0:.2f}s",
+                        file=_sys_sc.stderr,
+                        flush=True,
+                    )
 
                 if sc_iter >= 1 and delta_e is not None and delta_e <= sc_etol and delta_d <= sc_dtol:
                     sc_converged = True
@@ -4324,6 +4368,9 @@ class LocalizedVBDriver:
                     spec_envs[s_idx] = m_env
                 sc_prev_energy = float(total_energy)
 
+            if pyscf_ctx_ab is not None:
+                embedding_diag["eri_L_cache_hits"] = int(getattr(pyscf_ctx_ab, "_eri_L_cache_hits", 0))
+                embedding_diag["eri_L_cache_misses"] = int(getattr(pyscf_ctx_ab, "_eri_L_cache_misses", 0))
             super_cycle_info = {
                 "mode": "super_cycle",
                 "variational_status": "non_variational_outer_fixed_point",
@@ -4604,11 +4651,25 @@ class LocalizedVBDriver:
             l_bare = np.array([int(f.l) for f in full_active_basis], dtype=int)
             for ia, a in enumerate(active_atoms):
                 aid = a.id or f"{a.element}{ia + 1}"
+                n_mask_ia = 0
+                if len(active_atoms) > 1 and masks:
+                    _masks_oac = masks[:n_imp_bath_orbs] if n_bath_active > 0 else masks
+                    for _m in _masks_oac:
+                        _m_arr = np.asarray(_m, dtype=int)
+                        _m_bare = _m_arr[_m_arr < n_bare_ao]
+                        if _m_bare.size > 0 and np.all(atom_of_bare[_m_bare] == ia):
+                            n_mask_ia += 1
                 try:
                     k_own = int(np.sum(atom_of_bare == ia))
-                    vals = own_atom_character(_oac_ints, W_oac, ia, min(k_own, W_oac.shape[1]))
+                    k_oac = (
+                        min(k_own, n_mask_ia)
+                        if (len(active_atoms) > 1 and n_mask_ia > 0)
+                        else min(k_own, W_oac.shape[1])
+                    )
+                    vals = own_atom_character(_oac_ints, W_oac, ia, k_oac)
                     oac_map[aid] = [round(float(v), 6) for v in vals]
                 except Exception:
+                    k_oac = 0
                     oac_map[aid] = []
                 # Shell-separated locality for 3d transition metals (Stage 2 R5: Gate 7)
                 if 21 <= _atomic_num(a) <= 30 and oac_map[aid]:
@@ -4637,7 +4698,12 @@ class LocalizedVBDriver:
                                 Msp = Q_sp @ S_oac[idx_sp, :] @ Wo
                                 ssp = np.linalg.svd(Msp, compute_uv=False)
                                 sp_sq = np.sort(ssp ** 2)[::-1]
-                                n_take_sp = min(int(max(1, W_oac.shape[1] - len(core_3d_list))), sp_sq.size)
+                                if len(active_atoms) == 1:
+                                    n_take_sp = min(int(max(1, W_oac.shape[1] - len(core_3d_list))), sp_sq.size)
+                                elif n_mask_ia > 0:
+                                    n_take_sp = min(int(max(1, k_oac - len(core_3d_list))), sp_sq.size)
+                                else:
+                                    n_take_sp = min(1, sp_sq.size)
                                 diff_sp_list = [round(float(v), 6) for v in sp_sq[:n_take_sp]]
                         if core_3d_list:
                             oac_by_shell_map[aid] = {
@@ -5733,6 +5799,8 @@ class LocalizedVBDriver:
                 full_ints.close()
             if ab_ints is not None and ab_ints is not ints and hasattr(ab_ints, "close"):
                 ab_ints.close()
+            if pyscf_ctx_ab is not None and hasattr(pyscf_ctx_ab, "close"):
+                pyscf_ctx_ab.close()
         return state, grad_ctx
 
     def energy_and_gradient(

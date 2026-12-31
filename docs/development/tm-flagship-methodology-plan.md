@@ -1,7 +1,7 @@
 # Transition-Metal Flagship Methodology Unblocking Plan
 
 !!! info "Plan Status"
-    - **Status:** Draft — Plan of Record for Jack's Ruling (`M-R1`–`M-R8`, Dec 30, 2026)
+    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stage M1 complete (PR open for review)
     - **Base Commit:** `8b9c9a6` (PR #162 `gcp_phatpsy_deploy_pipeline`) + GCP 12-hr / `$100/mo` / `OMP_NUM_THREADS=4` update (Dec 30, 2026)
     - **Governing Specs:** `docs/development/flagship-revisit-audit.md` (original audit `R1`–`R10`, Q&A, Dec 30 interim rulings), `docs/development/spin-catalysis-flagship-acceptance-spec.md` (Nov 22, 2026), `docs/development/super-cycle-audit.md`, `docs/development/spectator-library-audit.md`, `docs/development/valence-config-ci-audit.md`, `docs/development/gcp-deployment-plan.md`
     - **MkDocs Nav:** Intentionally excluded from `mkdocs.yml` `nav` per `docs/development/` plans-of-record convention.
@@ -102,6 +102,31 @@ Using measured Cloud Run speed (`~3–4×` active speedup over local `THREADS=1`
   - Cached vs. uncached `oh_6orb` super-cycle matches to `<= 1e-12 Ha` and `<= 1e-10` on 1-RDM.
   - `MemmapERIStore(n_eff)` unit test passes with `n_bath = 6`.
   - GCP run of full matched `DZ` `Ni1/Ni12` `oh_6orb` (`2S_z ∈ {0, 2, 4}`) + C1-separated post-VB `MC-PDFT` (`ftPBE`, grid 4) + `QDPT-SOC` (`qdpt_somf`), reported honestly against `0.61 ± 0.01 μ_B/atom` (zero tuning).
+
+### 2.1 Stage M1 Execution Summary (`DZ_mixed` Bulk Ni `oh_6orb` + `390`-AO `STO-6G` Scaling Finding)
+
+All Stage M1 code deliverables landed and passed unit/parity verification (`phatpsy/embedding.py`, `phatpsy/multicenter_integrals.py`, `phatpsy/vb_driver.py`, `tests/test_stage_m1_r4b_ao2mo_cache.py`):
+
+- `L`-invariant `ao2mo` caching + opt-in cross-job disk cache (`PHATPSY_ERI_L_CACHE_DIR`, `1.75 MB` `.npz` for `n_eff=36`, bit-identical `0.0` round-trip).
+- `pyscf_direct_jk` (`scf.hf.get_jk(..., hermi=1)` with incremental `dD` Fock) replacing slow `s2kl` `mo_L_py=None` `J/K` loops for `nao_py > 220` (and in `pyscf_jk_from_ctx`).
+- `MemmapERIStore(n_A)` $\to$ `MemmapERIStore(n_eff)` fix (`phatpsy/embedding.py:758`) and `_owns_eri_store` lifecycle guard.
+- Multi-active-atom `own_atom_character` / `own_atom_character_by_shell` attribution fix (`phatpsy/vb_driver.py:4611–4670`) — zero admission gates loosened.
+- Bundled curated catalog populated (`phatpsy/data/spectator_library/catalog.json`): 3 lossless v2 Ni `SZ/STO-6G` entries passing all 11 admission gates (`Ni_bulk_fcc_oh6orb_SZ`, `Ni_bulk_fcc_single_config_SZ`, `Ni_surface_100_fcc_SZ`; `verify_all ok=True`).
+- Fine-grained `PHATPSY_PROGRESS_LOG=1` timing/ETA instrumentation (`[super_cycle]`, `[embedding]`, 10%-block `[ao2mo]`).
+
+**Local `DZ_mixed` Bulk FCC `Ni1/Ni12` `oh_6orb` Campaign (`data/diagnostics/bulk_ni_dz_mixed_oh6orb_run.json`, `30.4 min` total, `` `$0.00` ``):**
+`DZ` active `Ni1` (`30` AOs, unlocking `15` virtual valence AOs) / `SZ` spectators `Ni12` (`15` AOs each), `nao_full=210` (in-core `s8`), `nao_eff=36`, `super_cycle_basis_mismatch="project"`:
+
+| Run (`DZ_mixed`, `STO-6G`) | Energy (`Ha`) | SC Conv (`cyc`) | `min_ov` | Cache (`h/m`) | `-V/T` | `n_3d` / `n_cond` | `mu_tot` (`μ_B`) | Wall (`s`) | RSS (`MB`) |
+| :--- | ---: | :---: | ---: | :---: | ---: | :---: | ---: | ---: | ---: |
+| `bulk_ni_dz_mixed_2sz4` *(winner)* | `-19523.73493434` | `True` (`5`) | `0.9716` | `4h/1m` | `1.999613` | `7.9998` / `2.0000` | `1.9999` *(spin)* | `775.0` | `4022` |
+| `bulk_ni_dz_mixed_2sz2` | `-19516.58300351` | `True` (`15`) | `0.9716` | `14h/1m` | `1.999248` | `7.9998` / `2.0000` | `0.0121` *(spin)* | `1043.9` | `3887` |
+| `bulk_ni_dz_mixed_2sz0` | `-19516.66269272` | `False` (`20`) | `0.9716` | `19h/1m` | `1.999252` | `7.9998` / `2.0000` | `1.9981` *(spin)* | `1339.2` | `3975` |
+| `bulk_ni_dz_mixed_oh6orb_qdpt_soc` (`2S_z*=4`) | `-19523.73493429` | `True` (`6`) | `0.9716` | **`6h/0m`** | `1.999613` | `7.9998` / `2.0000` | **`2.0038`** (`μ_L=+0.0038`) | `467.7` | `3933` |
+| `bulk_ni_dz_mixed_oh6orb_mc_pdft` (`ftPBE`, C1) | `-19538.22389004` | `True` (`6`) | `0.9716` | **`6h/0m`** | `1.999613` | `7.9998` / `2.0000` | `1.9999` *(spin)* | `479.3` | `3818` |
+
+- **Honest benchmark verdict (`0.61 ± 0.01 μ_B/atom`, zero tuning):** `DZ_mixed` + `QDPT-SOC` (`qdpt_somf`, `24` spin-free states, SOC lowering `-0.234 mHa`, `mu_spin_so = 2.0081`, `mu_total_so = 2.0119`) yields **`mu_total = 2.0038 μ_B`** (`delta = +1.394 μ_B`, `within_gate: False`), down **`-0.733 μ_B`** from `SZ`'s `2.737 μ_B` purely via `DZ` radial relaxation + orbital quenching, while remaining locked in `d^8 s^2` (`n_3d = 7.9998`, `n_cond = 2.0000`). Wave 2 achieved **`6h/0m` (`100%` disk-cache hit)** via the persisted `1.75 MB` `.npz`, cutting initial build from `654 s` $\to$ `358 s` (`1.83×`).
+- **Full matched `DZ` (`390` AOs) `STO-6G` finding & Dec 31 GCP timeout:** Three initial GCP matched-`DZ` executions (`2S_z ∈ {0, 2, 4}`) timed out at `43,200 s` (`12 hr`, `` `~$15.04` `` est.), exposing the `mo_L_py=None` `s2kl` `J/K` bug now fixed by `pyscf_direct_jk`. A direct 45-second local block benchmark on `Ni13 DZ` (`nao=390, nbas=182, npgto=2,340, nblk=78, total_pairs=3,081`) measured **`7.86–21.19 s` per `s2kl` block** (`~10.3 CPU-hr` for a single one-time exact 4-center `STO-6G` `ao2mo` pass on the compact `9.4 Bohr` 3D cuboctahedron — consistent with `data/diagnostics/track_b_out_of_core.json`'s `3,936.8 s` on `410` AOs). Full matched `DZ` (`390+` AOs) therefore remains cleanly motivated for Track B-2 (`CD-ERI` / `DF`).
 
 ---
 
