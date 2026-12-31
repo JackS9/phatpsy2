@@ -292,6 +292,7 @@ class ControlConfig:
     vb_ci_state_average_degeneracy: bool = False  # Equal-weight state-average degenerate CI ground-state multiplets
     vb_ci_degeneracy_tol_ha: float = 1.0e-5  # Degeneracy window (Ha) for state-averaging CI roots
     vb_ci_state_average_max_roots: int = 8  # Maximum number of lowest CI roots inspected for degeneracy state-averaging
+    state_weights: Optional[List[float]] = None  # Fixed-weight state-averaged CAS/MaskedVB root weights (normalized to sum=1.0; e.g. [0.5, 0.5] for SA(2))
     soc_mode: str = "none"  # Spin-orbit coupling mode ('none', 'qdpt_somf', or 'qdpt_1e')
     soc_nroots: int = 16  # Lowest spin-free roots per spin sector included in QDPT-SOC state interaction
     soc_include_delta_ms: bool = True  # Include Delta M_S = +/-1 (and symmetric multiplet) spin sectors in QDPT-SOC
@@ -623,6 +624,42 @@ class ControlConfig:
                 f"got {self.vb_ci_state_average_max_roots!r}"
             )
         self.vb_ci_state_average_max_roots = int(self.vb_ci_state_average_max_roots)
+        if self.state_weights is not None:
+            if not isinstance(self.state_weights, (list, tuple)) or len(self.state_weights) == 0:
+                raise ValueError(
+                    "ControlConfig.state_weights must be a non-empty list of non-negative finite floats."
+                )
+            sw_vals: List[float] = []
+            for sw_raw in self.state_weights:
+                if (
+                    isinstance(sw_raw, bool)
+                    or not isinstance(sw_raw, (int, float))
+                    or not math.isfinite(float(sw_raw))
+                    or float(sw_raw) < 0.0
+                ):
+                    raise ValueError(
+                        "ControlConfig.state_weights entries must be non-negative finite numbers, "
+                        f"got {sw_raw!r}"
+                    )
+                sw_vals.append(float(sw_raw))
+            sw_total = sum(sw_vals)
+            if sw_total <= 0.0:
+                raise ValueError("ControlConfig.state_weights must have a strictly positive sum.")
+            self.state_weights = [v / sw_total for v in sw_vals]
+            if self.vb_ci_state_average_degeneracy:
+                raise ValueError(
+                    "Cannot combine explicit ControlConfig.state_weights with "
+                    "vb_ci_state_average_degeneracy=True; choose one state-averaging mode."
+                )
+            if len(self.state_weights) > 1:
+                if self.vb_ci_mode != "cas":
+                    raise ValueError(
+                        "ControlConfig.state_weights with >1 root currently requires vb_ci_mode='cas'."
+                    )
+                if self.entangled_bath != "none":
+                    raise ValueError(
+                        "ControlConfig.state_weights with >1 root is not supported with entangled_bath!='none'."
+                    )
         self.soc_mode = str(self.soc_mode or "none").strip().lower()
         if self.soc_mode not in VALID_SOC_MODES:
             raise ValueError(
@@ -1017,7 +1054,7 @@ class ControlConfig:
             "spectator_projector_mode", "super_cycle_neutrality_guard",
             "entangled_bath", "entangled_bath_neutrality",
             "vb_ci_state_average_degeneracy", "vb_ci_degeneracy_tol_ha",
-            "vb_ci_state_average_max_roots",
+            "vb_ci_state_average_max_roots", "state_weights",
             "soc_mode", "soc_nroots", "soc_include_delta_ms",
             "soc_quantization_axis", "soc_somf_primitives",
             "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",

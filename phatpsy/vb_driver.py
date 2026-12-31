@@ -2159,6 +2159,9 @@ class LocalizedVBDriver:
             return False
         if bool(getattr(ctrl, "vb_ci_state_average_degeneracy", False)):
             return False
+        _sw_chk = getattr(ctrl, "state_weights", None)
+        if _sw_chk is not None and len(_sw_chk) > 1:
+            return False
         if str(getattr(ctrl, "entangled_bath", "none") or "none").strip().lower() != "none":
             return False
         if (
@@ -2540,16 +2543,22 @@ class LocalizedVBDriver:
         vb_ci_sa_deg = bool(getattr(ctrl, "vb_ci_state_average_degeneracy", False))
         vb_ci_deg_tol = float(getattr(ctrl, "vb_ci_degeneracy_tol_ha", 1.0e-5))
         vb_ci_sa_max_roots = int(getattr(ctrl, "vb_ci_state_average_max_roots", 8))
-        ci_solver_config: Optional[Dict[str, Any]] = (
-            {
+        sa_weights_ctrl = getattr(ctrl, "state_weights", None)
+        if sa_weights_ctrl is not None:
+            ci_solver_config: Optional[Dict[str, Any]] = {
+                "mode": vb_ci_mode,
+                "state_weights": [float(w) for w in sa_weights_ctrl],
+                "fci_n_threads": getattr(ctrl, "fci_n_threads", None),
+            }
+        elif vb_ci_sa_deg and vb_ci_mode == "cas":
+            ci_solver_config = {
                 "mode": "cas",
                 "state_average_degeneracy": True,
                 "degeneracy_tol_ha": vb_ci_deg_tol,
                 "state_average_max_roots": vb_ci_sa_max_roots,
             }
-            if (vb_ci_sa_deg and vb_ci_mode == "cas")
-            else None
-        )
+        else:
+            ci_solver_config = None
         ci_orb_meta: Optional[Tuple[List[int], List[str], List[Dict[str, int]]]] = None
         if entangled_bath_mode != "none":
             if len(active_atoms) != 1:
@@ -3194,6 +3203,7 @@ class LocalizedVBDriver:
         can_use_diatomic_1c_model = (
             len(active_atoms) == 2
             and not spectator_atoms
+            and sa_weights_ctrl is None
             and domain_mode == "strict_1c"
             and _specs_are_strict_1c(vb_orbital_specs)
             and (vb_wf in ("covalent", "pp", "hl") or (method_name == "localized_vb" and vb_wf == "cas"))
@@ -4045,6 +4055,7 @@ class LocalizedVBDriver:
                 )
                 model, roles, masks, nelec_act, opt_res = selected
             else:
+                sa_ci_state: List[Any] = [None]
                 model = MaskedVB(ints, roles, masks, nelec_act, ci_solver_config=ci_solver_config)
                 if warm is not None and len(warm) == len(masks) and np.asarray(warm).shape[1] == ints.nao:
                     x0 = model.pack([np.asarray(w, dtype=float) for w in warm])
@@ -4053,7 +4064,9 @@ class LocalizedVBDriver:
                 if casci_no_opt:
                     opt_res = _eval_masked_vb_casci_no_opt(model, x0)
                 else:
-                    opt_res = optimize_masked_vb(model, x0, maxiter=maxiter, gtol=gtol)
+                    opt_res = optimize_masked_vb(
+                        model, x0, maxiter=maxiter, gtol=gtol, ci_state=sa_ci_state
+                    )
 
         if not used_localized_vb_model and entangled_bath_mode != "oh_6orb":
             if eff_mask_hops == 1 and model is not None and opt_res is not None and domain_mode != "delocalized":
@@ -4085,7 +4098,13 @@ class LocalizedVBDriver:
                 if casci_no_opt:
                     opt_res = _eval_masked_vb_casci_no_opt(model, x0_1hop)
                 else:
-                    opt_res = optimize_masked_vb(model, x0_1hop, maxiter=maxiter, gtol=gtol)
+                    opt_res = optimize_masked_vb(
+                        model,
+                        x0_1hop,
+                        maxiter=maxiter,
+                        gtol=gtol,
+                        ci_state=(sa_ci_state if sa_weights_ctrl is not None else None),
+                    )
             orbs_conv = model.orbitals(opt_res.x)
             if eff_mask_hops == 1 and strict_masks_ref is not None and is_core_flags_mh is not None:
                 tail_weights_info = compute_lowdin_tail_weights(
@@ -5125,6 +5144,60 @@ class LocalizedVBDriver:
             state_dict["state_averaged_roots"] = int(rdm_info["state_averaged_roots"])
         if rdm_info.get("state_average_energies") is not None:
             state_dict["state_average_energies"] = list(rdm_info["state_average_energies"])
+        if rdm_info.get("state_average_weights") is not None:
+            _sa_ws = list(rdm_info["state_average_weights"])
+            _sa_es = list(rdm_info["state_average_energies"])
+            _sa_s2s = list(rdm_info["state_average_s_squared"])
+            _sa_d1as = list(rdm_info["root_dm1_act_a"])
+            _sa_d1bs = list(rdm_info["root_dm1_act_b"])
+            _sa_noccs = list(rdm_info["root_nat_occ"])
+            _sa_ddets = list(rdm_info["root_dominant_determinants"])
+            _Dc_emb = (Ci_emb @ Ci_emb.T) if Ci_emb.shape[1] > 0 else np.zeros((ints.nao, ints.nao), dtype=float)
+            _e0_sa = float(_sa_es[0])
+            _sa_roots_meta: List[Dict[str, Any]] = []
+            for _r_idx, (_w_r, _e_r, _s2_r, _d1a_r, _d1b_r, _nocc_r, _ddet_r) in enumerate(
+                zip(_sa_ws, _sa_es, _sa_s2s, _sa_d1as, _sa_d1bs, _sa_noccs, _sa_ddets)
+            ):
+                _da_emb_r = _Dc_emb + Ca_emb @ _d1a_r @ Ca_emb.T
+                _db_emb_r = _Dc_emb + Ca_emb @ _d1b_r @ Ca_emb.T
+                if L_proj is not None and C_core_active.shape[1] > 0 and L_proj.shape[0] == n_bare_ao:
+                    _da_bare_r = C_core_active @ C_core_active.T + L_proj @ _da_emb_r @ L_proj.T
+                    _db_bare_r = C_core_active @ C_core_active.T + L_proj @ _db_emb_r @ L_proj.T
+                else:
+                    _da_bare_r = _da_emb_r
+                    _db_bare_r = _db_emb_r
+                _ga_r, _, _ = _lowdin_atomic_charges(
+                    _da_bare_r, S_for_pop, atom_of_bare, [0.5 * z for z in z_eff_active]
+                )
+                _gb_r, _, _ = _lowdin_atomic_charges(
+                    _db_bare_r, S_for_pop, atom_of_bare, [0.5 * z for z in z_eff_active]
+                )
+                _sa_roots_meta.append({
+                    "root_index": int(_r_idx),
+                    "weight": float(_w_r),
+                    "energy_ha": float(_e_r),
+                    "s_squared": float(_s2_r),
+                    "multiplicity": float(1.0 + math.sqrt(max(0.0, 1.0 + 4.0 * float(_s2_r)))),
+                    "active_natural_occupations": list(_nocc_r),
+                    "atom_lowdin_spins": {
+                        aid_s: float(_ga_r[ia_s] - _gb_r[ia_s])
+                        for ia_s, aid_s in enumerate(active_atom_ids_list)
+                    },
+                    "atom_net_charges": {
+                        aid_s: float(z_eff_active[ia_s] - (_ga_r[ia_s] + _gb_r[ia_s]))
+                        for ia_s, aid_s in enumerate(active_atom_ids_list)
+                    },
+                    "dominant_determinants": list(_ddet_r),
+                })
+            state_dict["state_average"] = {
+                "n_roots": int(len(_sa_ws)),
+                "weights": _sa_ws,
+                "sa_energy_ha": float(total_energy),
+                "root_energies_ha": _sa_es,
+                "excitation_energies_ha": [float(er - _e0_sa) for er in _sa_es],
+                "excitation_energies_ev": [float((er - _e0_sa) * HARTREE_TO_EV) for er in _sa_es],
+                "roots": _sa_roots_meta,
+            }
         if oac_by_shell_map:
             state_dict["own_atom_character_by_shell"] = oac_by_shell_map
         if entangled_bath_diag is not None:
@@ -5752,6 +5825,8 @@ class LocalizedVBDriver:
         state = CalculationState(state_dict, deck=deck)
         if _mc_pdft_wf_attr is not None:
             object.__setattr__(state, "_mc_pdft_wf", _mc_pdft_wf_attr)
+        if rdm_info.get("state_average_weights") is not None and rdm_info.get("civecs_deg") is not None:
+            object.__setattr__(state, "_sa_civecs", list(rdm_info["civecs_deg"]))
         grad_ctx: Optional[Dict[str, Any]] = None
         can_build_sto_grad = (
             return_grad_context
@@ -5760,6 +5835,7 @@ class LocalizedVBDriver:
             and not run_super_cycle
             and vb_ci_mode == "cas"
             and not vb_ci_sa_deg
+            and not (sa_weights_ctrl is not None and len(sa_weights_ctrl) > 1)
             and entangled_bath_mode == "none"
             and integral_backend == "sto_ng"
             and vb_wf == "cas"
