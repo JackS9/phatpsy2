@@ -1,9 +1,9 @@
 # PHATPSY 2.0 GCP Deployment Plan & Operations Runbook
 
 This document records the production Google Cloud Platform (GCP) deployment of
-**PHATPSY 2.0** implementing the Dec 24, 2026 architectural rulings (and Dec 29,
-2026 go-ahead) under a strict **\$50/month hard cap** with **\$0 idle compute
-cost**.
+**PHATPSY 2.0** implementing the Dec 24, 2026 architectural rulings (and Dec 30,
+2026 budget/timeout/threading update) under a strict **\$100/month hard cap**
+with **\$0 idle compute cost**.
 
 !!! note "Zero-Secret Policy"
     No API keys, tokens, or OAuth credentials are stored in git. All runtime
@@ -14,10 +14,11 @@ cost**.
 
 | Ruling | Implementation |
 | :--- | :--- |
-| **Compute shape** | Cloud Run Services (`phatpsy-console`, `phatpsy-api`, `min-instances=0`) + Cloud Run Job (`phatpsy-worker`, 4 vCPU / 8 GiB, `max-retries=0`). Zero external Load Balancer (avoids ~\$18/mo fixed cost). |
+| **Compute shape** | Cloud Run Services (`phatpsy-console`, `phatpsy-api`, `min-instances=0`, `PHATPSY_MAX_CONCURRENT_JOBS=5`, `PHATPSY_MAX_JOB_WALL_S=43200`) + Cloud Run Job (`phatpsy-worker`, 4 vCPU / 8 GiB, `--task-timeout=43200s` = 12 hr, `max-retries=0`). Zero external Load Balancer (avoids ~\$18/mo fixed cost). |
+| **Worker threading (outside CI)** | CI remains pinned at `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1` (`AGENTS.md` §4.6). On `phatpsy-worker`, `OPENBLAS_NUM_THREADS=1` avoids oversubscription inside the 4-thread integral pool while `OMP_NUM_THREADS=4` and `PHATPSY_FCI_THREADS=4` unlock bit-identical OpenMP scaling in `fci_apply_h_act_sym` (recorded in `provenance.where_ran`). |
 | **Auth (IAP allowlist + API key)** | `phatpsy-console`: direct Cloud Run IAP (`--iap`) allowing only `jack.a.smith@gmail.com` (`PHATPSY_AUTH_MODE=iap`). `phatpsy-api`: API-key auth (`PHATPSY_AUTH_MODE=api_key`) backed by Secret Manager `phatpsy-api-keys`. |
 | **Storage** | Firestore Native `(default)` in `us-central1` (`phatpsy_jobs`, `phatpsy_spectator_library`) + GCS bucket `<PROJECT_ID>-artifacts` (uniform access, public access prevention enforced). |
-| **Hard \$50/mo cap & kill switch** | Project-scoped Cloud Billing Budget (\$50 USD/mo; alerts at 50/80/90/100%) → Pub/Sub topic `phatpsy-billing-alerts` → private Cloud Run Service `phatpsy-killswitch`. Stops compute only; storage remains readable. |
+| **Hard \$100/mo cap & kill switch** | Project-scoped Cloud Billing Budget (\$100 USD/mo; alerts at 50/80/90/100%) → Pub/Sub topic `phatpsy-billing-alerts` → private Cloud Run Service `phatpsy-killswitch`. Stops compute only; storage remains readable. |
 | **Storage alerts & lifecycle** | GCS lifecycle (`deploy/gcp/gcs-lifecycle.json`): delete `phatpsy/results/` after 90 days; abort incomplete multipart uploads after 7 days. Cloud Monitoring alert emails when bucket size exceeds 10 GiB. |
 | **Container registries** | GitHub Actions (`.github/workflows/container.yml`) continues publishing `ghcr.io/jacks9/phatpsy2` for BYO-cloud users. GCP Artifact Registry (`us-central1-docker.pkg.dev/<PROJECT_ID>/phatpsy`) holds pinned `@sha256:...` digests with a keep-5/14d-untagged cleanup policy. |
 | **Provenance (`where_ran`)** | Every API response and worker result includes `provenance.where_ran` (`venue`, `blas_backend`, `threads_env`, `build_commit`, `container_digest`, `machine_profile`, optional `peak_rss_mb`). |
@@ -52,7 +53,7 @@ When the billing budget emits `costAmount >= budgetAmount` or
 # Inspect service ingress, worker IAM, and active executions
 ./deploy/gcp/killswitch_control.sh status
 
-# Safe non-destructive verification (simulates $55/$50 alert with dryRun=true)
+# Safe non-destructive verification (simulates $110/$100 alert with dryRun=true)
 ./deploy/gcp/killswitch_control.sh dry-run
 
 # Manually trigger hard compute stop
@@ -79,7 +80,7 @@ Supply only the secret portion (after `jack-cli:`) via `X-API-Key: <secret>` or
 - **Cloud Build:** 2,500 free build-minutes/mo on default pool.
 - **Cloud Run Services:** 2M requests and 180k vCPU-s free/mo; scale to zero when idle.
 - **Cloud Run Job (`phatpsy-worker`, 4 vCPU / 8 GiB):** billed only while a job runs (roughly \$0.000116/s ≈ \$0.42/hour active compute).
-- **Hard cap:** **\$50.00/mo** enforced by `phatpsy-monthly-cap-50usd` + `phatpsy-killswitch`.
+- **Hard cap:** **\$100.00/mo** enforced by `phatpsy-monthly-cap-100usd` + `phatpsy-killswitch`.
 
 ## 6. BYO-Cloud Notes
 

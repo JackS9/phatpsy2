@@ -119,7 +119,7 @@ class SubprocessJobDispatcher:
         store: JobStore,
         *,
         data_dir: Optional[Union[str, Path]] = None,
-        max_job_wall_s: int = 14400,
+        max_job_wall_s: int = 43200,
         env_overrides: Optional[Mapping[str, str]] = None,
         command_builder: Optional[Callable[[str], list[str]]] = None,
     ) -> None:
