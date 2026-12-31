@@ -44,7 +44,10 @@ from scratch.
 | **Cloud** | Firestore + GCS (`PHATPSY_STORAGE_BACKEND=firestore`, `PHATPSY_ARTIFACT_BACKEND=gcs`) | Writable (`owner_subject`-scoped) | Multi-user shared API deployments |
 
 Resolution checks the writable user/cloud tier first (allowing local shadowing) before
-falling back to the bundled curated catalog.
+falling back to the bundled curated catalog. The bundled catalog ships lossless v2
+admitted Ni `SZ/STO-6G` states for bulk FCC Ni (`Ni_bulk_fcc_oh6orb_SZ`,
+`Ni_bulk_fcc_single_config_SZ`) and the clean `Ni(100)` surface
+(`Ni_surface_100_fcc_SZ`).
 
 ---
 

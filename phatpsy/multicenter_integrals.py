@@ -897,6 +897,22 @@ class PySCFSTOContext:
     fixed_atom_indices: Optional[Tuple[int, ...]] = None
     _eri_s8: Optional[np.ndarray] = field(default=None, repr=False)
     _last_jk_cache: Optional[Tuple[np.ndarray, np.ndarray, np.ndarray]] = field(default=None, repr=False)
+    _eri_L_cache: Optional[Dict[str, Any]] = field(default=None, repr=False)
+    _eri_L_cache_hits: int = field(default=0, repr=False)
+    _eri_L_cache_misses: int = field(default=0, repr=False)
+    _direct_jk_incr_cache: Dict[str, Tuple[np.ndarray, np.ndarray, np.ndarray, int]] = field(
+        default_factory=dict, repr=False
+    )
+
+    def close(self) -> None:
+        """Release any cached back-projected memmap ERI store owned by this context."""
+        self._direct_jk_incr_cache.clear()
+        cache = self._eri_L_cache
+        self._eri_L_cache = None
+        if isinstance(cache, dict):
+            store = cache.get("eri_store")
+            if store is not None and hasattr(store, "close"):
+                store.close()
 
 
 # Single-entry module cache for fixed-substrate 8-fold symmetric ERI tensor: (key, eri_s8_fixed)
@@ -1308,14 +1324,24 @@ def _pyscf_jk_and_ao2mo_direct_parallel(
             if vk_q is not None:
                 vk[q0:q1, :] += vk_q
 
+    import sys as _sys_ao
+    import time as _time_ao
+
+    _ao_prog_on = os.environ.get("PHATPSY_PROGRESS_LOG") == "1" and nblk >= 10
+    _t_ao0 = _time_ao.perf_counter()
+    if q_max > 0.0:
+        _bqs_by_bp = [[bq for bq in range(bp + 1) if q_blk[bp, bq] * q_max >= 1.0e-14] for bp in range(nblk)]
+    else:
+        _bqs_by_bp = [list(range(bp + 1)) for bp in range(nblk)]
+    _total_pairs = sum(len(x) for x in _bqs_by_bp)
+    _done_pairs = 0
+    _next_pct = 10.0
+
     max_in_flight = max(2, workers * 2)
     ex = ThreadPoolExecutor(max_workers=workers) if workers > 1 else None
     try:
         for bp in range(nblk):
-            if q_max > 0.0:
-                bqs = [bq for bq in range(bp + 1) if q_blk[bp, bq] * q_max >= 1.0e-14]
-            else:
-                bqs = list(range(bp + 1))
+            bqs = _bqs_by_bp[bp]
             if not bqs:
                 continue
 
@@ -1366,6 +1392,20 @@ def _pyscf_jk_and_ao2mo_direct_parallel(
                     r0 = a * (a + 1) // 2
                     eri_s4_L[r0 : r0 + a + 1, :] += Lp[:, : a + 1].T @ Q3_off[:, a, :]
                 del Q3_off, Q3_diag, Q3_sum
+            _done_pairs += len(bqs)
+            if _ao_prog_on and _total_pairs > 0:
+                _pct = 100.0 * float(_done_pairs) / float(_total_pairs)
+                if _pct >= _next_pct or _done_pairs == _total_pairs:
+                    _el = _time_ao.perf_counter() - _t_ao0
+                    _eta = _el * (float(_total_pairs - _done_pairs) / max(float(_done_pairs), 1.0))
+                    print(
+                        f"[ao2mo] {_pct:5.1f}% (bp={bp + 1}/{nblk}, pairs={_done_pairs}/{_total_pairs}, "
+                        f"elapsed={_el:.1f}s, eta={_eta:.1f}s)",
+                        file=_sys_ao.stderr,
+                        flush=True,
+                    )
+                    while _next_pct <= _pct:
+                        _next_pct += 10.0
     finally:
         if ex is not None:
             ex.shutdown(wait=True)
@@ -1396,6 +1436,53 @@ def build_pyscf_eri_s4_memmap(
         eri_s4_out=store.s4,
         compute_jk=False,
     )
+
+
+def pyscf_direct_jk(
+    pyscf_ctx: PySCFSTOContext,
+    dms_py: np.ndarray,
+    *,
+    incremental_key: Optional[str] = None,
+    max_incr_steps: int = 8,
+    max_dd_inf: float = 0.25,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Compute ``(J, K)`` in PySCF AO order via ``scf.hf.get_jk(..., hermi=1)`` with optional incremental ``dD``.
+
+    Uses PySCF's 8-fold symmetric C direct driver with Schwarz ``dm_cond`` screening
+    (and single-pass evaluation for stacked ``[D_a, D_b]``), reusing the previous
+    ``(D, J, K)`` baseline across small density updates when ``incremental_key`` is given.
+    """
+    from pyscf import scf
+
+    dms_arr = np.asarray(dms_py, dtype=float)
+    cache_map = getattr(pyscf_ctx, "_direct_jk_incr_cache", None)
+    if incremental_key is not None and isinstance(cache_map, dict):
+        entry = cache_map.get(incremental_key)
+        if entry is not None:
+            prev_dm, prev_vj, prev_vk, n_incr = entry
+            if prev_dm.shape == dms_arr.shape:
+                dD = dms_arr - prev_dm
+                dd_inf = float(np.max(np.abs(dD)))
+                if dd_inf == 0.0:
+                    return prev_vj.copy(), prev_vk.copy()
+                if dd_inf <= float(max_dd_inf) and int(n_incr) < int(max_incr_steps):
+                    dvj, dvk = scf.hf.get_jk(pyscf_ctx.mol, dD, hermi=1)
+                    vj = prev_vj + np.asarray(dvj, dtype=float)
+                    vk = prev_vk + np.asarray(dvk, dtype=float)
+                    cache_map[incremental_key] = (
+                        dms_arr.copy(),
+                        vj.copy(),
+                        vk.copy(),
+                        int(n_incr) + 1,
+                    )
+                    return vj, vk
+
+    vj_raw, vk_raw = scf.hf.get_jk(pyscf_ctx.mol, dms_arr, hermi=1)
+    vj = np.asarray(vj_raw, dtype=float)
+    vk = np.asarray(vk_raw, dtype=float)
+    if incremental_key is not None and isinstance(cache_map, dict):
+        cache_map[incremental_key] = (dms_arr.copy(), vj.copy(), vk.copy(), 0)
+    return vj, vk
 
 
 def pyscf_jk_from_ctx(
@@ -1430,9 +1517,7 @@ def pyscf_jk_from_ctx(
             pyscf_ctx._eri_s8 = eri_s8
         vj, vk = scf._vhf.incore(eri_s8, dm_py, 1, 1, 1)
     else:
-        vj, vk, _ = _pyscf_jk_and_ao2mo_direct_parallel(
-            pyscf_ctx.mol, dm_py, mo_L_py=None, max_workers=max_workers
-        )
+        vj, vk = scf.hf.get_jk(pyscf_ctx.mol, dm_py, hermi=1)
     J_ao = ao_map.T @ np.asarray(vj, dtype=float) @ ao_map
     K_ao = ao_map.T @ np.asarray(vk, dtype=float) @ ao_map
     J_sym = 0.5 * (J_ao + J_ao.T)

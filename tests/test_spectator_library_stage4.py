@@ -159,7 +159,13 @@ def test_rest_api_spectator_library_end_to_end_ni2_sz(tmp_path: Path) -> None:
 
         m_near = client.post(
             "/api/v1/spectator-library/match",
-            json={"element": "Ni", "site_class": "bulk", "basis_name": "SZ", "role": "cycle0"},
+            json={
+                "element": "Ni",
+                "site_class": "bulk",
+                "basis_name": "SZ",
+                "role": "cycle0",
+                "include_bundled": False,
+            },
         )
         assert m_near.status_code == 200
         assert m_near.json()["matches"][0]["entry_id"] == eid
