@@ -1,7 +1,7 @@
 # Transition-Metal Flagship Methodology Unblocking Plan
 
 !!! info "Plan Status"
-    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stage M1 merged (PR #164, `62c36fc`); Stage M2 complete (PR open for review)
+    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stage M1 merged (PR #164, `62c36fc`); Stage M2 merged (PR #165, `fc455eb`); Stage M3 complete (PR open for review)
     - **Base Commit:** `8b9c9a6` (PR #162 `gcp_phatpsy_deploy_pipeline`) + GCP 12-hr / `$100/mo` / `OMP_NUM_THREADS=4` update (Dec 30, 2026)
     - **Governing Specs:** `docs/development/flagship-revisit-audit.md` (original audit `R1`–`R10`, Q&A, Dec 30 interim rulings), `docs/development/spin-catalysis-flagship-acceptance-spec.md` (Nov 22, 2026), `docs/development/super-cycle-audit.md`, `docs/development/spectator-library-audit.md`, `docs/development/valence-config-ci-audit.md`, `docs/development/gcp-deployment-plan.md`
     - **MkDocs Nav:** Intentionally excluded from `mkdocs.yml` `nav` per `docs/development/` plans-of-record convention.
@@ -172,6 +172,29 @@ All Stage M2 (`R9a`) deliverables landed across `phatpsy/embedding.py` (`_weight
 - **Acceptance & oracles:**
   - Exact parity vs. PySCF `mcscf.CASSCF(...).state_average_(weights)` (`<= 1e-8 Ha` per root) on `LiF` `SA(2)-CAS(2,2)` and `N2` / `H2O` `SA(2)`.
   - Smooth, monotonic, cusp-free energies on `EO -> AA` `TS1` (`C1–O1 = 4.20..4.65 Bohr`) and 6-point `NO/Ni(100)` `TS_diss` ridge scan.
+
+### 4.1 Stage M3 Execution Summary (`SA-CASSCF` Phase A)
+
+All Stage M3 deliverables landed across `phatpsy/schema.py` (`ControlConfig.state_weights` with validation/normalization to sum `1.0`, default `None` stripped in `to_dict()` preserving `deck_hash` invariance), `phatpsy/localized_vb.py` (`_fci_state_averaged`, `_fci_state_averaged_spin_split`, multi-root Ritz warm-start persistence in `ci_state[0]`, Fortran `fci_apply_h_act_sym` acceleration, weighted 1-/2-RDMs, per-root RDMs/natural occupations/dominant determinants), `phatpsy/vb_driver.py` (`has_analytical_gradient` gated `False` for `len(state_weights) > 1`, `state_average` result payload with bare-AO Löwdin atom spins/charges, non-serialized `_sa_civecs` attached for Stage M4), and `docs/user/yaml/overview.md`.
+
+**Independent Oracles (`SZ/STO-6G`, `tests/test_stage_m3_sa_casscf_phase_a.py`):**
+
+| Oracle Check | System / Setup | Result | Gate |
+| :--- | :--- | :--- | :---: |
+| PySCF `SA(2)-CASSCF` parity | `LiF` `CAS(2,2)` `[0.5, 0.5]` & `[0.7, 0.3]` | `E_SA` & per-root `<= 1e-8 Ha`, `S^2 <= 1e-10` | **PASS** |
+| PySCF `SA(2)-CASSCF` stationary-point oracle | `H2O` `CAS(4,4)` `[0.5, 0.5]` (cold-seeded*) | `dE_SA = 3.76e-11 Ha`, `max\|dE_r\| = 1.68e-12 Ha`, `\|\|mc.get_grad()\|\| = 3.41e-07` | **PASS** |
+| PySCF `SA(2)-CASSCF` parity | `N2` `CAS(6,6)` `[0.5, 0.5]` | `E_SA` & per-root `<= 1e-8 Ha` (`3.55e-13` / `2.11e-09`) | **PASS** |
+| Orbital gradient FD check | `H2O` `CAS(4,4)` `[0.6, 0.4]`, spin-sym & Level S1 spin-split | `\|g_ana - g_fd\| <= 1e-6 Ha` | **PASS** |
+| `mask_hops=1` lowering | `LiF` `SA(2)` (`mask_hops=1` vs `0`) | `E(1-hop) <= E(0-hop) + 1e-8 Ha` | **PASS** |
+| Fortran `fci_apply_h_act_sym` | `CAS(6,6)` `[0.6, 0.4]` Davidson vs PySCF | `dE_sa = 0.000e+00`, `dE_r = [0.0, 0.0]`, `dS2 = [0.0, 0.0]` | **PASS** |
+
+*(`*` Minimal-basis `SZ` `H2O` `SA(2)-CAS(4,4)` has `7` AOs, `0` virtuals, and two valid orbital basins at `-75.498357` and `-75.487316 Ha`, causing PySCF's `.newton()` to hop non-deterministically between basins across identical runs. Evaluating PySCF's independent `mc.casci(mo_py)` + `mc.get_grad()` at PHATPSY's converged MOs provides a deterministic, cross-BLAS-stable oracle confirming both exact energy parity and true orbital stationarity.)*
+
+**Diagnostic Crossing Scans (`tools/run_stage_m3_sa_scans.py` $\to$ `data/diagnostics/stage_m3_sa_casscf_scans.json`, `20/20` converged in `347.02 s`):**
+
+- **`LiF` `SA(2)-CAS(2,2)` (`1.6..7.0 Å`, `7/7` converged, pure singlets `S^2 <= 1e-31`):** Matches PySCF `RHF`-seeded `SA(2)-CAS(2,2)` exactly across `R = 1.6, 2.5, 3.5 Å` (`-106.178677`, `-106.146759`, `-106.121483 Ha`; `q(Li)` `≈ 0.00` ground / `+0.89..+0.99` ionic). At `R = 4.5, 5.5, 6.5, 7.0 Å` (where the `σ`-active gap reaches `11–13 eV` in minimal `SZ`), PHATPSY's variational orbital optimizer locates a strictly **lower** `SA(2)` active-space minimum (`-106.135731` vs. PySCF `RHF`-seeded `-106.105625 Ha` at `4.5 Å`, `-30.1 mHa` lower; open-shell singlet root 0 `q(Li) = -0.217`, ionic root 1 `q(Li) = +0.564`, gap `4.94 -> 6.03 eV`).
+- **`EO -> AA` `TS1` `C1–O1` stretch (`4.20..4.65 Bohr`, `SZ/STO-6G`, `7/7` converged, pure singlets `S^2 <= 2e-30`):** Completely smooth with zero two-sheet switching seam (`E_SA = -152.06097 -> -152.08303 (4.55) -> -152.08233 (4.65) Ha`, `max|ΔE_SA| = 0.0108 Ha`, gap `8.32 -> 8.95 eV`).
+- **`NO/Ni2` `TS_diss` 6-point ridge scan (`data/diagnostics/ts_diss_diagnostic.json` geometries on `examples/NO_Ni2_bridge_Ndown.yaml`, `6/6` converged, pure quartets `S^2 = 3.750000`):** Projecting the 4-atom hollow-site `ts_diss_diagnostic.json` adsorbate path onto the `(±2.355, 0, 0)` bridge dimer brings `N1` to `1.854 Bohr` (`0.98 Å`) of `Ni1` and `O1` to `1.982 Bohr` (`1.05 Å`) of `Ni2`, producing a physical `+1.76 Ha` core-repulsion wall (`-3131.45 -> -3129.69 Ha`). Across this ridge, `SA(2)-CAS(5,6)` still converges `6/6` points cleanly and resolves the avoided-crossing gap collapse (`2.193 -> 0.412 -> 0.717 -> 1.050 -> 1.773 -> 3.184 eV`).
 
 ---
 

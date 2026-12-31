@@ -475,6 +475,439 @@ def _canon_ci_sign_2d(v: np.ndarray) -> np.ndarray:
     return v
 
 
+_FORTRAN_SA_FCI_CACHE: Dict[Tuple[int, int, int], Any] = {}
+
+
+def _normalize_state_weights(
+    ci_solver_config: Optional[Dict[str, Any]],
+) -> Optional[np.ndarray]:
+    if not ci_solver_config:
+        return None
+    raw = ci_solver_config.get("state_weights")
+    if raw is None:
+        return None
+    w_arr = np.asarray(raw, dtype=float).ravel()
+    if w_arr.size == 0 or not np.all(np.isfinite(w_arr)) or np.any(w_arr < 0.0):
+        raise ValueError(f"Invalid state_weights: {raw!r}")
+    total = float(np.sum(w_arr))
+    if total <= 0.0:
+        raise ValueError(f"state_weights must have positive sum, got {raw!r}")
+    return w_arr / total
+
+
+def _get_fortran_fci_engine(
+    nact: int,
+    nelec_act: Tuple[int, int],
+    n_threads: Optional[int] = None,
+) -> Optional[Any]:
+    """Return a cached ``_ActiveCASCIZVectorEngine`` when Fortran ``fci_apply_h_act_sym`` is compiled."""
+    try:
+        from phatpsy.mc_pdft import _ActiveCASCIZVectorEngine, _FCI_KERNEL
+    except Exception:
+        return None
+    if _FCI_KERNEL is None or not hasattr(_FCI_KERNEL, "fci_apply_h_act_sym"):
+        return None
+    key = (int(nact), int(nelec_act[0]), int(nelec_act[1]))
+    eng = _FORTRAN_SA_FCI_CACHE.get(key)
+    if eng is None:
+        eng = _ActiveCASCIZVectorEngine(
+            int(nact), (int(nelec_act[0]), int(nelec_act[1]))
+        )
+        _FORTRAN_SA_FCI_CACHE[key] = eng
+    if n_threads is not None:
+        eng.n_threads = max(1, int(n_threads))
+    return eng
+
+
+def _align_civecs_to_prev(
+    civecs: List[np.ndarray],
+    prev_list: Optional[Sequence[np.ndarray]],
+) -> List[np.ndarray]:
+    out: List[np.ndarray] = []
+    for r, cv in enumerate(civecs):
+        if (
+            prev_list is not None
+            and r < len(prev_list)
+            and isinstance(prev_list[r], np.ndarray)
+            and prev_list[r].shape == cv.shape
+        ):
+            out.append(-cv if float(np.sum(cv * prev_list[r])) < 0.0 else cv)
+        else:
+            out.append(_canon_ci_sign_2d(cv))
+    return out
+
+
+def _dominant_determinants(
+    civec: np.ndarray,
+    nact: int,
+    nelec_act: Tuple[int, int],
+    *,
+    max_terms: int = 8,
+    min_weight: float = 1.0e-4,
+) -> List[Dict[str, Any]]:
+    from pyscf.fci import cistring
+
+    na_el, nb_el = int(nelec_act[0]), int(nelec_act[1])
+    astrs = cistring.make_strings(range(nact), na_el)
+    bstrs = cistring.make_strings(range(nact), nb_el)
+    mat = np.asarray(civec, dtype=float).reshape(len(astrs), len(bstrs))
+    weights = mat * mat
+    flat_w = weights.ravel()
+    order = np.argsort(flat_w)[::-1]
+    terms: List[Dict[str, Any]] = []
+    nb_s = len(bstrs)
+    for idx in order[: max(1, int(max_terms))]:
+        w_val = float(flat_w[int(idx)])
+        if w_val < float(min_weight) and terms:
+            break
+        ia, ib = divmod(int(idx), nb_s)
+        sa = int(astrs[ia])
+        sb = int(bstrs[ib])
+        alpha_occ = [p for p in range(nact) if (sa >> p) & 1]
+        beta_occ = [p for p in range(nact) if (sb >> p) & 1]
+        occ_chars = []
+        for p in range(nact):
+            ha = bool((sa >> p) & 1)
+            hb = bool((sb >> p) & 1)
+            occ_chars.append("2" if (ha and hb) else ("a" if ha else ("b" if hb else "0")))
+        terms.append({
+            "alpha_occ": alpha_occ,
+            "beta_occ": beta_occ,
+            "occ_str": "".join(occ_chars),
+            "coeff": float(mat[ia, ib]),
+            "weight": w_val,
+        })
+    return terms
+
+
+def _fci_state_averaged(
+    h1: np.ndarray,
+    eri_act: np.ndarray,
+    nact: int,
+    nelec_act: Tuple[int, int],
+    ecore: float,
+    weights: Sequence[float],
+    *,
+    ci0_list_guess: Optional[Sequence[np.ndarray]] = None,
+    conv_tol: float = 1.0e-10,
+    spin_shift: float = 0.5,
+    use_fortran: bool = True,
+    n_threads: Optional[int] = None,
+    fortran_det_threshold: int = 2048,
+) -> Tuple[float, List[np.ndarray], List[float], List[float]]:
+    """Fixed-weight spin-pure state-averaged FCI solver (with optional Fortran ``fci_apply_h_act_sym``)."""
+    from pyscf import ao2mo, fci, lib
+    from pyscf.fci import cistring
+
+    w_arr = np.asarray(weights, dtype=float).ravel()
+    w_arr = w_arr / float(np.sum(w_arr))
+    nroots = int(w_arr.size)
+    na_el, nb_el = int(nelec_act[0]), int(nelec_act[1])
+    na = int(cistring.num_strings(nact, na_el))
+    nb = int(cistring.num_strings(nact, nb_el))
+    num_dets = na * nb
+    if nroots > num_dets:
+        raise ValueError(
+            f"Requested {nroots} state-averaged roots exceeds CAS determinant count ({num_dets})."
+        )
+
+    s_tgt = 0.5 * abs(na_el - nb_el)
+    ss_tgt = s_tgt * (s_tgt + 1.0)
+    h1_s = 0.5 * (np.asarray(h1, dtype=float) + np.asarray(h1, dtype=float).T)
+    eri_s8 = (
+        np.asarray(eri_act, dtype=float)
+        if np.asarray(eri_act).ndim == 1
+        else np.asarray(ao2mo.restore(8, eri_act, nact), dtype=float)
+    )
+
+    if num_dets <= 512:
+        solver = fci.direct_spin1.FCI()
+        hdiag = solver.make_hdiag(h1_s, eri_s8, nact, nelec_act)
+        addr, h0 = solver.pspace(h1_s, eri_s8, nact, nelec_act, hdiag, num_dets)
+        H = 0.5 * (h0 + h0.T)
+        if spin_shift > 0.0 and num_dets > 1:
+            S2 = np.empty((num_dets, num_dets), dtype=float)
+            for j in range(num_dets):
+                ej = np.zeros(num_dets, dtype=float)
+                ej[addr[j]] = 1.0
+                sj = fci.spin_op.contract_ss(ej.reshape(na, nb), nact, nelec_act).ravel()
+                S2[:, j] = sj[addr]
+            S2 = 0.5 * (S2 + S2.T)
+            D_s = S2 - ss_tgt * np.eye(num_dets, dtype=float)
+            H_eff = 0.5 * ((H + float(spin_shift) * (D_s @ D_s)) + (H + float(spin_shift) * (D_s @ D_s)).T)
+        else:
+            H_eff = H
+        _, pv = np.linalg.eigh(H_eff)
+        raw_vecs: List[np.ndarray] = []
+        raw_e: List[float] = []
+        raw_s2: List[float] = []
+        for r in range(nroots):
+            vr = pv[:, r]
+            full_v = np.zeros(num_dets, dtype=float)
+            full_v[addr] = vr
+            cv = full_v.reshape(na, nb)
+            raw_vecs.append(cv)
+            raw_e.append(float(vr @ (H @ vr) + ecore))
+            raw_s2.append(float(fci.spin_op.spin_square0(cv, nact, nelec_act)[0]))
+        order = np.argsort(raw_e)
+        civecs = _align_civecs_to_prev([raw_vecs[int(i)] for i in order], ci0_list_guess)
+        energies = [raw_e[int(i)] for i in order]
+        s2_vals = [raw_s2[int(i)] for i in order]
+        return float(np.dot(w_arr, energies)), civecs, energies, s2_vals
+
+    eng = (
+        _get_fortran_fci_engine(nact, nelec_act, n_threads=n_threads)
+        if (use_fortran and num_dets >= int(fortran_det_threshold))
+        else None
+    )
+    use_warm = (
+        ci0_list_guess is not None
+        and len(ci0_list_guess) >= nroots
+        and all(isinstance(c, np.ndarray) and c.shape == (na, nb) for c in ci0_list_guess[:nroots])
+    )
+
+    if eng is not None:
+        n_thr = max(1, int(eng.n_threads if n_threads is None else n_threads))
+        eri4 = np.asarray(ao2mo.restore(1, eri_s8, nact), dtype=float)
+        eng._pack_h_and_eri(h1_s, eri4)
+        h_eff_sym_ge, eri_sym_ge = eng._last_h_eff_sym_ge, eng._last_eri_sym_ge
+        hdiag = np.asarray(eng._slater_condon_diag(h1_s, eri4), dtype=float)
+
+        def _h_phys(v_flat: np.ndarray) -> np.ndarray:
+            return eng._sigma_fortran_sym(v_flat, h_eff_sym_ge, eri_sym_ge, n_threads=n_thr)
+
+        def _hop(v_flat: np.ndarray) -> np.ndarray:
+            hv = _h_phys(v_flat)
+            if spin_shift > 0.0:
+                s2v = fci.spin_op.contract_ss(v_flat.reshape(na, nb), nact, nelec_act).ravel() - ss_tgt * v_flat
+                s2s2v = fci.spin_op.contract_ss(s2v.reshape(na, nb), nact, nelec_act).ravel() - ss_tgt * s2v
+                hv = hv + float(spin_shift) * s2s2v
+            return hv
+
+        if use_warm:
+            x0_raw = [np.asarray(c, dtype=float).ravel().copy() for c in ci0_list_guess[:nroots]]
+        else:
+            solver_p = fci.direct_spin1.FCI()
+            psize = max(min(num_dets, 256), nroots)
+            addr, h0 = solver_p.pspace(h1_s, eri_s8, nact, nelec_act, hdiag, psize)
+            Hp = 0.5 * (h0 + h0.T)
+            if spin_shift > 0.0:
+                S2p = np.empty((psize, psize), dtype=float)
+                for j in range(psize):
+                    ej = np.zeros(num_dets, dtype=float)
+                    ej[addr[j]] = 1.0
+                    sj = fci.spin_op.contract_ss(ej.reshape(na, nb), nact, nelec_act).ravel()
+                    S2p[:, j] = sj[addr]
+                S2p = 0.5 * (S2p + S2p.T)
+                Dp = S2p - ss_tgt * np.eye(psize, dtype=float)
+                Hp = 0.5 * ((Hp + float(spin_shift) * (Dp @ Dp)) + (Hp + float(spin_shift) * (Dp @ Dp)).T)
+            _, pv = np.linalg.eigh(Hp)
+            x0_raw = []
+            for r in range(nroots):
+                vr = np.zeros(num_dets, dtype=float)
+                vr[addr] = pv[:, r]
+                x0_raw.append(vr)
+
+        # Orthonormalize initial guesses via modified Gram-Schmidt
+        x0_list: List[np.ndarray] = []
+        for vr in x0_raw:
+            v_cur = vr.copy()
+            for u in x0_list:
+                v_cur -= float(np.dot(u, v_cur)) * u
+            nrm = float(np.linalg.norm(v_cur))
+            if nrm > 1.0e-12:
+                x0_list.append(v_cur / nrm)
+        if len(x0_list) < nroots:
+            for idx_d in np.argsort(hdiag):
+                if len(x0_list) >= nroots:
+                    break
+                v_cur = np.zeros(num_dets, dtype=float)
+                v_cur[int(idx_d)] = 1.0
+                for u in x0_list:
+                    v_cur -= float(np.dot(u, v_cur)) * u
+                nrm = float(np.linalg.norm(v_cur))
+                if nrm > 1.0e-12:
+                    x0_list.append(v_cur / nrm)
+
+        def _precond(dx: np.ndarray, e: float, x0: np.ndarray) -> np.ndarray:
+            denom = hdiag - float(e)
+            denom = np.where(np.abs(denom) > 1.0e-4, denom, np.where(denom >= 0.0, 1.0e-4, -1.0e-4))
+            return dx / denom
+
+        _, cvs = lib.davidson1(
+            lambda xs: [_hop(x) for x in xs],
+            x0_list,
+            _precond,
+            tol=float(conv_tol),
+            nroots=nroots,
+            max_cycle=200,
+            max_space=max(48, 8 * nroots),
+        )
+        cvs_list = list(cvs) if isinstance(cvs, (list, tuple)) else [cvs]
+        raw_vecs = []
+        raw_e = []
+        raw_s2 = []
+        for cv_raw in cvs_list[:nroots]:
+            cv_f = np.asarray(cv_raw, dtype=float).ravel()
+            cv_f = cv_f / float(np.linalg.norm(cv_f))
+            cv = cv_f.reshape(na, nb)
+            raw_vecs.append(cv)
+            raw_e.append(float(np.dot(cv_f, _h_phys(cv_f)) + ecore))
+            raw_s2.append(float(fci.spin_op.spin_square0(cv, nact, nelec_act)[0]))
+        order = np.argsort(raw_e)
+        civecs = _align_civecs_to_prev([raw_vecs[int(i)] for i in order], ci0_list_guess)
+        energies = [raw_e[int(i)] for i in order]
+        s2_vals = [raw_s2[int(i)] for i in order]
+        return float(np.dot(w_arr, energies)), civecs, energies, s2_vals
+
+    # PySCF direct_spin1 + fix_spin_ path
+    solver = fci.direct_spin1.FCI()
+    solver.max_memory = max(int(solver.max_memory), int(lib.current_memory()[0]) + 4000)
+    solver.conv_tol = float(conv_tol)
+    solver.max_cycle = 200
+    solver.nroots = nroots
+    solver.max_space = max(48, 8 * nroots)
+    if spin_shift > 0.0:
+        fci.addons.fix_spin_(solver, shift=float(spin_shift), ss=float(ss_tgt))
+
+    if use_warm:
+        ci0_list = [np.asarray(c, dtype=float) for c in ci0_list_guess[:nroots]]
+    else:
+        hdiag = solver.make_hdiag(h1_s, eri_s8, nact, nelec_act)
+        psize = max(min(num_dets, 256), nroots)
+        addr, h0 = solver.pspace(h1_s, eri_s8, nact, nelec_act, hdiag, psize)
+        Hp = 0.5 * (h0 + h0.T)
+        if spin_shift > 0.0:
+            S2p = np.empty((psize, psize), dtype=float)
+            for j in range(psize):
+                ej = np.zeros(num_dets, dtype=float)
+                ej[addr[j]] = 1.0
+                sj = fci.spin_op.contract_ss(ej.reshape(na, nb), nact, nelec_act).ravel()
+                S2p[:, j] = sj[addr]
+            S2p = 0.5 * (S2p + S2p.T)
+            Dp = S2p - ss_tgt * np.eye(psize, dtype=float)
+            Hp = 0.5 * ((Hp + float(spin_shift) * (Dp @ Dp)) + (Hp + float(spin_shift) * (Dp @ Dp)).T)
+        _, pv = np.linalg.eigh(Hp)
+        ci0_list = []
+        for r in range(nroots):
+            vr = np.zeros(num_dets, dtype=float)
+            vr[addr] = pv[:, r]
+            ci0_list.append(vr.reshape(na, nb))
+
+    _, cvs = solver.kernel(h1_s, eri_s8, nact, nelec_act, ecore=ecore, nroots=nroots, ci0=ci0_list)
+    cvs_list = list(cvs) if isinstance(cvs, (list, tuple)) else [cvs]
+    raw_vecs = []
+    raw_e = []
+    raw_s2 = []
+    for cv_raw in cvs_list[:nroots]:
+        cv = np.asarray(cv_raw, dtype=float).reshape(na, nb)
+        cv = cv / float(np.linalg.norm(cv))
+        hc = fci.direct_spin1.contract_1e(h1_s, cv, nact, nelec_act) + fci.direct_spin1.contract_2e(
+            eri_s8, cv, nact, nelec_act
+        )
+        raw_vecs.append(cv)
+        raw_e.append(float(np.sum(cv * hc) + ecore))
+        raw_s2.append(float(fci.spin_op.spin_square0(cv, nact, nelec_act)[0]))
+    order = np.argsort(raw_e)
+    civecs = _align_civecs_to_prev([raw_vecs[int(i)] for i in order], ci0_list_guess)
+    energies = [raw_e[int(i)] for i in order]
+    s2_vals = [raw_s2[int(i)] for i in order]
+    return float(np.dot(w_arr, energies)), civecs, energies, s2_vals
+
+
+def _fci_state_averaged_spin_split(
+    h1a: np.ndarray,
+    h1b: np.ndarray,
+    eri_act: np.ndarray,
+    nact: int,
+    nelec_act: Tuple[int, int],
+    ecore: float,
+    weights: Sequence[float],
+    *,
+    ci0_list_guess: Optional[Sequence[np.ndarray]] = None,
+    conv_tol: float = 1.0e-10,
+) -> Tuple[float, List[np.ndarray], List[float], List[float]]:
+    """Fixed-weight Level S1 spin-split state-averaged FCI solver (``direct_uhf``)."""
+    from pyscf import ao2mo, fci, lib
+    from pyscf.fci import cistring
+
+    w_arr = np.asarray(weights, dtype=float).ravel()
+    w_arr = w_arr / float(np.sum(w_arr))
+    nroots = int(w_arr.size)
+    na = int(cistring.num_strings(nact, nelec_act[0]))
+    nb = int(cistring.num_strings(nact, nelec_act[1]))
+    num_dets = na * nb
+    if nroots > num_dets:
+        raise ValueError(
+            f"Requested {nroots} state-averaged roots exceeds CAS determinant count ({num_dets})."
+        )
+
+    h1a_s = 0.5 * (np.asarray(h1a, dtype=float) + np.asarray(h1a, dtype=float).T)
+    h1b_s = 0.5 * (np.asarray(h1b, dtype=float) + np.asarray(h1b, dtype=float).T)
+    eri4 = (
+        np.asarray(eri_act, dtype=float)
+        if np.asarray(eri_act).ndim == 4
+        else np.asarray(ao2mo.restore(1, eri_act, nact), dtype=float)
+    )
+    eri_tup = (eri4, eri4, eri4)
+
+    solver = fci.direct_uhf.FCI()
+    solver.max_memory = max(int(solver.max_memory), int(lib.current_memory()[0]) + 4000)
+    solver.conv_tol = float(conv_tol)
+    solver.max_cycle = 200
+    solver.nroots = nroots
+
+    if num_dets <= 512:
+        hdiag = solver.make_hdiag((h1a_s, h1b_s), eri_tup, nact, nelec_act)
+        addr, h0 = solver.pspace((h1a_s, h1b_s), eri_tup, nact, nelec_act, hdiag, num_dets)
+        pw, pv = np.linalg.eigh(0.5 * (h0 + h0.T))
+        raw_vecs: List[np.ndarray] = []
+        raw_e: List[float] = []
+        raw_s2: List[float] = []
+        for r in range(nroots):
+            vec = np.zeros(num_dets, dtype=float)
+            vec[addr] = pv[:, r]
+            cv = vec.reshape(na, nb)
+            raw_vecs.append(cv)
+            raw_e.append(float(pw[r] + ecore))
+            raw_s2.append(float(fci.spin_op.spin_square0(cv, nact, nelec_act)[0]))
+        order = np.argsort(raw_e)
+        civecs = _align_civecs_to_prev([raw_vecs[int(i)] for i in order], ci0_list_guess)
+        energies = [raw_e[int(i)] for i in order]
+        s2_vals = [raw_s2[int(i)] for i in order]
+        return float(np.dot(w_arr, energies)), civecs, energies, s2_vals
+
+    use_warm = (
+        ci0_list_guess is not None
+        and len(ci0_list_guess) >= nroots
+        and all(isinstance(c, np.ndarray) and c.shape == (na, nb) for c in ci0_list_guess[:nroots])
+    )
+    if use_warm:
+        ci0_list = [np.asarray(c, dtype=float) for c in ci0_list_guess[:nroots]]
+    else:
+        hdiag = solver.make_hdiag((h1a_s, h1b_s), eri_tup, nact, nelec_act)
+        psize = max(min(num_dets, 256), nroots)
+        addr, h0 = solver.pspace((h1a_s, h1b_s), eri_tup, nact, nelec_act, hdiag, psize)
+        _, pv = np.linalg.eigh(0.5 * (h0 + h0.T))
+        ci0_list = []
+        for r in range(nroots):
+            vec = np.zeros(num_dets, dtype=float)
+            vec[addr] = pv[:, r]
+            ci0_list.append(vec.reshape(na, nb))
+    solver.max_space = max(48, 8 * nroots)
+    es, cvs = solver.kernel(
+        (h1a_s, h1b_s), eri_tup, nact, nelec_act, ecore=ecore, nroots=nroots, ci0=ci0_list
+    )
+    es_arr = np.atleast_1d(np.asarray(es, dtype=float))
+    cvs_list = list(cvs) if isinstance(cvs, (list, tuple)) else [cvs]
+    order = np.argsort(es_arr)
+    raw_vecs = [np.asarray(cvs_list[int(r)], dtype=float).reshape(na, nb) for r in order[:nroots]]
+    raw_e = [float(es_arr[int(r)]) for r in order[:nroots]]
+    raw_s2 = [float(fci.spin_op.spin_square0(cv, nact, nelec_act)[0]) for cv in raw_vecs]
+    civecs = _align_civecs_to_prev(raw_vecs, ci0_list_guess)
+    return float(np.dot(w_arr, raw_e)), civecs, raw_e, raw_s2
+
+
 def _fci_multi_root(
     h1: np.ndarray,
     eri_act: np.ndarray,
@@ -715,6 +1148,8 @@ def cas_energy(inactive: np.ndarray, active: Sequence[np.ndarray], ints: AOInteg
     sa_deg = bool(ci_solver_config.get("state_average_degeneracy", False)) if ci_solver_config else False
     sa_tol = float(ci_solver_config.get("degeneracy_tol_ha", 1.0e-5)) if ci_solver_config else 1.0e-5
     sa_max = int(ci_solver_config.get("state_average_max_roots", 8)) if ci_solver_config else 8
+    sa_weights = _normalize_state_weights(ci_solver_config)
+    sa_n_thr = ci_solver_config.get("fci_n_threads") if ci_solver_config else None
     if ci_solver_config is not None and str(ci_solver_config.get("mode", "cas")).lower() == "restricted_config":
         h1a = Ca.T @ fc_a @ Ca
         h1b = Ca.T @ fc_b @ Ca
@@ -745,6 +1180,11 @@ def cas_energy(inactive: np.ndarray, active: Sequence[np.ndarray], ints: AOInteg
         if nelec_act == (0, nact):
             dm2 = np.einsum("pq,rs->pqrs", I_a, I_a) - np.einsum("ps,qr->pqrs", I_a, I_a)
             return float(e_core + ints.vnn + np.trace(h1b) + 0.5 * np.sum(eri4 * dm2))
+        if sa_weights is not None:
+            e, _, _, _ = _fci_state_averaged_spin_split(
+                h1a, h1b, eri4, nact, nelec_act, float(e_core + ints.vnn), sa_weights
+            )
+            return float(e)
         if sa_deg:
             e, _, _ = _fci_multi_root_spin_split(
                 h1a, h1b, eri4, nact, nelec_act, float(e_core + ints.vnn), nroots=sa_max, deg_tol=sa_tol
@@ -762,6 +1202,11 @@ def cas_energy(inactive: np.ndarray, active: Sequence[np.ndarray], ints: AOInteg
     else:
         _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
         eri = ao2mo.restore(8, eri4, nact)
+    if sa_weights is not None:
+        e, _, _, _ = _fci_state_averaged(
+            h1, eri, nact, nelec_act, float(e_core + ints.vnn), sa_weights, n_threads=sa_n_thr
+        )
+        return float(e)
     if sa_deg:
         e, _, _ = _fci_multi_root(
             h1, eri, nact, nelec_act, float(e_core + ints.vnn), nroots=sa_max, deg_tol=sa_tol
@@ -852,6 +1297,13 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
     sa_deg = bool(ci_solver_config.get("state_average_degeneracy", False)) if ci_solver_config else False
     sa_tol = float(ci_solver_config.get("degeneracy_tol_ha", 1.0e-5)) if ci_solver_config else 1.0e-5
     sa_max = int(ci_solver_config.get("state_average_max_roots", 8)) if ci_solver_config else 8
+    sa_weights = _normalize_state_weights(ci_solver_config)
+    sa_n_thr = ci_solver_config.get("fci_n_threads") if ci_solver_config else None
+    sa_s2_out: Optional[List[float]] = None
+    root_d1a_out: Optional[List[np.ndarray]] = None
+    root_d1b_out: Optional[List[np.ndarray]] = None
+    root_nat_occ_out: Optional[List[List[float]]] = None
+    root_dom_dets_out: Optional[List[List[Dict[str, Any]]]] = None
     if nact == 0:
         dm1_act_a = np.zeros((0, 0))
         dm1_act_b = np.zeros((0, 0))
@@ -906,6 +1358,29 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
             dm2 = np.einsum("pq,rs->pqrs", I_a, I_a) - np.einsum("ps,qr->pqrs", I_a, I_a)
             e = float(e_core + ints.vnn + np.trace(h1b) + 0.5 * np.sum(eri4 * dm2))
             n_dets_out = 1
+        elif sa_weights is not None:
+            e, civecs_deg_out, sa_energies_out, sa_s2_out = _fci_state_averaged_spin_split(
+                h1a, h1b, eri4, nact, nelec_act, float(e_core + ints.vnn), sa_weights
+            )
+            dm1_act_a = np.zeros((nact, nact), dtype=float)
+            dm1_act_b = np.zeros((nact, nact), dtype=float)
+            root_d1a_out = []
+            root_d1b_out = []
+            root_nat_occ_out = []
+            root_dom_dets_out = []
+            for w_r, cv_r in zip(sa_weights, civecs_deg_out):
+                da_r, db_r = fci.direct_uhf.make_rdm1s(cv_r, nact, nelec_act)
+                root_d1a_out.append(da_r)
+                root_d1b_out.append(db_r)
+                wr_n, _ = np.linalg.eigh(da_r + db_r)
+                root_nat_occ_out.append([float(x) for x in np.clip(wr_n[::-1], 0.0, 2.0)])
+                root_dom_dets_out.append(_dominant_determinants(cv_r, nact, nelec_act))
+                dm1_act_a += float(w_r) * da_r
+                dm1_act_b += float(w_r) * db_r
+            civec_out = civecs_deg_out[0]
+            sa_roots_out = len(civecs_deg_out)
+            n_dets_out = int(civec_out.size)
+            s_squared_out = float(sa_s2_out[0])
         elif sa_deg:
             e, civecs_deg_out, sa_energies_out = _fci_multi_root_spin_split(
                 h1a, h1b, eri4, nact, nelec_act, float(e_core + ints.vnn), nroots=sa_max, deg_tol=sa_tol
@@ -945,7 +1420,30 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
         else:
             _, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=False)
             eri_act = ao2mo.restore(8, eri4, nact)
-        if sa_deg:
+        if sa_weights is not None:
+            e, civecs_deg_out, sa_energies_out, sa_s2_out = _fci_state_averaged(
+                h1, eri_act, nact, nelec_act, float(e_core + ints.vnn), sa_weights, n_threads=sa_n_thr
+            )
+            dm1_act_a = np.zeros((nact, nact), dtype=float)
+            dm1_act_b = np.zeros((nact, nact), dtype=float)
+            root_d1a_out = []
+            root_d1b_out = []
+            root_nat_occ_out = []
+            root_dom_dets_out = []
+            for w_r, cv_r in zip(sa_weights, civecs_deg_out):
+                da_r, db_r = fci.direct_spin1.make_rdm1s(cv_r, nact, nelec_act)
+                root_d1a_out.append(da_r)
+                root_d1b_out.append(db_r)
+                wr_n, _ = np.linalg.eigh(da_r + db_r)
+                root_nat_occ_out.append([float(x) for x in np.clip(wr_n[::-1], 0.0, 2.0)])
+                root_dom_dets_out.append(_dominant_determinants(cv_r, nact, nelec_act))
+                dm1_act_a += float(w_r) * da_r
+                dm1_act_b += float(w_r) * db_r
+            civec_out = civecs_deg_out[0]
+            sa_roots_out = len(civecs_deg_out)
+            n_dets_out = int(civec_out.size)
+            s_squared_out = float(sa_s2_out[0])
+        elif sa_deg:
             e, civecs_deg_out, sa_energies_out = _fci_multi_root(
                 h1, eri_act, nact, nelec_act, float(e_core + ints.vnn), nroots=sa_max, deg_tol=sa_tol
             )
@@ -1010,6 +1508,12 @@ def cas_rdm1_and_natural_orbitals(Xi: np.ndarray, Xa: np.ndarray, ints: AOIntegr
         "civecs_deg": civecs_deg_out,
         "state_averaged_roots": int(sa_roots_out),
         "state_average_energies": (sa_energies_out if sa_energies_out is not None else [float(e)]),
+        "state_average_weights": ([float(x) for x in sa_weights] if sa_weights is not None else None),
+        "state_average_s_squared": sa_s2_out,
+        "root_dm1_act_a": root_d1a_out,
+        "root_dm1_act_b": root_d1b_out,
+        "root_nat_occ": root_nat_occ_out,
+        "root_dominant_determinants": root_dom_dets_out,
         "dets_a": dets_a_out,
         "dets_b": dets_b_out,
         "n_determinants": n_dets_out,
@@ -1085,6 +1589,13 @@ def cas_energy_and_gradient(
     nact = Ca.shape[1]
     if nelec_act is None:
         nelec_act = (nact // 2, nact - nact // 2)
+    sa_weights = _normalize_state_weights(ci_solver_config)
+    sa_n_thr = ci_solver_config.get("fci_n_threads") if ci_solver_config else None
+    if sa_weights is not None and sa_weights.size > 1 and nelec_act in ((nact, nact), (nact, 0), (0, nact)):
+        raise ValueError(
+            f"state_weights with {int(sa_weights.size)} roots requires >1 determinant in active space "
+            f"(got nelec_act={nelec_act}, nact={nact})."
+        )
 
     # Exact 1-determinant closed-shell fast path (zero 4-index einsum or FCI calls)
     if nelec_act == (nact, nact):
@@ -1181,8 +1692,39 @@ def cas_energy_and_gradient(
         h1a = Ca.T @ Fc_a @ Ca
         h1b = Ca.T @ Fc_b @ Ca
         t3, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=True)
-        ci0_prev = ci_state[0] if (ci_state is not None and len(ci_state) == 1 and not sa_deg) else None
-        if sa_deg:
+        ci0_list_prev = (
+            ci_state[0]
+            if (ci_state is not None and len(ci_state) == 1 and isinstance(ci_state[0], list))
+            else None
+        )
+        ci0_prev = (
+            ci_state[0]
+            if (ci_state is not None and len(ci_state) == 1 and not sa_deg and sa_weights is None and not isinstance(ci_state[0], list))
+            else None
+        )
+        if sa_weights is not None:
+            e, cvs_sa, _, _ = _fci_state_averaged_spin_split(
+                h1a, h1b, eri4, nact, nelec_act, float(e_core + ints.vnn),
+                sa_weights, ci0_list_guess=ci0_list_prev,
+            )
+            if ci_state is not None and len(ci_state) == 1:
+                ci_state[0] = list(cvs_sa)
+            dm1a = np.zeros((nact, nact), dtype=float)
+            dm1b = np.zeros((nact, nact), dtype=float)
+            dm2aa = np.zeros((nact, nact, nact, nact), dtype=float)
+            dm2ab = np.zeros((nact, nact, nact, nact), dtype=float)
+            dm2bb = np.zeros((nact, nact, nact, nact), dtype=float)
+            for w_r, cv_r in zip(sa_weights, cvs_sa):
+                (d1a_r, d1b_r), (d2aa_r, d2ab_r, d2bb_r) = fci.direct_uhf.make_rdm12s(
+                    cv_r, nact, nelec_act
+                )
+                wf = float(w_r)
+                dm1a += wf * d1a_r
+                dm1b += wf * d1b_r
+                dm2aa += wf * d2aa_r
+                dm2ab += wf * d2ab_r
+                dm2bb += wf * d2bb_r
+        elif sa_deg:
             e, cvs_deg, _ = _fci_multi_root_spin_split(
                 h1a, h1b, eri4, nact, nelec_act, float(e_core + ints.vnn), nroots=sa_max, deg_tol=sa_tol
             )
@@ -1247,8 +1789,31 @@ def cas_energy_and_gradient(
     # Contiguous DGEMM / streaming s4 contraction: builds t3 (m,q,r,t) and 4-index ERI simultaneously
     t3, eri4 = _ints_active_eri_and_t3(ints, Ca, need_t3=True)
     eri_act = ao2mo.restore(8, eri4, nact)
-    ci0_prev = ci_state[0] if (ci_state is not None and len(ci_state) == 1 and not sa_deg) else None
-    if sa_deg:
+    ci0_list_prev = (
+        ci_state[0]
+        if (ci_state is not None and len(ci_state) == 1 and isinstance(ci_state[0], list))
+        else None
+    )
+    ci0_prev = (
+        ci_state[0]
+        if (ci_state is not None and len(ci_state) == 1 and not sa_deg and sa_weights is None and not isinstance(ci_state[0], list))
+        else None
+    )
+    if sa_weights is not None:
+        e, cvs_sa, _, _ = _fci_state_averaged(
+            h1, eri_act, nact, nelec_act, float(e_core + ints.vnn),
+            sa_weights, ci0_list_guess=ci0_list_prev, n_threads=sa_n_thr,
+        )
+        if ci_state is not None and len(ci_state) == 1:
+            ci_state[0] = list(cvs_sa)
+        dm1 = np.zeros((nact, nact), dtype=float)
+        dm2 = np.zeros((nact, nact, nact, nact), dtype=float)
+        for w_r, cv_r in zip(sa_weights, cvs_sa):
+            d1_r, d2_r = fci.direct_spin1.make_rdm12(cv_r, nact, nelec_act)
+            wf = float(w_r)
+            dm1 += wf * d1_r
+            dm2 += wf * d2_r
+    elif sa_deg:
         e, cvs_deg, _ = _fci_multi_root(
             h1, eri_act, nact, nelec_act, float(e_core + ints.vnn), nroots=sa_max, deg_tol=sa_tol
         )
