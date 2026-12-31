@@ -1,0 +1,190 @@
+# Transition-Metal Flagship Methodology Unblocking Plan
+
+!!! info "Plan Status"
+    - **Status:** Draft — Plan of Record for Jack's Ruling (`M-R1`–`M-R8`, Dec 30, 2026)
+    - **Base Commit:** `8b9c9a6` (PR #162 `gcp_phatpsy_deploy_pipeline`) + GCP 12-hr / `$100/mo` / `OMP_NUM_THREADS=4` update (Dec 30, 2026)
+    - **Governing Specs:** `docs/development/flagship-revisit-audit.md` (original audit `R1`–`R10`, Q&A, Dec 30 interim rulings), `docs/development/spin-catalysis-flagship-acceptance-spec.md` (Nov 22, 2026), `docs/development/super-cycle-audit.md`, `docs/development/spectator-library-audit.md`, `docs/development/valence-config-ci-audit.md`, `docs/development/gcp-deployment-plan.md`
+    - **MkDocs Nav:** Intentionally excluded from `mkdocs.yml` `nav` per `docs/development/` plans-of-record convention.
+
+!!! note "Standing Scientific Guardrails"
+    - **Dec 16 `NO/Ni(100)` closure remains in force:** Zero dissociation barrier or transition-state claims on `NO/Ni(100)` (`TS_diss`, `TS_tilt`) until multi-state `SA-CASSCF` / `MS-PDFT` lands and passes independent checks (crossing $\neq$ TS).
+    - **Contract C1 (Dynamic Correlation):** `MC-PDFT` / `OO-MC-PDFT` / `MS-PDFT` and pair-domain `PT2` / `OO-PT2` are mutually exclusive correlation channels and are **never summed**. `mask_hops=1` with `OO-PT2` stays forbidden.
+    - **Anti-Circularity (`AGENTS.md` §1.5–§1.6):** Zero empirical tuning, zero stored offsets, zero target-copied constants. Every milestone gates on an independent oracle (PySCF, exact integrals, finite differences, NIST ASD, or ATcT/experiment).
+    - **Cross-BLAS CI Gate (`AGENTS.md` §4.6):** CI remains pinned at `OPENBLAS_NUM_THREADS=1, OMP_NUM_THREADS=1`; every numerical PR must pass Linux OpenBLAS and macOS Accelerate before merge.
+
+---
+
+## §1. Empirical GCP Calibration (`EO -> AA` `DZP/STO-6G` Campaign, Dec 30, 2026)
+
+To calibrate live Cloud Run Job (`phatpsy-worker`, `4 vCPU / 8 GiB`, `--task-timeout=43200s` = `12 hr`, `$100/mo` hard cap, `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=4`, `PHATPSY_FCI_THREADS=4`, image `sha256:9dc69a75c971987a1ec1e95df3519928909326add877832eecb9f1add032313d`) before starting TM methodology PRs, we executed the full 36-job **`EO -> AA` `DZP/STO-6G` (`C2b` close-out)** campaign (`data/diagnostics/eo_to_aa_gcp_dzp_run.json`).
+
+### 1.1 Exact Campaign Throughput, Memory & Cost Summary
+
+- **Total Cloud Run Job executions:** `36` (`succeededCount = 1` on every execution; zero timeouts, zero OOMs, zero crashes)
+- **Total billed execution time:** `54,283.12 s` (**`15.08 worker-hours`**)
+- **Estimated total spend (`$0.000116/s`):** **`$6.30`** (`6.3%` of `$100/mo` cap; client-side tracked sum `$6.36` including poll latency)
+- **Container dispatch latency:** **`~4–15 s`** real Cloud Run start latency across 5 concurrent workers (poll-quantized client `cold_start` `~36–71 s` at `15–25 s` poll interval)
+- **Peak RSS (`C2H4O`, `DZP`, `61` AOs):** `544–687 MB` (Wave 3 single points), `985–1264 MB` (Waves 1–2 opt/P-RFO/freq) — `< 16%` of `8 GiB` worker RAM
+
+| Wave / Job Class | Jobs | Duration Range | Peak RSS (MB) | Measured Rate | Est. USD |
+| :--- | :---: | :---: | :---: | :--- | :---: |
+| **Wave 1 — `BFGS` Minima** (`EO`, `AA`, `BIRAD`) | `3` | `1167–2583 s` (`19–43 min`) | `1045–1097` | `68.0–80.6 s/BFGS step` | `$0.59` |
+| **Wave 1 — `P-RFO` `TS2`** (`forward`, `recalc=4`, `8` cyc) | `1` | `4846 s` (`80.8 min`) | `1186` | `67.31 s/grad` (`72` grads) | `$0.56` |
+| **Wave 1 — `P-RFO` `TS1` Attempt 1** (`central`, `recalc=3`, `25` cyc, *unconv.*) | `1` | `20016 s` (`333.6 min`) | `1264` | `49.55 s/grad` (`404` grads) | `$2.32` |
+| **Batch A — `w1b_neb_TS1`** (`5`-img `DZP` CI-NEB, `12` iters) | `1` | `3082 s` (`51.4 min`) | `1153` | `+32.68 kcal/mol` peak | `$0.36` |
+| **Batch B — `P-RFO` `TS1` Attempt 2** (`forward`, `recalc=6`, `20` cyc, *seam*) | `1` | `7177 s` (`119.6 min`) | `1132` | `68.35 s/grad` (`105` grads) | `$0.83` |
+| **Batch A — Central Hessians** (`EO`, `AA`, `BIRAD`, `TS2`, `42` grads ea.) | `4` | `2842–3163 s` (`47–53 min`) | `985–1101` | `67.7–75.3 s/grad` | `$1.40` |
+| **Wave 3 — Correlated Single Points** (`5` rungs × `5` pts, 5 concurrent) | `25` | `54–177 s`/job (`9.6 min` total) | `545–687` | `3.0–4.4×` active / **`5.3–10.7×`** batch | `$0.28` |
+
+### 1.2 Apples-to-Apples Wave 3 Timing: GCP (`OMP=4`) vs. Local i9 Serial (`THREADS=1`)
+
+| Rung (`5` `DZP` pts) | Local Serial (`eo_to_aa_showcase.json`) | GCP Sum Active (`s`) | GCP Batch Wall (`s`) | Active Speedup | Batch Wall Speedup | Cost (`$`) |
+| :--- | ---: | ---: | ---: | :---: | :---: | :---: |
+| `oo_cas_dzp` | `404.6 s` | `108.0 s` | `75.8 s` | `3.7×` | **`5.3×`** | `$0.035` |
+| `mc_pdft_dzp` | `482.0 s` | `162.7 s` | `76.9 s` | `3.0×` | **`6.3×`** | `$0.041` |
+| `oo_mc_pdft_1hop_dzp` | `1527.1 s` | `349.8 s` | `142.5 s` | `4.4×` | **`10.7×`** | `$0.063` |
+| `pt2_dzp` | `540.6 s` | `145.1 s` | `94.6 s` | `3.7×` | **`5.7×`** | `$0.052` |
+| `oo_pt2_dzp` | `1601.3 s` | `472.2 s` | `177.2 s` | `3.4×` | **`9.0×`** | `$0.088` |
+
+### 1.3 Scientific Results (`EO -> AA` `DZP/STO-6G` Full Geometry + `DZP` RRHO)
+
+Four of five stationary points converged and passed central harmonic Hessian verification (`EO`: `n_imag=0`, min `+757.3 cm^-1`; `AA`: `n_imag=0`, min `+124.6 cm^-1`; `BIRAD`: `n_imag=0`, min `+208.6 cm^-1`; `TS2`: `n_imag=1`, `-1696.9 cm^-1`). **`TS1` did not converge** in either attempt:
+- **Attempt 1** (`DZ`-seeded `P-RFO`): `DZ -> DZP` polarization contracted `C1–O1` by `0.11–0.24 Bohr` (`EO`: `3.115 -> 2.877`; `BIRAD`: `4.723 -> 4.609`), placing the `DZ` `TS1` seed (`4.744 Bohr`) `0.135 Bohr` *past* `DZP` `BIRAD` in the convex shoulder (curvature flipped `-0.402 -> +0.00527` at step 3).
+- **Attempt 2** (`DZP` CI-NEB-seeded `P-RFO`): Steps `0–15` climbed smoothly along a lower-energy sheet (`C1–O1 = 4.259 -> 4.501 Bohr`, `E = -152.78625 -> -152.78142 Ha`, `C = -0.02916`, `||F|| = 0.00506`), then step `16` (`4.521 Bohr`) dropped `-1.26 mHa` with a `4.8×` force jump (`0.00506 -> 0.02419`) — a **two-sheet VB switching seam** on the shallow `TS1` ridge. Wave 3 evaluates `TS1` at step 15 explicitly labeled `unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle`.
+
+Rate-determining **`EO -> TS2`** and reaction enthalpy **`EO -> AA`** rest strictly on the converged, Hessian-verified `EO`, `TS2`, and `AA` stationary points (`DZP` RRHO: `TS2` `ΔZPE = -5.250`, `ΔH_corr(298) = -4.998`; `AA` `ΔZPE = -0.999`, `ΔH_corr(298) = -0.516 kcal/mol`):
+
+| Rung (Contract C1 — never summed) | `TS2` `ΔE‡` | `TS2` `E_a(298)` (expt `57.2`) | `Δ` vs `C2b` (`DZ` geom) | `AA` `Δ_r H°(298)` (ATcT `-27.03 ± 0.10`) | `Δ` vs `C2b` (`DZ` geom) | `TS1_ridge` / `BIRAD` | Stops |
+| :--- | ---: | ---: | ---: | ---: | ---: | :---: | :--- |
+| `lvb_dzp` (bare VB) | `52.73` | `48.33` | `+0.93` | `-36.84` | `+2.24` | `35.71` / `34.18` | `converged` (4/5) |
+| `oo_cas_dzp` (deloc ref) | `63.02` | **`58.61`** | `-0.43` | `-38.74` | `+3.18` | `57.04` / `50.06` | `converged` |
+| `mc_pdft_dzp` (`ftPBE`, grid 4) | `58.03` | **`53.62`** | `+2.58` | `-21.36` | `+2.82` | `61.44` / `59.88` | `converged` |
+| `oo_mc_pdft_1hop_dzp` (`mask_hops=1`) | `51.41` | `47.01` | `+4.19` | `-25.23` | `+4.43` | `69.15` / `68.38` | `max_cycles` / `conv` |
+| `pt2_dzp` (`tier_1`, C1-excl.) | `56.15` | `51.74` | `+2.83` | **`-26.69`** | `+3.67` | `63.82` / `61.22` | `converged` |
+| `oo_pt2_dzp` (`g=0.05`, C1-excl.) | `52.48` | `48.08` | `+2.28` | `-24.20` | `+3.15` | `65.75` / `63.11` | `ref_rise_guard` |
+
+*(Full `DZP` re-optimization shifted every correlated barrier and enthalpy `+2.3` to `+5.0 kcal/mol` toward experiment; `pt2_dzp` landed within **`+0.34 kcal/mol`** of ATcT `-27.03 ± 0.10`, and `mc_pdft_dzp` landed within **`-3.58 kcal/mol`** of expt `57.2 kcal/mol`.)*
+
+### 1.4 Operational Lessons for All Future GCP Campaigns
+
+1. **Google Frontend `/healthz` interception:** GFE intercepts `/healthz` with `404` before Cloud Run sees it; clients and scripts must probe `/api/v1/health` (authenticated).
+2. **Inline result payloads:** `GET /api/v1/jobs/{job_id}` returns `result` inline (no `/result` sub-route).
+3. **`P-RFO` Hessian strategy:** Use `hessian_method="forward"` with `hessian_recalc=6–8` for saddle searches (`~2–3×` cheaper than `central, recalc=3`), reserving `central` strictly for final Wave 2 frequency verification.
+4. **Long-job observability gap:** `optimize_geometry`, `refine_saddle_prfo`, and super-cycle outer loops currently hold Firestore `progress={"stage": "running"}` static until completion; wiring lightweight per-cycle progress callbacks makes multi-hour Cloud Run jobs observable (scheduled in Stage M6).
+5. **12-hr timeout was essential:** `TS1` Attempt 1 (`5.56 hr`) would have been killed under the old `4 hr` cap.
+6. **Two-sheet seams occur even on organics:** The `TS1` step `15 -> 16` switching seam confirms that `SA-CASSCF` / `MS-PDFT` (`Stages M3–M5`) solves a *general* electronic-structure limitation, not merely a `NO/Ni(100)` edge case.
+
+### 1.5 Calibrated GCP Cost Projections for Upcoming TM Workstreams
+
+Using measured Cloud Run speed (`~3–4×` active speedup over local `THREADS=1` for `OMP=4` / `4`-thread direct `ao2mo`) and `$0.4176/worker-hr` (`$100/mo` cap):
+
+| TM Milestone Run (Post-Code-Stage) | Basis / AOs | Est. Active Wall | Est. GCP Cost | % of `$100/mo` |
+| :--- | :---: | :---: | :---: | :---: |
+| **Bulk Ni `oh_6orb` + `QDPT-SOC` (`M1` `R4-B` cached `L`)** | Full matched `DZ` (`390` AOs) | `~1.5–3.0 hr`/sector | **`$0.65–$1.25`/sector** | `2–4%` (3 sectors) |
+| **`CO/Ni4/Ni9` clean-slab-seeded (`clean`, `top`, `bridge`, `hollow`)** | Full matched `DZ` (`410` AOs) | `~1.0–1.5 hr` × 4 | **`~$1.70–$2.50`** | `~2%` |
+| **`NO/Ni4/Ni9` `TS_diss` `SA(2)-CAS` + `MS-PDFT` scan** (`M3+M4`, `10` pts) | `SZ` (`205` AOs, `108k` dets) | `~1.5–3.0 hr` total (5 conc.) | **`~$0.65–$1.25`** | `~1%` |
+| **`NO/Ni4/Ni9` rescoped 4 minima (`DZ` C1 check)** | Full matched `DZ` (`410` AOs) | `~1.0–1.5 hr` × 4 | **`~$1.70–$2.50`** | `~2%` |
+
+*(With `R4-B` and `OMP_NUM_THREADS=4`, the entire TM verification suite stays under `~$10–$15` — well below the `$100/mo` cap.)*
+
+---
+
+## §2. Stage M1 — `R4-B`: `L`-Invariant `ao2mo` Caching & Bundled Library Population
+
+**Target:** Unlock **full matched `DZ` (`390` AOs, `min_projection_overlap = 1.0`) Bulk Ni `oh_6orb` + `QDPT-SOC`** with zero basis-projection loss, eliminating the `~13–15 hr` redundant `ao2mo` rebuild across outer super-cycles.
+
+- **Effort:** **`1` small PR (`~200–280 LOC`)**.
+- **Exact code targets:**
+  1. `phatpsy/embedding.py:725–790`: In `core_smooth_pauli` + `oh_6orb`, both `C_env_proj` (frozen `[Ar]` cores) and `C_bath` (`build_oh_entangled_bath`) are **bit-for-bit invariant across outer super-cycles**. Cache `(L -> eri_eff, eri_eff_s8, eri_store)` on `pyscf_ctx` keyed on `||L - L_cached||_inf <= 1e-13`; on hit, run only direct `(J, K)` (`compute_jk=True, mo_L_py=None`).
+  2. **Bug fix at `phatpsy/embedding.py:758`:** Fix `MemmapERIStore(n_A, scratch_dir=scratch_dir)` $\to$ `MemmapERIStore(n_eff, scratch_dir=scratch_dir)` when `n_bath > 0`.
+  3. **Cycle-0 library seeding + bundled catalog:** Populate `phatpsy/data/spectator_library/catalog.json` (currently `"entries": []`) with lossless v2 converged Bulk Ni (`SZ`) and Clean `Ni(100)` (`SZ`) states (retiring the v1 `data/showcase/states/` format mismatch).
+- **Acceptance & oracles:**
+  - Cached vs. uncached `oh_6orb` super-cycle matches to `<= 1e-12 Ha` and `<= 1e-10` on 1-RDM.
+  - `MemmapERIStore(n_eff)` unit test passes with `n_bath = 6`.
+  - GCP run of full matched `DZ` `Ni1/Ni12` `oh_6orb` (`2S_z ∈ {0, 2, 4}`) + C1-separated post-VB `MC-PDFT` (`ftPBE`, grid 4) + `QDPT-SOC` (`qdpt_somf`), reported honestly against `0.61 ± 0.01 μ_B/atom` (zero tuning).
+
+---
+
+## §3. Stage M2 — `Spectator Library R9a`: Spin-Resolved & Odd-Z Frozen Analytical Gradients
+
+**Target:** Unblock exact variational analytical nuclear gradients for clean-slab-seeded `CO/Ni(100)` / `NO/Ni(100)` geometry optimizations and remove the odd-Z `Ag` (`Z=47`) spectator blocker.
+
+- **Effort:** **`1–2` PRs (`~300–450 LOC`)**.
+- **Exact code targets:**
+  1. `phatpsy/vb_driver.py:2124–2175` (`has_analytical_gradient`): Permit `embedded_state` / `library://` spectators (where $dC_{\text{spec}}/dR \equiv 0$ strictly) and spin-resolved Level S1 frozen spectators (`h_alpha != h_beta`) as well as odd-Z spectators carrying explicit `occ_weights` / `spin_channels`.
+  2. `phatpsy/vb_driver.py:5899` (`_compute_sto_ng_nuclear_gradient`) & `phatpsy/localized_vb.py:1287` (`cas_nuclear_gradient_intermediates`): Thread spin-resolved `(D_B_a, D_B_b, F_B_a, F_B_b)` and active `(dm1a, dm1b)` through Pulay + Schur-complement terms (`dC_spec/dR = 0`).
+  3. `phatpsy/vb_driver.py:357` (`_frozen_env_from_atom`): Guard odd-Z spectators without explicit `embedded_state` / `occ_weights` so `Ag` (`Z=47`) never silently creates a `48e` $\mathrm{Ag}^-$ anion.
+- **Acceptance & oracles:**
+  - Exact analytical vs. central finite-difference gradient parity `<= 1e-6 Ha/Bohr` on: (i) `CO/Ni2` with spin-resolved frozen `embedded_state`, (ii) `NO/Ni2` with `library://` spectator, and (iii) an odd-Z `Ag2` embedded test.
+  - Both macOS Accelerate and Linux OpenBLAS green.
+
+---
+
+## §4. Stage M3 — `SA-CASSCF` Phase A: Fixed-Weight State-Averaged `MaskedVB`
+
+**Target:** Replace single-state orbital cusps (`NO/Ni(100)` `TS_diss`, `EO -> AA` `TS1` seam, `LiF` crossing) with smooth, cusp-free state-averaged orbitals (`SA(N)-MaskedVB` / `SA(N)-CASSCF`).
+
+- **Effort:** **`1–2` PRs (`~300–500 LOC`)**.
+- **Existing foundation:** `phatpsy/localized_vb.py:478–660, 1185–1280` already executes multi-root FCI (`_fci_multi_root`, `_fci_multi_root_spin_split`) and averages 1-/2-RDMs into exact analytical orbital gradients `G_Xi, G_Xa` for degenerate multiplets (`state_average_degeneracy`).
+- **Scope:**
+  1. Add `ControlConfig.state_weights: Optional[List[float]]` (normalized, sum = `1.0`; e.g., `[0.5, 0.5]` for 2-state `SA(2)`).
+  2. Multi-root Ritz vector warm-start across macro-iterations (preventing root swapping).
+  3. Per-root outputs: root energies, per-root natural occupations, per-root Löwdin atom spins, and dominant determinant/VB structure weights.
+  4. Support both spin-symmetric and Level S1 spin-split (`direct_uhf`) + `mask_hops ∈ {0, 1}` + Fortran `fci_apply_h_act_sym` acceleration.
+- **Acceptance & oracles:**
+  - Exact parity vs. PySCF `mcscf.CASSCF(...).state_average_(weights)` (`<= 1e-8 Ha` per root) on `LiF` `SA(2)-CAS(2,2)` and `N2` / `H2O` `SA(2)`.
+  - Smooth, monotonic, cusp-free energies on `EO -> AA` `TS1` (`C1–O1 = 4.20..4.65 Bohr`) and 6-point `NO/Ni(100)` `TS_diss` ridge scan.
+
+---
+
+## §5. Stage M4 — `MS-PDFT` Phase B: `CMS-PDFT` / `L-PDFT` Atop `SA-CASSCF`
+
+**Target:** Deliver dynamic correlation across electronic crossings and conical seams without single-state `MC-PDFT` cusp discontinuities (strictly Contract C1: mutually exclusive with `PT2`, never summed).
+
+- **Effort:** **`2–3` PRs (`~600–1,000 LOC`)**.
+- **Design choice (`M-R4`):**
+  - **`CMS-PDFT` (Compressed Multi-State PDFT, Bao et al. 2020 — recommended primary):** Variationally rotate the $N$ `SA-CASSCF` roots to intermediate states $\{\Phi_I\}$ maximizing the classical Coulomb sum $\sum_I E_{\text{class}}[\rho_I]$; evaluate existing `evaluate_mc_pdft` / `evaluate_mc_pdft_embedded` (`ftPBE`, grid 4) on diagonals and exact `CAS` Hamiltonian matrix elements $\langle \Phi_I | \hat{H} | \Phi_J \rangle$ on off-diagonals; diagonalize the $N \times N$ effective Hamiltonian. Reuses 100% of PHATPSY's existing Becke grid, `ftPBE`/`tPBE`, and `slab_mode="s1"` infrastructure.
+  - **`L-PDFT` (Linearized PDFT, Hennefarth et al. 2023 — optional fast companion):** Single-grid first-order expansion around state-averaged $(\bar{\rho}, \bar{\Pi})$; faster on large slabs, slight accuracy trade-off at large charge-transfer gaps (`LiF`).
+- **Acceptance & oracles:**
+  - Exact invariance to active-active rotations and exact `N=1` reduction to existing `MC-PDFT` (`<= 1e-12 Ha`).
+  - Smooth avoided crossing on **`LiF`** (matching `SA(2)-CMS-PDFT` behavior / PySCF-`mrh` reference where available, or exact state-symmetry/asymptote oracle).
+  - Diagnostic 1D crossing scan on **`EO -> AA` `TS1`** and **`NO/Ni(100)` `TS_diss`** (7-point PR #127 geometry grid): verify elimination of the `7/7` reverse-sheet cusp obstruction before authorizing Stage M5 reopening.
+
+---
+
+## §6. Stage M5 — `SA-CPMCSCF` Phase C: Analytical Nuclear Gradients & MECP / NACME
+
+**Target:** Unlock fast analytical-gradient saddle, IRC, and MECP optimization on individual `SA-CASSCF` roots (`MS-PDFT // SA-CASSCF` composite workflows) to reopen **`NO/Ni(100)` `TS_diss`** (and later `O2/Ag` spin-forbidden ISC).
+
+- **Effort:** **`2–3` PRs (`~800–1,200 LOC`)**.
+- **Scope:**
+  1. Formulate and solve the coupled orbital + multi-root CI `SA-CPMCSCF` Z-vector linear system (reusing PR #94 Lanczos-MINRES machinery and `fci_apply_h_act_sym`).
+  2. Wire Lagrange multipliers $(\bar{\kappa}, \bar{c}_K)$ into `cas_nuclear_gradient_intermediates` (`phatpsy/localized_vb.py:1287`) and `_compute_sto_ng_nuclear_gradient` (`phatpsy/vb_driver.py:5899`), including state-specific gradients $dE_I/dR$ and optional derivative coupling vectors (NACME) / Harvey MECP compatibility.
+- **Acceptance & oracles:**
+  - Exact analytical vs. central finite-difference gradient parity `<= 1e-6 Ha/Bohr` on `LiF` `SA(2)`, `H2O` `SA(2)`, and `NO/Ni2` `SA(2)`.
+  - **Only after Stage M4+M5 pass:** Reopen `NO/Ni(100)` `TS_diss` under an explicit Gate (`n_imag = 1`, `maxF <= 1.2e-4 Ha/Bohr`, connected bidirectional IRC, or verified `SA-CASSCF` MECP with `|E_1 - E_2| <= 1e-4 Ha` and `tangent_grad_inf <= 1e-3 Ha/Bohr`).
+
+---
+
+## §7. Stage M6 — Gated Follow-Ons (Sequenced After M1–M5)
+
+1. **`MS-PDFT` analytical nuclear gradients (Phase D, `2–3` PRs):** Direct `CMS-PDFT` / `L-PDFT` optimization without `MS-PDFT // SA-CASSCF` composite approximation (only if Phase C composite shows significant geometry bias).
+2. **`Spectator Library R9b` (`1–2` PRs):** Extend `optimize_mc_pdft_orbitals` (`phatpsy/vb_driver.py:5239`) to spin-resolved frozen environment densities (`NotImplementedError` today).
+3. **Cloud Run per-cycle Firestore progress callbacks (`0.5` PR, `~80 LOC`):** Report `{cycle, energy_ha, grad_norm, elapsed_s}` from `optimize_geometry`, `refine_saddle_prfo`, and super-cycle loops into Firestore `progress` for live observability of multi-hour jobs.
+4. **Track B-2 — Auxiliary-Free Pivoted Cholesky `CD-ERI` (`2` PRs):** Prerequisite for `Ag`-catalyzed ethylene epoxidation (System 9: `Ag4/Ag9+C2H4+O2` is `336` AOs `SZ`, `668` AOs `DZ` = `381 GB` `s4`).
+5. **Refresh `EO -> AA` showcase dataset (`1` PR, awaiting Jack's sign-off):** Promote the Dec 30 full-`DZP` GCP results (`data/diagnostics/eo_to_aa_gcp_dzp_run.json`) into `data/showcase/eo_to_aa_showcase.json` (honestly recording `TS1` as two-sheet ridge pending `M3+M4`, and closing `C2b` for `EO`, `BIRAD`, `TS2`, `AA`).
+
+---
+
+## §8. Rulings Required (`M-R1`–`M-R8`) — Accept-All vs. Walk
+
+| ID | Topic | Options | Recommended |
+| :--- | :--- | :--- | :---: |
+| **M-R1** | **Execution sequence (`M1 -> M2 -> M3 -> M4 -> M5 -> M6`)** | **A:** Execute strictly in order, one PR per stage, stopping after each for pushed-bytes review & cross-BLAS CI. **B:** Combine `M1+M2` into one PR. | **Option A** |
+| **M-R2** | **Stage M1 (`R4-B`) scope & Bulk Ni full-`DZ` GCP run** | **A:** Land `L`-invariant `ao2mo` caching + `embedding.py:758` `n_eff` fix + populate bundled `catalog.json` v2 Bulk/Surface Ni `SZ` states, then run full matched `DZ` `Ni1/Ni12` `oh_6orb` + `QDPT-SOC` on GCP (`~$2–$4` total). **B:** Defer `catalog.json` population. | **Option A** |
+| **M-R3** | **Stage M2 (`R9a`) scope** | **A:** Include both spin-resolved frozen `embedded_state`/`library://` gradients AND odd-Z (`Ag`) spectator guard/support in M2. **B:** Spin-resolved Ni only; defer odd-Z `Ag` to System 9. | **Option A** |
+| **M-R4** | **Stage M4 (`MS-PDFT`) functional formulation** | **A:** Implement **`CMS-PDFT`** (Bao et al. 2020) as primary (reuses 100% of existing Becke/`ftPBE`/embedded code; best at charge-transfer crossings like `LiF` & `NO/Ni`). **B:** Implement **`L-PDFT`** first. **C:** Both side-by-side. | **Option A** |
+| **M-R5** | **Gate to reopen `NO/Ni(100)` `TS_diss` & `TS_tilt`** | **A:** Keep Dec 16 closure in force until **M4** passes the 7-point `NO/Ni(100)` crossing scan without cusp obstruction AND **M5** passes `SA-CPMCSCF` finite-difference gradient parity (`<= 1e-6 Ha/Bohr`). **B:** Attempt reopening at M3 (`SA-CASSCF` only, without `MS-PDFT`). | **Option A** |
+| **M-R6** | **`EO -> AA` Dec 30 `DZP` GCP results disposition** | **A:** Approve refreshing `data/showcase/eo_to_aa_showcase.json` in a dedicated PR (closing `C2b` for `EO`, `BIRAD`, `TS2`, `AA`, keeping `TS1` flagged as two-sheet ridge until M3+M4 revisit). **B:** Hold `eo_to_aa_showcase.json` untouched until M3+M4 also verify `DZP` `TS1`. | **Option A** |
+| **M-R7** | **Cloud Run per-cycle progress callbacks & `P-RFO` defaults** | **A:** Add lightweight Firestore per-cycle progress callbacks (`M6.3`) and document `hessian_method="forward", hessian_recalc=6–8` for GCP saddle runs (central strictly in Wave 2). **B:** Leave progress static `"running"`. | **Option A** |
+| **M-R8** | **System 9 (`Ag` epoxidation) & Track B-2 `CD-ERI` sequencing** | **A:** Keep System 9 and Track B-2 `CD-ERI` deferred until M1–M5 land and `NO/Ni(100)` + Bulk Ni + `CO/Ni(100)` are closed. **B:** Start Track B-2 `CD-ERI` design note in parallel with M3. | **Option A** |

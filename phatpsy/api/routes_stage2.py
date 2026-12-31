@@ -222,6 +222,9 @@ class OptRequest(BaseModel):
     max_steps: int = Field(default=20, ge=1, description="Maximum BFGS optimization steps.")
     grad_tol: float = Field(default=1e-3, gt=0.0, description="Gradient norm tolerance (Ha/Bohr).")
     energy_tol: float = Field(default=1e-5, gt=0.0, description="Energy change tolerance (Ha).")
+    step_limit: Optional[float] = Field(
+        default=None, gt=0.0, description="Optional maximum Cartesian step length in Bohr."
+    )
     warm_restart: bool = Field(default=True, description="Reuse converged densities between steps.")
 
 
@@ -824,13 +827,15 @@ def post_opt(
     def _run(_job_id: str) -> Dict[str, Any]:
         from phatpsy.optimize import optimize_geometry
 
-        opt = optimize_geometry(
-            deck,
-            max_steps=body.max_steps,
-            grad_tol=body.grad_tol,
-            energy_tol=body.energy_tol,
-            warm_restart=body.warm_restart,
-        )
+        opt_kwargs: Dict[str, Any] = {
+            "max_steps": body.max_steps,
+            "grad_tol": body.grad_tol,
+            "energy_tol": body.energy_tol,
+            "warm_restart": body.warm_restart,
+        }
+        if body.step_limit is not None:
+            opt_kwargs["step_limit"] = float(body.step_limit)
+        opt = optimize_geometry(deck, **opt_kwargs)
         data = _serialize_via_save_json(opt)
         data.setdefault("total_energy", float(opt.final_energy))
         data["optimized_deck"] = opt.optimized_deck.to_dict()

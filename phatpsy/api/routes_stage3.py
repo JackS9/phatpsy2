@@ -94,6 +94,7 @@ class FreqRequest(BaseModel):
     )
     temp: float = Field(default=298.15, gt=0.0, description="Thermochemistry temperature in K (CLI default: 298.15).")
     pressure: float = Field(default=1.0, gt=0.0, description="Thermochemistry pressure in atm (CLI default: 1.0).")
+    symmetry_number: int = Field(default=1, ge=1, description="Rotational symmetry number for RRHO entropy (default: 1).")
     no_project: bool = Field(default=False, description="Skip translational/rotational mode projection.")
 
 
@@ -117,10 +118,19 @@ class DimerRequest(BaseModel):
         default=None, description="Completed /api/v1/neb job_id whose TS image seeds the Dimer search."
     )
     input_format: str = Field(default="yaml")
+    method: Literal["dimer", "prfo"] = Field(
+        default="dimer", description="Saddle refinement algorithm: 'dimer' (default) or 'prfo' (Baker/Bofill P-RFO)."
+    )
     dimer_dist: float = Field(default=0.005, gt=0.0, description="Dimer separation in Bohr (CLI default: 0.005).")
-    max_cycles: int = Field(default=40, ge=1, description="Maximum Dimer cycles (CLI default: 40).")
+    max_cycles: int = Field(default=40, ge=1, description="Maximum Dimer/P-RFO cycles (CLI default: 40).")
     force_tol: float = Field(default=1e-3, gt=0.0, description="Force tolerance (CLI default: 1e-3).")
     rot_tol: float = Field(default=1e-3, gt=0.0, description="Rotational tolerance (CLI default: 1e-3).")
+    step_size: float = Field(default=0.005, gt=0.0, description="Hessian finite-difference step size in Bohr for P-RFO.")
+    trust_radius: float = Field(default=0.15, gt=0.0, description="Initial trust radius in Bohr for P-RFO.")
+    hessian_recalc: int = Field(default=5, ge=1, description="Cycles between exact Hessian recalculations for P-RFO.")
+    hessian_method: Literal["forward", "central"] = Field(
+        default="forward", description="Hessian differentiation method for P-RFO ('forward' or 'central')."
+    )
 
 
 class EOMRequest(BaseModel):
@@ -317,6 +327,7 @@ def post_freq(
             project_tr=not body.no_project,
             temperature_k=body.temp,
             pressure_atm=body.pressure,
+            symmetry_number=body.symmetry_number,
             quiet=True,
         )
         data = _serialize_via_save_json(vib_res)
@@ -444,19 +455,32 @@ def post_dimer(
     basis = infer_deck_basis(deck)
 
     def _run(_job_id: str) -> Dict[str, Any]:
-        from phatpsy.dimer import dimer_search
+        from phatpsy.dimer import dimer_search, refine_saddle_prfo
         from phatpsy.driver import PhatpsyDriver
 
         driver = PhatpsyDriver(quiet=True)
-        dimer_res = dimer_search(
-            deck=deck,
-            driver=driver,
-            dimer_dist=body.dimer_dist,
-            max_cycles=body.max_cycles,
-            force_tol=body.force_tol,
-            rot_tol=body.rot_tol,
-            quiet=True,
-        )
+        if body.method == "prfo":
+            dimer_res = refine_saddle_prfo(
+                deck=deck,
+                driver=driver,
+                max_cycles=body.max_cycles,
+                force_tol=body.force_tol,
+                step_size=body.step_size,
+                trust_radius=body.trust_radius,
+                hessian_recalc=body.hessian_recalc,
+                hessian_method=body.hessian_method,
+                quiet=True,
+            )
+        else:
+            dimer_res = dimer_search(
+                deck=deck,
+                driver=driver,
+                dimer_dist=body.dimer_dist,
+                max_cycles=body.max_cycles,
+                force_tol=body.force_tol,
+                rot_tol=body.rot_tol,
+                quiet=True,
+            )
         data = _serialize_via_save_json(dimer_res)
         data["saddle_deck"] = dimer_res.saddle_deck.to_dict()
         data["provenance"] = build_provenance(

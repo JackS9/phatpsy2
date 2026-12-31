@@ -974,3 +974,123 @@ def test_cooperative_in_process_cancellation_token() -> None:
     assert observed_cancel.is_set()
     assert store.get(rec.job_id).status == "cancelled"
     assert mgr.load_result(store.get(rec.job_id)) is None
+
+
+def test_api_config_default_max_job_wall_s_12h() -> None:
+    cfg = APIConfig.from_env({})
+    assert cfg.max_job_wall_s == 43200
+    disp = SubprocessJobDispatcher(InMemoryJobStore())
+    assert disp.max_job_wall_s == 43200
+
+
+def test_worker_freq_dimer_prfo_and_fci_threads_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    from unittest.mock import MagicMock, patch
+    from phatpsy.api.worker import run_job_record
+    from phatpsy.schema import CalculationDeck
+
+    # 1. /api/v1/freq invokes compute_vibrations (not non-existent compute_frequencies)
+    fake_vib = SimpleNamespace(
+        save_json=lambda path: Path(path).write_text(
+            json.dumps({"num_imaginary": 0, "frequencies_cm": [100.0]}), encoding="utf-8"
+        )
+    )
+    rec_freq = JobRecord(
+        job_id="job-freq-1",
+        endpoint="/api/v1/freq",
+        status="queued",
+        deck_yaml=_h2_sz_vb_yaml(),
+        deck_hash="sha256:freq",
+        request_json={"step": 0.005, "method": "central", "temp": 298.15, "pressure": 1.0, "symmetry_number": 2},
+        created_at="2026-12-30T00:00:00Z",
+        owner_subject="test",
+    )
+    with patch("phatpsy.vibrations.compute_vibrations", return_value=fake_vib) as mock_vib:
+        out = run_job_record(rec_freq)
+    assert out["num_imaginary"] == 0
+    assert mock_vib.called
+    assert mock_vib.call_args.kwargs["symmetry_number"] == 2
+    assert mock_vib.call_args.kwargs["method"] == "central"
+
+    # 2. /api/v1/dimer supports both method="prfo" and method="dimer"
+    saddle_deck = CalculationDeck.from_yaml(_h2_sz_vb_yaml())
+    fake_dimer = SimpleNamespace(
+        saddle_deck=saddle_deck,
+        save_json=lambda path: Path(path).write_text(
+            json.dumps({"converged": True, "saddle_energy": -1.1}), encoding="utf-8"
+        ),
+    )
+    rec_prfo = JobRecord(
+        job_id="job-prfo-1",
+        endpoint="/api/v1/dimer",
+        status="queued",
+        deck_yaml=_h2_sz_vb_yaml(),
+        deck_hash="sha256:prfo",
+        request_json={
+            "method": "prfo",
+            "max_cycles": 25,
+            "force_tol": 2e-4,
+            "step_size": 0.004,
+            "trust_radius": 0.06,
+            "hessian_recalc": 3,
+            "hessian_method": "central",
+        },
+        created_at="2026-12-30T00:00:00Z",
+        owner_subject="test",
+    )
+    with patch("phatpsy.dimer.refine_saddle_prfo", return_value=fake_dimer) as mock_prfo:
+        out_prfo = run_job_record(rec_prfo)
+    assert out_prfo["converged"] is True
+    assert "saddle_deck" in out_prfo
+    assert mock_prfo.call_args.kwargs["hessian_method"] == "central"
+    assert mock_prfo.call_args.kwargs["trust_radius"] == 0.06
+
+    rec_dimer = JobRecord(
+        job_id="job-dimer-1",
+        endpoint="/api/v1/dimer",
+        status="queued",
+        deck_yaml=_h2_sz_vb_yaml(),
+        deck_hash="sha256:dimer",
+        request_json={"method": "dimer", "dimer_dist": 0.005, "max_cycles": 10},
+        created_at="2026-12-30T00:00:00Z",
+        owner_subject="test",
+    )
+    with patch("phatpsy.dimer.dimer_search", return_value=fake_dimer) as mock_dimer:
+        out_dimer = run_job_record(rec_dimer)
+    assert out_dimer["converged"] is True
+    assert mock_dimer.called
+
+    # 3. PHATPSY_FCI_THREADS applies when unset/default, does NOT override explicit fci_n_threads
+    captured: List[int] = []
+
+    def _fake_vb(dk, quiet=True, compare_regimes=False):
+        captured.append(int(dk.control.fci_n_threads))
+        return {"method": "localized_vb", "total_energy": -1.1}
+
+    monkeypatch.setenv("PHATPSY_FCI_THREADS", "4")
+    rec_vb_default = JobRecord(
+        job_id="job-vb-env-1",
+        endpoint="/api/v1/vb",
+        status="queued",
+        deck_yaml=_h2_sz_vb_yaml(),
+        deck_hash="sha256:vb1",
+        request_json={},
+        created_at="2026-12-30T00:00:00Z",
+        owner_subject="test",
+    )
+    explicit_deck = CalculationDeck.from_yaml(_h2_sz_vb_yaml())
+    explicit_deck.control.fci_n_threads = 2
+    rec_vb_explicit = JobRecord(
+        job_id="job-vb-env-2",
+        endpoint="/api/v1/vb",
+        status="queued",
+        deck_yaml=explicit_deck.to_yaml(),
+        deck_hash="sha256:vb2",
+        request_json={},
+        created_at="2026-12-30T00:00:00Z",
+        owner_subject="test",
+    )
+    with patch("phatpsy.vb_driver.run_localized_vb", side_effect=_fake_vb):
+        run_job_record(rec_vb_default)
+        run_job_record(rec_vb_explicit)
+    assert captured == [4, 2]
+

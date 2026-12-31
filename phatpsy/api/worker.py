@@ -75,6 +75,14 @@ def run_job_record(
         body = VBRequest.model_validate(
             {**req, "deck": rec.deck_yaml, "input_format": "yaml"}
         )
+        raw_env_fci = os.environ.get("PHATPSY_FCI_THREADS", "").strip()
+        if raw_env_fci and body.fci_n_threads is None and int(getattr(deck.control, "fci_n_threads", 1) or 1) <= 1:
+            try:
+                env_fci_threads = int(raw_env_fci)
+            except ValueError:
+                env_fci_threads = 0
+            if env_fci_threads >= 1:
+                deck.control.fci_n_threads = env_fci_threads
         state = run_localized_vb(deck, quiet=True, compare_regimes=body.compare_regimes)
         data = _serialize_via_save_results(state)
         if body.cube:
@@ -108,13 +116,15 @@ def run_job_record(
         body = OptRequest.model_validate(
             {**req, "deck": rec.deck_yaml, "input_format": "yaml"}
         )
-        opt = optimize_geometry(
-            deck,
-            max_steps=body.max_steps,
-            grad_tol=body.grad_tol,
-            energy_tol=body.energy_tol,
-            warm_restart=body.warm_restart,
-        )
+        opt_kwargs: Dict[str, Any] = {
+            "max_steps": body.max_steps,
+            "grad_tol": body.grad_tol,
+            "energy_tol": body.energy_tol,
+            "warm_restart": body.warm_restart,
+        }
+        if body.step_limit is not None:
+            opt_kwargs["step_limit"] = float(body.step_limit)
+        opt = optimize_geometry(deck, **opt_kwargs)
         data = _serialize_via_save_json(opt)
         data.setdefault("total_energy", float(opt.final_energy))
         data["optimized_deck"] = opt.optimized_deck.to_dict()
@@ -170,16 +180,23 @@ def run_job_record(
         return data
 
     if endpoint == "/api/v1/freq":
-        from phatpsy.vibrations import compute_frequencies
+        from phatpsy.api.routes_stage3 import FreqRequest
+        from phatpsy.driver import PhatpsyDriver
+        from phatpsy.vibrations import compute_vibrations
 
-        step_size = float(req.get("step_size", 0.01))
-        temp_k = float(req.get("temperature_k", 298.15))
-        pressure_atm = float(req.get("pressure_atm", 1.0))
-        res = compute_frequencies(
-            deck,
-            step_size=step_size,
-            temperature_k=temp_k,
-            pressure_atm=pressure_atm,
+        body = FreqRequest.model_validate(
+            {**req, "deck": rec.deck_yaml, "input_format": "yaml"}
+        )
+        driver = PhatpsyDriver(quiet=True)
+        res = compute_vibrations(
+            deck=deck,
+            driver=driver,
+            step_size=body.step,
+            method=body.method,
+            project_tr=not body.no_project,
+            temperature_k=body.temp,
+            pressure_atm=body.pressure,
+            symmetry_number=body.symmetry_number,
             quiet=True,
         )
         data = _serialize_via_save_json(res)
@@ -189,6 +206,79 @@ def run_job_record(
             deck_hash=deck_hash,
             include_peak_rss=True,
         )
+        return data
+
+    if endpoint == "/api/v1/dimer":
+        from phatpsy.api.routes_stage3 import DimerRequest
+        from phatpsy.dimer import dimer_search, refine_saddle_prfo
+        from phatpsy.driver import PhatpsyDriver
+
+        body = DimerRequest.model_validate(
+            {**req, "deck": rec.deck_yaml, "input_format": "yaml"}
+        )
+        driver = PhatpsyDriver(quiet=True)
+        if body.method == "prfo":
+            dimer_res = refine_saddle_prfo(
+                deck=deck,
+                driver=driver,
+                max_cycles=body.max_cycles,
+                force_tol=body.force_tol,
+                step_size=body.step_size,
+                trust_radius=body.trust_radius,
+                hessian_recalc=body.hessian_recalc,
+                hessian_method=body.hessian_method,
+                quiet=True,
+            )
+        else:
+            dimer_res = dimer_search(
+                deck=deck,
+                driver=driver,
+                dimer_dist=body.dimer_dist,
+                max_cycles=body.max_cycles,
+                force_tol=body.force_tol,
+                rot_tol=body.rot_tol,
+                quiet=True,
+            )
+        data = _serialize_via_save_json(dimer_res)
+        data["saddle_deck"] = dimer_res.saddle_deck.to_dict()
+        data["provenance"] = build_provenance(
+            method=infer_deck_method(deck),
+            basis=basis,
+            deck_hash=deck_hash,
+            include_peak_rss=True,
+        )
+        return data
+
+    if endpoint == "/api/v1/neb":
+        from phatpsy.api.routes import _parse_deck_from_payload
+        from phatpsy.api.routes_stage3 import NEBRequest
+        from phatpsy.neb import neb_search
+
+        body = NEBRequest.model_validate(req)
+        initial_deck = deck
+        final_deck = _parse_deck_from_payload(body.final, body.input_format)
+        res = neb_search(
+            initial_deck=initial_deck,
+            final_deck=final_deck,
+            num_images=body.images,
+            k_spring=body.spring,
+            max_iterations=body.max_iter,
+            force_tol=body.force_tol,
+            climb=body.climb,
+            warm_restart=body.warm_restart,
+            quiet=True,
+        )
+        data = _serialize_via_save_json(res)
+        data["transition_state_deck"] = res.transition_state_deck.to_dict()
+        prov = build_provenance(
+            method=infer_deck_method(initial_deck),
+            basis=basis,
+            deck_hash=deck_hash,
+            include_peak_rss=True,
+        )
+        prov["initial_deck_hash"] = deck_hash
+        prov["final_deck_hash"] = compute_deck_hash(final_deck)
+        data["provenance"] = prov
         return data
 
     raise ValueError(f"Unsupported worker endpoint: {endpoint!r}")

@@ -69,7 +69,7 @@ class APIConfig:
 
     # Quotas & guardrails (R4 A)
     max_concurrent_jobs: int = 2
-    max_job_wall_s: int = 14400
+    max_job_wall_s: int = 43200
     daily_job_limit: int = 50
     max_deck_bytes: int = 512_000
 
@@ -174,7 +174,7 @@ class APIConfig:
             gcp_region=env.get("PHATPSY_GCP_REGION", "").strip() or None,
             cloud_run_job_name=env.get("PHATPSY_CLOUD_RUN_JOB_NAME", "").strip() or None,
             max_concurrent_jobs=_parse_int(env, "PHATPSY_MAX_CONCURRENT_JOBS", 2, minimum=1),
-            max_job_wall_s=_parse_int(env, "PHATPSY_MAX_JOB_WALL_S", 14400, minimum=1),
+            max_job_wall_s=_parse_int(env, "PHATPSY_MAX_JOB_WALL_S", 43200, minimum=1),
             daily_job_limit=_parse_int(env, "PHATPSY_DAILY_JOB_LIMIT", 50, minimum=1),
             max_deck_bytes=_parse_int(env, "PHATPSY_MAX_DECK_BYTES", 512_000, minimum=1024),
             venue=env.get("PHATPSY_VENUE", "").strip() or None,
