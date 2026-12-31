@@ -711,6 +711,7 @@ def _embed_from_full_integrals_weighted_or_spin(
     eri_storage: str,
     eri_memory_limit_mb: float,
     scratch_dir: Optional[Union[str, object]],
+    cache_eri_L_memmap: bool = False,
 ) -> EmbeddedAOIntegrals:
     """Level S1 spin-resolved or weighted spin-averaged embedding helper."""
     S, h = full_ints.S, full_ints.h
@@ -860,7 +861,15 @@ def _embed_from_full_integrals_weighted_or_spin(
 
         if mode == "exact_backprojected":
             L_py = ao_map @ L
-            cached_L_eri = _lookup_cached_eri_L(pyscf_ctx, L, eff_eri_mode)
+            allow_memmap_cache = bool(
+                cache_eri_L_memmap or getattr(pyscf_ctx, "_cache_memmap_eri_L", False)
+            )
+            use_eri_L_cache = (eff_eri_mode != "memmap") or allow_memmap_cache
+            cached_L_eri = (
+                _lookup_cached_eri_L(pyscf_ctx, L, eff_eri_mode)
+                if use_eri_L_cache
+                else None
+            )
             owns_eri_store = True
             if cached_L_eri is not None:
                 eri_eff, eri_eff_s8, eri_store = cached_L_eri
@@ -1030,8 +1039,11 @@ def _embed_from_full_integrals_weighted_or_spin(
                     eri_eff = np.asarray(ao2mo.restore(1, eri_s4_L, n_eff), dtype=float)
                     eri_eff_s8 = np.asarray(ao2mo.restore(8, eri_s4_L, n_eff), dtype=float)
                     del eri_s4_L
-                _store_cached_eri_L(pyscf_ctx, L, eff_eri_mode, eri_eff, eri_eff_s8, eri_store)
-                owns_eri_store = eri_store is None
+                if use_eri_L_cache:
+                    _store_cached_eri_L(pyscf_ctx, L, eff_eri_mode, eri_eff, eri_eff_s8, eri_store)
+                    owns_eri_store = eri_store is None
+                else:
+                    owns_eri_store = True
 
             if is_spin_resolved:
                 if has_env:
@@ -1220,6 +1232,7 @@ def embed_from_full_integrals(
     eri_storage: str = "auto",
     eri_memory_limit_mb: float = 2048.0,
     scratch_dir: Optional[Union[str, object]] = None,
+    cache_eri_L_memmap: bool = False,
 ) -> EmbeddedAOIntegrals:
     """Construct :class:`EmbeddedAOIntegrals` on ``active_ao_idx`` from a full-system
     integral object ``full_ints`` and frozen doubly occupied environment orbitals ``C_env``
@@ -1273,6 +1286,7 @@ def embed_from_full_integrals(
             eri_storage=eri_storage,
             eri_memory_limit_mb=eri_memory_limit_mb,
             scratch_dir=scratch_dir,
+            cache_eri_L_memmap=cache_eri_L_memmap,
         )
     idx_A = np.asarray(active_ao_idx, dtype=int)
     n_A = idx_A.size
@@ -1343,7 +1357,15 @@ def embed_from_full_integrals(
 
         if mode == "exact_backprojected":
             L_py = ao_map @ L
-            cached_L_eri = _lookup_cached_eri_L(pyscf_ctx, L, eff_eri_mode)
+            allow_memmap_cache = bool(
+                cache_eri_L_memmap or getattr(pyscf_ctx, "_cache_memmap_eri_L", False)
+            )
+            use_eri_L_cache = (eff_eri_mode != "memmap") or allow_memmap_cache
+            cached_L_eri = (
+                _lookup_cached_eri_L(pyscf_ctx, L, eff_eri_mode)
+                if use_eri_L_cache
+                else None
+            )
             owns_eri_store = True
             if cached_L_eri is not None:
                 eri_eff, eri_eff_s8, eri_store = cached_L_eri
@@ -1418,8 +1440,11 @@ def embed_from_full_integrals(
                     eri_eff = np.asarray(ao2mo.restore(1, eri_s4_L, n_A), dtype=float)
                     eri_eff_s8 = np.asarray(ao2mo.restore(8, eri_s4_L, n_A), dtype=float)
                     del eri_s4_L
-                _store_cached_eri_L(pyscf_ctx, L, eff_eri_mode, eri_eff, eri_eff_s8, eri_store)
-                owns_eri_store = eri_store is None
+                if use_eri_L_cache:
+                    _store_cached_eri_L(pyscf_ctx, L, eff_eri_mode, eri_eff, eri_eff_s8, eri_store)
+                    owns_eri_store = eri_store is None
+                else:
+                    owns_eri_store = True
             J_DB = (
                 0.5 * ((ao_map.T @ np.asarray(vj, dtype=float) @ ao_map) + (ao_map.T @ np.asarray(vj, dtype=float) @ ao_map).T)
                 if C_env.shape[1] > 0

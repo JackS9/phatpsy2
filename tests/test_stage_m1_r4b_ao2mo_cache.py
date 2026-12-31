@@ -380,6 +380,7 @@ def test_memmap_n_eff_with_bath_and_cache_lifecycle(
         C_bath=C_bath,
         eri_storage="memmap",
         scratch_dir=scratch_dir,
+        cache_eri_L_memmap=True,
     )
     assert ints1.eri_store is not None
     assert ints1.eri_store.nao == n_a + n_bath
@@ -407,6 +408,7 @@ def test_memmap_n_eff_with_bath_and_cache_lifecycle(
         C_bath=C_bath,
         eri_storage="memmap",
         scratch_dir=scratch_dir,
+        cache_eri_L_memmap=True,
     )
     assert pyscf_ctx._eri_L_cache_misses == 1
     assert pyscf_ctx._eri_L_cache_hits == 1
@@ -422,6 +424,34 @@ def test_memmap_n_eff_with_bath_and_cache_lifecycle(
     pyscf_ctx.close()
     assert ints2.eri_store.closed
     assert not store_path.exists()
+
+    # Default standalone memmap (cache_eri_L_memmap=False) deletes scratch immediately on ints.close()
+    _, _, ab_sa, ctx_sa = _make_ni2_ctx_and_ab("SZ")
+    sa_scratch = tmp_path / "eri_standalone"
+    ints_sa = embed_from_full_integrals(
+        ab_sa,
+        C_proj,
+        active_ao_idx=list(range(n_a)),
+        mode="exact_backprojected",
+        pyscf_ctx=ctx_sa,
+        C_env_alpha=C_a,
+        C_env_beta=C_b,
+        occ_weights_alpha=wa_s,
+        occ_weights_beta=wb_s,
+        C_env_proj=C_proj,
+        smooth_valence_pauli=True,
+        C_bath=C_bath,
+        eri_storage="memmap",
+        scratch_dir=sa_scratch,
+    )
+    assert ints_sa.eri_store is not None
+    sa_path = Path(ints_sa.eri_store.path)
+    assert sa_path.is_file()
+    ints_sa.close()
+    assert ints_sa.eri_store.closed
+    assert not sa_path.exists()
+    assert list(sa_scratch.iterdir()) == []
+    ctx_sa.close()
 
 
 # ---------------------------------------------------------------------------

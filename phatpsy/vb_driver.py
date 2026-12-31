@@ -3093,6 +3093,8 @@ class LocalizedVBDriver:
             import time as _time_prog
 
             _t_emb_init0 = _time_prog.perf_counter()
+            if pyscf_ctx_ab is not None and run_super_cycle:
+                pyscf_ctx_ab._cache_memmap_eri_L = True
             ints, C_env_all, D_env_tot_ab = _build_embedded_from_spec_envs(spec_envs)
             _t_emb_init = _time_prog.perf_counter() - _t_emb_init0
             if spectator_atoms and env_mode == "exact_joint_pk":
@@ -5801,6 +5803,8 @@ class LocalizedVBDriver:
                 ab_ints.close()
             if pyscf_ctx_ab is not None and hasattr(pyscf_ctx_ab, "close"):
                 pyscf_ctx_ab.close()
+            if pyscf_ctx is not None and pyscf_ctx is not pyscf_ctx_ab and hasattr(pyscf_ctx, "close"):
+                pyscf_ctx.close()
         return state, grad_ctx
 
     def energy_and_gradient(
