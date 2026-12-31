@@ -124,11 +124,14 @@ version `2.0`:
   and `method.soc_mode`.
 
 !!! note "Analytical Gradients and Orbital-Optimized MC-PDFT"
-    Analytical nuclear gradients are currently disabled for decks with `embedded_state`,
-    spin-resolved spectators, or `spectator_library` active (falling back to finite
-    differences), and orbital-optimized MC-PDFT currently rejects spin-resolved
-    spectator densities. Use unrelaxed MC-PDFT atop a converged VB super-cycle or
-    frozen spectator state for spin-resolved clusters.
+    Exact variational analytical nuclear gradients are enabled for frozen
+    `embedded_state`, `library://`, spin-resolved, and odd-Z spectators under
+    `spectator_projector_mode: closed_shell` (Stage M2 / `R9a`). Super-cycle
+    decks, `core_smooth_pauli`, `entangled_bath`, and `restricted_config` /
+    state-averaged CI modes fall back to finite differences. Orbital-optimized
+    MC-PDFT currently rejects spin-resolved spectator densities (`R9b`); use
+    unrelaxed MC-PDFT atop a converged VB super-cycle or frozen spectator state
+    for spin-resolved clusters.
 
 ---
 

@@ -15,7 +15,8 @@ Covers:
    ``(h_alpha, h_beta)`` for both high-spin 1-det ``(nact, 0)`` and multi-det ``(2, 1)``.
 6. End-to-end ``run_localized_vb`` FM (``15a/13b``) vs AFM (``13a/15b``) Ni spectator
    exchange splitting, exact environment electron count, physical full-cluster virial
-   ratio, ``has_analytical_gradient == False``, and closed-shell active spin invariance.
+   ratio, ``has_analytical_gradient`` (``True`` for frozen spin-resolved spectators
+   under Stage M2 ``R9a``, ``False`` for super-cycle spectators), and closed-shell active spin invariance.
 """
 from __future__ import annotations
 
@@ -428,9 +429,12 @@ def test_end_to_end_ni2_fm_vs_afm_spectator_and_closed_shell_invariance():
         control=ctrl,
     )
 
-    # Analytical nuclear gradients disabled for spin-polarized spectators
-    assert LocalizedVBDriver.has_analytical_gradient(deck_fm) is False
-    assert LocalizedVBDriver.has_analytical_gradient(deck_afm) is False
+    # Stage M2 (R9a): analytical nuclear gradients enabled for frozen spin-polarized
+    # spectators. Here deck_afm leaves active=None (inherited as 'active' rather than
+    # explicit active=False), so has_super_cycle_spectators() is False and Ni2 runs as
+    # a frozen spin-flipped ROHF spectator; explicit super-cycle decks remain False.
+    assert LocalizedVBDriver.has_analytical_gradient(deck_fm) is True
+    assert LocalizedVBDriver.has_analytical_gradient(deck_afm) is True
 
     res_fm = run_localized_vb(deck_fm, quiet=True)
     res_afm = run_localized_vb(deck_afm, quiet=True)

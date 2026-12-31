@@ -10,7 +10,7 @@ Covers:
 4. End-to-end ``Ni2 SZ``: cold super-cycle -> ``CalculationState.export_spectator_state`` ->
    R10 cycle-0 seed (``outer_cycles <= 2`` and ``< cold_cycles``, energy parity) and R9/R10
    frozen opt-out (``mode == "frozen_opt_out"``, ``outer_cycles == 1``, energy parity,
-   ``resolved_embedded_state_hashes``, ``has_analytical_gradient == False``).
+   ``resolved_embedded_state_hashes``, ``has_analytical_gradient == True`` under Stage M2 ``R9a``).
 5. ``phatpsy library`` CLI subcommands (``export``, ``list``, ``show``, ``match``, ``verify``,
    ``prune``) in-process via ``phatpsy.cli.main(...)``.
 6. ``tools/docs_gen.py`` static AST parser smoke test (``build_cli_reference`` & ``build_yaml_reference``).
@@ -459,6 +459,7 @@ def test_ni2_sz_export_cycle0_seed_and_frozen_opt_out(tmp_path: Path) -> None:
         c0_deck = _make_ni2_sc_deck("SZ")
         c0_deck.control.spectator_library = str(lib_dir)
         c0_deck.geometry[1].embedded_state = f"library://{rec.entry_id}"
+        assert LocalizedVBDriver.has_analytical_gradient(c0_deck) is False
         c0_state = run_localized_vb(c0_deck, quiet=True)
         assert c0_state["converged"] is True
         sc_c0 = c0_state["spectator_super_cycle"]
@@ -475,7 +476,8 @@ def test_ni2_sz_export_cycle0_seed_and_frozen_opt_out(tmp_path: Path) -> None:
         frz_deck.control.spectator_library = str(lib_dir)
         frz_deck.geometry[1].fixed_state = True
         frz_deck.geometry[1].embedded_state = f"library://{rec.entry_id}"
-        assert LocalizedVBDriver.has_analytical_gradient(frz_deck) is False
+        # Stage M2 (R9a): frozen opt-out spectators with library:// have analytical gradients.
+        assert LocalizedVBDriver.has_analytical_gradient(frz_deck) is True
 
         frz_state = run_localized_vb(frz_deck, quiet=True)
         assert frz_state["converged"] is True
@@ -485,11 +487,11 @@ def test_ni2_sz_export_cycle0_seed_and_frozen_opt_out(tmp_path: Path) -> None:
         assert abs(float(frz_state["total_energy"]) - e_cold) < 1.0e-6
         assert frz_state["resolved_embedded_state_hashes"]["Ni2"] == rec.content_hash
 
-        # Verify has_analytical_gradient returns False when spectator_library != "off"
+        # Stage M2 (R9a): frozen opt-out spectators with spectator_library != "off" have analytical gradients.
         grad_chk_deck = _make_ni2_sc_deck("SZ")
         grad_chk_deck.control.spectator_library = str(lib_dir)
         grad_chk_deck.geometry[1].fixed_state = True
-        assert LocalizedVBDriver.has_analytical_gradient(grad_chk_deck) is False
+        assert LocalizedVBDriver.has_analytical_gradient(grad_chk_deck) is True
     finally:
         lib.close()
 

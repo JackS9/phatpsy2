@@ -1,7 +1,7 @@
 # Transition-Metal Flagship Methodology Unblocking Plan
 
 !!! info "Plan Status"
-    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stage M1 complete (PR open for review)
+    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stage M1 merged (PR #164, `62c36fc`); Stage M2 complete (PR open for review)
     - **Base Commit:** `8b9c9a6` (PR #162 `gcp_phatpsy_deploy_pipeline`) + GCP 12-hr / `$100/mo` / `OMP_NUM_THREADS=4` update (Dec 30, 2026)
     - **Governing Specs:** `docs/development/flagship-revisit-audit.md` (original audit `R1`–`R10`, Q&A, Dec 30 interim rulings), `docs/development/spin-catalysis-flagship-acceptance-spec.md` (Nov 22, 2026), `docs/development/super-cycle-audit.md`, `docs/development/spectator-library-audit.md`, `docs/development/valence-config-ci-audit.md`, `docs/development/gcp-deployment-plan.md`
     - **MkDocs Nav:** Intentionally excluded from `mkdocs.yml` `nav` per `docs/development/` plans-of-record convention.
@@ -142,6 +142,19 @@ All Stage M1 code deliverables landed and passed unit/parity verification (`phat
 - **Acceptance & oracles:**
   - Exact analytical vs. central finite-difference gradient parity `<= 1e-6 Ha/Bohr` on: (i) `CO/Ni2` with spin-resolved frozen `embedded_state`, (ii) `NO/Ni2` with `library://` spectator, and (iii) an odd-Z `Ag2` embedded test.
   - Both macOS Accelerate and Linux OpenBLAS green.
+
+### 3.1 Stage M2 Execution Summary (`R9a` Analytical Gradient Oracle Parity)
+
+All Stage M2 (`R9a`) deliverables landed across `phatpsy/embedding.py` (`_weighted_orth_density_dS` via exact Daleckii–Krein / Sylvester `G^{-1/2}` derivative in the `eigh` eigenbasis), `phatpsy/localized_vb.py` (`env_spin_grad` branch of `cas_nuclear_gradient_intermediates`), and `phatpsy/vb_driver.py` (odd-Z neutral spectator guard preventing `48e` $\mathrm{Ag}^-$ / `2e` $\mathrm{H}^-$, `has_analytical_gradient` enablement under `spectator_projector_mode="closed_shell"`, and spin-split `int2e_ip1` contractions for both `n_act > 0` and `n_act == 0`). Super-cycle decks, `core_smooth_pauli`, `entangled_bath`, `restricted_config`, and `vb_ci_state_average_degeneracy` remain gated (`False`).
+
+| Oracle Case (`SZ/STO-6G`, `h = 1e-4 Bohr`, all atoms free) | `dE` (`Ha`) | Max `|g_ana - g_fd|` (`Ha/Bohr`) | `||sum(g_ana)||` | Gate (`<= 1e-6`) |
+| :--- | ---: | ---: | ---: | :---: |
+| `_weighted_orth_density_dS` (non-uniform `w`, FD `1e-4`) | — | `1.70e-11` | — | **PASS** |
+| `CO/Ni2` (frozen spin-resolved `embedded_state`, `n_act=5`) | `9.10e-13` | **`2.06e-08`** | `1.77e-14` | **PASS** |
+| `NO/Ni2` (`library://Ni_surface_100_fcc_SZ`, `n_act=4`) | `9.10e-13` | **`2.44e-08`** | `4.96e-14` | **PASS** |
+| `Ag2` (odd-Z `Z=47`, unpolarized `47.000e` weighted `5s^1`) | `0.00e+00` | **`5.38e-08`** | `7.11e-14` | **PASS** |
+| `Ag2` (odd-Z `Z=47`, spin-polarized `24α/23β`) | `0.00e+00` | **`1.74e-08`** | `2.84e-14` | **PASS** |
+| `He/Ni` (all-electron `n_act=0`, spin-polarized `Ni`) | `0.00e+00` | **`3.54e-09`** | `4.44e-16` | **PASS** |
 
 ---
 
