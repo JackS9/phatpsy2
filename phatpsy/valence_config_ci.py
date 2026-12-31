@@ -1601,6 +1601,24 @@ def _spherical_tm_valence_orbitals(
     return rhf_all.C_occ[:, n_core:n_core + n_v]
 
 
+def _align_bath_block_to_ref(
+    Cb: np.ndarray,
+    Cb_ref: np.ndarray,
+    S: np.ndarray,
+    tol: float = 1.0e-13,
+) -> np.ndarray:
+    """Align ``Cb`` to ``Cb_ref`` without injecting degenerate-``±I`` SVD ULP drift."""
+    M = Cb.T @ S @ Cb_ref
+    if M.shape[0] == M.shape[1] and float(np.max(np.abs(np.abs(M) - np.eye(M.shape[0])))) <= tol:
+        signs = np.where(np.diag(M) >= 0.0, 1.0, -1.0)
+        aligned = Cb * signs[None, :]
+        if float(np.max(np.abs(aligned - Cb_ref))) <= tol:
+            return np.array(Cb_ref, dtype=float, copy=True)
+        return aligned
+    Up, _, Vtp = np.linalg.svd(M, full_matrices=False)
+    return Cb @ (Up @ Vtp)
+
+
 def build_oh_entangled_bath(
     ab_ints: Any,
     n_act_ao: int,
@@ -1783,12 +1801,9 @@ def build_oh_entangled_bath(
             Cb_2 = _metric_sym_orth_cols(C2 @ U2[:, :len(g2)], S, eig_tol=eig_tol)
             Cb_s = _metric_sym_orth_cols(Cs @ Us[:, :1], S, eig_tol=eig_tol)
             if C_bath_ref is not None and C_bath_ref.shape == (n_full, 6):
-                Up_1, _, Vtp_1 = np.linalg.svd(Cb_1.T @ S @ C_bath_ref[:, :len(g1)], full_matrices=False)
-                Cb_1 = Cb_1 @ (Up_1 @ Vtp_1)
-                Up_2, _, Vtp_2 = np.linalg.svd(Cb_2.T @ S @ C_bath_ref[:, len(g1):5], full_matrices=False)
-                Cb_2 = Cb_2 @ (Up_2 @ Vtp_2)
-                Up_s, _, Vtp_s = np.linalg.svd(Cb_s.T @ S @ C_bath_ref[:, 5:6], full_matrices=False)
-                Cb_s = Cb_s @ (Up_s @ Vtp_s)
+                Cb_1 = _align_bath_block_to_ref(Cb_1, C_bath_ref[:, :len(g1)], S)
+                Cb_2 = _align_bath_block_to_ref(Cb_2, C_bath_ref[:, len(g1):5], S)
+                Cb_s = _align_bath_block_to_ref(Cb_s, C_bath_ref[:, 5:6], S)
             else:
                 Cb_1 = _canon_col_signs(Cb_1)
                 Cb_2 = _canon_col_signs(Cb_2)
@@ -1816,10 +1831,8 @@ def build_oh_entangled_bath(
             Cb_d = _metric_sym_orth_cols(Cd_sp @ Ud_all[:, :5], S, eig_tol=eig_tol)
             Cb_s = _metric_sym_orth_cols(Cs_sp @ Us[:, :1], S, eig_tol=eig_tol)
             if C_bath_ref is not None and C_bath_ref.shape == (n_full, 6):
-                Up_d, _, Vtp_d = np.linalg.svd(Cb_d.T @ S @ C_bath_ref[:, :5], full_matrices=False)
-                Cb_d = Cb_d @ (Up_d @ Vtp_d)
-                Up_s, _, Vtp_s = np.linalg.svd(Cb_s.T @ S @ C_bath_ref[:, 5:6], full_matrices=False)
-                Cb_s = Cb_s @ (Up_s @ Vtp_s)
+                Cb_d = _align_bath_block_to_ref(Cb_d, C_bath_ref[:, :5], S)
+                Cb_s = _align_bath_block_to_ref(Cb_s, C_bath_ref[:, 5:6], S)
             else:
                 Cb_d = _canon_col_signs(Cb_d)
                 Cb_s = _canon_col_signs(Cb_s)
@@ -1854,8 +1867,7 @@ def build_oh_entangled_bath(
             )
         C_bath = _metric_sym_orth_cols(V_spec_val @ U_B[:, : int(n_bath)], S, eig_tol=eig_tol)
         if C_bath_ref is not None and C_bath_ref.shape == C_bath.shape:
-            U_p, _, Vt_p = np.linalg.svd(C_bath.T @ S @ C_bath_ref, full_matrices=False)
-            C_bath = C_bath @ (U_p @ Vt_p)
+            C_bath = _align_bath_block_to_ref(C_bath, C_bath_ref, S)
         else:
             C_bath = _canon_col_signs(C_bath)
         svals_top = [float(x) for x in svals[: int(n_bath)]]

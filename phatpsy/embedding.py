@@ -314,8 +314,8 @@ def _lookup_cached_eri_L(
     L: np.ndarray,
     eff_eri_mode: str,
     tol: float = 1.0e-13,
-) -> Optional[Tuple[Optional[np.ndarray], Optional[np.ndarray], Optional[object]]]:
-    """Return cached ``(eri_eff, eri_eff_s8, eri_store)`` when ``L`` and storage mode match."""
+) -> Optional[Tuple[Optional[np.ndarray], Optional[np.ndarray], Optional[object], np.ndarray]]:
+    """Return cached ``(eri_eff, eri_eff_s8, eri_store, L_cached)`` when ``L`` and storage mode match."""
     import os
     import sys
     from pathlib import Path
@@ -326,7 +326,7 @@ def _lookup_cached_eri_L(
         if cached_L is not None and cached_L.shape == L.shape and float(np.max(np.abs(cached_L - L))) <= tol:
             store = cache.get("eri_store")
             if eff_eri_mode != "memmap" or (store is not None and not getattr(store, "closed", False)):
-                return cache.get("eri_eff"), cache.get("eri_eff_s8"), store
+                return cache.get("eri_eff"), cache.get("eri_eff_s8"), store, cached_L
 
     cache_dir_str = os.environ.get("PHATPSY_ERI_L_CACHE_DIR", "").strip()
     if eff_eri_mode == "memory" and cache_dir_str:
@@ -344,7 +344,7 @@ def _lookup_cached_eri_L(
                             n_eff = int(L.shape[1])
                             eri_eff = np.asarray(ao2mo.restore(1, eri_eff_s8, n_eff), dtype=float)
                             pyscf_ctx._eri_L_cache = {
-                                "L": np.array(L, dtype=float, copy=True),
+                                "L": np.array(L_disk, dtype=float, copy=True),
                                 "eff_eri_mode": eff_eri_mode,
                                 "eri_eff": eri_eff,
                                 "eri_eff_s8": eri_eff_s8,
@@ -356,7 +356,7 @@ def _lookup_cached_eri_L(
                                     file=sys.stderr,
                                     flush=True,
                                 )
-                            return eri_eff, eri_eff_s8, None
+                            return eri_eff, eri_eff_s8, None, L_disk
                 except Exception:
                     return None
     return None
@@ -872,7 +872,8 @@ def _embed_from_full_integrals_weighted_or_spin(
             )
             owns_eri_store = True
             if cached_L_eri is not None:
-                eri_eff, eri_eff_s8, eri_store = cached_L_eri
+                eri_eff, eri_eff_s8, eri_store, L_cached = cached_L_eri
+                L = L_cached
                 owns_eri_store = eri_store is None
                 pyscf_ctx._eri_L_cache_hits = int(getattr(pyscf_ctx, "_eri_L_cache_hits", 0)) + 1
                 if nao_py <= _PYSCF_INCORE_AO_LIMIT:
@@ -1368,7 +1369,8 @@ def embed_from_full_integrals(
             )
             owns_eri_store = True
             if cached_L_eri is not None:
-                eri_eff, eri_eff_s8, eri_store = cached_L_eri
+                eri_eff, eri_eff_s8, eri_store, L_cached = cached_L_eri
+                L = L_cached
                 owns_eri_store = eri_store is None
                 pyscf_ctx._eri_L_cache_hits = int(getattr(pyscf_ctx, "_eri_L_cache_hits", 0)) + 1
                 if C_env.shape[1] > 0:

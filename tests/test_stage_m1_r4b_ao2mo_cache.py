@@ -532,3 +532,98 @@ def test_bundled_curated_spectator_library_populated_and_valid() -> None:
         assert st.spin_channels is not None
         assert len(st.spin_channels.get("alpha", [])) > 0
         assert len(st.spin_channels.get("beta", [])) > 0
+
+
+# ---------------------------------------------------------------------------
+# 6. Bath Procrustes zero-drift alignment & exact L-gauge sync on cache hit
+# ---------------------------------------------------------------------------
+
+
+def test_oh_bath_ref_alignment_zero_drift_and_L_gauge_sync() -> None:
+    from phatpsy.valence_config_ci import _align_bath_block_to_ref, build_oh_entangled_bath
+
+    # (a) Repeated build_oh_entangled_bath with C_bath_ref yields exact 0.0 drift
+    dk = CalculationDeck.from_yaml(MULTI_CONFIG_DECK)
+    for a in dk.geometry:
+        a.basis = "SZ"
+    active_a = dk.geometry[0]
+    spec_as = dk.geometry[1:]
+    b_act = atom_basis(active_a.xyz, "Ni", "SZ")
+    spec_bases = [atom_basis(a.xyz, "Ni", "SZ") for a in spec_as]
+    spec_envs = [_frozen_env_from_atom(a, b, "SZ") for a, b in zip(spec_as, spec_bases)]
+    atoms_tup = [(28.0, active_a.xyz, b_act)] + [
+        (28.0, a.xyz, b) for a, b in zip(spec_as, spec_bases)
+    ]
+    ab_ints, pyscf_ctx_bath = mci_mod.sto_ng_ao_integrals(
+        atoms_tup, n_prim=6, return_pyscf_context=True, build_eri=False
+    )
+    try:
+        act_env = _frozen_env_from_atom(active_a, b_act, "SZ")
+        C_core_active = act_env.core_projector_orbitals()
+        C_bath0 = build_oh_entangled_bath(
+            ab_ints,
+            len(b_act),
+            b_act,
+            28.0,
+            spec_bases,
+            spec_envs,
+            C_core_active,
+            n_bath=6,
+            pyscf_ctx=pyscf_ctx_bath,
+            C_bath_ref=None,
+        )["C_bath"]
+        C_bath1 = build_oh_entangled_bath(
+            ab_ints,
+            len(b_act),
+            b_act,
+            28.0,
+            spec_bases,
+            spec_envs,
+            C_core_active,
+            n_bath=6,
+            pyscf_ctx=pyscf_ctx_bath,
+            C_bath_ref=C_bath0,
+        )["C_bath"]
+        assert float(np.max(np.abs(C_bath1 - C_bath0))) == 0.0
+
+        # Direct sign-flip check on _align_bath_block_to_ref
+        S_id = np.eye(4, dtype=float)
+        Cb_ref = np.eye(4, 2, dtype=float)
+        Cb_flip = Cb_ref * np.array([[1.0, -1.0]])
+        aligned = _align_bath_block_to_ref(Cb_flip, Cb_ref, S_id)
+        assert float(np.max(np.abs(aligned - Cb_ref))) == 0.0
+    finally:
+        pyscf_ctx_bath.close()
+
+    # (b) Perturbing C_env within tol=1e-13 hits cache and synchronizes L_backproj to cached L
+    b1, b2, ab_ni2, pyscf_ctx = _make_ni2_ctx_and_ab("SZ")
+    try:
+        n_a = len(b1)
+        n_tot = n_a + len(b2)
+        env2 = _make_ni2_env(b2)
+        C_env = _pad_env_cols(env2.core_projector_orbitals(), n_a, n_tot)
+        ints1 = embed_from_full_integrals(
+            ab_ni2,
+            C_env,
+            active_ao_idx=list(range(n_a)),
+            mode="exact_backprojected",
+            pyscf_ctx=pyscf_ctx,
+        )
+        assert pyscf_ctx._eri_L_cache_misses == 1
+        assert pyscf_ctx._eri_L_cache_hits == 0
+
+        rng = np.random.default_rng(123)
+        C_env_pert = C_env + 1.0e-15 * rng.standard_normal(C_env.shape)
+        ints2 = embed_from_full_integrals(
+            ab_ni2,
+            C_env_pert,
+            active_ao_idx=list(range(n_a)),
+            mode="exact_backprojected",
+            pyscf_ctx=pyscf_ctx,
+        )
+        assert pyscf_ctx._eri_L_cache_hits == 1
+        assert ints1.L_backproj is not None and ints2.L_backproj is not None
+        assert float(np.max(np.abs(ints2.L_backproj - ints1.L_backproj))) == 0.0
+    finally:
+        pyscf_ctx.close()
+
