@@ -293,6 +293,7 @@ class ControlConfig:
     vb_ci_degeneracy_tol_ha: float = 1.0e-5  # Degeneracy window (Ha) for state-averaging CI roots
     vb_ci_state_average_max_roots: int = 8  # Maximum number of lowest CI roots inspected for degeneracy state-averaging
     state_weights: Optional[List[float]] = None  # Fixed-weight state-averaged CAS/MaskedVB root weights (normalized to sum=1.0; e.g. [0.5, 0.5] for SA(2))
+    state_target_root: Optional[int] = None  # 0-indexed target root for state-specific energy & SA-CPMCSCF analytical gradients (None = state-averaged E_SA)
     soc_mode: str = "none"  # Spin-orbit coupling mode ('none', 'qdpt_somf', or 'qdpt_1e')
     soc_nroots: int = 16  # Lowest spin-free roots per spin sector included in QDPT-SOC state interaction
     soc_include_delta_ms: bool = True  # Include Delta M_S = +/-1 (and symmetric multiplet) spin sectors in QDPT-SOC
@@ -661,6 +662,21 @@ class ControlConfig:
                     raise ValueError(
                         "ControlConfig.state_weights with >1 root is not supported with entangled_bath!='none'."
                     )
+        if self.state_target_root is not None:
+            if self.state_weights is None:
+                raise ValueError(
+                    "ControlConfig.state_target_root requires ControlConfig.state_weights to be set."
+                )
+            if (
+                isinstance(self.state_target_root, bool)
+                or not isinstance(self.state_target_root, int)
+                or not (0 <= int(self.state_target_root) < len(self.state_weights))
+            ):
+                raise ValueError(
+                    f"ControlConfig.state_target_root must be an integer in [0, {len(self.state_weights) - 1}], "
+                    f"got {self.state_target_root!r}"
+                )
+            self.state_target_root = int(self.state_target_root)
         self.soc_mode = str(self.soc_mode or "none").strip().lower()
         if self.soc_mode not in VALID_SOC_MODES:
             raise ValueError(
@@ -1081,7 +1097,7 @@ class ControlConfig:
             "spectator_projector_mode", "super_cycle_neutrality_guard",
             "entangled_bath", "entangled_bath_neutrality",
             "vb_ci_state_average_degeneracy", "vb_ci_degeneracy_tol_ha",
-            "vb_ci_state_average_max_roots", "state_weights",
+            "vb_ci_state_average_max_roots", "state_weights", "state_target_root",
             "soc_mode", "soc_nroots", "soc_include_delta_ms",
             "soc_quantization_axis", "soc_somf_primitives",
             "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",

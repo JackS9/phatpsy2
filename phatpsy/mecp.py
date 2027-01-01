@@ -394,3 +394,68 @@ def trace_steepest_descent_path(
         "energy_lowered": monotonic_drop,
         "points": path,
     }
+
+
+def make_sa_casscf_mecp_evaluator(
+    deck: Any,
+    root_i: int = 0,
+    root_j: int = 1,
+    *,
+    quiet: bool = True,
+    driver: Optional[Any] = None,
+    warm_start: bool = True,
+    compute_nacme: bool = False,
+) -> Callable[[np.ndarray, int], Tuple[float, np.ndarray, float, np.ndarray]]:
+    """Build a Harvey MECP two-sheet evaluator powered by one SA-CASSCF + SA-CPMCSCF solve per step.
+
+    Maps a flattened free-atom Cartesian coordinate vector ``x`` (Bohr) to
+    ``(e_i, g_i_free, e_j, g_j_free)`` using exact analytical SA-CPMCSCF root gradients.
+    """
+    import copy
+    from phatpsy.vb_driver import LocalizedVBDriver
+
+    base_deck = copy.deepcopy(deck)
+    base_deck.ensure_atom_ids()
+    base_deck.resolve_coordinates()
+    free_atom_indices = [
+        idx for idx, atom in enumerate(base_deck.geometry)
+        if not atom.virtual and not atom.fixed
+    ]
+    if not free_atom_indices:
+        raise ValueError("make_sa_casscf_mecp_evaluator requires at least one free (non-virtual) atom.")
+    drv = driver if driver is not None else LocalizedVBDriver(quiet=quiet)
+    warm_box: List[Optional[Any]] = [None]
+    last_result: List[Optional[Dict[str, Any]]] = [None]
+
+    def _eval(x: np.ndarray, _iteration: int) -> Tuple[float, np.ndarray, float, np.ndarray]:
+        x_arr = np.asarray(x, dtype=float).ravel()
+        expected = 3 * len(free_atom_indices)
+        if x_arr.size != expected:
+            raise ValueError(f"Expected coordinate vector of length {expected}, got {x_arr.size}.")
+        step_deck = copy.deepcopy(base_deck)
+        for k, a_idx in enumerate(free_atom_indices):
+            step_deck.geometry[a_idx].xyz = x_arr[3 * k : 3 * k + 3].tolist()
+        out = drv.sa_root_gradients_and_nacme(
+            step_deck,
+            roots=(int(root_i), int(root_j)),
+            compute_nacme=bool(compute_nacme),
+            nacme_pairs=([(int(root_i), int(root_j))] if compute_nacme else None),
+            quiet=quiet,
+            warm_orbitals=(warm_box[0] if warm_start else None),
+        )
+        if warm_start:
+            st = out["state"]
+            warm_box[0] = st.get("localized_orbitals_embedded", st.get("localized_orbitals"))
+        last_result[0] = out
+        e_roots = out["root_energies_ha"]
+        ei = float(e_roots[int(root_i)])
+        ej = float(e_roots[int(root_j)])
+        gi_full = np.asarray(out["root_gradients"][int(root_i)], dtype=float)
+        gj_full = np.asarray(out["root_gradients"][int(root_j)], dtype=float)
+        gi_free = np.concatenate([gi_full[idx] for idx in free_atom_indices])
+        gj_free = np.concatenate([gj_full[idx] for idx in free_atom_indices])
+        return ei, gi_free, ej, gj_free
+
+    _eval.free_atom_indices = free_atom_indices  # type: ignore[attr-defined]
+    _eval.last_result = last_result  # type: ignore[attr-defined]
+    return _eval

@@ -1,7 +1,7 @@
 # Transition-Metal Flagship Methodology Unblocking Plan
 
 !!! info "Plan Status"
-    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stage M1 merged (PR #164, `62c36fc`); Stage M2 merged (PR #165, `fc455eb`); Stage M3 merged (PR #166, `b025a41`); Stage M4 complete (PR open for review)
+    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stage M1 merged (PR #164, `62c36fc`); Stage M2 merged (PR #165, `fc455eb`); Stage M3 merged (PR #166, `b025a41`); Stage M4 merged (PR #167, `a181908`); Stage M5 complete (PR open for review)
     - **Base Commit:** `8b9c9a6` (PR #162 `gcp_phatpsy_deploy_pipeline`) + GCP 12-hr / `$100/mo` / `OMP_NUM_THREADS=4` update (Dec 30, 2026)
     - **Governing Specs:** `docs/development/flagship-revisit-audit.md` (original audit `R1`–`R10`, Q&A, Dec 30 interim rulings), `docs/development/spin-catalysis-flagship-acceptance-spec.md` (Nov 22, 2026), `docs/development/super-cycle-audit.md`, `docs/development/spectator-library-audit.md`, `docs/development/valence-config-ci-audit.md`, `docs/development/gcp-deployment-plan.md`
     - **MkDocs Nav:** Intentionally excluded from `mkdocs.yml` `nav` per `docs/development/` plans-of-record convention.
@@ -251,6 +251,32 @@ All Stage M4 deliverables landed cleanly with **zero PySCF imports** in `phatpsy
 - **Acceptance & oracles:**
   - Exact analytical vs. central finite-difference gradient parity `<= 1e-6 Ha/Bohr` on `LiF` `SA(2)`, `H2O` `SA(2)`, and `NO/Ni2` `SA(2)`.
   - **Only after Stage M4+M5 pass:** Reopen `NO/Ni(100)` `TS_diss` under an explicit Gate (`n_imag = 1`, `maxF <= 1.2e-4 Ha/Bohr`, connected bidirectional IRC, or verified `SA-CASSCF` MECP with `|E_1 - E_2| <= 1e-4 Ha` and `tangent_grad_inf <= 1e-3 Ha/Bohr`).
+
+### 6.1 Stage M5 Execution Summary (`SA-CPMCSCF` Phase C)
+
+All Stage M5 deliverables landed cleanly across `phatpsy/schema.py`, `phatpsy/sa_cpmcscf.py`, `phatpsy/localized_vb.py`, `phatpsy/vb_driver.py`, `phatpsy/mecp.py`, and `docs/user/yaml/overview.md`:
+
+- **`phatpsy/schema.py`:** Added `ControlConfig.state_target_root: Optional[int] = None` (validated against `state_weights`, default-stripped in `to_dict()` preserving `deck_hash` invariance).
+- **`phatpsy/sa_cpmcscf.py`:** Implemented the exact coupled orbital + multi-root CI `SA-CPMCSCF` Z-vector engine (`SACPMCSCFResult`, `SACPMCSCFCache`, `build_sa_cpmcscf_cache`, `sa_cpmcscf_matvec`, `solve_sa_cpmcscf_from_cache`, `solve_sa_cpmcscf`) operating directly in the metric-weighted horizontal tangent space `T(u)` and `Q_ext`, supporting both spin-symmetric and Level S1 spin-split Hamiltonians, equal and unequal state weights (with explicit `theta_KL` pair constraints), compiled Fortran `fci_apply_h_act_sym` acceleration, preconditioned MINRES, and residual-checked GMRES / SVD least-squares fallbacks.
+- **`phatpsy/localized_vb.py`:** Extended `cas_nuclear_gradient_intermediates` with `_cas_nuclear_gradient_intermediates_sa` supporting both `env_spin_grad is None` (all-electron / `exact_backprojected`) and `env_spin_grad is not None` (Stage M2 `R9a` spin-resolved and/or odd-Z frozen spectators), including exact Lyapunov derivatives of the symmetric Löwdin orthonormalization and general bilinear 2e Coulomb/exchange pairs.
+- **`phatpsy/vb_driver.py`:** Enabled `LocalizedVBDriver.has_analytical_gradient(deck) == True` for multi-root `state_weights` (`SA-CASSCF` / `MaskedVB`), tightened `gtol` cap to `1e-8` when `return_grad_context=True`, wired `state_target_root` into `total_energy` and `state_average`, added `_map_delta_x_to_grad_space`, `_eval_sto_ng_grad_from_inter`, `_close_grad_ctx`, and batched `LocalizedVBDriver.sa_root_gradients_and_nacme(...)` yielding `dE_SA/dR`, per-root `dE_I/dR`, Hellmann-Feynman interstate couplings `h_IJ^R`, and ETF CI-only `nacme_ci`.
+- **`phatpsy/mecp.py`:** Added `make_sa_casscf_mecp_evaluator(...)` returning `(e_i, g_i_free, e_j, g_j_free)` in one batched `SA-CASSCF` + `SA-CPMCSCF` evaluation per Harvey MECP iteration with warm-started orbitals.
+
+**Independent Oracles (`tests/test_stage_m5_sa_cpmcscf.py`, `11/11` passed):**
+
+| Oracle Check | System / Setup | Observed Result | Gate |
+| :--- | :--- | :--- | :---: |
+| Coupled Hessian symmetry & FD HVP | `H2O` `SA(2)-CAS(4,4)` `[0.6, 0.4]` | Symmetric `<= 1e-10`; FD HVP `<= 1e-7` | **PASS** |
+| `LiF` `SA(2)` equal/unequal vs FD & PySCF | `R = 3.0` (`[0.5, 0.5]`, `[0.7, 0.3]`) & `6.0 Bohr` (`[0.5, 0.5]`) | `4.51e-10` vs FD (`R=3.0`); **`3.51e-14`** (`R=3.0`) & **`1.18e-12`** (`R=6.0` saddle) vs PySCF `grad.sacasscf`; sum rule `1.72e-13` | **PASS** |
+| `H2O` 3D `SA(2)` & `SA(3)` vs FD & PySCF | `[0.5, 0.5]`, `[0.7, 0.3]`, `[0.5, 0.3, 0.2]` | `<= 1e-6 Ha/Bohr` vs FD (all 3 weights*); **`2.38e-07`** vs PySCF `grad.sacasscf` (`[0.5, 0.5]`) | **PASS** |
+| Interstate coupling (`h_01`, ETF NACME) | `H2O` 3D `SA(2)` `[0.5, 0.5]` (`\|\|h_01\|\| = 0.2781`) | **`4.85e-07 Ha/Bohr`** vs PySCF `nac.sacasscf(..., mult_ediff=True, use_etfs=True)` | **PASS** |
+| Core-embedded `NO/Ni2` `SA(2)` | `probe3_r_3p0600`, all 4 atoms unfixed (`h = 2e-4`, `gtol = 1e-10`) | `<= 1e-6 Ha/Bohr` vs FD across `Ni1, Ni2, N1, O1`; trans. inv. `<= 1e-10` | **PASS** |
+| Spin-resolved frozen spectator `SA(2)` | `NO` + `library://Ni_surface_100_fcc_SZ`, all 3 atoms free | **`7.7e-10..1.06e-08 Ha/Bohr`** vs FD; trans. inv. `<= 3.6e-14` | **PASS** |
+| `SA(2)` root-0 opt & Harvey MECP | `H2O SA(2)` `target_root=0` (`BFGS`) + `LiF SA(2)` MECP | `H2O` converged in `9` steps (`gnorm = 4.01e-04`); MECP evaluator + NACME verified | **PASS** |
+
+*(`*` PySCF 2.15.1 raises `NotImplementedError("Unequal weights in SA-CASSCF gradients")`; PHATPSY handles arbitrary unequal weights via explicit `theta_KL` pair Lagrange multipliers and verifies them against central FD, translational invariance, and the exact sum rule `sum_K w_K g_K == g_SA`.)*
+
+> **Status note (`M-R5`):** While Stage M5 `SA-CPMCSCF` finite-difference gradient parity (`<= 1e-6 Ha/Bohr`) is now verified, the **Dec 16 `NO/Ni(100)` closure remains in force** until the 9-atom `Ni4/Ni9(100)` 7-point `SA(2)-CMS-PDFT` scan (`tools/run_stage_m4_cms_pdft_scans.py --include-ni100-7pt`) and the explicit `TS_diss` / MECP verification gate are completed.
 
 ---
 

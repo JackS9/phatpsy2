@@ -1857,6 +1857,7 @@ def cas_nuclear_gradient_intermediates(
     pyscf_ctx: Optional[Any] = None,
     *,
     env_spin_grad: Optional[Dict[str, Any]] = None,
+    sa_grad_data: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Fixed-``(Xi, Xa)`` AO Lagrangian densities needed for exact analytical nuclear gradients.
 
@@ -1894,6 +1895,12 @@ def cas_nuclear_gradient_intermediates(
         K = lambda g: _jk_pair(g)[1]
     else:
         raise ValueError("cas_nuclear_gradient_intermediates requires ints.eri, ints.eri_store, or pyscf_ctx.")
+
+    if sa_grad_data is not None:
+        return _cas_nuclear_gradient_intermediates_sa(
+            Xi, Xa, ints, nelec_act, pyscf_ctx=pyscf_ctx,
+            env_spin_grad=env_spin_grad, sa_grad_data=sa_grad_data,
+        )
 
     if env_spin_grad is not None:
         from phatpsy.embedding import _weighted_orth_density, _weighted_orth_density_dS
@@ -2241,6 +2248,384 @@ def cas_nuclear_gradient_intermediates(
         "dm1": dm1,
         "dm2": dm2,
         "is_spin_split": False,
+    }
+
+
+def _cas_nuclear_gradient_intermediates_sa(
+    Xi: np.ndarray,
+    Xa: np.ndarray,
+    ints: Any,
+    nelec_act: Optional[Tuple[int, int]] = None,
+    pyscf_ctx: Optional[Any] = None,
+    *,
+    env_spin_grad: Optional[Dict[str, Any]] = None,
+    sa_grad_data: Dict[str, Any],
+) -> Dict[str, Any]:
+    """SA-CPMCSCF Lagrangian AO densities (direct + CI response + orbital Z-vector response).
+
+    Supports both ``env_spin_grad is None`` (all-electron or ``exact_backprojected`` with
+    frozen core columns inside ``Xi``) and ``env_spin_grad is not None`` (spin-resolved
+    and/or odd-Z frozen spectators differentiated via ``_weighted_orth_density_dS``).
+    """
+    from pyscf import ao2mo
+
+    def _sym_m(M: np.ndarray) -> np.ndarray:
+        return 0.5 * (M + M.T)
+
+    S = _sym_m(np.asarray(ints.S, dtype=float))
+    h = _sym_m(np.asarray(ints.h, dtype=float))
+    n = int(ints.nao)
+
+    if getattr(ints, "eri", None) is not None:
+        Jm, Km = ints.jk_matrices()
+
+        def _jk_of(D_mat: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+            Ds = _sym_m(D_mat)
+            f = Ds.ravel()
+            return _sym_m((Jm @ f).reshape(Ds.shape)), _sym_m((Km @ f).reshape(Ds.shape))
+    elif getattr(ints, "eri_store", None) is not None:
+        def _jk_of(D_mat: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+            j_m, k_m = ints.jk_from_density(_sym_m(D_mat))
+            return _sym_m(j_m), _sym_m(k_m)
+    elif pyscf_ctx is not None:
+        from phatpsy.multicenter_integrals import pyscf_jk_from_ctx
+
+        def _jk_of(D_mat: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+            j_m, k_m = pyscf_jk_from_ctx(pyscf_ctx, _sym_m(D_mat))
+            return _sym_m(j_m), _sym_m(k_m)
+    else:
+        raise ValueError("sa_grad_data requires ints.eri, ints.eri_store, or pyscf_ctx.")
+
+    include_core = bool(sa_grad_data.get("include_core", True))
+    dm1a_eff = np.asarray(sa_grad_data["dm1a_eff"], dtype=float)
+    dm1b_eff = np.asarray(sa_grad_data["dm1b_eff"], dtype=float)
+    dm1_eff = dm1a_eff + dm1b_eff
+    dm2_eff = np.asarray(sa_grad_data["dm2_eff"], dtype=float)
+    dm1a_sa = np.asarray(sa_grad_data["dm1a_sa"], dtype=float)
+    dm1b_sa = np.asarray(sa_grad_data["dm1b_sa"], dtype=float)
+    dm1_sa = dm1a_sa + dm1b_sa
+    dm2_sa = np.asarray(sa_grad_data["dm2_sa"], dtype=float)
+    dXi = sa_grad_data.get("delta_Xi")
+    dXa = sa_grad_data.get("delta_Xa")
+    has_orb = (
+        dXi is not None
+        and dXa is not None
+        and (
+            (np.size(dXi) > 0 and float(np.linalg.norm(dXi)) > 0.0)
+            or (np.size(dXa) > 0 and float(np.linalg.norm(dXa)) > 0.0)
+        )
+    )
+    if has_orb:
+        dXi = np.asarray(dXi, dtype=float)
+        dXa = np.asarray(dXa, dtype=float)
+    else:
+        dXi = np.zeros_like(Xi)
+        dXa = np.zeros_like(Xa)
+
+    nact = int(Xa.shape[1])
+    I_n = np.eye(n, dtype=float)
+
+    if env_spin_grad is not None:
+        from phatpsy.embedding import _weighted_orth_density, _weighted_orth_density_dS
+
+        D_B_a, _ = _weighted_orth_density(S, env_spin_grad["C_env_alpha"], env_spin_grad.get("w_env_alpha"))
+        D_B_b, _ = _weighted_orth_density(S, env_spin_grad["C_env_beta"], env_spin_grad.get("w_env_beta"))
+        D_proj, _ = _weighted_orth_density(S, env_spin_grad.get("C_env_proj"), None)
+        if Xi.shape[1] > 0:
+            Y_i = Xi - D_proj @ (S @ Xi) if np.any(D_proj) else Xi.copy()
+            G_i = _sym_m(Y_i.T @ S @ Y_i)
+            wi, vi = np.linalg.eigh(G_i)
+            ki = wi > 1.0e-12
+            G_i_inv = (vi[:, ki] / wi[ki][None, :]) @ vi[:, ki].T if np.any(ki) else np.zeros((Xi.shape[1], Xi.shape[1]))
+            D_i_act = _sym_m(Y_i @ G_i_inv @ Y_i.T)
+        else:
+            Y_i = np.zeros((n, 0), dtype=float)
+            G_i_inv = np.zeros((0, 0), dtype=float)
+            D_i_act = np.zeros((n, n), dtype=float)
+        D_occ = _sym_m(D_proj + D_i_act)
+        D_c_a = _sym_m(D_B_a + D_i_act)
+        D_c_b = _sym_m(D_B_b + D_i_act)
+        if float(np.max(np.abs(D_c_a - D_c_b))) <= 1.0e-14:
+            J_1, K_1 = _jk_of(D_c_a) if np.any(D_c_a) else (np.zeros((n, n)), np.zeros((n, n)))
+            J_tot_c = 2.0 * J_1
+            K_ca = K_1
+            K_cb = K_1
+        else:
+            J_ca, K_ca = _jk_of(D_c_a) if np.any(D_c_a) else (np.zeros((n, n)), np.zeros((n, n)))
+            J_cb, K_cb = _jk_of(D_c_b) if np.any(D_c_b) else (np.zeros((n, n)), np.zeros((n, n)))
+            J_tot_c = J_ca + J_cb
+        Fc_a = _sym_m(h + J_tot_c - K_ca)
+        Fc_b = _sym_m(h + J_tot_c - K_cb)
+        Fc_avg = 0.5 * (Fc_a + Fc_b)
+        P_proj = D_occ
+    else:
+        if Xi.shape[1] > 0:
+            G_i = _sym_m(Xi.T @ S @ Xi)
+            wi, vi = np.linalg.eigh(G_i)
+            G_i_inv = (vi / np.maximum(wi, 1.0e-14)[None, :]) @ vi.T
+            D_c = _sym_m(Xi @ G_i_inv @ Xi.T)
+        else:
+            G_i_inv = np.zeros((0, 0), dtype=float)
+            D_c = np.zeros((n, n), dtype=float)
+        D_c_a = D_c
+        D_c_b = D_c
+        D_occ = D_c
+        D_proj = np.zeros((n, n), dtype=float)
+        Y_i = Xi
+        if np.any(D_c):
+            J_1, K_1 = _jk_of(D_c)
+            Fc_a = _sym_m(h + 2.0 * J_1 - K_1)
+        else:
+            Fc_a = h.copy()
+        Fc_b = Fc_a
+        Fc_avg = Fc_a
+        P_proj = D_c
+
+    Y = Xa - P_proj @ (S @ Xa) if np.any(P_proj) else Xa.copy()
+    M_ov = _sym_m(Y.T @ S @ Y)
+    w, V = np.linalg.eigh(M_ov)
+    w = np.maximum(w, 1.0e-14)
+    sqrt_w = np.sqrt(w)
+    sqrt_sum = sqrt_w[:, None] + sqrt_w[None, :]
+    denom = (sqrt_w[:, None] * sqrt_w[None, :]) * sqrt_sum
+    Tm = (V / sqrt_w[None, :]) @ V.T
+    Ca = Y @ Tm
+
+    if getattr(ints, "eri", None) is not None:
+        eri3_ca = np.einsum("mnls,nq,lr,st->mqrt", ints.eri, Ca, Ca, Ca, optimize=True)
+    elif getattr(ints, "eri_store", None) is not None:
+        eri3_ca, _ = ints.active_eri_and_t3(Ca, need_t3=True)
+    else:
+        Ca_py = pyscf_ctx.ao_map @ Ca
+        eri_s8_ctx = getattr(pyscf_ctx, "_eri_s8", None)
+        if eri_s8_ctx is not None:
+            eri3_ca = ao2mo.incore.general(
+                eri_s8_ctx, (pyscf_ctx.ao_map, Ca_py, Ca_py, Ca_py), compact=False
+            ).reshape(n, nact, nact, nact)
+        else:
+            eri3_ca = ao2mo.general(
+                pyscf_ctx.mol, (pyscf_ctx.ao_map, Ca_py, Ca_py, Ca_py), compact=False
+            ).reshape(n, nact, nact, nact)
+
+    # Effective (direct + CI-response) active densities & dE/dS
+    Pa_a_eff = _sym_m(Ca @ dm1a_eff @ Ca.T)
+    Pa_b_eff = _sym_m(Ca @ dm1b_eff @ Ca.T)
+    Pa_eff = Pa_a_eff + Pa_b_eff
+    Q_eff = np.einsum("mqrt,pqrt->mp", eri3_ca, dm2_eff, optimize=True)
+    G_Ca_eff = 2.0 * (Fc_a @ Ca @ dm1a_eff + Fc_b @ Ca @ dm1b_eff) + 2.0 * Q_eff
+    B_eff_sym = _sym_m(Y.T @ G_Ca_eff)
+    W_M_eff = V @ ((V.T @ B_eff_sym @ V) / denom) @ V.T
+    S_act_eff = -Y @ W_M_eff @ Y.T - 0.5 * (P_proj @ G_Ca_eff @ Ca.T + Ca @ G_Ca_eff.T @ P_proj)
+
+    if float(np.max(np.abs(Pa_a_eff - Pa_b_eff))) <= 1.0e-14:
+        J_Pe, K_Pe = _jk_of(Pa_eff) if np.any(Pa_eff) else (np.zeros((n, n)), np.zeros((n, n)))
+        K_Pe_a = 0.5 * K_Pe
+        K_Pe_b = 0.5 * K_Pe
+    else:
+        J_Pea, K_Pe_a = _jk_of(Pa_a_eff) if np.any(Pa_a_eff) else (np.zeros((n, n)), np.zeros((n, n)))
+        J_Peb, K_Pe_b = _jk_of(Pa_b_eff) if np.any(Pa_b_eff) else (np.zeros((n, n)), np.zeros((n, n)))
+        J_Pe = J_Pea + J_Peb
+
+    if env_spin_grad is not None:
+        A_Ba_eff = (Fc_a if include_core else 0.0) + J_Pe - K_Pe_a
+        A_Bb_eff = (Fc_b if include_core else 0.0) + J_Pe - K_Pe_b
+        A_i_eff = A_Ba_eff + A_Bb_eff
+        dS_eff_raw = (
+            _weighted_orth_density_dS(S, env_spin_grad["C_env_alpha"], env_spin_grad.get("w_env_alpha"), A_Ba_eff)
+            + _weighted_orth_density_dS(S, env_spin_grad["C_env_beta"], env_spin_grad.get("w_env_beta"), A_Bb_eff)
+            + ((-D_occ @ A_i_eff @ D_occ + D_proj @ A_i_eff @ D_proj) if Xi.shape[1] > 0 else np.zeros((n, n)))
+            + S_act_eff
+        )
+    else:
+        A_c_eff = (2.0 * Fc_avg if include_core else 0.0) + 2.0 * J_Pe - (K_Pe_a + K_Pe_b)
+        dS_eff_raw = -D_c @ A_c_eff @ D_c + S_act_eff
+
+    dE_dS = _sym_m(dS_eff_raw)
+    D_1e = (D_c_a + D_c_b if include_core else np.zeros((n, n))) + Pa_eff
+
+    # Orbital Z-vector response terms (directional derivative of SA energy along (dXi, dXa))
+    if has_orb:
+        if Xi.shape[1] > 0:
+            tmp_d = (I_n - D_occ @ S) @ dXi @ G_i_inv @ Y_i.T
+            dDc = tmp_d + tmp_d.T
+            dJc, dKc = _jk_of(dDc)
+            dFc = 2.0 * dJc - dKc
+        else:
+            dDc = np.zeros((n, n), dtype=float)
+            dFc = np.zeros((n, n), dtype=float)
+        dY = (I_n - P_proj @ S) @ dXa - dDc @ (S @ Xa)
+        dM_raw = dY.T @ S @ Y
+        dM = dM_raw + dM_raw.T
+        dM_V = V.T @ dM @ V
+        dT = -V @ (dM_V / denom) @ V.T
+        dM_half = V @ (dM_V / sqrt_sum) @ V.T
+        dCa = dY @ Tm + Y @ dT
+
+        Pa_a_sa = _sym_m(Ca @ dm1a_sa @ Ca.T)
+        Pa_b_sa = _sym_m(Ca @ dm1b_sa @ Ca.T)
+        Pa_sa = Pa_a_sa + Pa_b_sa
+        dPa_a_raw = dCa @ dm1a_sa @ Ca.T
+        dPa_a_sa = dPa_a_raw + dPa_a_raw.T
+        dPa_b_raw = dCa @ dm1b_sa @ Ca.T
+        dPa_b_sa = dPa_b_raw + dPa_b_raw.T
+        dPa_sa = dPa_a_sa + dPa_b_sa
+
+        # dQ_sa = sum_{qrt} [(m dCa_q | r t) + 2 (m q | dCa_r t)] dm2_sa[p,q,r,t]
+        if getattr(ints, "eri", None) is not None:
+            t3_d1 = np.einsum("mnls,nq,lr,st->mqrt", ints.eri, dCa, Ca, Ca, optimize=True)
+            t3_d2 = np.einsum("mnls,nq,lr,st->mqrt", ints.eri, Ca, dCa, Ca, optimize=True)
+        elif getattr(ints, "eri_store", None) is not None:
+            eri_s8 = ints.eri_store.to_s8()
+            eye_n = np.eye(n, dtype=float)
+            t3_d1 = ao2mo.incore.general(eri_s8, (eye_n, dCa, Ca, Ca), compact=False).reshape(n, nact, nact, nact)
+            t3_d2 = ao2mo.incore.general(eri_s8, (eye_n, Ca, dCa, Ca), compact=False).reshape(n, nact, nact, nact)
+        else:
+            ao_map = pyscf_ctx.ao_map
+            Ca_py = ao_map @ Ca
+            dCa_py = ao_map @ dCa
+            eri_s8_ctx = getattr(pyscf_ctx, "_eri_s8", None)
+            if eri_s8_ctx is not None:
+                t3_d1 = ao2mo.incore.general(eri_s8_ctx, (ao_map, dCa_py, Ca_py, Ca_py), compact=False).reshape(n, nact, nact, nact)
+                t3_d2 = ao2mo.incore.general(eri_s8_ctx, (ao_map, Ca_py, dCa_py, Ca_py), compact=False).reshape(n, nact, nact, nact)
+            else:
+                t3_d1 = ao2mo.general(pyscf_ctx.mol, (ao_map, dCa_py, Ca_py, Ca_py), compact=False).reshape(n, nact, nact, nact)
+                t3_d2 = ao2mo.general(pyscf_ctx.mol, (ao_map, Ca_py, dCa_py, Ca_py), compact=False).reshape(n, nact, nact, nact)
+
+        Q_sa = np.einsum("mqrt,pqrt->mp", eri3_ca, dm2_sa, optimize=True)
+        dQ_sa = np.einsum("mqrt,pqrt->mp", t3_d1 + 2.0 * t3_d2, dm2_sa, optimize=True)
+        G_Ca_sa = 2.0 * (Fc_a @ Ca @ dm1a_sa + Fc_b @ Ca @ dm1b_sa) + 2.0 * Q_sa
+        dG_Ca_sa = 2.0 * (dFc @ Ca @ dm1_sa + Fc_a @ dCa @ dm1a_sa + Fc_b @ dCa @ dm1b_sa) + 2.0 * dQ_sa
+
+        B_sa_sym = _sym_m(Y.T @ G_Ca_sa)
+        W_M_sa = V @ ((V.T @ B_sa_sym @ V) / denom) @ V.T
+        dB_raw = dY.T @ G_Ca_sa + Y.T @ dG_Ca_sa
+        dB_sym = _sym_m(dB_raw)
+        R_W = (
+            dT @ B_sa_sym @ Tm
+            + Tm @ dB_sym @ Tm
+            + Tm @ B_sa_sym @ dT
+            - (dM_half @ W_M_sa + W_M_sa @ dM_half)
+        )
+        dW_M_sa = V @ ((V.T @ _sym_m(R_W) @ V) / sqrt_sum) @ V.T
+
+        dS_act_orb = (
+            -(dY @ W_M_sa @ Y.T + Y @ dW_M_sa @ Y.T + Y @ W_M_sa @ dY.T)
+            - 0.5 * (
+                dDc @ G_Ca_sa @ Ca.T + P_proj @ dG_Ca_sa @ Ca.T + P_proj @ G_Ca_sa @ dCa.T
+                + dCa @ G_Ca_sa.T @ P_proj + Ca @ dG_Ca_sa.T @ P_proj + Ca @ G_Ca_sa.T @ dDc
+            )
+        )
+        if float(np.max(np.abs(Pa_a_sa - Pa_b_sa))) <= 1.0e-14:
+            J_Ps, K_Ps = _jk_of(Pa_sa)
+            K_Ps_a = K_Ps_b = 0.5 * K_Ps
+        else:
+            J_Psa, K_Ps_a = _jk_of(Pa_a_sa)
+            J_Psb, K_Ps_b = _jk_of(Pa_b_sa)
+            J_Ps = J_Psa + J_Psb
+        if float(np.max(np.abs(dPa_a_sa - dPa_b_sa))) <= 1.0e-14:
+            dJ_Ps, dK_Ps = _jk_of(dPa_sa)
+            dK_Ps_a = dK_Ps_b = 0.5 * dK_Ps
+        else:
+            dJ_Psa, dK_Ps_a = _jk_of(dPa_a_sa)
+            dJ_Psb, dK_Ps_b = _jk_of(dPa_b_sa)
+            dJ_Ps = dJ_Psa + dJ_Psb
+
+        if env_spin_grad is not None:
+            A_Ba_sa = Fc_a + J_Ps - K_Ps_a
+            A_Bb_sa = Fc_b + J_Ps - K_Ps_b
+            A_i_sa = A_Ba_sa + A_Bb_sa
+            dA_Ba_sa = dFc + dJ_Ps - dK_Ps_a
+            dA_Bb_sa = dFc + dJ_Ps - dK_Ps_b
+            dA_i_sa = dA_Ba_sa + dA_Bb_sa
+            dS_i_orb = (
+                -(dDc @ A_i_sa @ D_occ + D_occ @ dA_i_sa @ D_occ + D_occ @ A_i_sa @ dDc)
+                + D_proj @ dA_i_sa @ D_proj
+                if Xi.shape[1] > 0
+                else np.zeros((n, n), dtype=float)
+            )
+            dS_orb_raw = (
+                _weighted_orth_density_dS(S, env_spin_grad["C_env_alpha"], env_spin_grad.get("w_env_alpha"), dA_Ba_sa)
+                + _weighted_orth_density_dS(S, env_spin_grad["C_env_beta"], env_spin_grad.get("w_env_beta"), dA_Bb_sa)
+                + dS_i_orb
+                + dS_act_orb
+            )
+        else:
+            Ac_sa = 2.0 * Fc_avg + 2.0 * J_Ps - (K_Ps_a + K_Ps_b)
+            dAc_sa = 2.0 * dFc + 2.0 * dJ_Ps - (dK_Ps_a + dK_Ps_b)
+            dS_orb_raw = -(dDc @ Ac_sa @ D_c + D_c @ dAc_sa @ D_c + D_c @ Ac_sa @ dDc) + dS_act_orb
+
+        dE_dS = _sym_m(dE_dS + dS_orb_raw)
+        D_1e = D_1e + 2.0 * dDc + dPa_sa
+    else:
+        dDc = np.zeros((n, n), dtype=float)
+        dCa = np.zeros((n, nact), dtype=float)
+        Pa_a_sa = np.zeros((n, n), dtype=float)
+        Pa_b_sa = np.zeros((n, n), dtype=float)
+        Pa_sa = np.zeros((n, n), dtype=float)
+        dPa_a_sa = np.zeros((n, n), dtype=float)
+        dPa_b_sa = np.zeros((n, n), dtype=float)
+        dPa_sa = np.zeros((n, n), dtype=float)
+
+    # Assemble exact bilinear 2e pairs: E_2e = sum c (L J(R)) + sum c (La K(Ra))
+    coul_pairs: List[Tuple[float, np.ndarray, np.ndarray]] = []
+    exch_pairs: List[Tuple[float, np.ndarray, np.ndarray]] = []
+    D_tot_a_eff = D_c_a + Pa_a_eff
+    D_tot_b_eff = D_c_b + Pa_b_eff
+    D_tot_eff = D_tot_a_eff + D_tot_b_eff
+    Dc_tot = D_c_a + D_c_b
+    if include_core:
+        coul_pairs.append((0.5, D_tot_eff, D_tot_eff))
+        if nact > 0:
+            coul_pairs.append((-0.5, Pa_eff, Pa_eff))
+        exch_pairs.append((-0.5, D_tot_a_eff, D_tot_a_eff))
+        exch_pairs.append((-0.5, D_tot_b_eff, D_tot_b_eff))
+        if nact > 0:
+            exch_pairs.append((0.5, Pa_a_eff, Pa_a_eff))
+            exch_pairs.append((0.5, Pa_b_eff, Pa_b_eff))
+    elif nact > 0:
+        coul_pairs.append((1.0, Dc_tot, Pa_eff))
+        exch_pairs.append((-1.0, D_c_a, Pa_a_eff))
+        exch_pairs.append((-1.0, D_c_b, Pa_b_eff))
+
+    if has_orb:
+        D_sa_a = D_c_a + Pa_a_sa
+        D_sa_b = D_c_b + Pa_b_sa
+        D_sa = D_sa_a + D_sa_b
+        dD_sa_a = dDc + dPa_a_sa
+        dD_sa_b = dDc + dPa_b_sa
+        dD_sa = dD_sa_a + dD_sa_b
+        coul_pairs.append((1.0, D_sa, dD_sa))
+        if nact > 0:
+            coul_pairs.append((-1.0, Pa_sa, dPa_sa))
+        exch_pairs.append((-1.0, D_sa_a, dD_sa_a))
+        exch_pairs.append((-1.0, D_sa_b, dD_sa_b))
+        if nact > 0:
+            exch_pairs.append((1.0, Pa_a_sa, dPa_a_sa))
+            exch_pairs.append((1.0, Pa_b_sa, dPa_b_sa))
+
+    return {
+        "energy": 0.0,
+        "D_tot": D_1e,
+        "D_tot_a": D_tot_a_eff,
+        "D_tot_b": D_tot_b_eff,
+        "dE_dS": dE_dS,
+        "Dc": 0.5 * Dc_tot,
+        "Pa": Pa_eff,
+        "Pa_a": Pa_a_eff,
+        "Pa_b": Pa_b_eff,
+        "Ca": Ca,
+        "dCa": dCa,
+        "dm1": dm1_eff,
+        "dm1a": dm1a_eff,
+        "dm1b": dm1b_eff,
+        "dm2": dm2_eff,
+        "dm2_sa": dm2_sa,
+        "is_spin_split": True,
+        "use_general_2e": True,
+        "has_orbital_response": bool(has_orb),
+        "include_core": include_core,
+        "coul_pairs": coul_pairs,
+        "exch_pairs": exch_pairs,
     }
 
 

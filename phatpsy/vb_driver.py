@@ -2278,9 +2278,6 @@ class LocalizedVBDriver:
             return False
         if bool(getattr(ctrl, "vb_ci_state_average_degeneracy", False)):
             return False
-        _sw_chk = getattr(ctrl, "state_weights", None)
-        if _sw_chk is not None and len(_sw_chk) > 1:
-            return False
         if str(getattr(ctrl, "entangled_bath", "none") or "none").strip().lower() != "none":
             return False
         if (
@@ -2719,7 +2716,11 @@ class LocalizedVBDriver:
         maxiter = 0 if casci_no_opt else max(1, raw_max_cycles)
         grad_tol_override = getattr(ctrl, "vb_orbital_grad_tol", None)
         gtol_req = float(grad_tol_override) if grad_tol_override is not None else float(getattr(ctrl, "convergence", 1e-6))
-        gtol = max(1e-10, min(gtol_req, 1e-7) if return_grad_context else gtol_req)
+        if return_grad_context:
+            _gtol_cap = 1e-8 if (sa_weights_ctrl is not None and len(sa_weights_ctrl) > 1) else 1e-7
+            gtol = max(1e-10, min(gtol_req, _gtol_cap))
+        else:
+            gtol = gtol_req
 
         # Check whether active region is the collinear C4v Ni + CO surface chemisorption motif
         act_syms = [a.element.strip().capitalize() for a in active_atoms]
@@ -5308,15 +5309,21 @@ class LocalizedVBDriver:
                     },
                     "dominant_determinants": list(_ddet_r),
                 })
+            _sa_target_root = getattr(ctrl, "state_target_root", None)
+            _sa_energy_val = float(total_energy)
             state_dict["state_average"] = {
                 "n_roots": int(len(_sa_ws)),
                 "weights": _sa_ws,
-                "sa_energy_ha": float(total_energy),
+                "sa_energy_ha": _sa_energy_val,
                 "root_energies_ha": _sa_es,
                 "excitation_energies_ha": [float(er - _e0_sa) for er in _sa_es],
                 "excitation_energies_ev": [float((er - _e0_sa) * HARTREE_TO_EV) for er in _sa_es],
                 "roots": _sa_roots_meta,
             }
+            if _sa_target_root is not None:
+                _t_idx = int(_sa_target_root)
+                state_dict["state_average"]["target_root"] = _t_idx
+                state_dict["total_energy"] = float(_sa_es[_t_idx])
         if oac_by_shell_map:
             state_dict["own_atom_character_by_shell"] = oac_by_shell_map
         if entangled_bath_diag is not None:
@@ -6085,7 +6092,6 @@ class LocalizedVBDriver:
             and not run_super_cycle
             and vb_ci_mode == "cas"
             and not vb_ci_sa_deg
-            and not (sa_weights_ctrl is not None and len(sa_weights_ctrl) > 1)
             and entangled_bath_mode == "none"
             and integral_backend == "sto_ng"
             and vb_wf == "cas"
@@ -6154,6 +6160,31 @@ class LocalizedVBDriver:
                     k for k, di in enumerate(atom_deck_indices) if not deck.geometry[di].fixed
                 ]
                 env_spin_grad_ctx = env_grad_ref[0] if spectator_atoms else None
+                sa_ctx: Optional[Dict[str, Any]] = None
+                if (
+                    sa_weights_ctrl is not None
+                    and len(sa_weights_ctrl) > 1
+                    and rdm_info.get("civecs_deg") is not None
+                    and rdm_info.get("state_average_energies") is not None
+                ):
+                    sa_ctx = {
+                        "model": model,
+                        "x_opt": np.asarray(opt_res.x, dtype=float).copy(),
+                        "weights": [float(w) for w in sa_weights_ctrl],
+                        "civecs": [np.asarray(c, dtype=float).copy() for c in rdm_info["civecs_deg"]],
+                        "root_energies": [float(e_r) for e_r in rdm_info["state_average_energies"]],
+                        "target_root": getattr(ctrl, "state_target_root", None),
+                        "core_mode": core_mode,
+                        "spectator_atoms": bool(spectator_atoms),
+                        "active_atoms": list(active_atoms),
+                        "active_bases": list(active_bases),
+                        "active_core_env_by_ia": dict(active_core_env_by_ia),
+                        "C_env_grad": C_env_grad,
+                        "has_env_spin_grad": env_spin_grad_ctx is not None,
+                        "n_grad_ao": int(grad_ints.nao),
+                        "n_act_loc": int(Xi_opt.shape[0]),
+                        "fci_n_threads": getattr(ctrl, "fci_n_threads", None),
+                    }
                 grad_ctx = {
                     "ints": grad_ints,
                     "pyscf_ctx": grad_pyscf_ctx,
@@ -6163,6 +6194,11 @@ class LocalizedVBDriver:
                     "atom_deck_indices": atom_deck_indices,
                     "free_local_indices": free_local_indices,
                     "env_spin_grad": env_spin_grad_ctx,
+                    "sa_ctx": sa_ctx,
+                    "_cleanup_objs": [
+                        obj for obj in (ints, full_ints, ab_ints, pyscf_ctx_ab, pyscf_ctx)
+                        if obj is not None and hasattr(obj, "close")
+                    ],
                 }
         if grad_ctx is None:
             if hasattr(ints, "close"):
@@ -6271,9 +6307,7 @@ class LocalizedVBDriver:
             try:
                 grad_local = _compute_sto_ng_nuclear_gradient(grad_ctx)
             finally:
-                _gctx_py = grad_ctx.get("pyscf_ctx")
-                if _gctx_py is not None and hasattr(_gctx_py, "close"):
-                    _gctx_py.close()
+                _close_grad_ctx(grad_ctx)
             for loc_i, deck_idx in enumerate(grad_ctx["atom_deck_indices"]):
                 if not base_deck.geometry[deck_idx].fixed:
                     grad[deck_idx] = grad_local[loc_i]
@@ -6318,6 +6352,153 @@ class LocalizedVBDriver:
 
         return ref_state, grad
 
+    def sa_root_gradients_and_nacme(
+        self,
+        deck: CalculationDeck,
+        roots: Optional[Sequence[int]] = None,
+        *,
+        compute_nacme: bool = False,
+        nacme_pairs: Optional[Sequence[Tuple[int, int]]] = None,
+        quiet: Optional[bool] = None,
+        warm_orbitals: Optional[Sequence[np.ndarray]] = None,
+        vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
+        allow_large_auto_cas: Optional[bool] = None,
+        max_auto_cas_determinants: Optional[int] = None,
+        cpmcscf_rtol: float = 1.0e-11,
+        cpmcscf_maxiter: int = 800,
+    ) -> Dict[str, Any]:
+        """Compute state-averaged, per-root, and optional interstate-coupling vectors in one SA solve.
+
+        Runs a single converged ``SA-CASSCF`` / ``MaskedVB`` calculation and reuses one
+        :class:`phatpsy.sa_cpmcscf.SACPMCSCFCache` across all requested root gradients
+        ``dE_I / dR`` and interstate derivative couplings ``h_IJ^R`` (matching PySCF's
+        ``nac.sacasscf(..., mult_ediff=True, use_etfs=True)`` Hellmann-Feynman convention).
+        """
+        import copy
+        from phatpsy.sa_cpmcscf import build_sa_cpmcscf_cache, solve_sa_cpmcscf_from_cache
+
+        is_quiet = self.quiet if quiet is None else quiet
+        base_deck = copy.deepcopy(deck)
+        base_deck.ensure_atom_ids()
+        base_deck.resolve_coordinates()
+        ctrl_g = getattr(base_deck, "control", None)
+        if ctrl_g is None or getattr(ctrl_g, "state_weights", None) is None or len(ctrl_g.state_weights) < 2:
+            raise ValueError(
+                "sa_root_gradients_and_nacme requires control.state_weights with >= 2 roots."
+            )
+        if not self.has_analytical_gradient(base_deck):
+            raise ValueError(
+                "Analytical SA-CPMCSCF gradients are not available for this deck configuration."
+            )
+        if ctrl_g is not None:
+            resolved_g, _ = resolve_vb_orbital_specs(base_deck, vb_orbital_specs)
+            if resolved_g is not None:
+                ctrl_g.vb_orbital_specs = resolved_g
+            if allow_large_auto_cas is not None:
+                ctrl_g.allow_large_auto_cas = bool(allow_large_auto_cas)
+            if max_auto_cas_determinants is not None:
+                ctrl_g.max_auto_cas_determinants = int(max_auto_cas_determinants)
+
+        state, grad_ctx = self._solve_deck_internal(
+            base_deck,
+            quiet=is_quiet,
+            warm_orbitals=warm_orbitals,
+            return_grad_context=True,
+            vb_orbital_specs=vb_orbital_specs,
+            allow_large_auto_cas=allow_large_auto_cas,
+            max_auto_cas_determinants=max_auto_cas_determinants,
+        )
+        if grad_ctx is None or grad_ctx.get("sa_ctx") is None:
+            _close_grad_ctx(grad_ctx)
+            raise RuntimeError("Failed to construct SA-CPMCSCF gradient context.")
+
+        n_atoms = len(base_deck.geometry)
+        sa_ctx = grad_ctx["sa_ctx"]
+        n_roots = len(sa_ctx["weights"])
+        req_roots = list(range(n_roots)) if roots is None else [int(r) for r in roots]
+        if nacme_pairs is not None:
+            req_pairs = [(int(i), int(j)) for i, j in nacme_pairs]
+        elif compute_nacme:
+            req_pairs = [(i, j) for i in range(n_roots) for j in range(i + 1, n_roots)]
+        else:
+            req_pairs = []
+
+        def _scatter(g_loc: np.ndarray) -> np.ndarray:
+            out = np.zeros((n_atoms, 3), dtype=float)
+            for loc_i, deck_idx in enumerate(grad_ctx["atom_deck_indices"]):
+                if not base_deck.geometry[deck_idx].fixed:
+                    out[deck_idx] = g_loc[loc_i]
+            return out
+
+        root_grads: Dict[int, np.ndarray] = {}
+        interstate_h: Dict[Tuple[int, int], np.ndarray] = {}
+        nacme_ci: Dict[Tuple[int, int], np.ndarray] = {}
+        diags: Dict[str, Any] = {}
+        try:
+            cache = build_sa_cpmcscf_cache(
+                sa_ctx["model"],
+                sa_ctx["x_opt"],
+                sa_ctx["weights"],
+                sa_ctx["civecs"],
+                sa_ctx["root_energies"],
+                n_threads=sa_ctx.get("fci_n_threads"),
+            )
+            # Compute SA gradient (zero response)
+            sa_res = solve_sa_cpmcscf_from_cache(cache, mode="sa_average")
+            g_sa_loc = _compute_sto_ng_nuclear_gradient_with_sa_result(grad_ctx, sa_res)
+            g_sa = _scatter(g_sa_loc)
+
+            e_roots = [float(e_r) for e_r in sa_ctx["root_energies"]]
+            sa_energy = float(sum(w * e_r for w, e_r in zip(sa_ctx["weights"], e_roots)))
+
+            for r_i in req_roots:
+                res_i = solve_sa_cpmcscf_from_cache(
+                    cache, mode="state_specific", target_root=r_i,
+                    rtol=cpmcscf_rtol, maxiter=cpmcscf_maxiter,
+                )
+                g_i_loc = _compute_sto_ng_nuclear_gradient_with_sa_result(grad_ctx, res_i)
+                root_grads[r_i] = _scatter(g_i_loc)
+                diags[f"root_{r_i}"] = {
+                    "converged": res_i.converged,
+                    "residual_norm": res_i.residual_norm,
+                    "rhs_norm": res_i.rhs_norm,
+                    "n_iter": res_i.n_iter,
+                    "solver_used": res_i.solver_used,
+                }
+
+            for pair in req_pairs:
+                ri, rj = pair
+                res_ij = solve_sa_cpmcscf_from_cache(
+                    cache, mode="nacme", pair_roots=(ri, rj),
+                    rtol=cpmcscf_rtol, maxiter=cpmcscf_maxiter,
+                )
+                h_ij_loc = _compute_sto_ng_nuclear_gradient_with_sa_result(grad_ctx, res_ij)
+                h_ij = _scatter(h_ij_loc)
+                interstate_h[(ri, rj)] = h_ij
+                de_ji = e_roots[rj] - e_roots[ri]
+                if abs(de_ji) > 1.0e-12:
+                    nacme_ci[(ri, rj)] = h_ij / de_ji
+                diags[f"nacme_{ri}_{rj}"] = {
+                    "converged": res_ij.converged,
+                    "residual_norm": res_ij.residual_norm,
+                    "rhs_norm": res_ij.rhs_norm,
+                    "n_iter": res_ij.n_iter,
+                    "solver_used": res_ij.solver_used,
+                }
+        finally:
+            _close_grad_ctx(grad_ctx)
+
+        return {
+            "state": state,
+            "sa_energy_ha": sa_energy,
+            "root_energies_ha": e_roots,
+            "sa_gradient": g_sa,
+            "root_gradients": root_grads,
+            "interstate_couplings": interstate_h,
+            "nacme_ci": nacme_ci,
+            "cpmcscf_diagnostics": diags,
+        }
+
     def gradient(
         self,
         deck: CalculationDeck,
@@ -6343,6 +6524,112 @@ class LocalizedVBDriver:
         return grad
 
 
+def _close_grad_ctx(grad_ctx: Optional[Dict[str, Any]]) -> None:
+    """Safely close unique integral/PySCF resources held by ``grad_ctx``."""
+    if not grad_ctx:
+        return
+    seen: set[int] = set()
+    candidates = list(grad_ctx.get("_cleanup_objs") or [])
+    if grad_ctx.get("pyscf_ctx") is not None:
+        candidates.append(grad_ctx["pyscf_ctx"])
+    for obj in candidates:
+        oid = id(obj)
+        if oid in seen:
+            continue
+        seen.add(oid)
+        if hasattr(obj, "close"):
+            try:
+                obj.close()
+            except Exception:
+                pass
+
+
+def _map_delta_x_to_grad_space(
+    sa_ctx: Dict[str, Any],
+    delta_Xi_opt: np.ndarray,
+    delta_Xa_opt: np.ndarray,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """Apply the identical core projection and padding used to build ``(Xi_grad, Xa_grad)``."""
+    core_mode = sa_ctx["core_mode"]
+    spectator_atoms = bool(sa_ctx["spectator_atoms"])
+    if not (core_mode == "exact_backprojected" or spectator_atoms):
+        return np.asarray(delta_Xi_opt, dtype=float), np.asarray(delta_Xa_opt, dtype=float)
+
+    dXi_c = np.asarray(delta_Xi_opt, dtype=float).copy()
+    dXa_c = np.asarray(delta_Xa_opt, dtype=float).copy()
+    active_atoms = sa_ctx["active_atoms"]
+    active_bases = sa_ctx["active_bases"]
+    active_core_env_by_ia = sa_ctx["active_core_env_by_ia"]
+    offset_ia = 0
+    for ia, (a_act, b_act) in enumerate(zip(active_atoms, active_bases)):
+        nb_ia = len(b_act)
+        if ia in active_core_env_by_ia:
+            f_c = active_core_env_by_ia[ia]
+            C_c = f_c.C_occ
+            S_1c, _, _, _ = one_center_ao_matrices(b_act, float(_atomic_num(a_act)))
+            Sc_inv = np.linalg.inv(C_c.T @ S_1c @ C_c)
+            sl = slice(offset_ia, offset_ia + nb_ia)
+            if dXi_c.shape[1] > 0:
+                dXi_c[sl, :] -= C_c @ (Sc_inv @ (C_c.T @ (S_1c @ dXi_c[sl, :])))
+            if dXa_c.shape[1] > 0:
+                dXa_c[sl, :] -= C_c @ (Sc_inv @ (C_c.T @ (S_1c @ dXa_c[sl, :])))
+        offset_ia += nb_ia
+
+    n_grad_ao = int(sa_ctx["n_grad_ao"])
+    n_act_loc = int(sa_ctx["n_act_loc"])
+    dXi_pad = np.zeros((n_grad_ao, dXi_c.shape[1]), dtype=float)
+    dXi_pad[:n_act_loc, :] = dXi_c
+    dXa_pad = np.zeros((n_grad_ao, dXa_c.shape[1]), dtype=float)
+    dXa_pad[:n_act_loc, :] = dXa_c
+
+    C_env_grad = sa_ctx["C_env_grad"]
+    has_env_spin_grad = bool(sa_ctx["has_env_spin_grad"])
+    if (not has_env_spin_grad) and C_env_grad.shape[1] > 0:
+        dXi_grad = np.hstack([np.zeros((n_grad_ao, C_env_grad.shape[1]), dtype=float), dXi_pad])
+    else:
+        dXi_grad = dXi_pad
+    return dXi_grad, dXa_pad
+
+
+def _compute_sto_ng_nuclear_gradient_with_sa_result(
+    grad_ctx: Dict[str, Any],
+    sa_res: Any,
+) -> np.ndarray:
+    """Evaluate nuclear gradient or interstate coupling from a solved ``SACPMCSCFResult``."""
+    ints = grad_ctx["ints"]
+    ctx: PySCFSTOContext = grad_ctx["pyscf_ctx"]
+    Xi = grad_ctx["Xi"]
+    Xa = grad_ctx["Xa"]
+    nelec_act = grad_ctx["nelec_act"]
+    sa_ctx = grad_ctx["sa_ctx"]
+
+    mol = ctx.mol
+    aoslices = mol.aoslice_by_atom()
+    n_all_atoms = len(aoslices)
+    free_local = list(grad_ctx.get("free_local_indices", list(range(n_all_atoms))))
+    if len(free_local) == 0:
+        return np.zeros((n_all_atoms, 3), dtype=float)
+
+    dXi_g, dXa_g = _map_delta_x_to_grad_space(sa_ctx, sa_res.delta_Xi, sa_res.delta_Xa)
+    sa_grad_data = {
+        "include_core": bool(sa_res.include_core),
+        "dm1a_eff": sa_res.dm1a_eff,
+        "dm1b_eff": sa_res.dm1b_eff,
+        "dm2_eff": sa_res.dm2_eff,
+        "dm1a_sa": sa_res.dm1a_sa,
+        "dm1b_sa": sa_res.dm1b_sa,
+        "dm2_sa": sa_res.dm2_sa,
+        "delta_Xi": dXi_g,
+        "delta_Xa": dXa_g,
+    }
+    inter = cas_nuclear_gradient_intermediates(
+        Xi, Xa, ints, nelec_act, pyscf_ctx=ctx,
+        env_spin_grad=grad_ctx.get("env_spin_grad"),
+        sa_grad_data=sa_grad_data,
+    )
+    return _eval_sto_ng_grad_from_inter(ctx, inter, free_local)
+
+
 def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
     """Compute exact variational nuclear gradient ``(n_atoms, 3)`` in Ha/Bohr from PySCF ``STO-KG`` context."""
     ints = grad_ctx["ints"]
@@ -6358,17 +6645,52 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
     if len(free_local) == 0:
         return np.zeros((n_all_atoms, 3), dtype=float)
 
+    sa_ctx = grad_ctx.get("sa_ctx")
+    if sa_ctx is not None:
+        from phatpsy.sa_cpmcscf import solve_sa_cpmcscf
+
+        t_root = sa_ctx.get("target_root")
+        sa_res = solve_sa_cpmcscf(
+            sa_ctx["model"],
+            sa_ctx["x_opt"],
+            sa_ctx["weights"],
+            sa_ctx["civecs"],
+            sa_ctx["root_energies"],
+            mode=("sa_average" if t_root is None else "state_specific"),
+            target_root=t_root,
+            n_threads=sa_ctx.get("fci_n_threads"),
+        )
+        grad_all = _compute_sto_ng_nuclear_gradient_with_sa_result(grad_ctx, sa_res)
+        if getattr(ctx, "_eri_s8", None) is not None:
+            ctx._eri_s8 = None
+        return grad_all
+
     inter = cas_nuclear_gradient_intermediates(
         Xi, Xa, ints, nelec_act, pyscf_ctx=ctx, env_spin_grad=grad_ctx.get("env_spin_grad")
     )
     if getattr(ctx, "_eri_s8", None) is not None:
         ctx._eri_s8 = None
+    return _eval_sto_ng_grad_from_inter(ctx, inter, free_local)
+
+
+def _eval_sto_ng_grad_from_inter(
+    ctx: PySCFSTOContext,
+    inter: Dict[str, Any],
+    free_local: List[int],
+) -> np.ndarray:
+    """Contract AO derivative integrals with Lagrangian intermediates to obtain ``(n_atoms, 3)``."""
+    mol = ctx.mol
+    aoslices = mol.aoslice_by_atom()
+    n_all_atoms = len(aoslices)
     D_tot = inter["D_tot"]
     dE_dS = inter["dE_dS"]
     Pa = inter["Pa"]
     Ca = inter["Ca"]
     dm2 = inter["dm2"]
     is_spin_split = bool(inter.get("is_spin_split", False))
+    use_gen_2e = bool(inter.get("use_general_2e", False))
+    has_orb_resp = bool(inter.get("has_orbital_response", False))
+    include_core = bool(inter.get("include_core", True))
 
     ao_map = ctx.ao_map
     nao_py = int(ao_map.shape[0])
@@ -6378,7 +6700,19 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
     dS_py = ao_map @ dE_dS @ ao_map.T
     Pa_py = ao_map @ Pa @ ao_map.T
     Ca_py = ao_map @ Ca if n_act > 0 else np.zeros((nao_py, 0), dtype=float)
-    if is_spin_split:
+    if use_gen_2e:
+        coul_pairs_py = [
+            (float(c), ao_map @ L @ ao_map.T, ao_map @ R @ ao_map.T)
+            for c, L, R in inter["coul_pairs"]
+        ]
+        exch_pairs_py = [
+            (float(c), ao_map @ L @ ao_map.T, ao_map @ R @ ao_map.T)
+            for c, L, R in inter["exch_pairs"]
+        ]
+        dCa_py = (ao_map @ inter["dCa"]) if (has_orb_resp and n_act > 0) else None
+        dm2_sa = inter.get("dm2_sa") if has_orb_resp else None
+        Da_py = Db_py = Pa_a_py = Pa_b_py = None
+    elif is_spin_split:
         Da_py = ao_map @ inter["D_tot_a"] @ ao_map.T
         Db_py = ao_map @ inter["D_tot_b"] @ ao_map.T
         if n_act > 0:
@@ -6387,11 +6721,19 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
         else:
             Pa_a_py = None
             Pa_b_py = None
+        coul_pairs_py = []
+        exch_pairs_py = []
+        dCa_py = None
+        dm2_sa = None
     else:
         Da_py = None
         Db_py = None
         Pa_a_py = None
         Pa_b_py = None
+        coul_pairs_py = []
+        exch_pairs_py = []
+        dCa_py = None
+        dm2_sa = None
 
     s1 = -mol.intor("int1e_ipovlp")
     h1_ip = -(mol.intor("int1e_ipkin") + mol.intor("int1e_ipnuc"))
@@ -6399,17 +6741,36 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
     tril_r, tril_c = np.tril_indices(nao_py)
     off_w = np.where(tril_r == tril_c, 1.0, 2.0)
     D_tril_w = D_py[tril_r, tril_c] * off_w
-    if n_act > 0:
+    tril_diff = tril_r != tril_c
+    if use_gen_2e:
+        coul_R_tril_w = [R[tril_r, tril_c] * off_w for _, _, R in coul_pairs_py]
+        coul_L_tril_w = [L[tril_r, tril_c] * off_w for _, L, _ in coul_pairs_py]
+        Pa_tril_w = None
+    elif n_act > 0:
         Pa_tril_w = Pa_py[tril_r, tril_c] * off_w
-        tril_diff = tril_r != tril_c
+        coul_R_tril_w = []
+        coul_L_tril_w = []
+    else:
+        Pa_tril_w = None
+        coul_R_tril_w = []
+        coul_L_tril_w = []
+    if n_act > 0:
         Ca2_tril_sym = np.where(
             tril_diff[:, None, None],
             Ca_py[tril_r, :, None] * Ca_py[tril_c, None, :] + Ca_py[tril_c, :, None] * Ca_py[tril_r, None, :],
             Ca_py[tril_r, :, None] * Ca_py[tril_c, None, :],
         ).reshape(tril_r.size, n_act * n_act)
+        if dCa_py is not None:
+            CadCa_tril_sym = np.where(
+                tril_diff[:, None, None],
+                Ca_py[tril_r, :, None] * dCa_py[tril_c, None, :] + Ca_py[tril_c, :, None] * dCa_py[tril_r, None, :],
+                Ca_py[tril_r, :, None] * dCa_py[tril_c, None, :],
+            ).reshape(tril_r.size, n_act * n_act)
+        else:
+            CadCa_tril_sym = None
     else:
-        Pa_tril_w = None
         Ca2_tril_sym = None
+        CadCa_tril_sym = None
 
     # Partition shells into chunks (<= ~18 AOs per chunk) for parallel GIL-free int2e_ip1 evaluation
     nbas = int(mol.nbas)
@@ -6461,7 +6822,15 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
         Ca_q = Ca_py[q0:q1, :] if n_act > 0 else None
 
         buf = np.empty((np_ia, nq_c, nao_py, nao_py), dtype=float)
-        if is_spin_split:
+        if use_gen_2e:
+            ex_cols = []
+            for _, L_e, R_e in exch_pairs_py:
+                ex_cols.append(R_e[q0:q1, :].ravel())
+                ex_cols.append(L_e[q0:q1, :].ravel())
+            ex_rhs = np.column_stack(ex_cols) if ex_cols else None
+            dCa_p = dCa_py[p0:p1, :] if dCa_py is not None else None
+            dCa_q = dCa_py[q0:q1, :] if dCa_py is not None else None
+        elif is_spin_split:
             Da_p = Da_py[p0:p1, :]
             Db_p = Db_py[p0:p1, :]
             if n_act > 0:
@@ -6483,6 +6852,44 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
         for x in range(3):
             ip_x = ip_slice[x]
             ip_2d = ip_x.reshape(np_ia * nq_c, tril_r.size)
+            if use_gen_2e:
+                val = 0.0
+                for idx_c, (coeff_c, L_c, R_c) in enumerate(coul_pairs_py):
+                    J_R = (ip_2d @ coul_R_tril_w[idx_c]).reshape(np_ia, nq_c)
+                    J_L = (ip_2d @ coul_L_tril_w[idx_c]).reshape(np_ia, nq_c)
+                    val += 2.0 * coeff_c * (
+                        float(np.sum(L_c[p0:p1, q0:q1] * J_R))
+                        + float(np.sum(R_c[p0:p1, q0:q1] * J_L))
+                    )
+                if ex_rhs is not None:
+                    buf[:, :, tril_r, tril_c] = ip_x
+                    buf[:, :, tril_c, tril_r] = ip_x
+                    buf_ex_2d = buf.transpose(0, 3, 1, 2).reshape(np_ia * nao_py, nq_c * nao_py)
+                    K_all = buf_ex_2d @ ex_rhs
+                    for idx_e, (coeff_e, L_e, R_e) in enumerate(exch_pairs_py):
+                        K_R = K_all[:, 2 * idx_e].reshape(np_ia, nao_py)
+                        K_L = K_all[:, 2 * idx_e + 1].reshape(np_ia, nao_py)
+                        val += 2.0 * coeff_e * (
+                            float(np.sum(L_e[p0:p1, :] * K_R))
+                            + float(np.sum(R_e[p0:p1, :] * K_L))
+                        )
+                if n_act > 0:
+                    V_pqvw = (ip_2d @ Ca2_tril_sym).reshape(np_ia, nq_c, n_act, n_act)
+                    W_pt = np.einsum("pqvw,tuvw,qu->pt", V_pqvw, dm2, Ca_q, optimize=True)
+                    val += 2.0 * float(np.sum(Ca_p * W_pt))
+                    if dCa_py is not None and dm2_sa is not None:
+                        W_sa_1 = np.einsum("pqvw,tuvw,qu->pt", V_pqvw, dm2_sa, Ca_q, optimize=True)
+                        W_sa_2 = np.einsum("pqvw,tuvw,qu->pt", V_pqvw, dm2_sa, dCa_q, optimize=True)
+                        V_pqvw_d = (ip_2d @ CadCa_tril_sym).reshape(np_ia, nq_c, n_act, n_act)
+                        W_sa_34 = np.einsum("pqvw,tuvw,qu->pt", V_pqvw_d, dm2_sa, Ca_q, optimize=True)
+                        val += (
+                            2.0 * float(np.sum(dCa_p * W_sa_1))
+                            + 2.0 * float(np.sum(Ca_p * W_sa_2))
+                            + 4.0 * float(np.sum(Ca_p * W_sa_34))
+                        )
+                g_part[x] = val
+                continue
+
             J_D = (ip_2d @ D_tril_w).reshape(np_ia, nq_c)
             if n_act > 0:
                 J_P = (ip_2d @ Pa_tril_w).reshape(np_ia, nq_c)
@@ -6553,13 +6960,14 @@ def _compute_sto_ng_nuclear_gradient(grad_ctx: Dict[str, Any]) -> np.ndarray:
         g_2e = g_2e_by_atom[ia]
 
         g_vnn = np.zeros(3, dtype=float)
-        for ib in range(n_all_atoms):
-            if ib == ia:
-                continue
-            dR = coords[ia] - coords[ib]
-            r2 = float(np.dot(dR, dR))
-            if r2 > 1e-24:
-                g_vnn -= (charges[ia] * charges[ib]) * (r2 ** -1.5) * dR
+        if include_core:
+            for ib in range(n_all_atoms):
+                if ib == ia:
+                    continue
+                dR = coords[ia] - coords[ib]
+                r2 = float(np.dot(dR, dR))
+                if r2 > 1e-24:
+                    g_vnn -= (charges[ia] * charges[ib]) * (r2 ** -1.5) * dR
         grad_all[ia] = g1_kin_nuc + g1_hf + g_ovlp + g_2e + g_vnn
 
     return grad_all
