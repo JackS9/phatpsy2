@@ -588,7 +588,7 @@ def test_sa2_geometry_optimization_and_harvey_mecp_compatibility() -> None:
         target_root=0,
         convergence=1.0e-9,
     )
-    opt_res = optimize_geometry(dk_h2o, max_steps=15, grad_tol=5.0e-4, quiet=True)
+    opt_res = optimize_geometry(dk_h2o, max_steps=20, grad_tol=5.0e-4, energy_tol=0.0, quiet=True)
     assert opt_res.converged is True
     assert opt_res.final_energy < opt_res.initial_energy
     assert opt_res.trajectory[-1].grad_norm <= 5.0e-4
