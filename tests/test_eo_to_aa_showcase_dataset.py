@@ -77,6 +77,24 @@ def test_eo_to_aa_showcase_dataset_schema_ladder_and_invariants() -> None:
     birad_noons = dz_sps["BIRAD"]["active_natural_occupations"]
     assert 0.9 < birad_noons[1] < 1.1 and 0.9 < birad_noons[2] < 1.1
 
+    # 3b. Full-DZP stationary points (M-R6 Option A): EO/BIRAD/TS2/AA converged 0/0/1/0; TS1 honest ridge
+    dzp_sps = data["provenance"]["dzp_stationary_points"]
+    expected_dzp_imag = {"EO": 0, "BIRAD": 0, "TS2": 1, "AA": 0}
+    for sp, exp_im in expected_dzp_imag.items():
+        rec = dzp_sps[sp]
+        assert rec["opt_converged"] is True, f"DZP {sp} geometry did not converge"
+        assert rec["num_imaginary"] == exp_im, f"DZP {sp} imaginary mode count mismatch"
+        assert rec["grad_norm_ha_bohr"] < 3.0e-4
+        if exp_im == 1:
+            assert rec["imaginary_frequency_cm"] < -50.0
+            assert "P-RFO" in rec["opt_method"]
+            assert rec["prfo_final_curvature"] < 0.0
+    ts1_dzp = dzp_sps["TS1"]
+    assert ts1_dzp["opt_converged"] is False
+    assert ts1_dzp["ts1_is_converged_saddle"] is False
+    assert ts1_dzp["ts1_saddle_status"] == "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle"
+    assert ts1_dzp["num_imaginary"] is None
+
     # 4. Full PHATPSY ladder + 6 PySCF oracles present
     rungs = {r["rung_id"]: r for r in data["rungs"]}
     for rid in EXPECTED_PHATPSY_RUNGS:
@@ -118,9 +136,12 @@ def test_eo_to_aa_showcase_dataset_schema_ladder_and_invariants() -> None:
         assert s1["not_for_experiment_comparison"] is True
         assert rxn["observable_role"] == "reaction_enthalpy_vs_experiment"
         assert rxn["expt_atct_delta_h_298_kcal_mol"] == -27.03
-        # DZP geometry compromise explicitly flagged
+        # Full-DZP geometries closed C2b for EO/BIRAD/TS2/AA; TS1 honestly flagged as ridge
         if r["basis"] == "DZP":
-            assert obs["geometry_compromise_c2b"] is True
+            assert obs["geometry_basis"] == "DZP"
+            assert obs["geometry_compromise_c2b"] is False
+            assert obs["ts1_is_converged_saddle"] is False
+            assert obs["ts1_saddle_status"] == "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle"
 
     # 8. R5 guard-stopped OO rungs honestly labeled (never converged=True)
     for rid in (
@@ -167,10 +188,13 @@ def test_eo_to_aa_showcase_dataset_schema_ladder_and_invariants() -> None:
     updates = {u["id"]: u for u in data["provenance"]["compromise_register_updates"]}
     for cid in ("C1", "C2", "C3", "C4", "C_functional", "C_composite_rrho"):
         assert cid in updates
-        assert updates[cid]["status"] == "pending_jack_approval"
+        if cid == "C2":
+            assert updates[cid]["status"] == "partially_closed_m_r6_eo_birad_ts2_aa_dzp_closed_ts1_ridge_pending"
+        else:
+            assert updates[cid]["status"] == "pending_jack_approval"
 
     cards = data["provenance"]["compromise_cards"]
-    assert cards["live_cloud_lane"]["status"] == "gcp_planned_before_eo_showcase_ships"
+    assert cards["live_cloud_lane"]["status"] == "completed_gcp_dec30_2026_eo_birad_ts2_aa_closed_ts1_ridge"
 
 
 def test_eo_to_aa_benchmark_burndown_sourced_uncertainties() -> None:

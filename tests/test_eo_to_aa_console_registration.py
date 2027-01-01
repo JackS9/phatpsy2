@@ -60,9 +60,9 @@ def test_eo_to_aa_console_registration_lists_and_resolves_all_five_decks(tmp_pat
             "CAS(4e,4o)",
             "DZP",
             "grid 4",
-            "51.04",
+            "53.62",
             "57.2",
-            "-24.18",
+            "-21.36",
             "-27.03",
             "-113.11",
             "pending",
@@ -167,9 +167,9 @@ def test_console_js_docs_and_notebook_surface_parity_for_eo_to_aa() -> None:
         "phatpsy serve",
         "EO → AA Stepwise Isomerization",
         "CAS(4e, 4o)",
-        "51.04",
+        "53.62",
         "57.2",
-        "-24.18",
+        "-21.36",
         "-27.03",
         "-113.11",
         "grid level 4",
@@ -182,14 +182,14 @@ def test_console_js_docs_and_notebook_surface_parity_for_eo_to_aa() -> None:
         assert tok in docs, f"Missing {tok!r} in {DOCS_PATH}"
 
     t_idx = TUTORIALS_INDEX.read_text(encoding="utf-8")
-    for tok in ("eo_to_aa.md", "51.04", "-24.18", "-27.03", "Web Console"):
+    for tok in ("eo_to_aa.md", "53.62", "-21.36", "-27.03", "Web Console"):
         assert tok in t_idx, f"Missing {tok!r} in {TUTORIALS_INDEX}"
 
     nb_readme = NB_README.read_text(encoding="utf-8")
     for tok in (
         "04_EO_to_AA_isomerization.ipynb",
-        "51.04",
-        "-24.18",
+        "53.62",
+        "-21.36",
         "-27.03",
         "-113.11",
     ):
