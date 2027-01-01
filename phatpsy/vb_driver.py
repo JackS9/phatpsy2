@@ -984,31 +984,94 @@ def _build_setup_from_orbital_specs(
                     return_pyscf_context=True,
                     build_eri=True,
                 )
-                C_core_f = np.column_stack(f_cols) if f_cols else np.zeros((int(f_ao.size), 0), dtype=float)
-                emb_f = (
-                    embed_from_full_integrals(fi_f, C_core_f, mode="exact_backprojected", pyscf_ctx=ctx_f)
-                    if C_core_f.shape[1] > 0
-                    else fi_f
-                )
-                z_f = [
-                    int(ATOMIC_NUMBERS[elems[i]]) - 2 * _core_shells_count(int(ATOMIC_NUMBERS[elems[i]]))
-                    for i in f_atoms
-                ]
-                q_f = int(round(sum(float(getattr(active_atoms[i], "charge", 0.0)) for i in f_atoms)))
-                ne_f = sum(z_f) - q_f
-                if not (0 <= ne_f <= 2 * int(f_ao.size)):
-                    frag_ok = False
-                    break
-                na_f = (ne_f + (ne_f % 2)) // 2
-                nb_f = ne_f - na_f
-                with warnings.catch_warnings():
-                    warnings.simplefilter("ignore")
-                    mf_f = pyscf_mean_field(
-                        emb_f,
-                        (na_f, nb_f),
-                        kind=("RHF" if na_f == nb_f else "ROHF"),
+                try:
+                    C_core_f = np.column_stack(f_cols) if f_cols else np.zeros((int(f_ao.size), 0), dtype=float)
+                    emb_f = (
+                        embed_from_full_integrals(fi_f, C_core_f, mode="exact_backprojected", pyscf_ctx=ctx_f)
+                        if C_core_f.shape[1] > 0
+                        else fi_f
                     )
-                C_f = np.asarray(mf_f.mo_coeff, dtype=float)
+                    z_f = [
+                        int(ATOMIC_NUMBERS[elems[i]]) - 2 * _core_shells_count(int(ATOMIC_NUMBERS[elems[i]]))
+                        for i in f_atoms
+                    ]
+                    q_f = int(round(sum(float(getattr(active_atoms[i], "charge", 0.0)) for i in f_atoms)))
+                    ne_f = sum(z_f) - q_f
+                    if not (0 <= ne_f <= 2 * int(f_ao.size)):
+                        frag_ok = False
+                        break
+                    na_f = (ne_f + (ne_f % 2)) // 2
+                    nb_f = ne_f - na_f
+                    emb_f_seed = emb_f
+                    h_f_use = emb_f.h
+                    if na_f != nb_f and len(f_atoms) == 2:
+                        # Break exact C_inf_v azimuthal (pi_x, pi_y) degeneracy in linear open-shell
+                        # fragment ROHF seeds (e.g., NO ^2Pi) so seed MOs are deterministic across
+                        # repeated calls and BLAS backends. Never touches physical molecular ints.
+                        r0_f = np.asarray(active_atoms[f_atoms[0]].xyz, dtype=float)
+                        r1_f = np.asarray(active_atoms[f_atoms[1]].xyz, dtype=float)
+                        u_ax = r1_f - r0_f
+                        n_ax = float(np.linalg.norm(u_ax))
+                        if n_ax > 1.0e-8:
+                            u_ax = u_ax / n_ax
+                            ref_v = np.array([0.0, 0.0, 1.0]) if abs(u_ax[2]) < 0.9 else np.array([1.0, 0.0, 0.0])
+                            v_perp = np.cross(u_ax, ref_v)
+                            v_perp = v_perp / float(np.linalg.norm(v_perp))
+                            # Condon-Shortley l=1 signs: m=+1 -> -p_x, m=-1 -> -p_y, m=0 -> +p_z
+                            w_m = {1: -float(v_perp[0]), -1: -float(v_perp[1]), 0: float(v_perp[2])}
+                            h_f_seed = np.asarray(emb_f.h, dtype=float).copy()
+                            S_f_seed = np.asarray(emb_f.S, dtype=float)
+                            b_f_seed = emb_f.basis
+                            a_of_f = np.asarray(emb_f.atom_of, dtype=int)
+                            mz_map: Dict[Tuple[int, int, float], int] = {}
+                            for p_i, fp in enumerate(b_f_seed):
+                                if int(fp.l) == 1 and int(fp.m) == 0:
+                                    mz_map[(int(a_of_f[p_i]), int(fp.n), round(float(fp.zeta), 8))] = p_i
+                            for p_i, fp in enumerate(b_f_seed):
+                                if int(fp.l) != 1:
+                                    continue
+                                pz = mz_map.get((int(a_of_f[p_i]), int(fp.n), round(float(fp.zeta), 8)))
+                                if pz is None:
+                                    continue
+                                wp = w_m.get(int(fp.m), 0.0)
+                                for q_i, fq in enumerate(b_f_seed):
+                                    if int(fq.l) != 1 or int(a_of_f[q_i]) != int(a_of_f[p_i]):
+                                        continue
+                                    qz = mz_map.get((int(a_of_f[q_i]), int(fq.n), round(float(fq.zeta), 8)))
+                                    if qz is None:
+                                        continue
+                                    wq = w_m.get(int(fq.m), 0.0)
+                                    h_f_seed[p_i, q_i] += -1.0e-3 * wp * wq * float(S_f_seed[pz, qz])
+                            h_f_use = h_f_seed
+                            emb_f_seed = EmbeddedAOIntegrals(
+                                basis=emb_f.basis,
+                                atom_of=emb_f.atom_of,
+                                S=emb_f.S,
+                                h=h_f_seed,
+                                eri=emb_f.eri,
+                                vnn=float(emb_f.vnn),
+                                S_bare=getattr(emb_f, "S_bare", None),
+                                h_bare=getattr(emb_f, "h_bare", None),
+                                L_backproj=getattr(emb_f, "L_backproj", None),
+                                _eri_s8=getattr(emb_f, "_eri_s8", None),
+                                eri_store=getattr(emb_f, "eri_store", None),
+                                _owns_eri_store=False,
+                                eri_storage_mode=getattr(emb_f, "eri_storage_mode", "memory"),
+                            )
+                    is_lin_open = (na_f != nb_f and len(f_atoms) == 2)
+                    with warnings.catch_warnings():
+                        warnings.simplefilter("ignore")
+                        mf_f = pyscf_mean_field(
+                            emb_f_seed,
+                            (na_f, nb_f),
+                            kind=("RHF" if na_f == nb_f else "ROHF"),
+                            conv_tol=(1.0e-13 if is_lin_open else 1.0e-10),
+                            conv_tol_grad=(1.0e-10 if is_lin_open else None),
+                        )
+                    C_f = np.asarray(mf_f.mo_coeff, dtype=float)
+                    e_f = np.asarray(mf_f.mo_energy, dtype=float)
+                finally:
+                    ctx_f.close()
                 f_set = set(f_atoms)
                 n_in_f = sum(
                     1
@@ -1024,10 +1087,17 @@ def _build_setup_from_orbital_specs(
                 )
                 n_in_cut = max(nb_f, min(C_f.shape[1], n_in_f))
                 n_ac_end = min(C_f.shape[1], nb_f + max(2, n_ac_f))
-                inact_pools_f = [C_f[:, :n_in_cut], C_f[:, n_in_cut:]]
-                act_pools_f = [C_f[:, nb_f:n_ac_end], C_f[:, :nb_f], C_f[:, n_ac_end:]]
+                inact_pools_f = [
+                    _weight_pool(C_f[:, :n_in_cut], e_f[:n_in_cut], 0.05),
+                    _weight_pool(C_f[:, n_in_cut:], e_f[n_in_cut:], 0.05),
+                ]
+                act_pools_f = [
+                    _weight_pool(C_f[:, nb_f:n_ac_end], e_f[nb_f:n_ac_end], 0.05),
+                    _weight_pool(C_f[:, :nb_f], e_f[:nb_f], 0.05),
+                    _weight_pool(C_f[:, n_ac_end:], e_f[n_ac_end:], 0.05),
+                ]
                 val_rank_f = max(0, int(f_ao.size) - len(f_cols))
-                frag_data.append((f_atoms, f_ao, emb_f.S, emb_f.h, inact_pools_f, act_pools_f, [], val_rank_f, ne_f))
+                frag_data.append((f_atoms, f_ao, emb_f.S, h_f_use, inact_pools_f, act_pools_f, [], val_rank_f, ne_f))
 
             if frag_ok and len(frag_data) == len(frag_groups):
                 frag_seeds: List[Optional[np.ndarray]] = [None] * len(roles)
@@ -5431,6 +5501,8 @@ class LocalizedVBDriver:
                 build_frozen_slab_pdft_context,
                 build_molecular_grid,
                 default_oo_mc_pdft_trust_config,
+                evaluate_cms_pdft,
+                evaluate_cms_pdft_embedded,
                 evaluate_mc_pdft,
                 evaluate_mc_pdft_embedded,
                 optimize_mc_pdft_orbitals,
@@ -5442,7 +5514,23 @@ class LocalizedVBDriver:
             g_rad = str(getattr(ctrl, "mc_pdft_radii_adjust", "treutler"))
             g_floor = float(getattr(ctrl, "mc_pdft_rho_floor", 1.0e-12))
             s_mode = getattr(ctrl, "mc_pdft_slab_mode", None)
+            mc_pdft_ms_meth = getattr(ctrl, "mc_pdft_ms_method", None)
             n_prim_pdft = int(sto_ng_k) if integral_backend == "sto_ng" else 6
+
+            has_sa_weights_ms = (
+                rdm_info is not None
+                and rdm_info.get("state_average_weights") is not None
+                and rdm_info.get("civecs_deg") is not None
+            )
+            is_ms_pdft = bool(
+                mc_pdft_ms_meth == "cms"
+                or (has_sa_weights_ms and len(rdm_info["state_average_weights"]) > 1)
+            )
+            if is_ms_pdft and mc_pdft_oo:
+                raise ValueError(
+                    "OO-MC-PDFT orbital optimization is single-state only; Stage M4 CMS-PDFT evaluates multi-state "
+                    "dynamic correlation atop fixed SA-CASSCF orbitals (Phase D OO-MS-PDFT is deferred to Stage M6)."
+                )
 
             L_bp = getattr(ints, "L_backproj", None)
             is_embedded_pdft = (
@@ -5453,7 +5541,120 @@ class LocalizedVBDriver:
                 and L_bp.shape[0] == ab_ints.nao
             )
 
-            if mc_pdft_oo and model is not None and opt_res is not None and hasattr(opt_res, "x"):
+            if is_ms_pdft:
+                fci_n_thr = int(getattr(ctrl, "fci_n_threads", 1))
+                if has_sa_weights_ms:
+                    civecs_ms = [np.asarray(cv, dtype=float) for cv in rdm_info["civecs_deg"]]
+                    weights_ms = [float(w) for w in rdm_info["state_average_weights"]]
+                else:
+                    from phatpsy.mc_pdft import _active_eri_and_t3_from_ints, _get_cas_engine, _jk_from_ints
+
+                    _eng_ms = _get_cas_engine(int(Ca_pdft.shape[1]), nelec_act)
+                    if _eng_ms.n_dets == 1:
+                        civecs_ms = [np.array([1.0], dtype=float)]
+                    else:
+                        _D_in_ms = 2.0 * (Ci_pdft @ Ci_pdft.T) if Ci_pdft.shape[1] > 0 else np.zeros((ints.nao, ints.nao))
+                        _J_in_ms, _K_in_ms = _jk_from_ints(ints, _D_in_ms)
+                        _h_a_ms = getattr(ints, "h_alpha", None)
+                        _h_b_ms = getattr(ints, "h_beta", None)
+                        _, _eri_ms = _active_eri_and_t3_from_ints(ints, Ca_pdft, need_t3=False)
+                        if _h_a_ms is not None and _h_b_ms is not None:
+                            from pyscf import ao2mo as _ao2mo_ms, fci as _fci_ms
+
+                            _nact_ms = int(Ca_pdft.shape[1])
+                            _h1a_ms = Ca_pdft.T @ (np.asarray(_h_a_ms, dtype=float) + _J_in_ms - 0.5 * _K_in_ms) @ Ca_pdft
+                            _h1b_ms = Ca_pdft.T @ (np.asarray(_h_b_ms, dtype=float) + _J_in_ms - 0.5 * _K_in_ms) @ Ca_pdft
+                            _eri_s8_ms = _ao2mo_ms.restore(8, _eri_ms, _nact_ms)
+                            _, _cv0_ms = _fci_ms.direct_uhf.FCI().kernel(
+                                (_h1a_ms, _h1b_ms), (_eri_s8_ms, _eri_s8_ms, _eri_s8_ms), _nact_ms, nelec_act
+                            )
+                        else:
+                            _h1_ms = Ca_pdft.T @ (np.asarray(ints.h, dtype=float) + _J_in_ms - 0.5 * _K_in_ms) @ Ca_pdft
+                            _, _cv0_ms = _eng_ms.solve_ground_state(_h1_ms, _eri_ms, n_threads=fci_n_thr)
+                        civecs_ms = [_cv0_ms]
+                    weights_ms = [1.0]
+
+                _mc_pdft_wf_attr = None
+                if is_embedded_pdft:
+                    if n_bath_active > 0:
+                        Ci_pdft = Ci_emb
+                        Ca_pdft = Ca_emb
+                    all_atoms_pdft = list(active_atoms) + list(spectator_atoms)
+                    all_z = [int(_atomic_num(a)) for a in all_atoms_pdft]
+                    all_xyz = [[float(c) for c in a.xyz] for a in all_atoms_pdft]
+                    _env_sc = env_spin_channels_ref[0]
+                    if _env_sc is not None:
+                        C_env_orth = C_env_all
+                        D_env_orth = D_env_tot_ab
+                    else:
+                        Ge = 0.5 * (C_env_all.T @ ab_ints.S @ C_env_all + (C_env_all.T @ ab_ints.S @ C_env_all).T)
+                        we, ve = np.linalg.eigh(Ge)
+                        C_env_orth = C_env_all @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
+                        D_env_orth = 2.0 * (C_env_orth @ C_env_orth.T)
+                    if getattr(ab_ints, "eri", None) is not None:
+                        Jm_ab, Km_ab = ab_ints.jk_matrices()
+                        coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(ab_ints.nao, ab_ints.nao)
+                        K_env_full = (Km_ab @ D_env_orth.ravel()).reshape(ab_ints.nao, ab_ints.nao)
+                    elif getattr(ab_ints, "eri_store", None) is not None:
+                        coul_fn = ab_ints.coulomb_from_density
+                        _, K_env_full = ab_ints.jk_from_density(D_env_orth)
+                    elif pyscf_ctx_ab is not None:
+                        coul_fn = lambda D_mat: pyscf_jk_from_ctx(pyscf_ctx_ab, D_mat)[0]
+                        _, K_env_full = pyscf_jk_from_ctx(pyscf_ctx_ab, D_env_orth)
+                    else:
+                        raise RuntimeError("Embedded CMS-PDFT requires ab_ints ERI or pyscf_ctx_ab Coulomb/exchange")
+
+                    k_env_act = L_bp.T @ K_env_full @ L_bp
+                    ao_eval_ab = STO6GAOEvaluator(ab_ints.basis, n_prim=n_prim_pdft)
+                    mol_grid_ab = build_molecular_grid(
+                        all_z, all_xyz, grid_level=g_lvl, grid_prune=g_prune, radii_adjust=g_rad
+                    )
+                    modes_to_run = [s_mode] if s_mode is not None else ["s1", "s2"]
+                    cms_out: Dict[str, Any] = {}
+                    cms_mc_out: Dict[str, Any] = {}
+                    for sm in modes_to_run:
+                        r_cms_sm = evaluate_cms_pdft_embedded(
+                            ab_ints, ints, C_env_orth, L_bp, all_z, all_xyz,
+                            Ci_pdft, Ca_pdft, nelec_act, civecs_ms,
+                            coulomb_eval_fn=coul_fn,
+                            weights=weights_ms,
+                            k_env_act_ao=k_env_act,
+                            functional=mc_pdft_func,
+                            slab_mode=sm,
+                            grid_level=g_lvl,
+                            grid_prune=g_prune,
+                            radii_adjust=g_rad,
+                            rho_floor=g_floor,
+                            n_prim=n_prim_pdft,
+                            evaluator=ao_eval_ab,
+                            grid=mol_grid_ab,
+                            env_spin_channels=_env_sc,
+                            fci_n_threads=fci_n_thr,
+                        )
+                        cms_out[sm] = r_cms_sm.to_dict()
+                        if len(civecs_ms) == 1:
+                            cms_mc_out[sm] = r_cms_sm.intermediate_states[0].to_dict()
+                    state_dict["ms_pdft"] = cms_out[modes_to_run[0]] if len(modes_to_run) == 1 else cms_out
+                    if len(civecs_ms) == 1:
+                        state_dict["mc_pdft"] = cms_mc_out[modes_to_run[0]] if len(modes_to_run) == 1 else cms_mc_out
+                else:
+                    act_z = [int(_atomic_num(a)) for a in active_atoms]
+                    act_xyz = [[float(c) for c in a.xyz] for a in active_atoms]
+                    r_cms = evaluate_cms_pdft(
+                        ints, act_z, act_xyz, Ci_pdft, Ca_pdft, nelec_act, civecs_ms,
+                        weights=weights_ms,
+                        functional=mc_pdft_func,
+                        grid_level=g_lvl,
+                        grid_prune=g_prune,
+                        radii_adjust=g_rad,
+                        rho_floor=g_floor,
+                        n_prim=n_prim_pdft,
+                        fci_n_threads=fci_n_thr,
+                    )
+                    state_dict["ms_pdft"] = r_cms.to_dict()
+                    if len(civecs_ms) == 1:
+                        state_dict["mc_pdft"] = r_cms.intermediate_states[0].to_dict()
+            elif mc_pdft_oo and model is not None and opt_res is not None and hasattr(opt_res, "x"):
                 tr_cfg = default_oo_mc_pdft_trust_config(
                     max_iter=int(getattr(ctrl, "mc_pdft_opt_max_iter", 60)),
                     etol=float(getattr(ctrl, "mc_pdft_opt_etol", 1.0e-6)),

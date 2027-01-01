@@ -308,6 +308,7 @@ class ControlConfig:
     mc_pdft_radii_adjust: str = "treutler"  # Becke atomic radii adjustment ('treutler', 'becke', or 'none')
     mc_pdft_rho_floor: float = 1.0e-12  # Low-density floor (Bohr^-3) for MC-PDFT on-top evaluation
     mc_pdft_slab_mode: Optional[str] = None  # Embedded-slab MC-PDFT treatment ('s1', 's2', or None = report both)
+    mc_pdft_ms_method: Optional[str] = None  # Multi-state PDFT formulation ('cms' or None; auto-uses 'cms' with mc_pdft_functional + len(state_weights)>1)
     mc_pdft_optimize_orbitals: bool = False  # Opt-in OO-MC-PDFT orbital relaxation inside MaskedVB domains (defaults-off)
     mc_pdft_opt_max_iter: int = 60  # Max macro-iterations for OO-MC-PDFT masked orbital optimization
     mc_pdft_opt_etol: float = 1.0e-6  # Energy convergence tolerance (Ha) for OO-MC-PDFT
@@ -758,7 +759,29 @@ class ControlConfig:
                 raise ValueError(
                     f"ControlConfig.mc_pdft_slab_mode must be 's1', 's2', or None, got {self.mc_pdft_slab_mode!r}"
                 )
+        if self.mc_pdft_ms_method is not None:
+            ms_m = str(self.mc_pdft_ms_method).strip().lower()
+            if ms_m in ("", "none", "off"):
+                self.mc_pdft_ms_method = None
+            elif ms_m == "cms":
+                self.mc_pdft_ms_method = ms_m
+            else:
+                raise ValueError(
+                    f"ControlConfig.mc_pdft_ms_method must be 'cms' or None, got {self.mc_pdft_ms_method!r}"
+                )
+        if self.mc_pdft_ms_method is not None and self.mc_pdft_functional is None:
+            raise ValueError(
+                "ControlConfig.mc_pdft_ms_method requires mc_pdft_functional ('tpbe' or 'ftpbe')."
+            )
         self.mc_pdft_optimize_orbitals = bool(self.mc_pdft_optimize_orbitals)
+        if self.mc_pdft_optimize_orbitals and (
+            (self.state_weights is not None and len(self.state_weights) > 1)
+            or self.mc_pdft_ms_method is not None
+        ):
+            raise ValueError(
+                "OO-MC-PDFT orbital optimization is single-state only; Stage M4 CMS-PDFT evaluates multi-state "
+                "dynamic correlation atop fixed SA-CASSCF orbitals (Phase D OO-MS-PDFT is deferred to Stage M6)."
+            )
         if int(self.mc_pdft_opt_max_iter) < 1:
             raise ValueError(
                 f"ControlConfig.mc_pdft_opt_max_iter must be >= 1, got {self.mc_pdft_opt_max_iter!r}"
@@ -969,10 +992,14 @@ class ControlConfig:
                 "mc_pdft_radii_adjust",
                 "mc_pdft_rho_floor",
                 "mc_pdft_slab_mode",
+                "mc_pdft_ms_method",
             ):
                 d.pop(k, None)
-        elif self.mc_pdft_slab_mode is None:
-            d.pop("mc_pdft_slab_mode", None)
+        else:
+            if self.mc_pdft_slab_mode is None:
+                d.pop("mc_pdft_slab_mode", None)
+            if self.mc_pdft_ms_method is None:
+                d.pop("mc_pdft_ms_method", None)
         if self.mc_pdft_functional is None or not self.mc_pdft_optimize_orbitals:
             for k in (
                 "mc_pdft_opt_max_iter",
@@ -1060,6 +1087,7 @@ class ControlConfig:
             "mask_hops", "optimize_orbitals", "vb_orbital_grad_tol", "target_spin",
             "mc_pdft_functional", "mc_pdft_grid_level", "mc_pdft_grid_prune",
             "mc_pdft_radii_adjust", "mc_pdft_rho_floor", "mc_pdft_slab_mode",
+            "mc_pdft_ms_method",
             "mc_pdft_optimize_orbitals", "mc_pdft_opt_max_iter",
             "mc_pdft_opt_etol", "mc_pdft_opt_gtol",
             "mc_pdft_trust_radius", "mc_pdft_max_ref_rise_ha",

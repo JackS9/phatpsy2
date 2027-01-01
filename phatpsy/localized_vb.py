@@ -3643,7 +3643,7 @@ def _optimize_fd(model: LocalizedVBModel, x0: np.ndarray, maxiter: int = 400, gt
 # ---------------------------------------------------------------------------
 
 def pyscf_mean_field(ints: AOIntegrals, nelec: Tuple[int, int], kind: str = "RHF", h: Optional[np.ndarray] = None,
-                     dm0=None):
+                     dm0=None, conv_tol: float = 1e-10, conv_tol_grad: Optional[float] = None):
     import warnings
     from pyscf import ao2mo, gto, scf
 
@@ -3675,7 +3675,9 @@ def pyscf_mean_field(ints: AOIntegrals, nelec: Tuple[int, int], kind: str = "RHF
         else:
             raise ValueError("pyscf_mean_field requires ints.eri or ints.eri_store.")
         red.vnn = ints.vnn if h is None else 0.0
-        mf_r = pyscf_mean_field(red, nelec, kind=kind, h=None, dm0=None)
+        mf_r = pyscf_mean_field(
+            red, nelec, kind=kind, h=None, dm0=None, conv_tol=conv_tol, conv_tol_grad=conv_tol_grad
+        )
         mo_r = np.asarray(mf_r.mo_coeff, dtype=float)
         mo_full = X @ mo_r if mo_r.ndim == 2 else np.einsum("ij,sjk->sik", X, mo_r)
         if mo_full.ndim == 2:
@@ -3727,7 +3729,9 @@ def pyscf_mean_field(ints: AOIntegrals, nelec: Tuple[int, int], kind: str = "RHF
         mf._eri = ints.eri_store.to_s8()
     else:
         raise ValueError("pyscf_mean_field requires ints.eri, ints._eri_s8, or ints.eri_store.")
-    mf.conv_tol = 1e-10
+    mf.conv_tol = float(conv_tol)
+    if conv_tol_grad is not None:
+        mf.conv_tol_grad = float(conv_tol_grad)
     mf.max_cycle = 300
     with warnings.catch_warnings():
         warnings.filterwarnings("ignore", message="Function mol.dumps drops attribute.*", category=UserWarning)
