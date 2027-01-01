@@ -10,6 +10,7 @@ from typing import List, Dict, Tuple, Optional, Any, Union, Callable
 import copy
 import json
 import math
+import time
 import numpy as np
 
 from phatpsy.schema import CalculationDeck, AtomConfig
@@ -118,6 +119,7 @@ def optimize_geometry(
     step_limit: float = 0.15,
     warm_restart: bool = True,
     quiet: bool = True,
+    progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> OptimizationResult:
     """
     Optimizes molecular geometry to locate ground-state energy minima using BFGS quasi-Newton relaxation.
@@ -256,6 +258,15 @@ def optimize_geometry(
     trajectory: List[OptimizationStep] = [
         OptimizationStep(0, e_current, state_current.virial_ratio, grad_norm, [a.xyz for a in atoms])
     ]
+    _t_opt0 = time.perf_counter()
+    if progress_callback is not None:
+        progress_callback({
+            "stage": "opt",
+            "cycle": 0,
+            "energy_ha": float(e_current),
+            "grad_norm": float(grad_norm),
+            "elapsed_s": round(float(time.perf_counter() - _t_opt0), 3),
+        })
 
     # Initialize inverse Hessian estimate as identity
     dim = len(x)
@@ -299,6 +310,14 @@ def optimize_geometry(
         trajectory.append(
             OptimizationStep(step_num, e_new, state_new.virial_ratio, grad_norm_new, [a.xyz for a in updated_atoms])
         )
+        if progress_callback is not None:
+            progress_callback({
+                "stage": "opt",
+                "cycle": int(step_num),
+                "energy_ha": float(e_new),
+                "grad_norm": float(grad_norm_new),
+                "elapsed_s": round(float(time.perf_counter() - _t_opt0), 3),
+            })
 
         if grad_norm_new < grad_tol or (d_e < energy_tol and grad_norm_new < 3.0 * grad_tol):
             x = x_new

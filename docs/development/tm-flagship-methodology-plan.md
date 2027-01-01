@@ -1,7 +1,7 @@
 # Transition-Metal Flagship Methodology Unblocking Plan
 
 !!! info "Plan Status"
-    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stage M1 merged (PR #164, `62c36fc`); Stage M2 merged (PR #165, `fc455eb`); Stage M3 merged (PR #166, `b025a41`); Stage M4 merged (PR #167, `a181908`); Stage M5 complete (PR open for review)
+    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stages M1–M5 merged (PRs #164–#168: `62c36fc`, `fc455eb`, `b025a41`, `a181908`, `f77e523`); Stage M6 (`M6.2` `R9b` & `M6.3` worker progress) complete (PR open for review; `M6.5` `EO -> AA` showcase refresh queued for dedicated PR per `M-R6`)
     - **Base Commit:** `8b9c9a6` (PR #162 `gcp_phatpsy_deploy_pipeline`) + GCP 12-hr / `$100/mo` / `OMP_NUM_THREADS=4` update (Dec 30, 2026)
     - **Governing Specs:** `docs/development/flagship-revisit-audit.md` (original audit `R1`–`R10`, Q&A, Dec 30 interim rulings), `docs/development/spin-catalysis-flagship-acceptance-spec.md` (Nov 22, 2026), `docs/development/super-cycle-audit.md`, `docs/development/spectator-library-audit.md`, `docs/development/valence-config-ci-audit.md`, `docs/development/gcp-deployment-plan.md`
     - **MkDocs Nav:** Intentionally excluded from `mkdocs.yml` `nav` per `docs/development/` plans-of-record convention.
@@ -287,6 +287,27 @@ All Stage M5 deliverables landed cleanly across `phatpsy/schema.py`, `phatpsy/sa
 3. **Cloud Run per-cycle Firestore progress callbacks (`0.5` PR, `~80 LOC`):** Report `{cycle, energy_ha, grad_norm, elapsed_s}` from `optimize_geometry`, `refine_saddle_prfo`, and super-cycle loops into Firestore `progress` for live observability of multi-hour jobs.
 4. **Track B-2 — Auxiliary-Free Pivoted Cholesky `CD-ERI` (`2` PRs):** Prerequisite for `Ag`-catalyzed ethylene epoxidation (System 9: `Ag4/Ag9+C2H4+O2` is `336` AOs `SZ`, `668` AOs `DZ` = `381 GB` `s4`).
 5. **Refresh `EO -> AA` showcase dataset (`1` PR, awaiting Jack's sign-off):** Promote the Dec 30 full-`DZP` GCP results (`data/diagnostics/eo_to_aa_gcp_dzp_run.json`) into `data/showcase/eo_to_aa_showcase.json` (honestly recording `TS1` as two-sheet ridge pending `M3+M4`, and closing `C2b` for `EO`, `BIRAD`, `TS2`, `AA`).
+
+### 7.1 Stage M6 Execution Summary (`M6.2` `R9b` & `M6.3` Worker Progress)
+
+Implemented the two non-deferred Stage M6 methodology & observability items with **zero PySCF imports** retained in `phatpsy/mc_pdft.py`:
+
+- **`M6.2` — Spectator Library `R9b` (Spin-Resolved Frozen-Environment `OO-MC-PDFT`):**
+  - `phatpsy/mc_pdft.py`: Added pure-NumPy `_apply_spin_diff_1e` and optional `h1_diff` / `h1_cas_diff` / `h1_eff_diff` support in `_ActiveCASCIZVectorEngine` (`_slater_condon_diag`, `solve_ground_state`, `solve_z_vector`); added `env_spin_channels` and cached spin-resolved environment densities (`rho_env_a/b`, `grad_rho_env_a/b`, `is_spin_resolved_env`) in `FrozenSlabPDFTContext` / `build_frozen_slab_pdft_context`; extended `_assemble_ontop_ao_terms` and `_eval_ontop_energy_only` with spin-resolved `V_act_a`, `V_act_b`, `pi_tot`, and `gpi_tot`; wired spin-split `h_avg`/`h_diff`, `dm1a_act`/`dm1b_act`, `h1_eff_diff`, and `G_Ca_z` spin-difference pull-back into `_prepare_cas_and_grid_state`, `evaluate_mc_pdft_at_x`, and `compute_mc_pdft_orbital_gradient`.
+  - `phatpsy/vb_driver.py`: Removed the spin-resolved `OO-MC-PDFT` `NotImplementedError` and passed `env_spin_channels=env_spin_channels_ref[0]` into `build_frozen_slab_pdft_context`.
+  - `tests/test_super_cycle_stage5_showcase.py`: Updated the former `NotImplementedError` assertion to verify spin-resolved `OO-MC-PDFT` completes with finite energy and `e_pdft_final_ha <= e_pdft_0_ha + 1e-10`.
+- **`M6.3` — Cloud Run Per-Cycle Progress Callbacks & `M-R7` Docs:**
+  - Added optional `progress_callback` kwargs to `optimize_geometry` (`phatpsy/optimize.py`), `refine_saddle_prfo` (`phatpsy/dimer.py`), and `LocalizedVBDriver` / `run_localized_vb` super-cycle loop (`phatpsy/vb_driver.py`), emitting `{stage, cycle, energy_ha, grad_norm, elapsed_s}` (plus `curvature` on P-RFO and `delta_e_ha`/`delta_d_spec` on super-cycle).
+  - `phatpsy/api/worker.py`: Forwarded `progress_callback` through `run_job_record` into `/api/v1/vb`, `/api/v1/opt`, and `/api/v1/dimer` (`method="prfo"`), writing best-effort updates to `store.update(..., progress=...)` while keeping `stage="running"`, recording `substage`, preserving existing metadata (`cloud_run_execution`), and swallowing transient store errors.
+  - Updated `docs/development/gcp-deployment-plan.md` and `docs/user/python/restarts-scans-optimization.md` with live progress telemetry and `M-R7` saddle defaults (`hessian_method="forward"`, `hessian_recalc=6–8`).
+- **Remaining gated/separate items:** `M6.5` (`EO -> AA` `DZP` showcase dataset refresh) stays in its own dedicated PR per `M-R6` Option A; `M6.1` (Phase D direct `MS-PDFT` gradients) stays gated on composite bias; `M6.4` (Track B-2 `CD-ERI`) remains deferred per `M-R8` Option A.
+
+**Independent Oracles (`tests/test_stage_m6_r9b_and_worker_progress.py`):**
+- Zero `pyscf` imports in `phatpsy/mc_pdft.py`: **PASS**
+- Spin-split `_ActiveCASCIZVectorEngine` vs `pyscf.fci.direct_uhf` (`E`, `dm1`, `dm1_s`): **`<= 1e-12 Ha` / `<= 1e-11` — PASS**
+- `R9b` `NO` + `Ni(100) SZ` spin-resolved `OO-MC-PDFT` (`ftPBE` & `tPBE`): energy vs `evaluate_mc_pdft_embedded` `<= 1e-11 Ha`, analytic horizontal tangent `g_xi` vs central FD `<= 1e-6 Ha/rad` — **PASS**
+- Closed-shell equivalence (`env_spin_channels = (C_orth, 1, C_orth, 1)`): energy `<= 1e-12 Ha`, `g_xi <= 1e-11` — **PASS**
+- End-to-end `run_localized_vb` (`R9b` `NO` + `library://Ni_surface_100_fcc_SZ`, `ftPBE`, `s1`) and `run_worker` progress forwarding / non-fatal store errors: **PASS**
 
 ---
 

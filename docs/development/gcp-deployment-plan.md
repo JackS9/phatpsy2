@@ -82,7 +82,22 @@ Supply only the secret portion (after `jack-cli:`) via `X-API-Key: <secret>` or
 - **Cloud Run Job (`phatpsy-worker`, 4 vCPU / 8 GiB):** billed only while a job runs (roughly \$0.000116/s ≈ \$0.42/hour active compute).
 - **Hard cap:** **\$100.00/mo** enforced by `phatpsy-monthly-cap-100usd` + `phatpsy-killswitch`.
 
-## 6. BYO-Cloud Notes
+## 6. Live Progress Telemetry & `P-RFO` Worker Defaults
+
+Multi-hour Cloud Run jobs emit best-effort per-cycle progress updates into
+Firestore `progress` (preserving existing keys such as `cloud_run_execution`)
+without aborting compute on transient store errors:
+
+- `optimize_geometry`: `{"stage": "running", "cycle", "energy_ha", "grad_norm", "elapsed_s"}`
+- `refine_saddle_prfo`: `{"stage": "running", "cycle", "energy_ha", "grad_norm", "curvature", "elapsed_s"}`
+- Super-cycle (`run_localized_vb`): `{"stage": "running", "cycle", "energy_ha", "grad_norm", "delta_e_ha", "delta_d_spec", "elapsed_s"}`
+
+For GCP transition-state refinement (`M-R7`), use `hessian_method="forward"`
+with `hessian_recalc=6`–`8` during `refine_saddle_prfo` searches (`~2–3×` fewer
+gradient evaluations than central differences), reserving `central` Hessians
+strictly for final Wave 2 frequency verification.
+
+## 7. BYO-Cloud Notes
 
 External users can run the exact same image published on GHCR without touching
 this GCP project:

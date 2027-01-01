@@ -8,12 +8,13 @@ cancellation in both local subprocesses and Cloud Run Jobs (ROADMAP:246).
 
 from __future__ import annotations
 
+import inspect
 import os
 import signal
 import sys
 import threading
 from pathlib import Path
-from typing import Any, Dict, Optional, Union
+from typing import Any, Callable, Dict, Optional, Union
 
 from phatpsy.api.artifacts import ArtifactStore, build_artifact_store
 from phatpsy.api.config import APIConfig
@@ -37,6 +38,7 @@ def run_job_record(
     rec: JobRecord,
     *,
     artifact_store: Optional[ArtifactStore] = None,
+    progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> Dict[str, Any]:
     """Execute a persisted ``JobRecord`` and return its JSON-serializable result payload."""
     from phatpsy.api.routes_stage2 import (
@@ -83,7 +85,13 @@ def run_job_record(
                 env_fci_threads = 0
             if env_fci_threads >= 1:
                 deck.control.fci_n_threads = env_fci_threads
-        state = run_localized_vb(deck, quiet=True, compare_regimes=body.compare_regimes)
+        vb_kwargs: Dict[str, Any] = {
+            "quiet": True,
+            "compare_regimes": body.compare_regimes,
+        }
+        if progress_callback is not None:
+            vb_kwargs["progress_callback"] = progress_callback
+        state = run_localized_vb(deck, **vb_kwargs)
         data = _serialize_via_save_results(state)
         if body.cube:
             import tempfile
@@ -124,6 +132,8 @@ def run_job_record(
         }
         if body.step_limit is not None:
             opt_kwargs["step_limit"] = float(body.step_limit)
+        if progress_callback is not None:
+            opt_kwargs["progress_callback"] = progress_callback
         opt = optimize_geometry(deck, **opt_kwargs)
         data = _serialize_via_save_json(opt)
         data.setdefault("total_energy", float(opt.final_energy))
@@ -218,17 +228,20 @@ def run_job_record(
         )
         driver = PhatpsyDriver(quiet=True)
         if body.method == "prfo":
-            dimer_res = refine_saddle_prfo(
-                deck=deck,
-                driver=driver,
-                max_cycles=body.max_cycles,
-                force_tol=body.force_tol,
-                step_size=body.step_size,
-                trust_radius=body.trust_radius,
-                hessian_recalc=body.hessian_recalc,
-                hessian_method=body.hessian_method,
-                quiet=True,
-            )
+            prfo_kwargs: Dict[str, Any] = {
+                "deck": deck,
+                "driver": driver,
+                "max_cycles": body.max_cycles,
+                "force_tol": body.force_tol,
+                "step_size": body.step_size,
+                "trust_radius": body.trust_radius,
+                "hessian_recalc": body.hessian_recalc,
+                "hessian_method": body.hessian_method,
+                "quiet": True,
+            }
+            if progress_callback is not None:
+                prfo_kwargs["progress_callback"] = progress_callback
+            dimer_res = refine_saddle_prfo(**prfo_kwargs)
         else:
             dimer_res = dimer_search(
                 deck=deck,
@@ -325,10 +338,40 @@ def run_worker(
     if is_main_thread:
         prev_sigterm = signal.signal(signal.SIGTERM, _handle_sigterm)
 
+    def _report_progress(payload: Dict[str, Any]) -> None:
+        if terminated:
+            return
+        try:
+            cur_p = store.get(job_id)
+            if cur_p is not None and cur_p.status == "cancelled":
+                return
+            merged: Dict[str, Any] = {}
+            if cur_p is not None and isinstance(cur_p.progress, dict):
+                merged.update(cur_p.progress)
+            merged.update(payload)
+            if "stage" in payload and payload["stage"] != "running":
+                merged["substage"] = str(payload["stage"])
+            merged["stage"] = "running"
+            store.update(job_id, progress=merged)
+        except Exception:
+            # Progress updates are best-effort telemetry and must never abort compute.
+            pass
+
     try:
-        store.update(job_id, status="running", progress={"stage": "running"})
+        cur0 = store.get(job_id)
+        init_prog: Dict[str, Any] = {}
+        if cur0 is not None and isinstance(cur0.progress, dict):
+            init_prog.update(cur0.progress)
+        init_prog["stage"] = "running"
+        store.update(job_id, status="running", progress=init_prog)
         run_fn = executor if executor is not None else run_job_record
-        result_payload = run_fn(rec, artifact_store=artifact_store)
+        exec_kwargs: Dict[str, Any] = {"artifact_store": artifact_store}
+        try:
+            if "progress_callback" in inspect.signature(run_fn).parameters:
+                exec_kwargs["progress_callback"] = _report_progress
+        except (TypeError, ValueError):
+            pass
+        result_payload = run_fn(rec, **exec_kwargs)
     except SystemExit as exc:
         code = exc.code if isinstance(exc.code, int) else 143
         return code

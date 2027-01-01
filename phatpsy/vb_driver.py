@@ -2315,6 +2315,7 @@ class LocalizedVBDriver:
         vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
         allow_large_auto_cas: Optional[bool] = None,
         max_auto_cas_determinants: Optional[int] = None,
+        progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
     ) -> CalculationState:
         """Execute a Localized VB or MaskedVB calculation on ``deck``."""
         ctrl = getattr(deck, "control", None)
@@ -2338,6 +2339,7 @@ class LocalizedVBDriver:
                     vb_orbital_specs=vb_orbital_specs,
                     allow_large_auto_cas=allow_large_auto_cas,
                     max_auto_cas_determinants=max_auto_cas_determinants,
+                    progress_callback=progress_callback,
                 )
                 entry = {
                     "net_spin": int(s2z),
@@ -2374,6 +2376,7 @@ class LocalizedVBDriver:
             vb_orbital_specs=vb_orbital_specs,
             allow_large_auto_cas=allow_large_auto_cas,
             max_auto_cas_determinants=max_auto_cas_determinants,
+            progress_callback=progress_callback,
         )
         return state
 
@@ -2388,6 +2391,7 @@ class LocalizedVBDriver:
         vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
         allow_large_auto_cas: Optional[bool] = None,
         max_auto_cas_determinants: Optional[int] = None,
+        progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
     ) -> Tuple[CalculationState, Optional[Dict[str, Any]]]:
         """Internal solver returning ``(state, grad_context_or_None)``."""
         is_quiet = self.quiet if quiet is None else quiet
@@ -4431,6 +4435,16 @@ class LocalizedVBDriver:
                         "diis": False,
                         "inner_converged": False,
                     })
+                    if progress_callback is not None:
+                        progress_callback({
+                            "stage": "super_cycle",
+                            "cycle": int(sc_total_cycles),
+                            "energy_ha": float(total_energy),
+                            "grad_norm": 0.0,
+                            "delta_e_ha": (None if sc_prev_energy is None else float(abs(total_energy - sc_prev_energy))),
+                            "delta_d_spec": None,
+                            "elapsed_s": round(float(_time_sc.perf_counter() - _sc_wall0), 3),
+                        })
                     break
                 if sc_iter > 0:
                     _t_inner_s = _time_sc.perf_counter() - _t0_in
@@ -4518,6 +4532,16 @@ class LocalizedVBDriver:
                         "diis": False,
                         "inner_converged": True,
                     })
+                    if progress_callback is not None:
+                        progress_callback({
+                            "stage": "super_cycle",
+                            "cycle": int(sc_total_cycles),
+                            "energy_ha": float(total_energy),
+                            "grad_norm": float(delta_d),
+                            "delta_e_ha": float(delta_e),
+                            "delta_d_spec": float(delta_d),
+                            "elapsed_s": round(float(_time_sc.perf_counter() - _sc_wall0), 3),
+                        })
                     break
 
                 if sc_iter + 1 >= sc_max:
@@ -4533,6 +4557,16 @@ class LocalizedVBDriver:
                         "diis": False,
                         "inner_converged": True,
                     })
+                    if progress_callback is not None:
+                        progress_callback({
+                            "stage": "super_cycle",
+                            "cycle": int(sc_total_cycles),
+                            "energy_ha": float(total_energy),
+                            "grad_norm": float(delta_d),
+                            "delta_e_ha": (None if delta_e is None else float(delta_e)),
+                            "delta_d_spec": float(delta_d),
+                            "elapsed_s": round(float(_time_sc.perf_counter() - _sc_wall0), 3),
+                        })
                     break
 
                 mixed_sub, alpha_used, diis_used = mixer.mix(
@@ -4548,6 +4582,16 @@ class LocalizedVBDriver:
                     "diis": bool(diis_used),
                     "inner_converged": True,
                 })
+                if progress_callback is not None:
+                    progress_callback({
+                        "stage": "super_cycle",
+                        "cycle": int(sc_total_cycles),
+                        "energy_ha": float(total_energy),
+                        "grad_norm": float(delta_d),
+                        "delta_e_ha": (None if delta_e is None else float(delta_e)),
+                        "delta_d_spec": float(delta_d),
+                        "elapsed_s": round(float(_time_sc.perf_counter() - _sc_wall0), 3),
+                    })
                 for s_idx, m_env in zip(super_cycle_spec_indices, mixed_sub):
                     spec_envs[s_idx] = m_env
                 sc_prev_energy = float(total_energy)
@@ -5675,11 +5719,6 @@ class LocalizedVBDriver:
                 oo_skip_guard = bool(getattr(ctrl, "mc_pdft_skip_trial_grid_on_guard", True))
                 fci_n_thr = int(getattr(ctrl, "fci_n_threads", 1))
                 if is_embedded_pdft:
-                    if env_spin_channels_ref[0] is not None:
-                        raise NotImplementedError(
-                            "OO-MC-PDFT with spin-resolved spectators is not yet implemented; "
-                            "run unrelaxed MC-PDFT (mc_pdft_optimize_orbitals=False) atop the converged VB super-cycle (R6)."
-                        )
                     if s_mode not in (None, "s1"):
                         raise ValueError(
                             f"OO-MC-PDFT Option J1 supports embedded slab_mode='s1' only, got {s_mode!r}."
@@ -5687,9 +5726,13 @@ class LocalizedVBDriver:
                     all_atoms_pdft = list(active_atoms) + list(spectator_atoms)
                     all_z = [int(_atomic_num(a)) for a in all_atoms_pdft]
                     all_xyz = [[float(c) for c in a.xyz] for a in all_atoms_pdft]
-                    Ge = 0.5 * (C_env_all.T @ ab_ints.S @ C_env_all + (C_env_all.T @ ab_ints.S @ C_env_all).T)
-                    we, ve = np.linalg.eigh(Ge)
-                    C_env_orth = C_env_all @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
+                    env_sc_oo = env_spin_channels_ref[0]
+                    if env_sc_oo is not None:
+                        C_env_orth = np.zeros((ab_ints.nao, 0), dtype=float)
+                    else:
+                        Ge = 0.5 * (C_env_all.T @ ab_ints.S @ C_env_all + (C_env_all.T @ ab_ints.S @ C_env_all).T)
+                        we, ve = np.linalg.eigh(Ge)
+                        C_env_orth = C_env_all @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
                     if getattr(ab_ints, "eri", None) is not None:
                         Jm_ab, _ = ab_ints.jk_matrices()
                         coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(ab_ints.nao, ab_ints.nao)
@@ -5716,6 +5759,7 @@ class LocalizedVBDriver:
                         cache_ao_grid=oo_cache_ao,
                         allow_ao_cache_memmap=use_mm_ao,
                         scratch_dir=scratch_dir_cfg,
+                        env_spin_channels=env_sc_oo,
                     )
                     try:
                         oo_res = optimize_mc_pdft_orbitals(
@@ -6337,6 +6381,7 @@ class LocalizedVBDriver:
                     vb_orbital_specs=vb_orbital_specs,
                     allow_large_auto_cas=allow_large_auto_cas,
                     max_auto_cas_determinants=max_auto_cas_determinants,
+                    progress_callback=progress_callback,
                 )
                 rm, _ = self._solve_deck_internal(
                     dm,
@@ -6347,6 +6392,7 @@ class LocalizedVBDriver:
                     vb_orbital_specs=vb_orbital_specs,
                     allow_large_auto_cas=allow_large_auto_cas,
                     max_auto_cas_determinants=max_auto_cas_determinants,
+                    progress_callback=progress_callback,
                 )
                 grad[ia, axis] = (float(rp["total_energy"]) - float(rm["total_energy"])) / (2.0 * h)
 
@@ -6981,6 +7027,7 @@ def run_localized_vb(
     vb_orbital_specs: Optional[Sequence[Dict[str, Any]]] = None,
     allow_large_auto_cas: Optional[bool] = None,
     max_auto_cas_determinants: Optional[int] = None,
+    progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
 ) -> CalculationState:
     """Convenience wrapper executing :class:`LocalizedVBDriver` on ``deck``."""
     return LocalizedVBDriver(quiet=quiet).run_deck(
@@ -6991,4 +7038,5 @@ def run_localized_vb(
         vb_orbital_specs=vb_orbital_specs,
         allow_large_auto_cas=allow_large_auto_cas,
         max_auto_cas_determinants=max_auto_cas_determinants,
+        progress_callback=progress_callback,
     )

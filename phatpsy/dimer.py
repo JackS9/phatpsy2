@@ -870,6 +870,7 @@ def refine_saddle_prfo(
     initial_hessian: Optional[np.ndarray] = None,
     hessian_method: str = "forward",
     callback: Optional[Callable[[int, float, float, float], None]] = None,
+    progress_callback: Optional[Callable[[Dict[str, Any]], None]] = None,
     quiet: bool = True,
 ) -> DimerResult:
     """Refine a transition-state geometry via Eckart-projected Baker (1986) P-RFO with Bofill (1994) updates.
@@ -998,6 +999,9 @@ def refine_saddle_prfo(
     b0 = 0.0
     g_norm = 0.0
     trust_curr = float(trust_radius)
+    import time as _time_prfo
+
+    _t_prfo0 = _time_prfo.perf_counter()
 
     for cyc in range(max_cycles + 1):
         x_act = c_curr[act_idx_arr]
@@ -1028,6 +1032,15 @@ def refine_saddle_prfo(
         )
         if callback is not None:
             callback(cyc, E_curr, g_norm, b0)
+        if progress_callback is not None:
+            progress_callback({
+                "stage": "prfo",
+                "cycle": int(cyc),
+                "energy_ha": float(E_curr),
+                "grad_norm": float(g_norm),
+                "curvature": float(b0),
+                "elapsed_s": round(float(_time_prfo.perf_counter() - _t_prfo0), 3),
+            })
 
         if g_norm < force_tol:
             if (not hess_exact) and hessian_recalc > 0:

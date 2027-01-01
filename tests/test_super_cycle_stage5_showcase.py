@@ -134,8 +134,13 @@ def test_spin_resolved_oo_mc_pdft_rejected() -> None:
             AtomConfig(id="Ni2", element="Ni", xyz=[4.71, 0.0, 0.0], active=False, clamped=True, equivalent_to="Ni1"),
         ],
     )
-    with pytest.raises(NotImplementedError, match="spin-resolved spectators"):
-        run_localized_vb(dk, quiet=True)
+    # Stage M6 (R9b): spin-resolved OO-MC-PDFT is now supported (no NotImplementedError).
+    res = run_localized_vb(dk, quiet=True)
+    assert "mc_pdft" in res
+    assert "orbital_optimization" in res["mc_pdft"]
+    oo_meta = res["mc_pdft"]["orbital_optimization"]
+    assert np.isfinite(float(res["mc_pdft"]["energy_ha"]))
+    assert float(oo_meta["e_pdft_final_ha"]) <= float(oo_meta["e_pdft_0_ha"]) + 1.0e-10
 
 
 @pytest.mark.parametrize(
