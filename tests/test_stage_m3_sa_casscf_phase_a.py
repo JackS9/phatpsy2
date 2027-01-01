@@ -153,8 +153,8 @@ def test_state_weights_schema_validation_yaml_roundtrip_and_deck_hash_invariance
     assert "state_weights" not in dk_none.to_dict()["control"]
     assert dk_none.control.state_weights is None
 
-    # Analytical gradient gate: False for >1 root, True for [1.0]
-    assert LocalizedVBDriver.has_analytical_gradient(dk) is False
+    # Analytical gradient gate: True for both multi-root SA-CASSCF (Stage M5 SA-CPMCSCF) and [1.0]
+    assert LocalizedVBDriver.has_analytical_gradient(dk) is True
     dk_one = copy.deepcopy(dk)
     dk_one.control.state_weights = [1.0]
     assert LocalizedVBDriver.has_analytical_gradient(dk_one) is True
