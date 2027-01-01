@@ -1,7 +1,7 @@
 # Transition-Metal Flagship Methodology Unblocking Plan
 
 !!! info "Plan Status"
-    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stages M1–M5 merged (PRs #164–#168: `62c36fc`, `fc455eb`, `b025a41`, `a181908`, `f77e523`); Stage M6 (`M6.2` `R9b` & `M6.3` worker progress) complete (PR open for review; `M6.5` `EO -> AA` showcase refresh queued for dedicated PR per `M-R6`)
+    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stages M1–M6 merged (PRs #164–#169: `62c36fc`, `fc455eb`, `b025a41`, `a181908`, `f77e523`, `a6affcd`); `_fci_state_averaged` `num_dets>512` fixes merged (PR #170, `70c93ca`); Track 1 `M-R5` Step 1 diagnostic complete (PR open for review; Dec 16 `NO/Ni(100)` closure remains in force pending R11 spin-resolved spectator transition & Step 2)
     - **Base Commit:** `8b9c9a6` (PR #162 `gcp_phatpsy_deploy_pipeline`) + GCP 12-hr / `$100/mo` / `OMP_NUM_THREADS=4` update (Dec 30, 2026)
     - **Governing Specs:** `docs/development/flagship-revisit-audit.md` (original audit `R1`–`R10`, Q&A, Dec 30 interim rulings), `docs/development/spin-catalysis-flagship-acceptance-spec.md` (Nov 22, 2026), `docs/development/super-cycle-audit.md`, `docs/development/spectator-library-audit.md`, `docs/development/valence-config-ci-audit.md`, `docs/development/gcp-deployment-plan.md`
     - **MkDocs Nav:** Intentionally excluded from `mkdocs.yml` `nav` per `docs/development/` plans-of-record convention.
@@ -308,6 +308,30 @@ Implemented the two non-deferred Stage M6 methodology & observability items with
 - `R9b` `NO` + `Ni(100) SZ` spin-resolved `OO-MC-PDFT` (`ftPBE` & `tPBE`): energy vs `evaluate_mc_pdft_embedded` `<= 1e-11 Ha`, analytic horizontal tangent `g_xi` vs central FD `<= 1e-6 Ha/rad` — **PASS**
 - Closed-shell equivalence (`env_spin_channels = (C_orth, 1, C_orth, 1)`): energy `<= 1e-12 Ha`, `g_xi <= 1e-11` — **PASS**
 - End-to-end `run_localized_vb` (`R9b` `NO` + `library://Ni_surface_100_fcc_SZ`, `ftPBE`, `s1`) and `run_worker` progress forwarding / non-fatal store errors: **PASS**
+
+### 7.2 Track 1 (`M-R5` Step 1) — `NO/Ni(100)` 7-Point `SA(2)+CMS-PDFT` Diagnostic & Reverse-Walk Check
+
+Ran the full 7-point `Ni4/Ni9(100)` `CAS(11e,11o)` (`108,900` dets, `mask_hops=1`, `SZ/STO-6G`, `net_spin=3`) `SA(2)+CMS-PDFT` (`ftPBE`, `slab_mode="s1"`, `grid=4`) stretch scan along `TS_DISS_WAYPOINT_BOHR` (`data/diagnostics/no_ni100_sa2_cms_pdft_7pt.json`) **strictly for apples-to-apples cusp comparison against Dec 16 PR #127** (`data/diagnostics/no_ni100_diabatic_stretch_obstructed_edge_sign_change.json`, `7/7` obstructed/unconverged in `7.37 hr`):
+
+- **Forward outward scan (`pt 1 -> [2..6]`, `pt 1 -> pt 0`, `9148.31 s` / `2.54 hr`, `fci_threads=8`, peak RSS `3995.5 MB`):** `7/7` `sa_converged=True` (`|g_proj|_inf = 3.16e-4 .. 4.63e-4 <= 5.0e-4`), `7/7` `diabatize_converged=True` (max `grad_norm = 1.25e-14`), identical `mask_lens` (`sum = 1930`). Warm-started points converged in `13–27` cycles (`9–13 min`/pt).
+- **Reverse-walk hysteresis check (`pt 2 -> pt 1 -> pt 0`, `3723.02 s` / `1.03 hr`, seeded from `pt_2.npz`):** **Detected a lower-energy `SA(2)-CASSCF` branch on `pt 0..1`**, proving the `pt 1 -> pt 2` `90`-cycle rotation (`-43.7°`) transitioned between two distinct orbital branches:
+
+| `pt` | `R(N–O)` (Bohr) | Branch | `conv` (`nit`) | `SA-CAS E` (Ha) | `CAS gap` (eV) | `CMS E0` (Ha) | `CMS E1` (Ha) | `CMS gap` (eV) | `H_eff[0,1]` (Ha) | `rot` |
+| :---: | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `0` | `2.5000` | Forward | `True` (`27`) | `-19627.806978` | `0.0316` | `-19642.425241` | `-19642.420546` | `0.1278` | `1.80e-4` | `-9.0°` |
+| `0` | `2.5000` | **Reverse** | `True` (`39`) | **`-19627.832901`** *(`-0.705 eV`)* | `0.0162` | **`-19642.405439`** *(`+0.539 eV`)* | `-19642.404128` | `0.0357` | `2.98e-4` | `-44.1°` |
+| `1` | `2.7800` | Forward | `True` (`121`) | `-19627.841081` | `0.0237` | `-19642.471724` | `-19642.468743` | `0.0811` | `2.66e-4` | `-18.8°` |
+| `1` | `2.7800` | **Reverse** | `False` (`100`, `7.73e-4`) | **`-19627.883308`** *(`-1.149 eV`)* | `0.0187` | **`-19642.430201`** *(`+1.130 eV`)* | `-19642.428185` | `0.0549` | `-5.04e-5` | `+4.2°` |
+| `2` | `3.0600` | Forward | `True` (`90`) | `-19627.871983` | `0.0203` | `-19642.576506` | `-19642.575467` | `0.0283` | `3.72e-4` | `-43.7°` |
+| `3` | `3.1500` | Forward | `True` (`13`) | `-19627.882961` | `0.0316` | `-19642.581112` | `-19642.580183` | `0.0253` | `2.22e-4` | `-11.2°` |
+| `4` | `3.2509` | Forward | `True` (`15`) | `-19627.891693` | `0.0360` | `-19642.582793` | `-19642.582279` | **`0.0140`** | `1.97e-4` | `-8.7°` |
+| `5` | `3.5500` | Forward | `True` (`27`) | `-19627.889842` | `0.0483` | `-19642.576811` | `-19642.575448` | `0.0371` | `1.43e-4` | `-4.7°` |
+| `6` | `3.8500` | Forward | `True` (`26`) | `-19627.853322` | `0.0555` | `-19642.544825` | `-19642.542466` | `0.0642` | `1.68e-4` | `-4.7°` |
+
+- **Double-well vs. `ftPBE` branch sign flip:** On the lower `SA(2)-CASSCF` branch (`rev pt 0..1` + `fwd pt 2..6`), `pt 2` (`R = 3.0600 Bohr`) is a ridge **`+0.3082 eV` above `rev pt 1` (`2.7800`) and `+0.5363 eV` above `pt 4` (`3.2509`)**. However, `CMS-PDFT` (`ftPBE // SA(2)-CAS`) flips branch ordering at both `pt 0` (`+0.539 eV`) and `pt 1` (`+1.130 eV`) and drops `-3.98 eV` between `rev pt 1` and `pt 2`.
+
+!!! warning "Legacy Spectators Only — R11 Transition Required Before Relaxed `NO/Ni(100)`"
+    These Step 1 diagnostic runs used legacy frozen atomic-ROHF `Ni(3d^10)` spectators (`Ni5..Ni13`) strictly for apples-to-apples PR #127 cusp comparison. All relaxed `NO/Ni(100)` work (`Step B` onward) must first switch to **R11 lossless v2 spin-resolved spectator-library states** (`Ni5 = library://Ni_bulk_fcc_single_config_SZ`, `Ni6..Ni13 = library://Ni_surface_100_fcc_SZ`). **The Dec 16 `NO/Ni(100)` closure remains in force** pending Step B and the explicit `TS_diss` / MECP verification gate.
 
 ---
 
