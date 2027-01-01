@@ -171,16 +171,27 @@ def _build_no_ni_spin_resolved_slab_fixture(
             np.arange(0, 10),
             np.arange(0, 10),
         ]
-        # Seed from active NO ROHF MOs projected onto embedded space
-        from phatpsy.localized_vb import pyscf_mean_field
+        def _evec(pairs):
+            v = np.zeros(emb.nao, dtype=float)
+            for idx, val in pairs:
+                v[idx] = val
+            return v
 
-        mf = pyscf_mean_field(emb, (6, 5), kind="ROHF")
-        mo = np.asarray(mf.mo_coeff, dtype=float)
-        # Keep valence orbitals orthogonal to projected core/spectator nullspace
-        init_orbs = [mo[:, k].copy() for k in range(7)]
+        # Deterministic NO valence seed aligned with masks [N(0:5), O(5:10), NO(0:10)*5]:
+        # N: 0=1s, 1=2s, 2=2px, 3=2py, 4=2pz; O: 5=1s, 6=2s, 7=2px, 8=2py, 9=2pz
+        init_orbs = [
+            _evec([(1, 1.0)]),
+            _evec([(6, 1.0)]),
+            _evec([(4, 1.0), (9, -1.0)]),
+            _evec([(2, 1.0), (7, 1.0)]),
+            _evec([(3, 1.0), (8, 1.0)]),
+            _evec([(2, 1.0), (7, -1.0)]),
+            _evec([(3, 1.0), (8, -1.0)]),
+        ]
         model = MaskedVB(emb, roles, masks, (3, 2))
         x0 = model.pack(init_orbs)
         opt = optimize_masked_vb(model, x0, maxiter=200, gtol=1.0e-8)
+        assert opt.success and np.isfinite(float(opt.fun)) and float(opt.fun) < 0.0
 
         Jm_ab, _ = ab_ints.jk_matrices()
         coul_fn = lambda D: (Jm_ab @ D.ravel()).reshape(n_tot, n_tot)

@@ -6381,7 +6381,6 @@ class LocalizedVBDriver:
                     vb_orbital_specs=vb_orbital_specs,
                     allow_large_auto_cas=allow_large_auto_cas,
                     max_auto_cas_determinants=max_auto_cas_determinants,
-                    progress_callback=progress_callback,
                 )
                 rm, _ = self._solve_deck_internal(
                     dm,
@@ -6392,7 +6391,6 @@ class LocalizedVBDriver:
                     vb_orbital_specs=vb_orbital_specs,
                     allow_large_auto_cas=allow_large_auto_cas,
                     max_auto_cas_determinants=max_auto_cas_determinants,
-                    progress_callback=progress_callback,
                 )
                 grad[ia, axis] = (float(rp["total_energy"]) - float(rm["total_energy"])) / (2.0 * h)
 
