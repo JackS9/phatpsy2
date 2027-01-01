@@ -1,7 +1,7 @@
 # Transition-Metal Flagship Methodology Unblocking Plan
 
 !!! info "Plan Status"
-    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stages M1–M6 merged (PRs #164–#169: `62c36fc`, `fc455eb`, `b025a41`, `a181908`, `f77e523`, `a6affcd`); `_fci_state_averaged` `num_dets>512` fixes merged (PR #170, `70c93ca`); Track 1 `M-R5` Step 1 diagnostic complete (PR open for review; Dec 16 `NO/Ni(100)` closure remains in force pending R11 spin-resolved spectator transition & Step 2)
+    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stages M1–M6 merged (PRs #164–#169: `62c36fc`, `fc455eb`, `b025a41`, `a181908`, `f77e523`, `a6affcd`); `_fci_state_averaged` fixes merged (PR #170, `70c93ca`); Track 1 `M-R5` Step 1 diagnostic merged (PR #171, `a6c54a6`); Track 1 Step B R11 spin-resolved spectator benchmark complete (PR open for review; Dec 16 `NO/Ni(100)` closure remains in force)
     - **Base Commit:** `8b9c9a6` (PR #162 `gcp_phatpsy_deploy_pipeline`) + GCP 12-hr / `$100/mo` / `OMP_NUM_THREADS=4` update (Dec 30, 2026)
     - **Governing Specs:** `docs/development/flagship-revisit-audit.md` (original audit `R1`–`R10`, Q&A, Dec 30 interim rulings), `docs/development/spin-catalysis-flagship-acceptance-spec.md` (Nov 22, 2026), `docs/development/super-cycle-audit.md`, `docs/development/spectator-library-audit.md`, `docs/development/valence-config-ci-audit.md`, `docs/development/gcp-deployment-plan.md`
     - **MkDocs Nav:** Intentionally excluded from `mkdocs.yml` `nav` per `docs/development/` plans-of-record convention.
@@ -332,6 +332,35 @@ Ran the full 7-point `Ni4/Ni9(100)` `CAS(11e,11o)` (`108,900` dets, `mask_hops=1
 
 !!! warning "Legacy Spectators Only — R11 Transition Required Before Relaxed `NO/Ni(100)`"
     These Step 1 diagnostic runs used legacy frozen atomic-ROHF `Ni(3d^10)` spectators (`Ni5..Ni13`) strictly for apples-to-apples PR #127 cusp comparison. All relaxed `NO/Ni(100)` work (`Step B` onward) must first switch to **R11 lossless v2 spin-resolved spectator-library states** (`Ni5 = library://Ni_bulk_fcc_single_config_SZ`, `Ni6..Ni13 = library://Ni_surface_100_fcc_SZ`). **The Dec 16 `NO/Ni(100)` closure remains in force** pending Step B and the explicit `TS_diss` / MECP verification gate.
+
+### 7.3 Track 1 Step B — R11 Lossless v2 Spin-Resolved Spectators & 3-Anchor Spin Map (`NO/Ni4/Ni9(100)`)
+
+Switched `Ni4/Ni9(100)` from legacy frozen atomic-ROHF `Ni(3d^10)` spectators to **R11 lossless v2 spin-resolved library spectators** (`Ni5 = library://Ni_bulk_fcc_single_config_SZ`, `Ni6..Ni13 = library://Ni_surface_100_fcc_SZ`, `fixed_state=True`, `spectator_update="frozen"`) via `tools/run_no_ni100_r11_benchmark.py` (`data/diagnostics/no_ni100_r11_step_b_bench.json`):
+
+- **Clean R11 slab (`net_spin=8`, `CAS(8,8)`, `mask_hops=0`, `1` det):** `conv=True`, `E = -19520.771610 Ha`, `MC-PDFT = -19534.563263 Ha`, symmetric `Ni1..Ni4 = 2.0019` each (`total = 8.0077`, `spin_resolved_spectators=True`, `184.5 s`). Switching from legacy `3d^10` to R11 v2 spectators lowers the `NO/Ni4/Ni9(100)` slab energy by `~21.8 Ha` (`~593 eV`).
+- **Gas-phase `NO` (`^2Π`, `CAS(3,3)`, `mask_hops=0`, `SA(2)+CMS-PDFT`, `ftPBE`, grid 4):** `conv=True`, `SA = -128.769764 Ha`, `CMS E0 = -129.447081 Ha`, `gap = 0.2456 eV` (`1.6 s`).
+- **3-anchor × 4-spin matrix (`CAS(11e,11o)`, `mask_hops=1`, `SA(2)+CMS-PDFT`, `ftPBE`, `s1`, grid 4; `12/12` `spin_resolved_spectators=True` and `diabatize_converged=True`, `11/12` strict `<= 5e-4`, `N_hollow_O_bridge` `s=7` at `1.45e-3`):**
+
+| Anchor (`R(N–O)` Bohr) | `s` | `dets` | `conv` | `SA-CAS E` (Ha) | `CMS E0` (Ha) | `CMS gap` (eV) | Spins (`Ni / N / O`) | `t` (s) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- | :---: |
+| `NO_eta2_precursor` (`2.7799`) | `9` | `121` | `True` | **`-19649.718092`** | `-19664.242965` | `0.429` | `8.78 / 0.16 / 0.20` | `370` |
+| `NO_eta2_precursor` (`2.7799`) | `7` | `3,025` | `True` | `-19649.659636` | `-19664.283396` | `4.397` | `6.82 / 0.05 / 0.22` | `256` |
+| `NO_eta2_precursor` (`2.7799`) | `5` | `27,225` | `True` | `-19649.637735` | **`-19664.321054`** | `4.229` | `5.05 / 0.05 / -0.06` | `387` |
+| `NO_eta2_precursor` (`2.7799`) | `3` | `108,900` | `True` | `-19649.710022` | `-19664.318662` | `0.0003` | `3.02 / -0.03 / 0.00` | `1379` |
+| `Probe 3 ridge` (`3.0600`) | `9` | `121` | `True` | `-19649.656209` | `-19664.308760` | `1.594` | `8.42 / 0.51 / 0.23` | `238` |
+| `Probe 3 ridge` (`3.0600`) | `7` | `3,025` | `True` | **`-19649.680329`** | `-19664.222026` | `0.097` | `6.84 / 0.17 / 0.09` | `311` |
+| `Probe 3 ridge` (`3.0600`) | `5` | `27,225` | `True` | `-19649.594745` | **`-19664.355784`** | `1.977` | `4.73 / 0.01 / 0.26` | `462` |
+| `Probe 3 ridge` (`3.0600`) | `3` | `108,900` | `True` | `-19649.649556` | `-19664.305580` | `0.017` | `3.00 / -0.01 / 0.01` | `1776` |
+| `N_hollow_O_bridge` (`3.5487`) | `9` | `121` | `True` | **`-19649.699170`** | `-19664.303223` | `0.879` | `8.19 / 0.66 / 0.37` | `182` |
+| `N_hollow_O_bridge` (`3.5487`) | `7` | `3,025` | `False` (`1.45e-3`) | `-19649.652258` | `-19664.346110` | `1.067` | `6.59 / 0.50 / 0.07` | `275` |
+| `N_hollow_O_bridge` (`3.5487`) | `5` | `27,225` | `True` | `-19649.597643` | `-19664.414190` | `3.432` | `4.27 / 0.18 / 0.63` | `307` |
+| `N_hollow_O_bridge` (`3.5487`) | `3` | `108,900` | `True` | `-19649.675168` | **`-19664.439764`** | `0.146` | `2.83 / 0.07 / 0.12` | `989` |
+
+- **Dissociation energy (`ΔE_diss = E(N_hollow_O_bridge) - E(NO_eta2_precursor)`):** Bare `SA(2)-CASSCF` is endothermic on every sector (`+0.201` to `+1.091 eV`; adiabatic `9→9 = +0.515 eV`), whereas `CMS-PDFT` (`ftPBE // SA(2)-CAS`) is strongly exothermic on every sector (`-1.640` to `-3.295 eV`; adiabatic `5→3 = -3.230 eV` with a `5 ↔ 3` spin crossing between `3.06` and `3.55 Bohr`).
+- **Analytical gradient timings (`R = 3.0600 Bohr`):** `net_spin=7` (`3,025` dets) `SA-CPMCSCF` `roots=(0,)` (`rtol=1e-6`, `maxiter=150`) converged (`gmres`, `300` iters, res `1.28e-7`) in `670.5 s` (`|g_sa|=0.2251`, `|g_r0|=0.2264 Ha/Bohr`); `net_spin=5` (`27,225` dets) zero-Z-vector `dE_SA/dR` ran in `650.1 s` (`|g_sa|=0.1513 Ha/Bohr`; earlier 3-solve `rtol=1e-9` `SA-CPMCSCF` exceeded `18 min`).
+
+!!! note "Dec 16 `NO/Ni(100)` Closure Remains in Force"
+    Because `SA(2)-CASSCF` and `CMS-PDFT` (`ftPBE // SA(2)-CAS`) disagree on both ground spin sector (`9/7` vs. `5/3`) and dissociation sign (`+0.515` vs. `-3.230 eV`), blind `SA(2)-CASSCF` optimization risks following the wrong PES. **The Dec 16 `NO/Ni(100)` closure remains in force** pending R11 `R9b` (`OO-MC-PDFT`) verification and the explicit `TS_diss` / MECP gate.
 
 ---
 
