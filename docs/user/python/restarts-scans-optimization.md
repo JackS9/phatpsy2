@@ -594,6 +594,15 @@ prfo_res = refine_saddle_prfo(
 ts_deck = prfo_res.saddle_deck
 ```
 
+!!! tip "Large-system & Cloud Run saddle defaults"
+    For multi-hour saddle searches (e.g. `DZP` or Cloud Run worker jobs),
+    prefer `hessian_method="forward"` with `hessian_recalc=6`–`8` and reserve
+    `central` Hessians strictly for final frequency verification. Pass
+    `progress_callback` to `optimize_geometry`, `refine_saddle_prfo`, or
+    `run_localized_vb` to stream per-cycle `{stage, cycle, energy_ha, grad_norm,
+    elapsed_s}` telemetry (wired automatically by `phatpsy worker` into
+    `JobRecord.progress`).
+
 ---
 
 ## Electronic, Optical & Magnetic (EOM) Properties

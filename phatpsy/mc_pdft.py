@@ -2295,22 +2295,49 @@ class _ActiveCASCIZVectorEngine:
         self._last_h_eff_sym_ge, self._last_eri_sym_ge = self._pack_h_and_eri_sym_ge(h_eff, e_sym)
         return h_eff_sym, eri_packed, h_s
 
-    def _slater_condon_diag(self, h_s: np.ndarray, eri: np.ndarray) -> np.ndarray:
-        """Exact Slater-Condon determinant diagonal ``<I|H|I>``."""
+    def _apply_spin_diff_1e(self, c_vec: np.ndarray, h_diff: np.ndarray) -> np.ndarray:
+        """Pure-NumPy application of ``sum_pq h_diff[p,q] (E^alpha_pq - E^beta_pq) |c_vec>``."""
+        if self.norb == 0 or self.n_dets == 0:
+            return np.zeros_like(c_vec, dtype=np.float64)
+        hd = 0.5 * (np.asarray(h_diff, dtype=np.float64) + np.asarray(h_diff, dtype=np.float64).T)
+        C = np.asarray(c_vec, dtype=np.float64).reshape(self.n_a_det, self.n_b_det)
+        CT = np.ascontiguousarray(C.T)
+        out = np.zeros((self.n_a_det, self.n_b_det), dtype=np.float64)
+        for k, (p, q) in enumerate(self.pair_indices):
+            hpq = float(hd[p, q])
+            if hpq != 0.0:
+                out += hpq * (self.esym_a[k].dot(C) - self.esym_b[k].dot(CT).T)
+        return out.ravel()
+
+    def _slater_condon_diag(
+        self,
+        h_s: np.ndarray,
+        eri: np.ndarray,
+        *,
+        h_diff: Optional[np.ndarray] = None,
+    ) -> np.ndarray:
+        """Exact Slater-Condon determinant diagonal ``<I|H|I>`` (optional spin-split ``h_diff``)."""
         norb = self.norb
         idx = np.arange(norb)
         J_diag = eri[idx[:, None], idx[:, None], idx[None, :], idx[None, :]]
         K_diag = eri[idx[:, None], idx[None, :], idx[:, None], idx[None, :]]
         h_d = np.diag(h_s)
+        if h_diff is not None:
+            hd_diag = np.diag(h_diff)
+            h_d_a = h_d + hd_diag
+            h_d_b = h_d - hd_diag
+        else:
+            h_d_a = h_d
+            h_d_b = h_d
 
         occ_a = self.occ_a
         occ_b = self.occ_b
         e_a = (
-            occ_a @ h_d
+            occ_a @ h_d_a
             + 0.5 * np.einsum("ip,pq,iq->i", occ_a, J_diag - K_diag, occ_a)
         )
         e_b = (
-            occ_b @ h_d
+            occ_b @ h_d_b
             + 0.5 * np.einsum("jp,pq,jq->j", occ_b, J_diag - K_diag, occ_b)
         )
         ab_cross = occ_a @ J_diag @ occ_b.T
@@ -2321,6 +2348,7 @@ class _ActiveCASCIZVectorEngine:
         h1: np.ndarray,
         eri: np.ndarray,
         *,
+        h1_diff: Optional[np.ndarray] = None,
         c0_guess: Optional[np.ndarray] = None,
         tol: float = 1.0e-11,
         max_iter: int = 300,
@@ -2336,6 +2364,11 @@ class _ActiveCASCIZVectorEngine:
     ) -> Any:
         """Solve ground-state (or maximum-overlap tracked root) ``H_act |c> = E_act |c>`` via exact eigh or Block Davidson."""
         sigma_calls = 0
+        h1_d_use = None
+        if h1_diff is not None and np.size(h1_diff) > 0:
+            hd_s = 0.5 * (np.asarray(h1_diff, dtype=np.float64) + np.asarray(h1_diff, dtype=np.float64).T)
+            if float(np.max(np.abs(hd_s))) > 1.0e-14:
+                h1_d_use = hd_s
 
         if self.n_dets == 1:
             if self.norb == 0:
@@ -2349,11 +2382,12 @@ class _ActiveCASCIZVectorEngine:
                 elif self.na == self.norb and self.nb == 0:
                     J_m = np.einsum("pprr->pr", eri)
                     K_m = np.einsum("prrp->pr", eri)
-                    e = float(np.trace(h_s) + 0.5 * np.sum(J_m - K_m))
+                    h_eff_a = h_s + h1_d_use if h1_d_use is not None else h_s
+                    e = float(np.trace(h_eff_a) + 0.5 * np.sum(J_m - K_m))
                 elif self.na == 0 and self.nb == 0:
                     e = 0.0
                 else:
-                    e = float(self._slater_condon_diag(h_s, eri)[0])
+                    e = float(self._slater_condon_diag(h_s, eri, h_diff=h1_d_use)[0])
                 c0 = np.ones(1, dtype=np.float64)
             if ritz_out is not None:
                 ritz_out["ritz_evals"] = np.array([float(e)], dtype=np.float64)
@@ -2375,8 +2409,12 @@ class _ActiveCASCIZVectorEngine:
             nonlocal sigma_calls
             sigma_calls += 1
             if use_sym_kern:
-                return self._sigma_fortran_sym(vec, h_eff_sym_ge, eri_sym_ge, n_threads=n_threads)
-            return self._sigma(vec, h_eff_sym, eri_packed)
+                out_v = self._sigma_fortran_sym(vec, h_eff_sym_ge, eri_sym_ge, n_threads=n_threads)
+            else:
+                out_v = self._sigma(vec, h_eff_sym, eri_packed)
+            if h1_d_use is not None:
+                out_v = out_v + self._apply_spin_diff_1e(vec, h1_d_use)
+            return out_v
 
         track_ref: Optional[np.ndarray] = None
         if track_state_ref is not None:
@@ -2434,7 +2472,7 @@ class _ActiveCASCIZVectorEngine:
                 return float(evals[k_sel]), c0, np.zeros(0, dtype=np.float64), np.zeros((self.n_dets, 0), dtype=np.float64), np.zeros(0, dtype=np.float64)
             return float(evals[k_sel]), c0
 
-        diag_h = self._slater_condon_diag(h_s, eri)
+        diag_h = self._slater_condon_diag(h_s, eri, h_diff=h1_d_use)
         order = np.argsort(diag_h)
         basis_vecs: List[np.ndarray] = []
         c_ref_1d: Optional[np.ndarray] = None
@@ -2745,6 +2783,8 @@ class _ActiveCASCIZVectorEngine:
         h1_eff_pdft: np.ndarray,
         eri_eff_pdft: np.ndarray,
         *,
+        h1_cas_diff: Optional[np.ndarray] = None,
+        h1_eff_diff: Optional[np.ndarray] = None,
         tol: float = 1.0e-10,
         max_iter: int = 400,
         low_evals: Optional[np.ndarray] = None,
@@ -2766,6 +2806,17 @@ class _ActiveCASCIZVectorEngine:
                 n_sigma_out.append(sigma_calls)
             return np.zeros(self.n_dets, dtype=np.float64), 0.0
 
+        h_c_d_use = None
+        if h1_cas_diff is not None and np.size(h1_cas_diff) > 0:
+            hc_ds = 0.5 * (np.asarray(h1_cas_diff, dtype=np.float64) + np.asarray(h1_cas_diff, dtype=np.float64).T)
+            if float(np.max(np.abs(hc_ds))) > 1.0e-14:
+                h_c_d_use = hc_ds
+        h_e_d_use = None
+        if h1_eff_diff is not None and np.size(h1_eff_diff) > 0:
+            he_ds = 0.5 * (np.asarray(h1_eff_diff, dtype=np.float64) + np.asarray(h1_eff_diff, dtype=np.float64).T)
+            if float(np.max(np.abs(he_ds))) > 1.0e-14:
+                h_e_d_use = he_ds
+
         has_sym_kern = _FCI_KERNEL is not None and hasattr(_FCI_KERNEL, "fci_apply_h_act_sym")
         use_sym_kern = has_sym_kern if use_fortran_kernel is None else bool(use_fortran_kernel and has_sym_kern)
         h_eff_p, eri_p, _ = self._pack_h_and_eri(h1_eff_pdft, eri_eff_pdft)
@@ -2774,6 +2825,8 @@ class _ActiveCASCIZVectorEngine:
             sigma_pdft = self._sigma_fortran_sym(c0, self._last_h_eff_sym_ge, self._last_eri_sym_ge, n_threads=n_threads)
         else:
             sigma_pdft = self._sigma(c0, h_eff_p, eri_p)
+        if h_e_d_use is not None:
+            sigma_pdft = sigma_pdft + self._apply_spin_diff_1e(c0, h_e_d_use)
         g_ci = 2.0 * sigma_pdft
         rhs = -(g_ci - float(np.dot(c0, g_ci)) * c0)
         rhs_norm = float(np.linalg.norm(rhs))
@@ -2789,8 +2842,12 @@ class _ActiveCASCIZVectorEngine:
             nonlocal sigma_calls
             sigma_calls += 1
             if use_sym_kern:
-                return self._sigma_fortran_sym(vec, h_eff_c_ge, eri_c_ge, n_threads=n_threads)
-            return self._sigma(vec, h_eff_c, eri_c)
+                out_v = self._sigma_fortran_sym(vec, h_eff_c_ge, eri_c_ge, n_threads=n_threads)
+            else:
+                out_v = self._sigma(vec, h_eff_c, eri_c)
+            if h_c_d_use is not None:
+                out_v = out_v + self._apply_spin_diff_1e(vec, h_c_d_use)
+            return out_v
 
         if self.n_dets <= 256:
             H = np.empty((self.n_dets, self.n_dets), dtype=np.float64)
@@ -2881,7 +2938,7 @@ class _ActiveCASCIZVectorEngine:
             H_exc = np.zeros((self.n_dets, 0), dtype=np.float64)
             inv_ew = np.zeros(0, dtype=np.float64)
 
-        diag_h = self._slater_condon_diag(h_s_c, eri_cas)
+        diag_h = self._slater_condon_diag(h_s_c, eri_cas, h_diff=h_c_d_use)
         inv_prec = 1.0 / np.maximum(diag_h - float(e0_cas), 1.0e-3)
 
         def _proj0(v: np.ndarray) -> np.ndarray:
@@ -3276,6 +3333,11 @@ class FrozenSlabPDFTContext:
     setup_wall_time_s: float
     ao_cache: Optional[CachedAOGrid] = None
     setup_breakdown: Dict[str, float] = field(default_factory=dict)
+    rho_env_a: Optional[np.ndarray] = None
+    rho_env_b: Optional[np.ndarray] = None
+    grad_rho_env_a: Optional[np.ndarray] = None
+    grad_rho_env_b: Optional[np.ndarray] = None
+    is_spin_resolved_env: bool = False
 
     def close(self) -> None:
         """Release any memmap-backed ``ao_cache`` resources owned by this slab context."""
@@ -3304,6 +3366,7 @@ def build_frozen_slab_pdft_context(
     ao_cache_max_mb: float = 1024.0,
     allow_ao_cache_memmap: bool = False,
     scratch_dir: Optional[Union[str, Path]] = None,
+    env_spin_channels: Optional[Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = None,
 ) -> FrozenSlabPDFTContext:
     """Build Option J1 frozen-environment Option S1 context once per slab geometry.
 
@@ -3311,15 +3374,32 @@ def build_frozen_slab_pdft_context(
     on ``grid`` (~10.6 MB on 15-atom NO/Ni(100)) so zero PySCF/full-cluster Coulomb calls
     occur inside orbital-gradient or optimizer steps. Populates ``ao_cache`` in the active
     embedded basis inside the same quadrature pass by default (``cache_ao_grid=True``,
-    memory-capped by ``ao_cache_max_mb=1024.0``).
+    memory-capped by ``ao_cache_max_mb=1024.0``). When ``env_spin_channels = (C_ea, w_ea,
+    C_eb, w_eb)`` is provided (Stage M6 ``R9b``), caches exact spin-resolved environment
+    densities ``(rho_env_a, rho_env_b, grad_rho_env_a, grad_rho_env_b)``.
     """
     t0 = time.perf_counter()
     C_env = np.asarray(C_env_orth, dtype=np.float64)
     L_bp = np.asarray(L_backproj, dtype=np.float64)
-    D_env = 2.0 * (C_env @ C_env.T) if C_env.shape[1] > 0 else np.zeros((ab_ints.nao, ab_ints.nao), dtype=np.float64)
+    is_spin_env = env_spin_channels is not None
+    if is_spin_env:
+        C_ea = np.asarray(env_spin_channels[0], dtype=np.float64)
+        w_ea = np.asarray(env_spin_channels[1], dtype=np.float64)
+        C_eb = np.asarray(env_spin_channels[2], dtype=np.float64)
+        w_eb = np.asarray(env_spin_channels[3], dtype=np.float64)
+        D_ea = (C_ea * w_ea[None, :]) @ C_ea.T if C_ea.shape[1] > 0 else np.zeros((ab_ints.nao, ab_ints.nao), dtype=np.float64)
+        D_eb = (C_eb * w_eb[None, :]) @ C_eb.T if C_eb.shape[1] > 0 else np.zeros((ab_ints.nao, ab_ints.nao), dtype=np.float64)
+        D_env = D_ea + D_eb
+        has_env_density = bool(C_ea.shape[1] > 0 or C_eb.shape[1] > 0)
+        n_env_orb_cnt = int(C_ea.shape[1] + C_eb.shape[1])
+    else:
+        C_ea = w_ea = C_eb = w_eb = None
+        D_env = 2.0 * (C_env @ C_env.T) if C_env.shape[1] > 0 else np.zeros((ab_ints.nao, ab_ints.nao), dtype=np.float64)
+        has_env_density = bool(C_env.shape[1] > 0)
+        n_env_orb_cnt = int(C_env.shape[1])
 
     t_j0 = time.perf_counter()
-    J_env_full = np.asarray(coulomb_eval_fn(D_env), dtype=np.float64) if C_env.shape[1] > 0 else np.zeros_like(ab_ints.h)
+    J_env_full = np.asarray(coulomb_eval_fn(D_env), dtype=np.float64) if has_env_density else np.zeros_like(ab_ints.h)
     e_env_cl = (
         float(ab_ints.vnn)
         + float(np.sum(ab_ints.h * D_env))
@@ -3348,6 +3428,10 @@ def build_frozen_slab_pdft_context(
     n_g = mol_grid.n_points
     rho_env = np.zeros(n_g, dtype=np.float64)
     grad_rho_env = np.zeros((3, n_g), dtype=np.float64)
+    rho_env_a = np.zeros(n_g, dtype=np.float64) if is_spin_env else None
+    rho_env_b = np.zeros(n_g, dtype=np.float64) if is_spin_env else None
+    grad_rho_env_a = np.zeros((3, n_g), dtype=np.float64) if is_spin_env else None
+    grad_rho_env_b = np.zeros((3, n_g), dtype=np.float64) if is_spin_env else None
     n_ao_act = int(L_bp.shape[1]) if L_bp.ndim == 2 else int(embedded_ints.nao)
     use_r2_cut = r2_cutoff_exp is not None and isinstance(ao_eval, STO6GAOEvaluator)
 
@@ -3367,7 +3451,7 @@ def build_frozen_slab_pdft_context(
                 scratch_dir=scratch_dir,
             )
 
-    if C_env.shape[1] > 0 or ao_v_buf is not None:
+    if has_env_density or ao_v_buf is not None:
         for s0 in range(0, n_g, batch_size):
             s1 = min(s0 + batch_size, n_g)
             n_b = s1 - s0
@@ -3375,7 +3459,22 @@ def build_frozen_slab_pdft_context(
                 ao_v, ao_g = ao_eval.eval_ao_and_grad(mol_grid.coords[s0:s1], r2_cutoff_exp=r2_cutoff_exp)
             else:
                 ao_v, ao_g = ao_eval.eval_ao_and_grad(mol_grid.coords[s0:s1])
-            if C_env.shape[1] > 0:
+            if is_spin_env:
+                if C_ea is not None and C_ea.shape[1] > 0:
+                    phi_ea = ao_v @ C_ea
+                    wphi_ea = phi_ea * w_ea[None, :]
+                    rho_env_a[s0:s1] = np.sum(wphi_ea * phi_ea, axis=1)
+                    for d in range(3):
+                        grad_rho_env_a[d, s0:s1] = 2.0 * np.sum(wphi_ea * (ao_g[d] @ C_ea), axis=1)
+                if C_eb is not None and C_eb.shape[1] > 0:
+                    phi_eb = ao_v @ C_eb
+                    wphi_eb = phi_eb * w_eb[None, :]
+                    rho_env_b[s0:s1] = np.sum(wphi_eb * phi_eb, axis=1)
+                    for d in range(3):
+                        grad_rho_env_b[d, s0:s1] = 2.0 * np.sum(wphi_eb * (ao_g[d] @ C_eb), axis=1)
+                rho_env[s0:s1] = rho_env_a[s0:s1] + rho_env_b[s0:s1]
+                grad_rho_env[:, s0:s1] = grad_rho_env_a[:, s0:s1] + grad_rho_env_b[:, s0:s1]
+            elif C_env.shape[1] > 0:
                 phi_env = ao_v @ C_env
                 rho_env[s0:s1] = 2.0 * np.sum(phi_env * phi_env, axis=1)
                 for d in range(3):
@@ -3418,7 +3517,7 @@ def build_frozen_slab_pdft_context(
         h_act_cl=h_act_cl,
         rho_env=rho_env,
         grad_rho_env=grad_rho_env,
-        n_env_orb=int(C_env.shape[1]),
+        n_env_orb=n_env_orb_cnt,
         n_ao_full=int(ab_ints.nao),
         n_ao_act=int(embedded_ints.nao),
         setup_wall_time_s=float(time.perf_counter() - t0),
@@ -3429,6 +3528,11 @@ def build_frozen_slab_pdft_context(
             "rho_env_and_ao_cache_s": rho_and_cache_s,
             "ao_cache_memory_mb": float(ao_cache.memory_mb) if ao_cache is not None else 0.0,
         },
+        rho_env_a=rho_env_a,
+        rho_env_b=rho_env_b,
+        grad_rho_env_a=grad_rho_env_a,
+        grad_rho_env_b=grad_rho_env_b,
+        is_spin_resolved_env=is_spin_env,
     )
 
 
@@ -3585,6 +3689,12 @@ def _assemble_ontop_ao_terms(
     return_atom_ot: bool = False,
     ao_cache: Optional[CachedAOGrid] = None,
     timing_out: Optional[Dict[str, float]] = None,
+    dm1a_act: Optional[np.ndarray] = None,
+    dm1b_act: Optional[np.ndarray] = None,
+    rho_env_a: Optional[np.ndarray] = None,
+    rho_env_b: Optional[np.ndarray] = None,
+    grad_rho_env_a: Optional[np.ndarray] = None,
+    grad_rho_env_b: Optional[np.ndarray] = None,
 ) -> Dict[str, Any]:
     """Stream grid batches to compute ``E_ot``, ``(V_ot_inact, V_ot_act)``, active 2-RDM grad, and ``V_eff_int``."""
     t_fn0 = time.perf_counter()
@@ -3593,6 +3703,12 @@ def _assemble_ontop_ao_terms(
     t_xc_s = 0.0
     func = functional.lower()
     need_gpi = func == "ftpbe"
+    is_spin_env = (
+        rho_env_a is not None
+        and rho_env_b is not None
+        and grad_rho_env_a is not None
+        and grad_rho_env_b is not None
+    )
     nao = int(Ca_act.shape[0]) if Ca_act.shape[0] > 0 else int(Ci_act.shape[0])
     n_a = int(Ca_act.shape[1])
     n_g = mol_grid.n_points
@@ -3609,6 +3725,8 @@ def _assemble_ontop_ao_terms(
 
     V_inact = np.zeros((nao, nao), dtype=np.float64)
     V_act = np.zeros((nao, nao), dtype=np.float64)
+    V_act_a = np.zeros((nao, nao), dtype=np.float64) if is_spin_env else None
+    V_act_b = np.zeros((nao, nao), dtype=np.float64) if is_spin_env else None
     G_Ca_ot2 = np.zeros((nao, n_a), dtype=np.float64)
     n_i = int(Ci_act.shape[1])
     C_ia = np.ascontiguousarray(np.hstack([Ci_act, Ca_act])) if (n_i > 0 and n_a > 0) else None
@@ -3711,14 +3829,44 @@ def _assemble_ontop_ao_terms(
             Q3 = np.zeros((n_b, 0, 0), dtype=np.float64)
             Q_phi = np.zeros((n_b, 0), dtype=np.float64)
 
-        rho = rho_i + rho_a
-        grho = grho_i + grho_a
-        pi_tot = 0.25 * (rho_i * rho_i) + 0.5 * rho_i * rho_a + pi_act
-        gpi_tot = (
-            0.5 * rho_i[None, :] * grho_i
-            + 0.5 * (rho_i[None, :] * grho_a + rho_a[None, :] * grho_i)
-            + gpi_act
-        )
+        if is_spin_env:
+            rho_c_a = rho_env_a[s0:s1] + 0.5 * rho_i_act
+            rho_c_b = rho_env_b[s0:s1] + 0.5 * rho_i_act
+            grho_c_a = grad_rho_env_a[:, s0:s1] + 0.5 * grho_i_act
+            grho_c_b = grad_rho_env_b[:, s0:s1] + 0.5 * grho_i_act
+            if n_a > 0 and dm1a_act is not None and dm1b_act is not None:
+                Da_phi = phi_a @ dm1a_act
+                Db_phi = phi_a @ dm1b_act
+                rho_a_a = np.sum(phi_a * Da_phi, axis=1)
+                rho_a_b = np.sum(phi_a * Db_phi, axis=1)
+                grho_a_a = 2.0 * np.sum(gphi_a * Da_phi[None, :, :], axis=2)
+                grho_a_b = 2.0 * np.sum(gphi_a * Db_phi[None, :, :], axis=2)
+            else:
+                rho_a_a = 0.5 * rho_a
+                rho_a_b = 0.5 * rho_a
+                grho_a_a = 0.5 * grho_a
+                grho_a_b = 0.5 * grho_a
+            rho = rho_c_a + rho_c_b + rho_a_a + rho_a_b
+            grho = grho_c_a + grho_c_b + grho_a_a + grho_a_b
+            pi_tot = rho_c_a * rho_c_b + rho_c_a * rho_a_b + rho_c_b * rho_a_a + pi_act
+            gpi_tot = (
+                rho_c_a[None, :] * grho_c_b
+                + rho_c_b[None, :] * grho_c_a
+                + rho_c_a[None, :] * grho_a_b
+                + rho_a_b[None, :] * grho_c_a
+                + rho_c_b[None, :] * grho_a_a
+                + rho_a_a[None, :] * grho_c_b
+                + gpi_act
+            )
+        else:
+            rho = rho_i + rho_a
+            grho = grho_i + grho_a
+            pi_tot = 0.25 * (rho_i * rho_i) + 0.5 * rho_i * rho_a + pi_act
+            gpi_tot = (
+                0.5 * rho_i[None, :] * grho_i
+                + 0.5 * (rho_i[None, :] * grho_a + rho_a[None, :] * grho_i)
+                + gpi_act
+            )
 
         min_pi_raw = min(min_pi_raw, float(np.min(pi_tot)))
         n_pi_clamped += int(np.sum(pi_tot < 0.0))
@@ -3761,17 +3909,40 @@ def _assemble_ontop_ao_terms(
         U_in = ao_v.T @ ao_wg_in
         V_inact += U_in + U_in.T
 
-        # 2. Active 1-RDM effective 1-body potential V_act
-        w_act = v_r + 0.5 * rho_i * v_p + 0.5 * np.sum(grho_i * v_gp, axis=0)
-        wg_act = v_gr + 0.5 * rho_i[None, :] * v_gp
-        V_act += (ao_v * w_act[:, None]).T @ ao_v
-        ao_wg_ac = (
-            wg_act[0, :, None] * ao_g[0]
-            + wg_act[1, :, None] * ao_g[1]
-            + wg_act[2, :, None] * ao_g[2]
-        )
-        U_ac = ao_v.T @ ao_wg_ac
-        V_act += U_ac + U_ac.T
+        # 2. Active 1-RDM effective 1-body potential V_act (or spin-resolved V_act_a / V_act_b)
+        if is_spin_env and V_act_a is not None and V_act_b is not None:
+            w_act_a = v_r + rho_c_b * v_p + np.sum(grho_c_b * v_gp, axis=0)
+            wg_act_a = v_gr + rho_c_b[None, :] * v_gp
+            V_act_a += (ao_v * w_act_a[:, None]).T @ ao_v
+            ao_wg_aca = (
+                wg_act_a[0, :, None] * ao_g[0]
+                + wg_act_a[1, :, None] * ao_g[1]
+                + wg_act_a[2, :, None] * ao_g[2]
+            )
+            U_aca = ao_v.T @ ao_wg_aca
+            V_act_a += U_aca + U_aca.T
+
+            w_act_b = v_r + rho_c_a * v_p + np.sum(grho_c_a * v_gp, axis=0)
+            wg_act_b = v_gr + rho_c_a[None, :] * v_gp
+            V_act_b += (ao_v * w_act_b[:, None]).T @ ao_v
+            ao_wg_acb = (
+                wg_act_b[0, :, None] * ao_g[0]
+                + wg_act_b[1, :, None] * ao_g[1]
+                + wg_act_b[2, :, None] * ao_g[2]
+            )
+            U_acb = ao_v.T @ ao_wg_acb
+            V_act_b += U_acb + U_acb.T
+        else:
+            w_act = v_r + 0.5 * rho_i * v_p + 0.5 * np.sum(grho_i * v_gp, axis=0)
+            wg_act = v_gr + 0.5 * rho_i[None, :] * v_gp
+            V_act += (ao_v * w_act[:, None]).T @ ao_v
+            ao_wg_ac = (
+                wg_act[0, :, None] * ao_g[0]
+                + wg_act[1, :, None] * ao_g[1]
+                + wg_act[2, :, None] * ao_g[2]
+            )
+            U_ac = ao_v.T @ ao_wg_ac
+            V_act += U_ac + U_ac.T
 
         # 3. Active 2-RDM orbital gradient & effective CI 2-electron operator
         if n_a > 0:
@@ -3799,7 +3970,12 @@ def _assemble_ontop_ao_terms(
             G_eff_pk += M_pk + M_pk.T
 
     V_inact = 0.5 * (V_inact + V_inact.T)
-    V_act = 0.5 * (V_act + V_act.T)
+    if is_spin_env and V_act_a is not None and V_act_b is not None:
+        V_act_a = 0.5 * (V_act_a + V_act_a.T)
+        V_act_b = 0.5 * (V_act_b + V_act_b.T)
+        V_act = 0.5 * (V_act_a + V_act_b)
+    else:
+        V_act = 0.5 * (V_act + V_act.T)
     if n_a > 0:
         g_eff_4d = np.empty((n_a, n_a, n_a, n_a), dtype=np.float64)
         g_eff_4d[p_idx[:, None], q_idx[:, None], p_idx[None, :], q_idx[None, :]] = G_eff_pk
@@ -3823,6 +3999,8 @@ def _assemble_ontop_ao_terms(
         "e_ot_ha": float(e_ot_x + e_ot_c),
         "V_inact": V_inact,
         "V_act": V_act,
+        "V_act_a": V_act_a,
+        "V_act_b": V_act_b,
         "G_Ca_ot2": G_Ca_ot2,
         "g_eff_4d": g_eff_4d,
         "n_elec_integrated": float(n_elec_int),
@@ -3851,6 +4029,12 @@ def _eval_ontop_energy_only(
     r2_cutoff_exp: Optional[float] = None,
     ao_cache: Optional[CachedAOGrid] = None,
     timing_out: Optional[Dict[str, float]] = None,
+    dm1a_act: Optional[np.ndarray] = None,
+    dm1b_act: Optional[np.ndarray] = None,
+    rho_env_a: Optional[np.ndarray] = None,
+    rho_env_b: Optional[np.ndarray] = None,
+    grad_rho_env_a: Optional[np.ndarray] = None,
+    grad_rho_env_b: Optional[np.ndarray] = None,
 ) -> Any:
     """Energy-only streamed on-top integral supporting optional ``FrozenSlabPDFTContext``."""
     t_fn0 = time.perf_counter()
@@ -3859,6 +4043,12 @@ def _eval_ontop_energy_only(
     t_xc_s = 0.0
     func = functional.lower()
     need_gpi = func == "ftpbe"
+    is_spin_env = (
+        rho_env_a is not None
+        and rho_env_b is not None
+        and grad_rho_env_a is not None
+        and grad_rho_env_b is not None
+    )
     nao = int(Ca_act.shape[0]) if Ca_act.shape[0] > 0 else int(Ci_act.shape[0])
     n_a = int(Ca_act.shape[1])
     n_g = mol_grid.n_points
@@ -3939,14 +4129,44 @@ def _eval_ontop_energy_only(
             pi_act = np.zeros(n_b, dtype=np.float64)
             gpi_act = np.zeros((3, n_b), dtype=np.float64) if need_gpi else None
 
-        rho = rho_i + rho_a
-        grho = grho_i + grho_a
-        pi_tot = 0.25 * (rho_i * rho_i) + 0.5 * rho_i * rho_a + pi_act
-        gpi_tot = (
-            0.5 * rho_i[None, :] * grho_i
-            + 0.5 * (rho_i[None, :] * grho_a + rho_a[None, :] * grho_i)
-            + gpi_act
-        ) if need_gpi else None
+        if is_spin_env:
+            rho_c_a = rho_env_a[s0:s1] + 0.5 * rho_i_act
+            rho_c_b = rho_env_b[s0:s1] + 0.5 * rho_i_act
+            grho_c_a = grad_rho_env_a[:, s0:s1] + 0.5 * grho_i_act
+            grho_c_b = grad_rho_env_b[:, s0:s1] + 0.5 * grho_i_act
+            if n_a > 0 and dm1a_act is not None and dm1b_act is not None:
+                Da_phi = phi_a @ dm1a_act
+                Db_phi = phi_a @ dm1b_act
+                rho_a_a = np.sum(phi_a * Da_phi, axis=1)
+                rho_a_b = np.sum(phi_a * Db_phi, axis=1)
+                grho_a_a = 2.0 * np.einsum("dgp,gp->dg", gphi_a, Da_phi, optimize=True)
+                grho_a_b = 2.0 * np.einsum("dgp,gp->dg", gphi_a, Db_phi, optimize=True)
+            else:
+                rho_a_a = 0.5 * rho_a
+                rho_a_b = 0.5 * rho_a
+                grho_a_a = 0.5 * grho_a
+                grho_a_b = 0.5 * grho_a
+            rho = rho_c_a + rho_c_b + rho_a_a + rho_a_b
+            grho = grho_c_a + grho_c_b + grho_a_a + grho_a_b
+            pi_tot = rho_c_a * rho_c_b + rho_c_a * rho_a_b + rho_c_b * rho_a_a + pi_act
+            gpi_tot = (
+                rho_c_a[None, :] * grho_c_b
+                + rho_c_b[None, :] * grho_c_a
+                + rho_c_a[None, :] * grho_a_b
+                + rho_a_b[None, :] * grho_c_a
+                + rho_c_b[None, :] * grho_a_a
+                + rho_a_a[None, :] * grho_c_b
+                + gpi_act
+            ) if need_gpi else None
+        else:
+            rho = rho_i + rho_a
+            grho = grho_i + grho_a
+            pi_tot = 0.25 * (rho_i * rho_i) + 0.5 * rho_i * rho_a + pi_act
+            gpi_tot = (
+                0.5 * rho_i[None, :] * grho_i
+                + 0.5 * (rho_i[None, :] * grho_a + rho_a[None, :] * grho_i)
+                + gpi_act
+            ) if need_gpi else None
 
         min_pi_raw = min(min_pi_raw, float(np.min(pi_tot)))
         n_pi_clamped += int(np.sum(pi_tot < 0.0))
@@ -4074,6 +4294,7 @@ def _prepare_cas_and_grid_state(
                 e_act_cas, civec, low_evals, low_evecs, low_res = prepared_state["cas_engine"].solve_ground_state(
                     prepared_state["h1_cas"],
                     prepared_state["eri_cas"],
+                    h1_diff=prepared_state.get("h1_cas_diff"),
                     c0_guess=comb_guess,
                     tol=ci_tol,
                     low_tol=low_tol,
@@ -4140,6 +4361,10 @@ def _prepare_cas_and_grid_state(
                     prepared_state["dm1_act"] = dm1_act
                     prepared_state["dm2_act"] = dm2_act
                     prepared_state["dm2_sym"] = dm2_sym
+                    if prepared_state.get("is_spin_resolved_env"):
+                        _dm1_s_p = prepared_state["cas_engine"].make_rdm1_spin_diff(civec)
+                        prepared_state["dm1a_act"] = 0.5 * (dm1_act + _dm1_s_p)
+                        prepared_state["dm1b_act"] = 0.5 * (dm1_act - _dm1_s_p)
                     prepared_state["D_act_tot"] = D_act_tot
                     prepared_state["e_1e"] = float(np.sum(h_cl_st * D_act_tot))
                     prepared_state["e_coul"] = 0.5 * float(np.sum(D_act_tot * J_act_mat))
@@ -4188,13 +4413,31 @@ def _prepare_cas_and_grid_state(
         Jc, Kc = _jk_from_ints(ints, Dc)
     if timing_out is not None:
         timing_out["j_build_s"] = timing_out.get("j_build_s", 0.0) + float(time.perf_counter() - t_j0)
-    Fc_cas = 0.5 * ((ints.h + 2.0 * Jc - Kc) + (ints.h + 2.0 * Jc - Kc).T)
-    e_core_cas = float(np.sum(Dc * (ints.h + Fc_cas))) + float(ints.vnn)
+    h_alpha_int = getattr(ints, "h_alpha", None)
+    h_beta_int = getattr(ints, "h_beta", None)
+    is_spin_split_h = h_alpha_int is not None and h_beta_int is not None
+    if is_spin_split_h:
+        ha_s = 0.5 * (np.asarray(h_alpha_int, dtype=np.float64) + np.asarray(h_alpha_int, dtype=np.float64).T)
+        hb_s = 0.5 * (np.asarray(h_beta_int, dtype=np.float64) + np.asarray(h_beta_int, dtype=np.float64).T)
+        h_avg_cas = 0.5 * (ha_s + hb_s)
+        h_diff_cas = 0.5 * (ha_s - hb_s)
+        if float(np.max(np.abs(h_diff_cas))) <= 1.0e-14:
+            h_diff_cas = None
+    else:
+        h_avg_cas = np.asarray(ints.h, dtype=np.float64)
+        h_diff_cas = None
+    Fc_cas = 0.5 * ((h_avg_cas + 2.0 * Jc - Kc) + (h_avg_cas + 2.0 * Jc - Kc).T)
+    e_core_cas = float(np.sum(Dc * (h_avg_cas + Fc_cas))) + float(ints.vnn)
 
     cas_engine = _get_cas_engine(nact, nelec_act)
     t_eri0 = time.perf_counter()
     if nact > 0:
         h1_cas = Ca.T @ Fc_cas @ Ca
+        if h_diff_cas is not None:
+            h1_cas_diff = Ca.T @ h_diff_cas @ Ca
+            h1_cas_diff = 0.5 * (h1_cas_diff + h1_cas_diff.T)
+        else:
+            h1_cas_diff = None
         if use_dense_jk:
             Ca2 = (Ca[:, None, :, None] * Ca[None, :, None, :]).reshape(n * n, nact * nact)
             V4 = (Jm @ Ca2).reshape(n, n, nact * nact)
@@ -4206,6 +4449,7 @@ def _prepare_cas_and_grid_state(
             t3, eri_cas = _active_eri_and_t3_from_ints(ints, Ca, need_t3=need_t3)
     else:
         h1_cas = np.zeros((0, 0), dtype=np.float64)
+        h1_cas_diff = None
         t3 = np.zeros((n, 0, 0, 0), dtype=np.float64)
         eri_cas = np.zeros((0, 0, 0, 0), dtype=np.float64)
     if timing_out is not None:
@@ -4217,7 +4461,7 @@ def _prepare_cas_and_grid_state(
     ritz_box_ci: Dict[str, np.ndarray] = {}
     if want_low:
         e_act_cas, civec, low_evals, low_evecs, low_res = cas_engine.solve_ground_state(
-            h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, low_tol=low_tol, return_low_space=True,
+            h1_cas, eri_cas, h1_diff=h1_cas_diff, c0_guess=c0_guess, tol=ci_tol, low_tol=low_tol, return_low_space=True,
             n_sigma_out=sigma_box_ci, n_ritz_recycle=n_ritz_recycle, ritz_out=ritz_box_ci,
             use_fortran_kernel=use_fortran_kernel, n_threads=fci_n_threads,
             track_state_ref=track_state_ref, n_track_roots=n_track_roots,
@@ -4230,7 +4474,7 @@ def _prepare_cas_and_grid_state(
         )
     else:
         e_act_cas, civec = cas_engine.solve_ground_state(
-            h1_cas, eri_cas, c0_guess=c0_guess, tol=ci_tol, low_tol=low_tol, return_low_space=False,
+            h1_cas, eri_cas, h1_diff=h1_cas_diff, c0_guess=c0_guess, tol=ci_tol, low_tol=low_tol, return_low_space=False,
             n_sigma_out=sigma_box_ci, n_ritz_recycle=n_ritz_recycle, ritz_out=ritz_box_ci,
             use_fortran_kernel=use_fortran_kernel, n_threads=fci_n_threads,
             track_state_ref=track_state_ref, n_track_roots=n_track_roots,
@@ -4282,6 +4526,11 @@ def _prepare_cas_and_grid_state(
         L_bp = slab_ctx.L_backproj
         rho_env = slab_ctx.rho_env
         grad_rho_env = slab_ctx.grad_rho_env
+        is_spin_env_ctx = bool(getattr(slab_ctx, "is_spin_resolved_env", False))
+        rho_env_a = getattr(slab_ctx, "rho_env_a", None)
+        rho_env_b = getattr(slab_ctx, "rho_env_b", None)
+        grad_rho_env_a = getattr(slab_ctx, "grad_rho_env_a", None)
+        grad_rho_env_b = getattr(slab_ctx, "grad_rho_env_b", None)
     else:
         h_cl = 0.5 * (np.asarray(ints.h, dtype=np.float64) + np.asarray(ints.h, dtype=np.float64).T)
         e_vnn_cl = float(ints.vnn)
@@ -4303,6 +4552,16 @@ def _prepare_cas_and_grid_state(
         L_bp = None
         rho_env = None
         grad_rho_env = None
+        is_spin_env_ctx = False
+        rho_env_a = rho_env_b = grad_rho_env_a = grad_rho_env_b = None
+
+    if is_spin_env_ctx:
+        _dm1_s = cas_engine.make_rdm1_spin_diff(civec)
+        dm1a_act = 0.5 * (dm1_act + _dm1_s)
+        dm1b_act = 0.5 * (dm1_act - _dm1_s)
+    else:
+        dm1a_act = None
+        dm1b_act = None
 
     e_1e = float(np.sum(h_cl * D_act_tot))
     e_coul = 0.5 * float(np.sum(D_act_tot * J_act_mat))
@@ -4312,6 +4571,7 @@ def _prepare_cas_and_grid_state(
         "n": n, "S": S, "Jm": Jm, "Km": Km, "ints": ints, "ts": ts,
         "Xi": Xi, "Xa": Xa, "Ci": Ci, "Ca": Ca, "nact": nact,
         "cas_engine": cas_engine, "Fc_cas": Fc_cas, "e_core_cas": e_core_cas, "h_cl": h_cl,
+        "h_diff": h_diff_cas, "h1_cas_diff": h1_cas_diff,
         "h1_cas": h1_cas, "eri_cas": eri_cas, "t3": t3,
         "e_act_cas": e_act_cas, "e_cas_tot": e_cas_tot, "civec": civec,
         "low_evals": low_evals, "low_evecs": low_evecs, "low_res": low_res,
@@ -4323,10 +4583,14 @@ def _prepare_cas_and_grid_state(
         "z_prec_evecs": ritz_box_ci.get("z_prec_evecs", ritz_evecs_out),
         "z_prec_H_evecs": ritz_box_ci.get("z_prec_H_evecs", ritz_box_ci.get("ritz_H_evecs")),
         "tracked_root_index": int(ritz_box_ci["tracked_root_index"][0]) if "tracked_root_index" in ritz_box_ci else 0,
-        "dm1_act": dm1_act, "dm2_act": dm2_act, "dm2_sym": dm2_sym, "D_act_tot": D_act_tot,
+        "dm1_act": dm1_act, "dm1a_act": dm1a_act, "dm1b_act": dm1b_act,
+        "dm2_act": dm2_act, "dm2_sym": dm2_sym, "D_act_tot": D_act_tot,
         "e_vnn_cl": e_vnn_cl, "e_1e": e_1e, "e_coul": e_coul, "F_cl": F_cl,
         "ao_eval": ao_eval, "mol_grid": mol_grid, "L_bp": L_bp,
         "rho_env": rho_env, "grad_rho_env": grad_rho_env,
+        "is_spin_resolved_env": is_spin_env_ctx,
+        "rho_env_a": rho_env_a, "rho_env_b": rho_env_b,
+        "grad_rho_env_a": grad_rho_env_a, "grad_rho_env_b": grad_rho_env_b,
     }
 
 
@@ -4424,6 +4688,12 @@ def evaluate_mc_pdft_at_x(
         grad_rho_env=st["grad_rho_env"],
         r2_cutoff_exp=r2_cutoff_exp,
         ao_cache=ao_cache if ao_cache is not None else (slab_ctx.ao_cache if slab_ctx is not None else None),
+        dm1a_act=st.get("dm1a_act"),
+        dm1b_act=st.get("dm1b_act"),
+        rho_env_a=st.get("rho_env_a"),
+        rho_env_b=st.get("rho_env_b"),
+        grad_rho_env_a=st.get("grad_rho_env_a"),
+        grad_rho_env_b=st.get("grad_rho_env_b"),
     )
     base_vnn = st["e_vnn_cl"] if include_vnn else 0.0
     return float(base_vnn + st["e_1e"] + st["e_coul"] + e_ot)
@@ -4582,20 +4852,47 @@ def compute_mc_pdft_orbital_gradient(
             return_atom_ot=return_atom_ot,
             ao_cache=eff_ao_cache,
             timing_out=timing_out,
+            dm1a_act=st.get("dm1a_act"),
+            dm1b_act=st.get("dm1b_act"),
+            rho_env_a=st.get("rho_env_a"),
+            rho_env_b=st.get("rho_env_b"),
+            grad_rho_env_a=st.get("grad_rho_env_a"),
+            grad_rho_env_b=st.get("grad_rho_env_b"),
         )
     e_pdft_tot = e_vnn_cl + e_1e + e_coul + ot["e_ot_ha"]
 
     # Explicit MC-PDFT MO derivatives at fixed CI vector c0
     G_Ci_explicit = 4.0 * ((F_cl + ot["V_inact"]) @ Ci) if Ci.shape[1] > 0 else np.zeros((n, 0), dtype=np.float64)
+    has_spin_pot = (
+        ot.get("V_act_a") is not None
+        and ot.get("V_act_b") is not None
+        and st.get("dm1a_act") is not None
+        and st.get("dm1b_act") is not None
+    )
     if nact > 0:
-        G_Ca_explicit = 2.0 * ((F_cl + ot["V_act"]) @ Ca @ dm1_act) + ot["G_Ca_ot2"]
+        if has_spin_pot:
+            G_Ca_explicit = (
+                2.0 * ((F_cl + ot["V_act_a"]) @ Ca @ st["dm1a_act"] + (F_cl + ot["V_act_b"]) @ Ca @ st["dm1b_act"])
+                + ot["G_Ca_ot2"]
+            )
+        else:
+            G_Ca_explicit = 2.0 * ((F_cl + ot["V_act"]) @ Ca @ dm1_act) + ot["G_Ca_ot2"]
     else:
         G_Ca_explicit = np.zeros((n, 0), dtype=np.float64)
 
     # 4. Variant O1 Z-vector CI response wrt MaskedVB CAS Hamiltonian
     if cas_engine.n_dets > 1 and nact > 0:
-        h1_eff_pdft = Ca.T @ (F_cl + ot["V_act"]) @ Ca
-        h1_eff_pdft = 0.5 * (h1_eff_pdft + h1_eff_pdft.T)
+        if has_spin_pot:
+            h1_eff_a = Ca.T @ (F_cl + ot["V_act_a"]) @ Ca
+            h1_eff_b = Ca.T @ (F_cl + ot["V_act_b"]) @ Ca
+            h1_eff_a = 0.5 * (h1_eff_a + h1_eff_a.T)
+            h1_eff_b = 0.5 * (h1_eff_b + h1_eff_b.T)
+            h1_eff_pdft = 0.5 * (h1_eff_a + h1_eff_b)
+            h1_eff_diff = 0.5 * (h1_eff_a - h1_eff_b)
+        else:
+            h1_eff_pdft = Ca.T @ (F_cl + ot["V_act"]) @ Ca
+            h1_eff_pdft = 0.5 * (h1_eff_pdft + h1_eff_pdft.T)
+            h1_eff_diff = None
         t_z0 = time.perf_counter()
         sigma_box_z: List[int] = []
         eff_defl_tol = (
@@ -4623,6 +4920,8 @@ def compute_mc_pdft_orbital_gradient(
             civec,
             h1_eff_pdft,
             ot["g_eff_4d"],
+            h1_cas_diff=st.get("h1_cas_diff"),
+            h1_eff_diff=h1_eff_diff,
             tol=z_tol,
             low_evals=z_evals,
             low_evecs=z_evecs,
@@ -4651,6 +4950,9 @@ def compute_mc_pdft_orbital_gradient(
             Ja_z, Ka_z = _jk_from_ints(ints_st, Pa_z)
         Q_z = np.einsum("mqrt,pqrt->mp", t3, dm2_z, optimize=True)
         G_Ca_z = 2.0 * (Fc_cas @ Ca @ dm1_z) + 2.0 * Q_z
+        if st.get("h_diff") is not None:
+            dm1_z_s = cas_engine.make_transition_rdm1_spin_diff_sym(civec, z_vec)
+            G_Ca_z = G_Ca_z + 2.0 * (st["h_diff"] @ Ca @ dm1_z_s)
         G_Ci_z = 2.0 * ((2.0 * Ja_z - Ka_z) @ Ci) if Ci.shape[1] > 0 else np.zeros((n, 0), dtype=np.float64)
         if timing_out is not None:
             timing_out["trdm12_and_zgrad_s"] = timing_out.get("trdm12_and_zgrad_s", 0.0) + float(time.perf_counter() - t_trdm0)
