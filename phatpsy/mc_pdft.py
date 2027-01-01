@@ -3097,6 +3097,70 @@ class _ActiveCASCIZVectorEngine:
         M2 = D @ D.T
         return self._rdm12_from_D_and_M2(c_vec, D, c_vec, M2, self_mode=True)
 
+    def make_transition_rdm1_sym(
+        self,
+        c_bra: np.ndarray,
+        c_ket: np.ndarray,
+        *,
+        D_bra: Optional[np.ndarray] = None,
+        D_ket: Optional[np.ndarray] = None,
+    ) -> np.ndarray:
+        """Compute exact symmetrized active transition 1-RDM ``0.5 * (<bra|E_pq|ket> + <ket|E_pq|bra>)``."""
+        norb = self.norb
+        if norb == 0:
+            return np.zeros((0, 0), dtype=np.float64)
+        if self.n_dets == 1:
+            ov = float(np.dot(np.asarray(c_bra, dtype=np.float64).ravel(), np.asarray(c_ket, dtype=np.float64).ravel()))
+            occ = 2.0 if (self.na == norb and self.nb == norb) else (1.0 if (self.na == norb and self.nb == 0) else 0.0)
+            return ov * occ * np.eye(norb, dtype=np.float64)
+        vb = np.asarray(c_bra, dtype=np.float64).ravel()
+        vk = np.asarray(c_ket, dtype=np.float64).ravel()
+        Dk = D_ket if D_ket is not None else self._apply_esym_all(vk)
+        if D_bra is not None:
+            d1_vec = 0.5 * (Dk @ vb + D_bra @ vk)
+        else:
+            # E_sym[p,q] = E_pq + E_qp (p<q) is symmetric, so <bra|E_sym|ket> == <ket|E_sym|bra>
+            d1_vec = Dk @ vb
+        dm1 = np.zeros((norb, norb), dtype=np.float64)
+        for k, (p, q) in enumerate(self.pair_indices):
+            if p == q:
+                dm1[p, p] = float(d1_vec[k])
+            else:
+                val = 0.5 * float(d1_vec[k])
+                dm1[p, q] = val
+                dm1[q, p] = val
+        return dm1
+
+    def make_transition_rdm1_spin_diff_sym(
+        self,
+        c_bra: np.ndarray,
+        c_ket: np.ndarray,
+    ) -> np.ndarray:
+        """Compute symmetrized active transition spin-difference 1-RDM ``0.5 * (<bra|E^a-E^b|ket> + (bra<->ket))``."""
+        norb = self.norb
+        if norb == 0:
+            return np.zeros((0, 0), dtype=np.float64)
+        if self.n_dets == 1:
+            ov = float(np.dot(np.asarray(c_bra, dtype=np.float64).ravel(), np.asarray(c_ket, dtype=np.float64).ravel()))
+            if self.na == norb and self.nb == 0:
+                return ov * np.eye(norb, dtype=np.float64)
+            return np.zeros((norb, norb), dtype=np.float64)
+        Cb = np.asarray(c_bra, dtype=np.float64).reshape(self.n_a_det, self.n_b_det)
+        Ck = np.asarray(c_ket, dtype=np.float64).reshape(self.n_a_det, self.n_b_det)
+        CbT = np.ascontiguousarray(Cb.T)
+        CkT = np.ascontiguousarray(Ck.T)
+        dm1_s = np.zeros((norb, norb), dtype=np.float64)
+        for k, (p, q) in enumerate(self.pair_indices):
+            ea = float(np.sum(Cb * self.esym_a[k].dot(Ck)))
+            eb = float(np.sum(CbT * self.esym_b[k].dot(CkT)))
+            diff = ea - eb
+            if p == q:
+                dm1_s[p, p] = diff
+            else:
+                dm1_s[p, q] = 0.5 * diff
+                dm1_s[q, p] = 0.5 * diff
+        return dm1_s
+
     def make_transition_rdm12_sym(
         self,
         c_vec: np.ndarray,
@@ -5593,3 +5657,593 @@ def optimize_mc_pdft_orbitals(
         e_ot_by_atom=([float(v) for v in otf] if otf is not None else None),
         civec_opt=(res_fin.civec.copy() if res_fin.civec is not None else None),
     )
+
+
+# ---------------------------------------------------------------------------
+# 9. Multi-State CMS-PDFT (Compressed Multi-State PDFT, Bao et al. 2020)
+# ---------------------------------------------------------------------------
+
+_HA_TO_EV_CMS = 27.211386245988
+
+
+@dataclass
+class CMSPDFTResult:
+    """Result container for Compressed Multi-State PDFT (CMS-PDFT) atop SA-CASSCF."""
+
+    method: str
+    functional: str
+    n_roots: int
+    weights: List[float]
+    sa_energy_ha: float
+    root_energies_ha: List[float]
+    excitation_energies_ha: List[float]
+    excitation_energies_ev: List[float]
+    cas_root_energies_ha: List[float]
+    heff_cas_ha: List[List[float]]
+    heff_pdft_ha: List[List[float]]
+    diabat_rotation: List[List[float]]
+    si_pdft: List[List[float]]
+    q_aa_ha: float
+    diabatize_converged: bool
+    diabatize_grad_norm: float
+    diabatize_iters: int
+    intermediate_states: List[MCPDFTResult]
+    roots: List[Dict[str, Any]]
+    wall_time_s: float
+    slab_mode: Optional[str] = None
+    extra: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Serialize CMS-PDFT results to a JSON-safe dictionary."""
+        return {
+            "method": self.method,
+            "functional": self.functional,
+            "n_roots": int(self.n_roots),
+            "weights": [float(w) for w in self.weights],
+            "sa_energy_ha": float(self.sa_energy_ha),
+            "energy_ha": float(self.root_energies_ha[0]),
+            "root_energies_ha": [float(e) for e in self.root_energies_ha],
+            "excitation_energies_ha": [float(e) for e in self.excitation_energies_ha],
+            "excitation_energies_ev": [float(e) for e in self.excitation_energies_ev],
+            "cas_root_energies_ha": [float(e) for e in self.cas_root_energies_ha],
+            "heff_cas_ha": [[float(v) for v in row] for row in self.heff_cas_ha],
+            "heff_pdft_ha": [[float(v) for v in row] for row in self.heff_pdft_ha],
+            "diabat_rotation": [[float(v) for v in row] for row in self.diabat_rotation],
+            "si_pdft": [[float(v) for v in row] for row in self.si_pdft],
+            "q_aa_ha": float(self.q_aa_ha),
+            "diabatize_converged": bool(self.diabatize_converged),
+            "diabatize_grad_norm": float(self.diabatize_grad_norm),
+            "diabatize_iters": int(self.diabatize_iters),
+            "intermediate_states": [r.to_dict() for r in self.intermediate_states],
+            "roots": [dict(r) for r in self.roots],
+            "wall_time_s": float(self.wall_time_s),
+            "slab_mode": self.slab_mode,
+            "extra": dict(self.extra),
+        }
+
+
+def _transform_coulomb_tensor(w_ijkl: np.ndarray, u: np.ndarray) -> np.ndarray:
+    """Transform ``w_{IJKL}`` to intermediate basis ``|phi_I> = sum_r u[r, I] |r>``."""
+    w = np.tensordot(u, w_ijkl, axes=(0, 0))
+    w = np.tensordot(u, w, axes=(0, 1)).transpose(1, 0, 2, 3)
+    w = np.tensordot(u, w, axes=(0, 2)).transpose(1, 2, 0, 3)
+    w = np.tensordot(u, w, axes=(0, 3)).transpose(1, 2, 3, 0)
+    return w
+
+
+def _cms_qaa_and_grad(w_u: np.ndarray) -> Tuple[float, np.ndarray]:
+    """Return CMS objective ``Q_aa = 0.5 * sum_I w_{IIII}`` and lower-tri gradient ``2*(w_{JIII} - w_{IJJJ})``."""
+    n = int(w_u.shape[0])
+    q_aa = 0.5 * float(sum(w_u[i, i, i, i] for i in range(n)))
+    if n <= 1:
+        return q_aa, np.zeros(0, dtype=np.float64)
+    rows, cols = np.tril_indices(n, k=-1)
+    grad = np.array(
+        [2.0 * (w_u[r, c, c, c] - w_u[c, r, r, r]) for r, c in zip(rows, cols)],
+        dtype=np.float64,
+    )
+    return q_aa, grad
+
+
+def _cms_jacobi_from_seed(
+    w0: np.ndarray,
+    u_init: np.ndarray,
+    *,
+    max_sweeps: int,
+    conv_tol: float,
+) -> Tuple[np.ndarray, float, float, bool, int]:
+    n = int(w0.shape[0])
+    u = np.array(u_init, dtype=np.float64, copy=True)
+    w_cur = _transform_coulomb_tensor(w0, u)
+    q_cur, grad = _cms_qaa_and_grad(w_cur)
+    gnorm = float(np.max(np.abs(grad))) if grad.size else 0.0
+    if gnorm <= conv_tol and n == 2:
+        # Still check 2nd-order concavity at stationary point (B < 0 is a minimum!)
+        b_val = 0.125 * (w_cur[0, 0, 0, 0] + w_cur[1, 1, 1, 1] - 2.0 * w_cur[0, 0, 1, 1] - 4.0 * w_cur[0, 1, 0, 1])
+        c_val = 0.5 * (w_cur[0, 0, 0, 1] - w_cur[1, 1, 1, 0])
+        if b_val >= 0.0 or math.hypot(b_val, c_val) <= 1.0e-14:
+            return u, q_cur, gnorm, True, 0
+
+    converged = False
+    sweep = 0
+    for sweep in range(1, int(max_sweeps) + 1):
+        max_theta = 0.0
+        for i in range(n - 1):
+            for j in range(i + 1, n):
+                w_iiii = float(w_cur[i, i, i, i])
+                w_jjjj = float(w_cur[j, j, j, j])
+                w_iijj = float(w_cur[i, i, j, j])
+                w_ijij = float(w_cur[i, j, i, j])
+                w_iiij = float(w_cur[i, i, i, j])
+                w_jjji = float(w_cur[j, j, j, i])
+                b_val = 0.125 * (w_iiii + w_jjjj - 2.0 * w_iijj - 4.0 * w_ijij)
+                c_val = 0.5 * (w_iiij - w_jjji)
+                amp = math.hypot(b_val, c_val)
+                if amp <= 1.0e-14:
+                    continue
+                theta = 0.25 * math.atan2(c_val, b_val)
+                if abs(theta) <= 1.0e-15:
+                    continue
+                max_theta = max(max_theta, abs(theta))
+                c_t = math.cos(theta)
+                s_t = math.sin(theta)
+                ui = u[:, i].copy()
+                uj = u[:, j].copy()
+                u[:, i] = c_t * ui + s_t * uj
+                u[:, j] = -s_t * ui + c_t * uj
+                # Re-transform from w0 every pair or apply incremental 2x2 update
+                g2 = np.eye(n, dtype=np.float64)
+                g2[i, i] = c_t
+                g2[j, j] = c_t
+                g2[j, i] = s_t
+                g2[i, j] = -s_t
+                w_cur = _transform_coulomb_tensor(w_cur, g2)
+        # Re-orthonormalize U periodically and refresh w_cur from w0 to prevent drift
+        if sweep % 10 == 0 or max_theta < 1.0e-12:
+            q_mat, r_mat = np.linalg.qr(u)
+            sgn = np.sign(np.diag(r_mat))
+            sgn[sgn == 0.0] = 1.0
+            u = q_mat * sgn[None, :]
+            w_cur = _transform_coulomb_tensor(w0, u)
+        q_cur, grad = _cms_qaa_and_grad(w_cur)
+        gnorm = float(np.max(np.abs(grad))) if grad.size else 0.0
+        if max_theta < 1.0e-12 and gnorm <= conv_tol:
+            converged = True
+            break
+    return u, q_cur, gnorm, converged, sweep
+
+
+def diabatize_cms_coulomb(
+    w_ijkl: np.ndarray,
+    *,
+    max_sweeps: int = 200,
+    conv_tol: float = 1.0e-11,
+) -> Tuple[np.ndarray, float, float, bool, int]:
+    """Maximize ``Q_aa(U) = 0.5 * sum_I w_{IIII}(U)`` over orthogonal ``U`` (Bao et al. 2020).
+
+    Uses exact closed-form 2-state maximization inside pairwise Jacobi sweeps so symmetric
+    minima/saddles are escaped deterministically without line-search instability.
+    """
+    w0 = np.asarray(w_ijkl, dtype=np.float64)
+    n = int(w0.shape[0])
+    if n == 1:
+        return np.ones((1, 1), dtype=np.float64), 0.5 * float(w0[0, 0, 0, 0]), 0.0, True, 0
+
+    # Symmetrize w0 to machine precision
+    w0 = 0.5 * (w0 + w0.transpose(1, 0, 2, 3))
+    w0 = 0.5 * (w0 + w0.transpose(0, 1, 3, 2))
+    w0 = 0.5 * (w0 + w0.transpose(2, 3, 0, 1))
+
+    if n == 2:
+        u_best, q_best, g_best, conv_best, it_best = _cms_jacobi_from_seed(
+            w0, np.eye(2, dtype=np.float64), max_sweeps=max(10, int(max_sweeps)), conv_tol=conv_tol
+        )
+        return u_best, q_best, g_best, conv_best, it_best
+
+    seeds: List[np.ndarray] = [np.eye(n, dtype=np.float64)]
+    # Deterministic orthogonal seed (Householder reflection about [1,1,...,1]) to escape symmetric saddles
+    v_h = np.ones(n, dtype=np.float64) / math.sqrt(float(n))
+    seeds.append(np.eye(n, dtype=np.float64) - 2.0 * np.outer(v_h, v_h))
+    # Pairwise pi/4 rotation seed (deterministic DCT-like orthogonal matrix)
+    k_idx = np.arange(n, dtype=np.float64)
+    dct_seed = np.cos(math.pi * (k_idx[:, None] + 0.5) * k_idx[None, :] / float(n))
+    dct_seed[0, :] *= 1.0 / math.sqrt(float(n))
+    if n > 1:
+        dct_seed[1:, :] *= math.sqrt(2.0 / float(n))
+    seeds.append(dct_seed.T)
+
+    best: Optional[Tuple[np.ndarray, float, float, bool, int]] = None
+    for s_mat in seeds:
+        cand = _cms_jacobi_from_seed(w0, s_mat, max_sweeps=max_sweeps, conv_tol=conv_tol)
+        if best is None or cand[1] > best[1] + 1.0e-12 or (
+            abs(cand[1] - best[1]) <= 1.0e-12 and cand[2] < best[2]
+        ):
+            best = cand
+    assert best is not None
+    return best
+
+
+def _build_cms_model_space(
+    ints: Any,
+    Ci: np.ndarray,
+    Ca: np.ndarray,
+    nelec_act: Tuple[int, int],
+    civecs: Sequence[np.ndarray],
+    *,
+    fci_n_threads: int = 1,
+    need_spin_rdms: bool = False,
+    max_sweeps: int = 200,
+    conv_tol: float = 1.0e-11,
+) -> Dict[str, Any]:
+    """Build CMS intermediate states, exact ``H_cas`` matrix, and per-intermediate RDMs (zero PySCF)."""
+    nroots = int(len(civecs))
+    if nroots < 1:
+        raise ValueError("CMS-PDFT requires at least 1 CI vector.")
+    n = int(ints.nao)
+    nact = int(Ca.shape[1])
+    eng = _get_cas_engine(nact, nelec_act)
+    n_dets = int(eng.n_dets)
+    if nroots > n_dets:
+        raise ValueError(f"Requested {nroots} CMS-PDFT roots exceeds CAS determinant count ({n_dets}).")
+
+    # Flatten and verify/orthonormalize CI model-space vectors
+    C_mat = np.column_stack([np.asarray(c, dtype=np.float64).ravel() for c in civecs])
+    if C_mat.shape != (n_dets, nroots):
+        raise ValueError(f"Expected CI vectors of size {n_dets}, got shape {C_mat.shape}.")
+    gram = C_mat.T @ C_mat
+    if float(np.max(np.abs(gram - np.eye(nroots, dtype=np.float64)))) > 1.0e-8:
+        q_c, r_c = np.linalg.qr(C_mat)
+        sgn = np.sign(np.diag(r_c))
+        sgn[sgn == 0.0] = 1.0
+        C_mat = q_c * sgn[None, :]
+    c_list = [C_mat[:, r].copy() for r in range(nroots)]
+
+    # Inactive density and Coulomb/exchange matrices
+    D_inact = 2.0 * (Ci @ Ci.T) if Ci.shape[1] > 0 else np.zeros((n, n), dtype=np.float64)
+    J_inact, K_inact = _jk_from_ints(ints, D_inact)
+    h_alpha = getattr(ints, "h_alpha", None)
+    h_beta = getattr(ints, "h_beta", None)
+    is_spin_split = (h_alpha is not None and h_beta is not None)
+    if is_spin_split:
+        h_avg = 0.5 * (np.asarray(h_alpha, dtype=np.float64) + np.asarray(h_beta, dtype=np.float64))
+        h_diff = 0.5 * (np.asarray(h_alpha, dtype=np.float64) - np.asarray(h_beta, dtype=np.float64))
+    else:
+        h_avg = np.asarray(ints.h, dtype=np.float64)
+        h_diff = None
+
+    ecore = float(ints.vnn)
+    if Ci.shape[1] > 0:
+        ecore += float(np.sum(h_avg * D_inact)) + 0.5 * float(np.sum(D_inact * (J_inact - 0.5 * K_inact)))
+
+    h1_act_avg = (Ca.T @ (h_avg + J_inact - 0.5 * K_inact) @ Ca) if nact > 0 else np.zeros((0, 0), dtype=np.float64)
+    h1_act_diff = (Ca.T @ h_diff @ Ca) if (is_spin_split and h_diff is not None and nact > 0) else None
+    _, eri_act = _active_eri_and_t3_from_ints(ints, Ca, need_t3=False)
+
+    # Precompute D_list = [E_sym |c_r>] once for transition 1-RDMs, Coulomb tensor, and intermediate RDMs
+    if n_dets > 1 and nact > 0:
+        D_list = [eng._apply_esym_all(c_list[r], n_threads=fci_n_threads) for r in range(nroots)]
+        tdm1 = np.empty((nroots, nroots, nact, nact), dtype=np.float64)
+        for i in range(nroots):
+            for j in range(i, nroots):
+                d_ij = eng.make_transition_rdm1_sym(c_list[i], c_list[j], D_bra=D_list[i], D_ket=D_list[j])
+                tdm1[i, j] = d_ij
+                if j != i:
+                    tdm1[j, i] = d_ij
+        tdm_flat = tdm1.reshape(nroots * nroots, nact * nact)
+        eri_flat = np.asarray(eri_act, dtype=np.float64).reshape(nact * nact, nact * nact)
+        w_ijkl = ((tdm_flat @ eri_flat) @ tdm_flat.T).reshape(nroots, nroots, nroots, nroots)
+    else:
+        D_list = None
+        if nact > 0:
+            dm1_1, _ = eng.make_rdm12(c_list[0])
+            w_ijkl = np.array([[[[float(np.einsum("pq,pqrs,rs->", dm1_1, eri_act, dm1_1))]]]], dtype=np.float64)
+        else:
+            w_ijkl = np.zeros((nroots, nroots, nroots, nroots), dtype=np.float64)
+
+    # CMS diabatization maximizing Q_aa = 0.5 * sum_I w_{IIII}
+    u_diab, q_aa_ha, diab_grad, diab_conv, diab_iters = diabatize_cms_coulomb(
+        w_ijkl, max_sweeps=max_sweeps, conv_tol=conv_tol
+    )
+
+    # Intermediate CI vectors |phi_I> = sum_r U[r, I] |c_r>
+    phi_mat = C_mat @ u_diab
+    phi_list = [phi_mat[:, i].copy() for i in range(nroots)]
+
+    # Exact CAS Hamiltonian matrix in intermediate basis: H_cas[I, J] = <phi_I | H | phi_J>
+    H_cas = np.zeros((nroots, nroots), dtype=np.float64)
+    if n_dets == 1 or nact == 0:
+        if nact > 0:
+            dm1_1, dm2_1 = eng.make_rdm12(phi_list[0])
+            e_act_1 = float(np.sum(h1_act_avg * dm1_1)) + 0.5 * float(np.sum(eri_act * dm2_1))
+            if h1_act_diff is not None:
+                e_act_1 += float(np.sum(h1_act_diff * eng.make_rdm1_spin_diff(phi_list[0])))
+        else:
+            e_act_1 = 0.0
+        H_cas[0, 0] = ecore + e_act_1
+    else:
+        h_eff_sym, eri_packed, _ = eng._pack_h_and_eri(h1_act_avg, eri_act)
+        use_sym_f = _FCI_KERNEL is not None and hasattr(_FCI_KERNEL, "fci_apply_h_act_sym") and n_dets >= 2048
+        h_phi = []
+        for j in range(nroots):
+            if use_sym_f:
+                hv = eng._sigma_fortran_sym(
+                    phi_list[j], eng._last_h_eff_sym_ge, eng._last_eri_sym_ge, n_threads=fci_n_threads
+                )
+            else:
+                hv = eng._sigma(phi_list[j], h_eff_sym, eri_packed)
+            h_phi.append(hv)
+        for i in range(nroots):
+            for j in range(i, nroots):
+                val = float(np.dot(phi_list[i], h_phi[j]))
+                if h1_act_diff is not None:
+                    val += float(np.sum(h1_act_diff * eng.make_transition_rdm1_spin_diff_sym(phi_list[i], phi_list[j])))
+                if i == j:
+                    val += ecore
+                H_cas[i, j] = val
+                H_cas[j, i] = val
+        H_cas = 0.5 * (H_cas + H_cas.T)
+
+    # Canonicalize intermediate ordering by ascending H_cas[I, I] and deterministic column signs
+    order = np.argsort(np.diag(H_cas), kind="mergesort")
+    u_diab = u_diab[:, order].copy()
+    phi_list = [phi_list[int(i)] for i in order]
+    H_cas = H_cas[np.ix_(order, order)].copy()
+    for i in range(nroots):
+        lead = int(np.argmax(np.abs(u_diab[:, i])))
+        if u_diab[lead, i] < 0.0:
+            u_diab[:, i] *= -1.0
+            phi_list[i] *= -1.0
+            H_cas[i, :] *= -1.0
+            H_cas[:, i] *= -1.0
+    # Restore diagonal positive unchanged (already invariant under double flip)
+
+    # Per-intermediate active RDMs (reusing D_list by linearity!)
+    inter_dm1: List[np.ndarray] = []
+    inter_dm2: List[np.ndarray] = []
+    inter_dm1a: List[np.ndarray] = []
+    inter_dm1b: List[np.ndarray] = []
+    for i in range(nroots):
+        if n_dets > 1 and nact > 0 and D_list is not None:
+            D_phi_i = np.zeros_like(D_list[0])
+            for r in range(nroots):
+                D_phi_i += u_diab[r, i] * D_list[r]
+            M2_i = D_phi_i @ D_phi_i.T
+            dm1_i, dm2_i = eng._rdm12_from_D_and_M2(phi_list[i], D_phi_i, phi_list[i], M2_i, self_mode=True)
+        else:
+            dm1_i, dm2_i = eng.make_rdm12(phi_list[i])
+        inter_dm1.append(dm1_i)
+        inter_dm2.append(dm2_i)
+        if need_spin_rdms:
+            dm1s_i = eng.make_rdm1_spin_diff(phi_list[i])
+            inter_dm1a.append(0.5 * (dm1_i + dm1s_i))
+            inter_dm1b.append(0.5 * (dm1_i - dm1s_i))
+
+    # CAS adiabatic root energies (eigenvalues of H_cas == invariant under U)
+    cas_evals, _ = np.linalg.eigh(H_cas)
+
+    return {
+        "u_diab": u_diab,
+        "phi_list": phi_list,
+        "H_cas": H_cas,
+        "cas_root_energies_ha": [float(e) for e in cas_evals],
+        "q_aa_ha": float(q_aa_ha),
+        "diabatize_converged": bool(diab_conv),
+        "diabatize_grad_norm": float(diab_grad),
+        "diabatize_iters": int(diab_iters),
+        "inter_dm1": inter_dm1,
+        "inter_dm2": inter_dm2,
+        "inter_dm1a": inter_dm1a,
+        "inter_dm1b": inter_dm1b,
+    }
+
+
+def _finalize_cms_pdft_result(
+    ms: Dict[str, Any],
+    inter_results: List[MCPDFTResult],
+    weights: Sequence[float],
+    functional: str,
+    *,
+    slab_mode: Optional[str],
+    t0: float,
+) -> CMSPDFTResult:
+    w_arr = np.asarray(weights, dtype=np.float64).ravel()
+    w_arr = w_arr / float(np.sum(w_arr))
+    nroots = int(len(inter_results))
+    H_cas = np.asarray(ms["H_cas"], dtype=np.float64)
+    H_eff = H_cas.copy()
+    for i in range(nroots):
+        H_eff[i, i] = float(inter_results[i].energy_ha)
+    H_eff = 0.5 * (H_eff + H_eff.T)
+
+    e_cms, si_pdft = np.linalg.eigh(H_eff)
+    for k in range(nroots):
+        lead = int(np.argmax(np.abs(si_pdft[:, k])))
+        if si_pdft[lead, k] < 0.0:
+            si_pdft[:, k] *= -1.0
+
+    e0 = float(e_cms[0])
+    exc_ha = [float(e - e0) for e in e_cms]
+    exc_ev = [float((e - e0) * _HA_TO_EV_CMS) for e in e_cms]
+    roots_meta: List[Dict[str, Any]] = []
+    for k in range(nroots):
+        roots_meta.append({
+            "root_index": int(k),
+            "weight": float(w_arr[k]),
+            "energy_ha": float(e_cms[k]),
+            "excitation_ha": exc_ha[k],
+            "excitation_ev": exc_ev[k],
+            "intermediate_weights": [float(si_pdft[i, k] ** 2) for i in range(nroots)],
+        })
+
+    return CMSPDFTResult(
+        method="cms",
+        functional=functional.lower(),
+        n_roots=nroots,
+        weights=[float(w) for w in w_arr],
+        sa_energy_ha=float(np.dot(w_arr, e_cms)),
+        root_energies_ha=[float(e) for e in e_cms],
+        excitation_energies_ha=exc_ha,
+        excitation_energies_ev=exc_ev,
+        cas_root_energies_ha=list(ms["cas_root_energies_ha"]),
+        heff_cas_ha=H_cas.tolist(),
+        heff_pdft_ha=H_eff.tolist(),
+        diabat_rotation=np.asarray(ms["u_diab"], dtype=np.float64).tolist(),
+        si_pdft=np.asarray(si_pdft, dtype=np.float64).tolist(),
+        q_aa_ha=float(ms["q_aa_ha"]),
+        diabatize_converged=bool(ms["diabatize_converged"]),
+        diabatize_grad_norm=float(ms["diabatize_grad_norm"]),
+        diabatize_iters=int(ms["diabatize_iters"]),
+        intermediate_states=inter_results,
+        roots=roots_meta,
+        wall_time_s=float(time.perf_counter() - t0),
+        slab_mode=slab_mode,
+    )
+
+
+def evaluate_cms_pdft(
+    ints: Any,
+    atom_z: Sequence[int],
+    atom_xyz: Sequence[Sequence[float]],
+    Ci: np.ndarray,
+    Ca: np.ndarray,
+    nelec_act: Tuple[int, int],
+    civecs: Sequence[np.ndarray],
+    *,
+    weights: Optional[Sequence[float]] = None,
+    functional: str = "tpbe",
+    grid_level: int = 3,
+    grid_prune: str = "nwchem_prune",
+    radii_adjust: str = "treutler",
+    rho_floor: float = 1.0e-12,
+    n_prim: int = 6,
+    evaluator: Optional[AOBasisEvaluator] = None,
+    grid: Optional[MolecularGrid] = None,
+    batch_size: int = 2048,
+    fci_n_threads: int = 1,
+    diabatize_max_sweeps: int = 200,
+    diabatize_conv_tol: float = 1.0e-11,
+) -> CMSPDFTResult:
+    """Evaluate all-electron Compressed Multi-State PDFT (CMS-PDFT) atop SA-CASSCF (zero PySCF)."""
+    t0 = time.perf_counter()
+    nroots = int(len(civecs))
+    w_use = [1.0 / float(nroots)] * nroots if weights is None else [float(w) for w in weights]
+    if len(w_use) != nroots:
+        raise ValueError(f"weights length ({len(w_use)}) must match civecs length ({nroots}).")
+
+    ms = _build_cms_model_space(
+        ints, Ci, Ca, nelec_act, civecs,
+        fci_n_threads=fci_n_threads,
+        need_spin_rdms=False,
+        max_sweeps=diabatize_max_sweeps,
+        conv_tol=diabatize_conv_tol,
+    )
+    ao_eval = evaluator if evaluator is not None else STO6GAOEvaluator(ints.basis, n_prim=n_prim)
+    mol_grid = (
+        grid
+        if grid is not None
+        else build_molecular_grid(
+            atom_z, atom_xyz, grid_level=grid_level, grid_prune=grid_prune, radii_adjust=radii_adjust
+        )
+    )
+    inter_results: List[MCPDFTResult] = []
+    for i in range(nroots):
+        inter_results.append(
+            evaluate_mc_pdft(
+                ints, atom_z, atom_xyz, Ci, Ca,
+                ms["inter_dm1"][i], ms["inter_dm2"][i],
+                functional=functional,
+                grid_level=grid_level,
+                grid_prune=grid_prune,
+                radii_adjust=radii_adjust,
+                rho_floor=rho_floor,
+                n_prim=n_prim,
+                evaluator=ao_eval,
+                grid=mol_grid,
+                batch_size=batch_size,
+            )
+        )
+    return _finalize_cms_pdft_result(ms, inter_results, w_use, functional, slab_mode=None, t0=t0)
+
+
+def evaluate_cms_pdft_embedded(
+    ab_ints: Any,
+    embedded_ints: Any,
+    C_env_orth: np.ndarray,
+    L_backproj: np.ndarray,
+    all_atom_z: Sequence[int],
+    all_atom_xyz: Sequence[Sequence[float]],
+    Ci_act: np.ndarray,
+    Ca_act: np.ndarray,
+    nelec_act: Tuple[int, int],
+    civecs: Sequence[np.ndarray],
+    *,
+    coulomb_eval_fn: Any,
+    weights: Optional[Sequence[float]] = None,
+    k_env_act_ao: Optional[np.ndarray] = None,
+    e_env_hf_ha: Optional[float] = None,
+    functional: str = "tpbe",
+    slab_mode: str = "s1",
+    grid_level: int = 3,
+    grid_prune: str = "nwchem_prune",
+    radii_adjust: str = "treutler",
+    rho_floor: float = 1.0e-12,
+    n_prim: int = 6,
+    evaluator: Optional[AOBasisEvaluator] = None,
+    grid: Optional[MolecularGrid] = None,
+    batch_size: int = 2048,
+    env_spin_channels: Optional[Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]] = None,
+    fci_n_threads: int = 1,
+    diabatize_max_sweeps: int = 200,
+    diabatize_conv_tol: float = 1.0e-11,
+) -> CMSPDFTResult:
+    """Evaluate embedded-slab CMS-PDFT under Option S1 or Option S2 (zero PySCF)."""
+    t0 = time.perf_counter()
+    mode = slab_mode.lower()
+    if mode not in VALID_SLAB_MODES:
+        raise ValueError(f"slab_mode must be in {VALID_SLAB_MODES}, got {slab_mode!r}")
+    nroots = int(len(civecs))
+    w_use = [1.0 / float(nroots)] * nroots if weights is None else [float(w) for w in weights]
+    if len(w_use) != nroots:
+        raise ValueError(f"weights length ({len(w_use)}) must match civecs length ({nroots}).")
+
+    ms = _build_cms_model_space(
+        embedded_ints, Ci_act, Ca_act, nelec_act, civecs,
+        fci_n_threads=fci_n_threads,
+        need_spin_rdms=(env_spin_channels is not None),
+        max_sweeps=diabatize_max_sweeps,
+        conv_tol=diabatize_conv_tol,
+    )
+    ao_eval = evaluator if evaluator is not None else STO6GAOEvaluator(ab_ints.basis, n_prim=n_prim)
+    mol_grid = (
+        grid
+        if grid is not None
+        else build_molecular_grid(
+            all_atom_z, all_atom_xyz, grid_level=grid_level, grid_prune=grid_prune, radii_adjust=radii_adjust
+        )
+    )
+    inter_results: List[MCPDFTResult] = []
+    for i in range(nroots):
+        inter_results.append(
+            evaluate_mc_pdft_embedded(
+                ab_ints, embedded_ints, C_env_orth, L_backproj,
+                all_atom_z, all_atom_xyz, Ci_act, Ca_act,
+                ms["inter_dm1"][i], ms["inter_dm2"][i],
+                coulomb_eval_fn=coulomb_eval_fn,
+                k_env_act_ao=k_env_act_ao,
+                e_env_hf_ha=e_env_hf_ha,
+                functional=functional,
+                slab_mode=mode,
+                grid_level=grid_level,
+                grid_prune=grid_prune,
+                radii_adjust=radii_adjust,
+                rho_floor=rho_floor,
+                n_prim=n_prim,
+                evaluator=ao_eval,
+                grid=mol_grid,
+                batch_size=batch_size,
+                env_spin_channels=env_spin_channels,
+                dm1a_act=(ms["inter_dm1a"][i] if env_spin_channels is not None else None),
+                dm1b_act=(ms["inter_dm1b"][i] if env_spin_channels is not None else None),
+            )
+        )
+    return _finalize_cms_pdft_result(ms, inter_results, w_use, functional, slab_mode=mode, t0=t0)

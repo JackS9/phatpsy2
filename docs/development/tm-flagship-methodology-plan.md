@@ -1,7 +1,7 @@
 # Transition-Metal Flagship Methodology Unblocking Plan
 
 !!! info "Plan Status"
-    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stage M1 merged (PR #164, `62c36fc`); Stage M2 merged (PR #165, `fc455eb`); Stage M3 complete (PR open for review)
+    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stage M1 merged (PR #164, `62c36fc`); Stage M2 merged (PR #165, `fc455eb`); Stage M3 merged (PR #166, `b025a41`); Stage M4 complete (PR open for review)
     - **Base Commit:** `8b9c9a6` (PR #162 `gcp_phatpsy_deploy_pipeline`) + GCP 12-hr / `$100/mo` / `OMP_NUM_THREADS=4` update (Dec 30, 2026)
     - **Governing Specs:** `docs/development/flagship-revisit-audit.md` (original audit `R1`–`R10`, Q&A, Dec 30 interim rulings), `docs/development/spin-catalysis-flagship-acceptance-spec.md` (Nov 22, 2026), `docs/development/super-cycle-audit.md`, `docs/development/spectator-library-audit.md`, `docs/development/valence-config-ci-audit.md`, `docs/development/gcp-deployment-plan.md`
     - **MkDocs Nav:** Intentionally excluded from `mkdocs.yml` `nav` per `docs/development/` plans-of-record convention.
@@ -210,6 +210,33 @@ All Stage M3 deliverables landed across `phatpsy/schema.py` (`ControlConfig.stat
   - Exact invariance to active-active rotations and exact `N=1` reduction to existing `MC-PDFT` (`<= 1e-12 Ha`).
   - Smooth avoided crossing on **`LiF`** (matching `SA(2)-CMS-PDFT` behavior / PySCF-`mrh` reference where available, or exact state-symmetry/asymptote oracle).
   - Diagnostic 1D crossing scan on **`EO -> AA` `TS1`** and **`NO/Ni(100)` `TS_diss`** (7-point PR #127 geometry grid): verify elimination of the `7/7` reverse-sheet cusp obstruction before authorizing Stage M5 reopening.
+
+### 5.1 Stage M4 Execution Summary (`CMS-PDFT` Phase B)
+
+All Stage M4 deliverables landed cleanly with **zero PySCF imports** in `phatpsy/mc_pdft.py` (verified by `tests/test_mc_pdft.py::test_zero_pyscf_in_production_mc_pdft_module`):
+
+- **`phatpsy/schema.py`:** Added `ControlConfig.mc_pdft_ms_method` (`None` or `"cms"`, auto-defaults to `"cms"` at runtime with `mc_pdft_functional` and `len(state_weights) > 1`; default-stripped in `to_dict()` preserving `deck_hash` invariance; Contract C1 rejects simultaneous `pt2_method`; rejects `mc_pdft_optimize_orbitals=True` for multi-state runs).
+- **`phatpsy/mc_pdft.py`:** Added `make_transition_rdm1_sym`, `make_transition_rdm1_spin_diff_sym`, `CMSPDFTResult`, `diabatize_cms_coulomb` (exact closed-form 2-state maximization of $Q_{aa} = \frac{1}{2}\sum_I w_{IIII}$ inside pairwise Jacobi sweeps with deterministic seeds), `_build_cms_model_space` (spin-symmetric & Level S1 spin-split + Fortran `fci_apply_h_act_sym`), `evaluate_cms_pdft`, and `evaluate_cms_pdft_embedded` (`s1`/`s2` + `env_spin_channels`).
+- **`phatpsy/vb_driver.py`:** Wired `CMS-PDFT` into `run_localized_vb` (`state_dict["ms_pdft"]`, keeping `N > 1` separate from single-state `state_dict["mc_pdft"]`, handling `N = 1` spin-split via `direct_uhf`). Also fixed a non-deterministic `C_∞v` azimuthal `(π_x, π_y)` degeneracy in linear open-shell adsorbate fragment `ROHF` seeding (`NO ^2Π`, seed-only `v_perp` `p`-orbital tie-breaker `-1.0e-3` Ha with Condon-Shortley `l=1` signs and `conv_tol=1e-13`, `conv_tol_grad=1e-10` via optional `pyscf_mean_field` kwargs, plus `_weight_pool` energy-weighted fragment pools in `_build_setup_from_orbital_specs`).
+- **`docs/user/yaml/overview.md`:** Documented `mc_pdft_ms_method: cms` atop `state_weights` and `mc_pdft_functional`.
+
+**Independent Oracles (`tests/test_stage_m4_cms_pdft.py` & `tests/test_mc_pdft.py`, `18/18` passed):**
+
+| Oracle Check | System / Setup | Result | Gate |
+| :--- | :--- | :--- | :---: |
+| Zero PySCF in production | `phatpsy/mc_pdft.py` AST check | Zero `pyscf` imports | **PASS** |
+| Exact `N = 1` reduction | `H2O` (`ftPBE`/`tPBE`), `NO/Ni2` (`s1`/`s2`), spin-split embedded | `<= 1e-12 Ha` vs. `evaluate_mc_pdft*` | **PASS** |
+| Active-orbital / CI rotation invariance | `H2O` `SA(2)-CAS(4,4)` & `NO/Ni2` embedded `SA(2)-CAS(4,4)` | `<= 1e-10 Ha` (orb) / `<= 1e-11 Ha` (CI) | **PASS** |
+| PySCF-forge `CMS-PDFT` (`N=2`) | `LiF` `SZ` `R=3.0 Bohr` (`ftPBE`/`tPBE`) & `ADF-DZ` `R=8.0 Bohr` (`ftPBE`) | `Q_aa`, `H_cas`, CMS roots `<= 1e-9 Ha` (shared grid); `LiF SZ` e2e `<= 1e-4 Ha` | **PASS** |
+| PySCF-forge `CMS-PDFT` (`N=2, 3`) | `H2O` `SA(2)` & `SA(3)-CAS(4,4)` (`ftPBE`) | `Q_aa`, `H_cas`, CMS roots `<= 1e-9 Ha` (shared grid) | **PASS** |
+| `LiF ADF-DZ` & crossing scans | `LiF` 5-pt, `EO -> AA TS1` 5-pt, `NO/Ni2` 4-pt (`grid_level=3`) | Converged, `diabatize_grad_norm <= 1e-10`, smooth | **PASS** |
+
+**Diagnostic Crossing Scans (`tools/run_stage_m4_cms_pdft_scans.py` $\to$ `data/diagnostics/stage_m4_cms_pdft_scans.json`, `22/22` converged in `394.10 s`, `diabatize_grad_norm <= 1.27e-13`):**
+
+- **`LiF` `ADF-DZ/STO-6G` (`R = 3.0..15.0 Bohr`, `ftPBE`, `grid_level=4`, `8/8` converged):** Dynamic correlation shifts the harpoon avoided crossing cleanly from **`~7.0 Bohr`** (`SA(2)-CAS`, gap `0.146 eV`) out to **`~11.0 Bohr`** (`SA(2)-CMS-PDFT`, minimum gap `0.028 eV`; `6.30 -> 3.30 -> 1.53 -> 1.00 -> 0.59 -> 0.028 -> 0.36 -> 0.63 eV`).
+- **`EO -> AA` `TS1` `C1–O1` stretch (`4.20..4.65 Bohr`, `SZ/STO-6G`, `ftPBE`, `grid_level=4`, `7/7` converged):** Completely smooth with zero two-sheet switching seam (`cms_e_sa = -152.7381 -> -152.7639 Ha`, `cms_gap = 5.91 -> 6.48 eV`, `diabatize_grad_norm <= 6.6e-16`).
+- **`NO/Ni2` PR #127 7-point screening grid (`R = 2.50..3.85 Bohr`, `ftPBE`, `s1`, `grid_level=4`, `7/7` converged):** All points converged cleanly (`diabatize_grad_norm <= 4.8e-15`).
+- **9-atom `Ni4/Ni9(100)` `CAS(11e,11o)` benchmark (`R = 3.0600 Bohr`, `fci_n_threads=4`):** Setup alone (`exact_backprojected` `ao2mo` on `205 -> 70` AOs) measured **`205.4 s`/point** (`~50–85 min` projected for 7 points locally). The fixed `--include-ni100-7pt` driver in `tools/run_stage_m4_cms_pdft_scans.py` is ready for a dedicated follow-up GCP/local campaign; **Dec 16 `NO/Ni(100)` closure remains in force** per Ruling `M-R5` pending that 9-atom 7-point `SA(2)-CMS-PDFT` verification and Stage M5 `SA-CPMCSCF`.
 
 ---
 
