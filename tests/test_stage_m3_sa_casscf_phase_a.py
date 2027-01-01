@@ -384,6 +384,41 @@ def test_sa2_fortran_fci_apply_h_act_sym_parity_and_ritz_warm_start() -> None:
             assert abs(s2_f[r] - s2_py[r]) <= 1.0e-10
             assert abs(float(np.sum(cvs_f[r] * cvs_py[r]))) >= 1.0 - 1.0e-10
 
+    # Exercise num_dets > 512 (lib.davidson1 branch): nact=7, (3,3) -> 35*35 = 1225 dets
+    nact7 = 7
+    A7 = rng.standard_normal((nact7, nact7))
+    h1_7 = 0.5 * (A7 + A7.T)
+    T7 = rng.standard_normal((nact7, nact7, nact7, nact7))
+    eri7 = 0.125 * (
+        T7 + T7.transpose(1, 0, 2, 3) + T7.transpose(0, 1, 3, 2) + T7.transpose(1, 0, 3, 2)
+        + T7.transpose(2, 3, 0, 1) + T7.transpose(3, 2, 0, 1) + T7.transpose(2, 3, 1, 0) + T7.transpose(3, 2, 1, 0)
+    )
+    eng7 = _get_fortran_fci_engine(nact7, (3, 3))
+    e7_py, cvs7_py, es7_py, s27_py = _fci_state_averaged(
+        h1_7, eri7, nact7, (3, 3), 0.0, [0.6, 0.4],
+        use_fortran=False, fortran_det_threshold=512, conv_tol=1.0e-12,
+    )
+    if eng7 is not None:
+        e7_f, cvs7_f, es7_f, s27_f = _fci_state_averaged(
+            h1_7, eri7, nact7, (3, 3), 0.0, [0.6, 0.4],
+            use_fortran=True, fortran_det_threshold=512, conv_tol=1.0e-12,
+        )
+        assert abs(e7_f - e7_py) <= 1.0e-11
+        for r in range(2):
+            assert abs(es7_f[r] - es7_py[r]) <= 1.0e-11
+            assert abs(s27_f[r] - s27_py[r]) <= 1.0e-10
+            assert abs(float(np.sum(cvs7_f[r] * cvs7_py[r]))) >= 1.0 - 1.0e-10
+        # Warm-started call on the lib.davidson1 branch
+        e7_w, cvs7_w, es7_w, s27_w = _fci_state_averaged(
+            h1_7, eri7, nact7, (3, 3), 0.0, [0.6, 0.4],
+            ci0_list_guess=cvs7_f, use_fortran=True, fortran_det_threshold=512, conv_tol=1.0e-12,
+        )
+        assert abs(e7_w - e7_py) <= 1.0e-11
+        for r in range(2):
+            assert abs(es7_w[r] - es7_py[r]) <= 1.0e-11
+            assert abs(s27_w[r] - s27_py[r]) <= 1.0e-10
+            assert abs(float(np.sum(cvs7_w[r] * cvs7_py[r]))) >= 1.0 - 1.0e-10
+
     # Verify multi-root Ritz warm-start persists list of N vectors in ci_state[0]
     dk = _make_deloc_deck(
         [

@@ -25,6 +25,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from itertools import product
 import math
+import os
+import time
 from typing import Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -679,9 +681,9 @@ def _fci_state_averaged(
         def _hop(v_flat: np.ndarray) -> np.ndarray:
             hv = _h_phys(v_flat)
             if spin_shift > 0.0:
+                # Linear PSD spin penalty: S^2 >= S_min(S_min+1) on M_S = (na - nb)/2, vanishing iff S == S_min.
                 s2v = fci.spin_op.contract_ss(v_flat.reshape(na, nb), nact, nelec_act).ravel() - ss_tgt * v_flat
-                s2s2v = fci.spin_op.contract_ss(s2v.reshape(na, nb), nact, nelec_act).ravel() - ss_tgt * s2v
-                hv = hv + float(spin_shift) * s2s2v
+                hv = hv + float(spin_shift) * s2v
             return hv
 
         if use_warm:
@@ -700,7 +702,7 @@ def _fci_state_averaged(
                     S2p[:, j] = sj[addr]
                 S2p = 0.5 * (S2p + S2p.T)
                 Dp = S2p - ss_tgt * np.eye(psize, dtype=float)
-                Hp = 0.5 * ((Hp + float(spin_shift) * (Dp @ Dp)) + (Hp + float(spin_shift) * (Dp @ Dp)).T)
+                Hp = 0.5 * ((Hp + float(spin_shift) * Dp) + (Hp + float(spin_shift) * Dp).T)
             _, pv = np.linalg.eigh(Hp)
             x0_raw = []
             for r in range(nroots):
@@ -734,7 +736,7 @@ def _fci_state_averaged(
             denom = np.where(np.abs(denom) > 1.0e-4, denom, np.where(denom >= 0.0, 1.0e-4, -1.0e-4))
             return dx / denom
 
-        _, cvs = lib.davidson1(
+        _, _, cvs = lib.davidson1(
             lambda xs: [_hop(x) for x in xs],
             x0_list,
             _precond,
@@ -799,12 +801,11 @@ def _fci_state_averaged(
     raw_vecs = []
     raw_e = []
     raw_s2 = []
+    h2e_phys = fci.direct_spin1.absorb_h1e(h1_s, eri_s8, nact, nelec_act, 0.5)
     for cv_raw in cvs_list[:nroots]:
         cv = np.asarray(cv_raw, dtype=float).reshape(na, nb)
         cv = cv / float(np.linalg.norm(cv))
-        hc = fci.direct_spin1.contract_1e(h1_s, cv, nact, nelec_act) + fci.direct_spin1.contract_2e(
-            eri_s8, cv, nact, nelec_act
-        )
+        hc = fci.direct_spin1.contract_2e(h2e_phys, cv, nact, nelec_act)
         raw_vecs.append(cv)
         raw_e.append(float(np.sum(cv * hc) + ecore))
         raw_s2.append(float(fci.spin_op.spin_square0(cv, nact, nelec_act)[0]))
@@ -3912,6 +3913,9 @@ class MaskedVB:
         # Build O(N_AO^2) generalized-Fock diagonal preconditioner in each F_p eigenbasis
         # (Decision A2: eliminates core-vs-valence Hessian conditioning spread).
         precond_apply = self._build_fock_preconditioner(u0_parts, F_list)
+        _prog_log = os.environ.get("PHATPSY_PROGRESS_LOG") == "1"
+        _eval_cnt = [0]
+        _t_last = [time.perf_counter()]
 
         def _eval_u(u_parts: List[np.ndarray]):
             x_cur = self.unpack_u(u_parts)
@@ -3919,6 +3923,14 @@ class MaskedVB:
             e, gx = self.energy_and_grad(x_cur, ci_state=ci_state)
             if e >= 1.0e7 or not np.isfinite(e):
                 zero_g = [np.zeros_like(u) for u in u_parts]
+                if _prog_log:
+                    now = time.perf_counter()
+                    print(
+                        f"  [masked_vb] eval={_eval_cnt[0]} E={float(e):.8e} |g_proj|_inf=0.000e+00 dt={now - _t_last[0]:.2f}s",
+                        flush=True,
+                    )
+                    _t_last[0] = now
+                    _eval_cnt[0] += 1
                 return float(e), zero_g, ts.Q_T_list
             g_u_proj_parts: List[np.ndarray] = []
             for p, Bp in enumerate(B_list):
@@ -3929,6 +3941,18 @@ class MaskedVB:
                     g_u_proj_parts.append(Q_T @ (Q_T.T @ gu_p))
                 else:
                     g_u_proj_parts.append(np.zeros_like(gu_p))
+            if _prog_log:
+                now = time.perf_counter()
+                g_inf = max(
+                    (float(np.max(np.abs(g))) for g in g_u_proj_parts if g.size),
+                    default=0.0,
+                )
+                print(
+                    f"  [masked_vb] eval={_eval_cnt[0]} E={float(e):.8f} |g_proj|_inf={g_inf:.3e} dt={now - _t_last[0]:.2f}s",
+                    flush=True,
+                )
+                _t_last[0] = now
+                _eval_cnt[0] += 1
             return float(e), g_u_proj_parts, ts.Q_T_list
 
         res, u_opt_parts = riemannian_lbfgs_optimize(

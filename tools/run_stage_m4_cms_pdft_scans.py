@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import copy
 import json
+import resource
 import sys
 import time
 from pathlib import Path
@@ -73,7 +74,7 @@ def _run_ni4_ni9_cms_point(
     grid_level: int = 4,
     max_cycles: int = 80,
     gtol: float = 1.0e-4,
-    warm_x: np.ndarray | None = None,
+    warm_orbs: List[np.ndarray] | None = None,
     ci_state: List[Any] | None = None,
 ) -> Dict[str, Any]:
     from phatpsy.embedding import FrozenEnvironmentAtom, embed_from_full_integrals
@@ -163,6 +164,7 @@ def _run_ni4_ni9_cms_point(
         is_core = identify_core_orbitals(m_strict, roles, atom_of, atom_z_act, all_valence=True)
         m_1hop = expand_masks_by_hops(m_strict, roles, atom_of, adj, 1, is_core_flags=is_core)
         t_setup = time.perf_counter() - t0
+        print(f"  [phase] pt={pt['point_index']} R={pt['r_no_bohr']:.4f} setup done in {t_setup:.2f}s (masks={[len(m) for m in m_1hop]})", flush=True)
 
         ci_cfg = {
             "mode": "cas",
@@ -171,13 +173,19 @@ def _run_ni4_ni9_cms_point(
             "use_fortran_kernel": True,
         }
         mdl = MaskedVB(ints, roles, m_1hop, nelec_act, ci_solver_config=ci_cfg)
-        x0 = mdl.pack(x0_seed) if warm_x is None else warm_x
+        x0 = mdl.pack(x0_seed) if warm_orbs is None else mdl.pack(warm_orbs)
         ci_st = ci_state if ci_state is not None else [None]
         t_opt0 = time.perf_counter()
         opt_res = mdl.optimize(x0, maxiter=int(max_cycles), gtol=float(gtol), ci_state=ci_st)
         t_opt = time.perf_counter() - t_opt0
+        print(
+            f"  [phase] pt={pt['point_index']} R={pt['r_no_bohr']:.4f} opt done in {t_opt:.2f}s "
+            f"(conv={opt_res.success} nit={getattr(opt_res, 'nit', -1)} g={opt_res.grad_norm_proj:.3e} E={opt_res.fun:.8f})",
+            flush=True,
+        )
 
-        Xi_opt, Xa_opt = mdl.split_spaces(opt_res.x)
+        orbs_opt = mdl.orbitals(opt_res.x)
+        Xi_opt, Xa_opt = mdl.spaces(orbs_opt)
         Ci_opt, Ca_opt = _orthonormalize_spaces(Xi_opt, Xa_opt, ints.S)
         civecs = list(ci_st[0]) if isinstance(ci_st[0], list) and len(ci_st[0]) == 2 else None
         if civecs is None:
@@ -208,25 +216,40 @@ def _run_ni4_ni9_cms_point(
             fci_n_threads=int(fci_n_threads),
         )
         t_cms = time.perf_counter() - t_cms0
+        print(
+            f"  [phase] pt={pt['point_index']} R={pt['r_no_bohr']:.4f} cms done in {t_cms:.2f}s "
+            f"(E0={cms.root_energies_ha[0]:.8f} E1={cms.root_energies_ha[1]:.8f} gap={cms.excitation_energies_ev[1]:.4f} eV diab_conv={cms.diabatize_converged})",
+            flush=True,
+        )
+        ru_max = float(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss)
+        peak_rss_mb = ru_max / (1024.0 * 1024.0) if sys.platform == "darwin" else ru_max / 1024.0
         return {
             "point_index": int(pt["point_index"]),
             "r_no_bohr": float(pt["r_no_bohr"]),
             "sa_converged": bool(opt_res.success),
+            "sa_nit": int(getattr(opt_res, "nit", -1)),
+            "sa_stop_reason": str(getattr(opt_res, "stop_reason", "")),
             "sa_grad_norm_proj": float(opt_res.grad_norm_proj),
             "sa_e_ha": float(opt_res.fun),
             "cas_root_energies_ha": list(cms.cas_root_energies_ha),
+            "cas_gap_ev": float((cms.cas_root_energies_ha[1] - cms.cas_root_energies_ha[0]) * HARTREE_TO_EV),
             "cms_e_sa_ha": float(cms.sa_energy_ha),
             "cms_e0_ha": float(cms.root_energies_ha[0]),
             "cms_e1_ha": float(cms.root_energies_ha[1]),
             "cms_gap_ev": float(cms.excitation_energies_ev[1]),
+            "heff_cas_ha": cms.heff_cas_ha,
+            "heff_pdft_ha": cms.heff_pdft_ha,
+            "diabat_rotation": cms.diabat_rotation,
             "diabatize_converged": bool(cms.diabatize_converged),
             "diabatize_grad_norm": float(cms.diabatize_grad_norm),
             "q_aa_ha": float(cms.q_aa_ha),
+            "mask_lens": [int(len(m)) for m in m_1hop],
+            "peak_rss_mb": float(peak_rss_mb),
             "setup_time_s": float(t_setup),
             "opt_time_s": float(t_opt),
             "cms_time_s": float(t_cms),
             "wall_time_s": float(time.perf_counter() - t0),
-            "_x_opt": opt_res.x.copy(),
+            "_orbs_opt": [o.copy() for o in orbs_opt],
             "_ci_state": [c.copy() for c in civecs],
         }
     finally:
@@ -236,7 +259,13 @@ def _run_ni4_ni9_cms_point(
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--bench-ni100", action="store_true", help="Benchmark 1 Ni4/Ni9(100) CAS(11,11) point (R=3.06 Bohr).")
+    parser.add_argument("--ni100-7pt-only", action="store_true", help="Run ONLY the 7-point Ni4/Ni9(100) CAS(11,11) SA(2)+CMS-PDFT scan.")
     parser.add_argument("--include-ni100-7pt", action="store_true", help="Include full 7-point Ni4/Ni9(100) CAS(11,11) grid.")
+    parser.add_argument("--max-cycles", type=int, default=80, help="Max SA-CASSCF Riemannian L-BFGS cycles per point.")
+    parser.add_argument("--max-cycles-init", type=int, default=150, help="Max SA-CASSCF cycles for cold anchor pt 1 (R=2.78 Bohr).")
+    parser.add_argument("--gtol", type=float, default=1.0e-4, help="SA-CASSCF projected gradient tolerance.")
+    parser.add_argument("--checkpoint-dir", type=str, default="", help="Optional directory to save/resume pt_{idx}.json/.npz checkpoints.")
+    parser.add_argument("--out", type=str, default=str(REPO_ROOT / "data" / "diagnostics" / "no_ni100_sa2_cms_pdft_7pt.json"), help="Output JSON path for --ni100-7pt-only.")
     parser.add_argument("--fci-threads", type=int, default=4)
     args = parser.parse_args()
 
@@ -245,10 +274,121 @@ def main() -> None:
     if args.bench_ni100:
         geoms = build_stretch_geometries()
         pt = geoms[2]  # R = 3.0600 Bohr
-        print(f"Benchmarking Ni4/Ni9(100) CAS(11,11) SA(2)+CMS-PDFT at R={pt['r_no_bohr']:.4f} Bohr (threads={args.fci_threads})...", flush=True)
-        row = _run_ni4_ni9_cms_point(pt, fci_n_threads=args.fci_threads, grid_level=4, max_cycles=80, gtol=1.0e-4)
+        print(f"Benchmarking Ni4/Ni9(100) CAS(11,11) SA(2)+CMS-PDFT at R={pt['r_no_bohr']:.4f} Bohr (threads={args.fci_threads}, max_cycles={args.max_cycles}, gtol={args.gtol})...", flush=True)
+        row = _run_ni4_ni9_cms_point(
+            pt, fci_n_threads=args.fci_threads, grid_level=4, max_cycles=args.max_cycles, gtol=args.gtol
+        )
         row_clean = {k: v for k, v in row.items() if not k.startswith("_")}
         print(json.dumps(row_clean, indent=2), flush=True)
+        return
+
+    if args.ni100_7pt_only:
+        t0_7 = time.perf_counter()
+        geoms = build_stretch_geometries()
+        out_path = Path(args.out)
+        out_path.parent.mkdir(parents=True, exist_ok=True)
+        ckpt_dir = Path(args.checkpoint_dir) if args.checkpoint_dir else None
+        if ckpt_dir is not None:
+            ckpt_dir.mkdir(parents=True, exist_ok=True)
+        out_7: Dict[str, Any] = {
+            "schema_version": "1.0",
+            "stage": "Track1_NO_Ni100_M_R5_SA2_CMS_PDFT_7pt",
+            "method": "SA(2)-MaskedVB CAS(11e,11o) mask_hops=1 + CMS-PDFT (ftPBE, slab_mode=s1, grid=4)",
+            "basis": "SZ/STO-6G",
+            "net_spin": 3,
+            "functional": "ftpbe",
+            "slab_mode": "s1",
+            "grid_level": 4,
+            "weights": [0.5, 0.5],
+            "fci_threads": int(args.fci_threads),
+            "max_cycles_init": int(args.max_cycles_init),
+            "max_cycles": int(args.max_cycles),
+            "gtol": float(args.gtol),
+            "schedule": "outward_from_pt1: [1,2,3,4,5,6] then [0] seeded from pt1",
+            "diagnostic_only": True,
+            "points": [],
+        }
+
+        def _run_or_resume(
+            pt_idx: int,
+            *,
+            max_cyc: int,
+            warm_orbs_in: List[np.ndarray] | None,
+            ci_st_in: List[Any] | None,
+        ) -> tuple[Dict[str, Any], List[np.ndarray], List[Any]]:
+            pt = geoms[pt_idx]
+            ckpt_json = ckpt_dir / f"pt_{pt_idx}.json" if ckpt_dir is not None else None
+            ckpt_npz = ckpt_dir / f"pt_{pt_idx}.npz" if ckpt_dir is not None else None
+            if ckpt_json is not None and ckpt_npz is not None and ckpt_json.exists() and ckpt_npz.exists():
+                row_loaded = json.loads(ckpt_json.read_text())
+                with np.load(ckpt_npz) as zf:
+                    orbs_arr = np.asarray(zf["orbs_opt"], dtype=float)
+                    orbs_loaded = [orbs_arr[k].copy() for k in range(orbs_arr.shape[0])]
+                    ci_loaded = [np.asarray(zf["civec_0"], dtype=float), np.asarray(zf["civec_1"], dtype=float)]
+                print(
+                    f"[7pt] Resumed pt {pt_idx} R={row_loaded['r_no_bohr']:.4f} from {ckpt_json} "
+                    f"(conv={row_loaded['sa_converged']} CMS_E0={row_loaded['cms_e0_ha']:.6f})",
+                    flush=True,
+                )
+                return row_loaded, orbs_loaded, ci_loaded
+
+            seed_tag = "cold" if warm_orbs_in is None else "warm"
+            print(f"[7pt] Running pt {pt_idx} R={pt['r_no_bohr']:.4f} Bohr ({seed_tag}, max_cycles={max_cyc})...", flush=True)
+            row_run = _run_ni4_ni9_cms_point(
+                pt,
+                fci_n_threads=args.fci_threads,
+                grid_level=4,
+                max_cycles=max_cyc,
+                gtol=args.gtol,
+                warm_orbs=warm_orbs_in,
+                ci_state=ci_st_in,
+            )
+            orbs_out = row_run.pop("_orbs_opt")
+            ci_out = row_run.pop("_ci_state")
+            if ckpt_json is not None and ckpt_npz is not None:
+                ckpt_json.write_text(json.dumps(row_run, indent=2) + "\n")
+                np.savez_compressed(
+                    ckpt_npz,
+                    orbs_opt=np.asarray(orbs_out, dtype=float),
+                    civec_0=np.asarray(ci_out[0], dtype=float),
+                    civec_1=np.asarray(ci_out[1], dtype=float),
+                )
+            print(
+                f"[7pt] Done pt {row_run['point_index']} R={row_run['r_no_bohr']:.4f} "
+                f"conv={row_run['sa_converged']} nit={row_run['sa_nit']} g={row_run['sa_grad_norm_proj']:.3e} "
+                f"CMS_E0={row_run['cms_e0_ha']:.6f} CMS_E1={row_run['cms_e1_ha']:.6f} "
+                f"gap={row_run['cms_gap_ev']:.4f} eV diab_conv={row_run['diabatize_converged']} "
+                f"t={row_run['wall_time_s']:.1f}s rss={row_run['peak_rss_mb']:.0f}MB",
+                flush=True,
+            )
+            return row_run, orbs_out, ci_out
+
+        def _flush(row_add: Dict[str, Any]) -> None:
+            out_7["points"] = [p for p in out_7["points"] if int(p["point_index"]) != int(row_add["point_index"])]
+            out_7["points"].append(row_add)
+            out_7["points"].sort(key=lambda p: int(p["point_index"]))
+            out_7["wall_time_s"] = float(time.perf_counter() - t0_7)
+            out_path.write_text(json.dumps(out_7, indent=2) + "\n")
+
+        # Branch A: outward stretch [1, 2, 3, 4, 5, 6] starting cold at pt 1 (R=2.78 Bohr)
+        pt1_orbs: List[np.ndarray] | None = None
+        pt1_ci: List[Any] | None = None
+        warm_orbs: List[np.ndarray] | None = None
+        ci_st: List[Any] | None = None
+        for idx in (1, 2, 3, 4, 5, 6):
+            mc = int(args.max_cycles_init) if idx == 1 else int(args.max_cycles)
+            row_i, orbs_i, ci_i = _run_or_resume(idx, max_cyc=mc, warm_orbs_in=warm_orbs, ci_st_in=ci_st)
+            _flush(row_i)
+            if idx == 1:
+                pt1_orbs = orbs_i
+                pt1_ci = ci_i
+            warm_orbs = orbs_i
+            ci_st = [ci_i]
+
+        # Branch B: inward compression [0] (R=2.50 Bohr) seeded from pt 1
+        row_0, _, _ = _run_or_resume(0, max_cyc=int(args.max_cycles), warm_orbs_in=pt1_orbs, ci_st_in=([pt1_ci] if pt1_ci is not None else None))
+        _flush(row_0)
+        print(f"Wrote {out_path} in {out_7['wall_time_s']:.2f}s", flush=True)
         return
 
     t0 = time.perf_counter()
@@ -323,14 +463,14 @@ def main() -> None:
     # 3. NO/Ni(100) TS_diss 7-point PR #127 grid (optional full 9-atom Ni4/Ni9 or NO/Ni2 screening)
     if args.include_ni100_7pt:
         geoms = build_stretch_geometries()
-        warm_x = None
+        warm_orbs = None
         ci_st = None
         for pt in geoms:
             row = _run_ni4_ni9_cms_point(
-                pt, fci_n_threads=args.fci_threads, grid_level=4, max_cycles=80, gtol=1.0e-4,
-                warm_x=warm_x, ci_state=ci_st,
+                pt, fci_n_threads=args.fci_threads, grid_level=4, max_cycles=args.max_cycles, gtol=args.gtol,
+                warm_orbs=warm_orbs, ci_state=ci_st,
             )
-            warm_x = row.pop("_x_opt")
+            warm_orbs = row.pop("_orbs_opt")
             ci_st = [row.pop("_ci_state")]
             out["no_ni100_ts_diss_scan"].append(row)
             print("Ni4/Ni9:", row, flush=True)
