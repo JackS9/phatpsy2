@@ -1,7 +1,7 @@
 # Transition-Metal Flagship Methodology Unblocking Plan
 
 !!! info "Plan Status"
-    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stages M1–M6 merged (PRs #164–#169: `62c36fc`, `fc455eb`, `b025a41`, `a181908`, `f77e523`, `a6affcd`); `_fci_state_averaged` fixes merged (PR #170, `70c93ca`); Track 1 `M-R5` Step 1 diagnostic merged (PR #171, `a6c54a6`); Track 1 Step B R11 spin-resolved spectator benchmark complete (PR open for review; Dec 16 `NO/Ni(100)` closure remains in force)
+    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stages M1–M6 merged (PRs #164–#169: `62c36fc`, `fc455eb`, `b025a41`, `a181908`, `f77e523`, `a6affcd`); `_fci_state_averaged` fixes merged (PR #170, `70c93ca`); Track 1 `M-R5` Step 1 diagnostic merged (PR #171, `a6c54a6`); Track 1 Step B R11 spin-resolved spectator benchmark merged (PR #172, `e4253bc`); `M6.5` `EO -> AA` full-`DZP` showcase refresh merged (PR #173, `bab6ded`); Track 4 `EO -> AA` `DZP` `TS1` multi-state validation complete (PR open for review; Dec 16 `NO/Ni(100)` closure remains in force)
     - **Base Commit:** `8b9c9a6` (PR #162 `gcp_phatpsy_deploy_pipeline`) + GCP 12-hr / `$100/mo` / `OMP_NUM_THREADS=4` update (Dec 30, 2026)
     - **Governing Specs:** `docs/development/flagship-revisit-audit.md` (original audit `R1`–`R10`, Q&A, Dec 30 interim rulings), `docs/development/spin-catalysis-flagship-acceptance-spec.md` (Nov 22, 2026), `docs/development/super-cycle-audit.md`, `docs/development/spectator-library-audit.md`, `docs/development/valence-config-ci-audit.md`, `docs/development/gcp-deployment-plan.md`
     - **MkDocs Nav:** Intentionally excluded from `mkdocs.yml` `nav` per `docs/development/` plans-of-record convention.
@@ -361,6 +361,37 @@ Switched `Ni4/Ni9(100)` from legacy frozen atomic-ROHF `Ni(3d^10)` spectators to
 
 !!! note "Dec 16 `NO/Ni(100)` Closure Remains in Force"
     Because `SA(2)-CASSCF` and `CMS-PDFT` (`ftPBE // SA(2)-CAS`) disagree on both ground spin sector (`9/7` vs. `5/3`) and dissociation sign (`+0.515` vs. `-3.230 eV`), blind `SA(2)-CASSCF` optimization risks following the wrong PES. **The Dec 16 `NO/Ni(100)` closure remains in force** pending R11 `R9b` (`OO-MC-PDFT`) verification and the explicit `TS_diss` / MECP gate.
+
+### 7.4 Track 4 — `EO -> AA` `DZP` `TS1` Multi-State Validation (`SA(2)-CAS(6e,5o)` + `CMS-PDFT` + `SA-CPMCSCF`, 100% Local)
+
+Diagnosed and resolved the Dec 30 `DZP/STO-6G` `TS1` Attempt 2 `step 15 -> 16` two-sheet switching seam (`data/diagnostics/eo_to_aa_dzp_ts1_multistate.json`, `tools/run_eo_aa_dzp_ts1_multistate.py`, **`$0` GCP**; `data/showcase/eo_to_aa_showcase.json` kept untouched at `CAS(4,4)` pending review):
+
+- **Stage 1 — `CAS(4,4)` two-sheet hysteresis proof:** Backward continuation from `step 16` (`Sheet B`: `NOONs = [1.9828, 1.0000, 0.9997, 0.0175]`, matching `BIRAD`) crosses forward `Sheet A` (`^1A'` $\sigma/\sigma^*$) strictly between **`step 13` (`R = 4.4743 Bohr`, `B - A = +0.2112 mHa`) and `step 14` (`R = 4.4868 Bohr`, `B - A = -0.3090 mHa`)**. `Sheet A` remained metastable `-0.8236 mHa` above `Sheet B` at `step 15` before snapping to `Sheet B` at `step 16` (`0.0000 mHa`). Because the two sheets swap an inactive `O1` lone pair into the active space, `SA(2)-CAS(4,4)` averages with a `+4.50 eV` ionic root instead of `Sheet B`.
+- **Stage 2 — `CAS(6e,5o)` `SA(2)-CASSCF` + `CMS-PDFT` (`ftPBE`, `grid=4`) smooth profile:** Promoting the second `O1` lone pair into the reactive space (`9` inactive + `5` active on `{C1, C2, O1, H3}`, `100` dets) puts both near-degenerate singlet states in one CI space. All `11/11` points (`EO`, `step 0..16`, `frac 0.25/0.50/0.75`, `BIRAD`) converged with `diabatize_converged = True` (`grad_norm <= 7.3e-15`):
+
+| Point | `R(C1–O1)` (Bohr) | `SA(2)` `E0` rel `EO` (kcal/mol) | `SA(2)` gap (eV) | `CMS-PDFT` `E0` rel `EO` (kcal/mol) | `CMS` gap (eV) | `rot` (deg) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `EO` (anchor) | `2.8774` | `0.000` | `8.015` | `0.000` | `8.059` | `-0.47` |
+| `step 0` | `4.2593` | `+30.171` | `0.430` | `+56.438` | `0.506` | `-2.30` |
+| `step 5` | `4.3664` | `+31.422` | `0.254` | `+58.923` | `0.288` | `-8.64` |
+| `step 10` | `4.4382` | `+32.492` | `0.140` | `+60.882` | `0.145` | `-18.60` |
+| `step 14` | `4.4868` | `+33.140` | `0.072` | `+62.071` | `0.067` | `-31.50` |
+| `step 15` *(diab. cross.)* | `4.5013` | `+33.254` | `0.057` | `+62.260` | `0.056` | `-37.90` |
+| **`step 16`** *(peak)* | `4.5210` | **`+33.303`** | `0.046` | **`+62.306`** | `0.054` | `-40.10` |
+| `interp 0.25` | `4.5411` | `+33.17` | `0.045` | `+62.14` | `0.069` | — |
+| `interp 0.50` | `4.5625` | `+32.94` | `0.060` | `+61.90` | `0.094` | — |
+| `interp 0.75` | `4.5851` | `+32.72` | `0.081` | `+61.65` | `0.122` | — |
+| `BIRAD` (anchor) | `4.6088` | `+32.561` | `0.104` | `+61.414` | `0.151` | `+3.14` |
+
+*(Smooth peak sits **`+0.742 kcal/mol`** (`SA(2)`) / **`+0.892 kcal/mol`** (`CMS-PDFT`) above `BIRAD`; the `CMS-PDFT` diabatic crossing `H_11 - H_00 = -0.116 mHa`, `H_01 = -1.02 mHa` falls directly at `step 15`.)*
+
+- **Stage 3 — Independent oracles (`SA-CPMCSCF` FD & pure-singlet `PySCF SA(2)-CASSCF(6,5)`):**
+  - **Analytical `SA-CPMCSCF` vs. central FD (`h = 2e-4 Bohr`, `step 15`):** **`max |err| = 1.619e-07 Ha/Bohr`** (`O1_z`: `8.04e-08 / 9.20e-08`; `C1_x`: `1.62e-07 / 1.50e-07`; `||h_01|| = 0.011875 Ha/Bohr`) — **`6×` inside the `1e-6` gate**.
+  - **Pure-singlet `PySCF SA(2)-CASSCF(6,5)/DZP` parity:** Unconstrained PySCF `state_average_([0.5, 0.5])` mixed one `S=0` singlet and one `S=1` triplet (`⟨S²⟩ = 1.0000`). Enforcing pure singlet via `mc.fix_spin_(ss=0.0, shift=0.5)` (`⟨S²⟩ <= 3.1e-11`) yielded **exact `0.00000000 Ha` parity** against PHATPSY `deloc SA(2)-OO-CAS(6,5)` across all three geometries (`EO`: `-152.73797615`, `BIRAD`: `-152.81147577`, `TS1_step15`: `-152.81194104 Ha`).
+- **Stage 4 — Codimension-2 same-spin Harvey MECP diagnostic:** Starting from `step 16`, 1D Harvey projected-gradient MECP (`cpmcscf_rtol=1e-6`, `compute_nacme=False`) reduced `||g_tan||_inf` from `1.82e-02` to `7.21e-03 Ha/Bohr` and hit a minimum gap of **`|ΔE| = 8.36e-04 Ha` (`0.0227 eV`) at `it 2`**, then entered a clean 2-cycle oscillation (`1.65 ↔ 1.25 mHa` across `it 5–8`). Physically, same-spin (`S=0/S=0`) adiabatic crossings with nonzero derivative coupling (`||h_01|| = 0.0119 Ha/Bohr`) are **codimension-2** (requiring both `x1 = g1 - g0` and `h_01` to vanish), whereas 1D Harvey MECP closes `x1` alone.
+
+!!! tip "Track 4 Validation Verdict"
+    Stages `M3`–`M5` (`SA(2)-CASSCF`, `CMS-PDFT`, and `SA-CPMCSCF`) **passed every physics and oracle gate** on the real `DZP` `EO -> AA` `TS1` switching seam (`0.00000000 Ha` PySCF `S=0` parity, `1.62e-07 Ha/Bohr` FD gradient parity, cusp-free `11/11` `CMS-PDFT` peak). `TS1` in the `CAS(4,4)` showcase dataset remains honestly labeled until a dedicated `CAS(6,5)` showcase ruling is requested. Ready for **Track 1 Step C** (`NO/Ni4/Ni9(100)` R11 gate).
 
 ---
 
