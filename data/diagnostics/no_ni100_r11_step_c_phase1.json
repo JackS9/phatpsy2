@@ -1,0 +1,248 @@
+{
+  "schema_version": "1.0",
+  "stage": "Track1_StepC_PhaseC1_R11_SizeConsistent_SS_R9b",
+  "started_utc": "2027-01-02T03:09:50+00:00",
+  "spectators": {
+    "Ni5": "library://Ni_bulk_fcc_single_config_SZ",
+    "Ni6..Ni13": "library://Ni_surface_100_fcc_SZ",
+    "update": "frozen"
+  },
+  "functional": "ftpbe",
+  "slab_mode": "s1",
+  "grid_level": 4,
+  "mask_hops": 1,
+  "fci_threads": 8,
+  "dec16_closure_status": "REMAINS_IN_FORCE",
+  "gcp_cost_usd": 0.0,
+  "clean_slab_hop1": {
+    "net_spin": 8,
+    "mask_hops": 1,
+    "unrelaxed": {
+      "converged": true,
+      "stop_reason": "converged",
+      "grad_norm": 0.00042254321629188013,
+      "cas_e_ha": -19520.77604493,
+      "mc_pdft_e_ha": -19534.57014496,
+      "active_spins": {
+        "per_active_atom_spin": {
+          "Ni1": 2.0039,
+          "Ni2": 2.0039,
+          "Ni3": 2.0039,
+          "Ni4": 2.0039
+        },
+        "total_active_ni_spin": 8.0157
+      },
+      "wall_time_s": 154.01
+    },
+    "r9b_oo": {
+      "cas_e_ha": -19520.77605133,
+      "oo": {
+        "oo_converged": false,
+        "oo_stop_reason": "energy_increase",
+        "oo_grad_norm": 0.09147154030597605,
+        "oo_n_iter": 0,
+        "e_pdft_0_ha": -19534.57015156,
+        "e_pdft_final_ha": -19534.57015156,
+        "delta_oo_mha": 0.0,
+        "tail_weights": {
+          "mask_hops": 1.0,
+          "mean_tail_weight_valence": 0.012769,
+          "max_tail_weight_valence": 0.076464,
+          "mean_tail_weight_active": 6.9e-05,
+          "max_tail_weight_active": 7e-05,
+          "locality_budget_threshold": 0.15,
+          "conjugated_pi_delocalization_warning": false,
+          "warning_message": null
+        }
+      },
+      "wall_time_s": 119.09
+    }
+  },
+  "updated_utc": "2027-01-02T04:07:22+00:00",
+  "peak_rss_mb": 6003.85,
+  "gas_no_ss": {
+    "net_spin": 1,
+    "r_no_bohr": 2.1747,
+    "unrelaxed": {
+      "converged": true,
+      "cas_e_ha": -128.79601121,
+      "mc_pdft_e_ha": -129.43134039
+    },
+    "oo": {
+      "cas_e_ha": -128.79601121,
+      "oo": {
+        "oo_converged": true,
+        "oo_stop_reason": "converged",
+        "oo_grad_norm": 4.575782988206226e-07,
+        "oo_n_iter": 8,
+        "e_pdft_0_ha": -129.43133995,
+        "e_pdft_final_ha": -129.44360152,
+        "delta_oo_mha": -12.2616,
+        "tail_weights": null
+      }
+    },
+    "wall_time_s": 5.9
+  },
+  "ss_anchors": {
+    "NO_eta2_precursor": {
+      "9": {
+        "net_spin": 9,
+        "n_determinants": 121,
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0004762314207434163,
+        "cas_e_ha": -19649.75572142,
+        "mc_pdft_e_ha": -19664.23165591,
+        "active_spins": {
+          "per_active_atom_spin": {
+            "Ni1": 1.0032,
+            "Ni2": 2.9204,
+            "Ni3": 2.0033,
+            "Ni4": 2.8374,
+            "N1": 0.1307,
+            "O1": 0.2325
+          },
+          "total_active_ni_spin": 8.7643
+        },
+        "wall_time_s": 165.42,
+        "peak_rss_mb": 5576.59
+      },
+      "7": {
+        "net_spin": 7,
+        "n_determinants": 3025,
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0003053032840877151,
+        "cas_e_ha": -19649.73507364,
+        "mc_pdft_e_ha": -19664.27962437,
+        "active_spins": {
+          "per_active_atom_spin": {
+            "Ni1": 1.0059,
+            "Ni2": 1.0327,
+            "Ni3": 1.9931,
+            "Ni4": 2.8481,
+            "N1": -0.0545,
+            "O1": 0.2008
+          },
+          "total_active_ni_spin": 6.8799
+        },
+        "wall_time_s": 189.0,
+        "peak_rss_mb": 5576.59
+      },
+      "5": {
+        "net_spin": 5,
+        "n_determinants": 27225,
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0004410951758576362,
+        "cas_e_ha": -19649.70998741,
+        "mc_pdft_e_ha": -19664.3186374,
+        "active_spins": {
+          "per_active_atom_spin": {
+            "Ni1": 1.0048,
+            "Ni2": 1.0238,
+            "Ni3": 1.9963,
+            "Ni4": 1.0583,
+            "N1": -0.0409,
+            "O1": -0.0619
+          },
+          "total_active_ni_spin": 5.0832
+        },
+        "wall_time_s": 294.57,
+        "peak_rss_mb": 5576.59
+      }
+    },
+    "NO_desorbed_z15": {
+      "9": {
+        "net_spin": 9,
+        "n_determinants": 121,
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.00023607099178577184,
+        "cas_e_ha": -19649.52493081,
+        "mc_pdft_e_ha": -19663.82631709,
+        "active_spins": {
+          "per_active_atom_spin": {
+            "Ni1": 2.004,
+            "Ni2": 2.004,
+            "Ni3": 2.004,
+            "Ni4": 2.004,
+            "N1": 0.6784,
+            "O1": 0.3216
+          },
+          "total_active_ni_spin": 8.016
+        },
+        "wall_time_s": 177.28,
+        "peak_rss_mb": 5402.17
+      },
+      "7": {
+        "net_spin": 7,
+        "n_determinants": 3025,
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.00036366802484644233,
+        "cas_e_ha": -19649.52493125,
+        "mc_pdft_e_ha": -19663.82631752,
+        "active_spins": {
+          "per_active_atom_spin": {
+            "Ni1": 2.004,
+            "Ni2": 2.004,
+            "Ni3": 2.004,
+            "Ni4": 2.004,
+            "N1": -0.6787,
+            "O1": -0.3213
+          },
+          "total_active_ni_spin": 8.016
+        },
+        "wall_time_s": 112.04,
+        "peak_rss_mb": 5912.61
+      },
+      "5": {
+        "net_spin": 5,
+        "n_determinants": 27225,
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0003414701008433931,
+        "cas_e_ha": -19649.52498383,
+        "mc_pdft_e_ha": -19663.82642175,
+        "active_spins": {
+          "per_active_atom_spin": {
+            "Ni1": 0.709,
+            "Ni2": 1.2841,
+            "Ni3": 0.7297,
+            "Ni4": 1.2851,
+            "N1": 0.6791,
+            "O1": 0.3209
+          },
+          "total_active_ni_spin": 4.008
+        },
+        "wall_time_s": 204.47,
+        "peak_rss_mb": 6003.85
+      }
+    },
+    "Probe_3_ridge": {
+      "9": {
+        "net_spin": 9,
+        "n_determinants": 121,
+        "converged": true,
+        "stop_reason": "converged",
+        "grad_norm": 0.0003985124516486476,
+        "cas_e_ha": -19649.67869563,
+        "mc_pdft_e_ha": -19664.21303871,
+        "active_spins": {
+          "per_active_atom_spin": {
+            "Ni1": 1.0082,
+            "Ni2": 2.8871,
+            "Ni3": 1.9763,
+            "Ni4": 2.926,
+            "N1": 0.2184,
+            "O1": 0.1198
+          },
+          "total_active_ni_spin": 8.7977
+        },
+        "wall_time_s": 140.97,
+        "peak_rss_mb": 6003.85
+      }
+    }
+  }
+}

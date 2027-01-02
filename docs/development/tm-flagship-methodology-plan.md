@@ -1,7 +1,7 @@
 # Transition-Metal Flagship Methodology Unblocking Plan
 
 !!! info "Plan Status"
-    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stages M1–M6 merged (PRs #164–#169: `62c36fc`, `fc455eb`, `b025a41`, `a181908`, `f77e523`, `a6affcd`); `_fci_state_averaged` fixes merged (PR #170, `70c93ca`); Track 1 `M-R5` Step 1 diagnostic merged (PR #171, `a6c54a6`); Track 1 Step B R11 spin-resolved spectator benchmark merged (PR #172, `e4253bc`); `M6.5` `EO -> AA` full-`DZP` showcase refresh merged (PR #173, `bab6ded`); Track 4 `EO -> AA` `DZP` `TS1` multi-state validation complete (PR open for review; Dec 16 `NO/Ni(100)` closure remains in force)
+    - **Status:** Approved (All Option A on `M-R1`–`M-R8`, Dec 30, 2026; PR #163 merged at `0db7f28`) — Stages M1–M6 merged (PRs #164–#169: `62c36fc`, `fc455eb`, `b025a41`, `a181908`, `f77e523`, `a6affcd`); `_fci_state_averaged` fixes merged (PR #170, `70c93ca`); Track 1 `M-R5` Step 1 diagnostic merged (PR #171, `a6c54a6`); Track 1 Step B R11 spin-resolved spectator benchmark merged (PR #172, `e4253bc`); `M6.5` `EO -> AA` full-`DZP` showcase refresh merged (PR #173, `bab6ded`); Track 4 `EO -> AA` `DZP` `TS1` multi-state validation merged (PR #174, `ed7dce6`); core-only `exact_backprojected` `MC-PDFT` core-density-drop fix merged (PR #175, `b0bbc90`); Track 1 Step C Phase C1 & 3-atom `Ni1 + NO` control complete (PR open for review; Dec 16 `NO/Ni(100)` closure remains in force)
     - **Base Commit:** `8b9c9a6` (PR #162 `gcp_phatpsy_deploy_pipeline`) + GCP 12-hr / `$100/mo` / `OMP_NUM_THREADS=4` update (Dec 30, 2026)
     - **Governing Specs:** `docs/development/flagship-revisit-audit.md` (original audit `R1`–`R10`, Q&A, Dec 30 interim rulings), `docs/development/spin-catalysis-flagship-acceptance-spec.md` (Nov 22, 2026), `docs/development/super-cycle-audit.md`, `docs/development/spectator-library-audit.md`, `docs/development/valence-config-ci-audit.md`, `docs/development/gcp-deployment-plan.md`
     - **MkDocs Nav:** Intentionally excluded from `mkdocs.yml` `nav` per `docs/development/` plans-of-record convention.
@@ -388,6 +388,34 @@ Diagnosed and resolved the Dec 30 `DZP/STO-6G` `TS1` Attempt 2 `step 15 -> 16` t
 - **Stage 3 — Independent oracles (`SA-CPMCSCF` FD & pure-singlet `PySCF SA(2)-CASSCF(6,5)`):**
   - **Analytical `SA-CPMCSCF` vs. central FD (`h = 2e-4 Bohr`, `step 15`):** **`max |err| = 1.619e-07 Ha/Bohr`** (`O1_z`: `8.04e-08 / 9.20e-08`; `C1_x`: `1.62e-07 / 1.50e-07`; `||h_01|| = 0.011875 Ha/Bohr`) — **`6×` inside the `1e-6` gate**.
   - **Pure-singlet `PySCF SA(2)-CASSCF(6,5)/DZP` parity:** Unconstrained PySCF `state_average_([0.5, 0.5])` mixed one `S=0` singlet and one `S=1` triplet (`⟨S²⟩ = 1.0000`). Enforcing pure singlet via `mc.fix_spin_(ss=0.0, shift=0.5)` (`⟨S²⟩ <= 3.1e-11`) yielded **exact `0.00000000 Ha` parity** against PHATPSY `deloc SA(2)-OO-CAS(6,5)` across all three geometries (`EO`: `-152.73797615`, `BIRAD`: `-152.81147577`, `TS1_step15`: `-152.81194104 Ha`).
+
+### 7.5 Track 1 Step C Phase C1 & 3-Atom `Ni1 + NO` Control (`SZ` vs `DZ`, `CAS` / `ftPBE` / `tPBE` / `PT2` vs `PySCF NEVPT2`)
+
+Executed Phase C1 R11 `NO/Ni4/Ni9(100)` diagnostics (`tools/run_no_ni100_step_c_phase1.py`, `data/diagnostics/no_ni100_r11_step_c_phase1.json`, `$0` GCP) followed by the zero-embedding 3-atom `Ni1 + NO` control (`tools/run_ni1_no_control.py`, `data/diagnostics/ni1_no_control.json`, `$0` GCP; Contract C1 strictly observed, `MC-PDFT` and `PT2` never summed).
+
+- **Phase C1 `NO/Ni4/Ni9(100)` R11 diagnostics (`SZ`, `mask_hops=1`, `s1`, `grid=4`):**
+  - `clean_slab_hop1` (`net_spin=8`): `CAS = -19520.776045 Ha`, `MC-PDFT = -19534.570145 Ha`, symmetric `Ni` total spin `8.0157`.
+  - `NO_desorbed_z15` size-consistency oracle: `s = 9, 7, 5` are exact decoupled `Ni4 + NO`, degenerate to `0.05 mHa` (`CAS = -19649.524931 / .524931 / .524984 Ha`, `MC-PDFT = -19663.826317 / .826318 / .826422 Ha`).
+  - `NO_eta2_precursor` single-state: `s = 9 -> 7 -> 5` (`CAS = -19649.755721 / .735074 / .709987 Ha`, `MC-PDFT = -19664.231656 / .279624 / .318637 Ha`, `165–295 s`/pt).
+  - **3-part root-cause diagnosis:**
+    1. **Bug #1 (FIXED in PR #175, `b0bbc90`):** Non-spectator `core_embedding="exact_backprojected"` decks dropped frozen core densities in `MC-PDFT` (`-5.27 eV` on gas `NO`, `-4.44` to `-9.63 eV` on gas `CO`). All post-PR #175 runs integrate exact `n_elec` (`Ni1 = 28.000000`, `NO = 15.000000`, `Ni1 + NO = 43.000000`).
+    2. **Bug #2 (`SZ` `NO` `pi/pi*` collapse at separation, `+1.3097 eV`):** On `Ni1 + NO(z=15 Bohr)` in `SZ`, **both** `rxn_cas11_11` AND explicit `fragment_separated` specs collapse to `NOONs = [1.9993, 1.0, 1.0, 1.0, 0.0007]` (`dE_sep = +1.3097 eV`), proving the collapse is **not** specific to `build_surface_reaction_vb_specs`. In `DZ` (`convergence=1e-7, max_cycles=300`), `Ni1` converges to `-1506.00833726 Ha` and **both** `rxn_cas11_11` and `fragment_separated` preserve exact `NO` `pi/pi*` correlation (`NOONs = [1.90119, 1.0, 1.0, 1.0, 0.09881]`, **`dE_sep = -0.000000 eV`**, `7e-8 Ha` size consistency).
+    3. **Finding #3 (`SZ` BSSE overbinding + spin-flip bias vs `DZ` & `PySCF NEVPT2`):** Comparing `SZ -> DZ` on bit-identical `STO-6G` basis (`mrpt.NEVPT(mc).kernel()`, `18/18` converged with exact `S²`), minimal `SZ` introduces a **`~4.2–5.1 eV` overbinding shift** even in exact `PySCF CASSCF` and `NEVPT2`, and strongly amplifies spin-splitting sensitivity in constrained `SZ` basins:
+
+| Basis / Geometry | Method / Variant | `E_bind(s=3)` vs `z=15` (eV) | `E_bind(s=1)` vs `z=15` (eV) | `dE(s=1 - s=3)` (eV) |
+| :--- | :--- | :---: | :---: | :---: |
+| `SZ` `bound_atop_z3p5` | `pyscf_casscf` / `pyscf_nevpt2` | `-4.2724` / `-3.0998` | `-4.3350` / `-3.1595` | `-0.0625` / `-0.0597` |
+| `SZ` `bound_atop_z3p5` | `deloc`: `CAS` / `ftPBE` / `tPBE` / `PT2` | `-4.2467` / `-3.1883` / `-3.6852` / `-2.2422` | `-3.9490` / `-2.9608` / `-3.4538` / `-1.9886` | `+0.2977` / `+0.2275` / `+0.2314` / `+0.2537` |
+| `SZ` `bound_atop_z3p5` | `rxn_cas11_11`: `ftPBE` / `tPBE` / `PT2` | `+1.8590` / `+1.8561` / `+1.7187` | `+0.8370` / `+1.0053` / `+2.7906` | `-1.0220` / `-0.8508` / `+1.0719` |
+| `DZ` `bound_atop_z3p5` | `pyscf_casscf` / `pyscf_nevpt2` | `+0.6461` / `+1.0517` | `+0.6375` / `+1.0233` | `-0.0086` / `-0.0284` |
+| `DZ` `bound_atop_z3p5` | `deloc`: `ftPBE` / `tPBE` / `PT2` | `+3.1452` / `+3.2160` / `+4.3899` | `+3.0868` / `+3.3029` / `+4.7054` | **`-0.0584` / `+0.0869` / `+0.3154`** |
+| `DZ` `bound_eta2` | `pyscf_casscf` / `pyscf_nevpt2` | `+1.7911` / `+1.9166` | `+1.6873` / `+1.8433` | `-0.1038` / `-0.0732` |
+| `DZ` `bound_eta2` | `deloc`: `ftPBE` / `tPBE` / `PT2` | `+3.8931` / `+3.9721` / `+5.6216` | `+3.9237` / `+4.1730` / `+5.9849` | **`+0.0306` / `+0.2009` / `+0.3632`** |
+
+- **`ftPBE` vs `tPBE`:** Differ by only `~0.01–0.20 eV` across all `DZ` cases; in `DZ delocalized`, `ftPBE`, `tPBE`, `PT2`, `PySCF CASSCF`, and `PySCF NEVPT2` all place `s=1` and `s=3` within `-0.07` to `+0.36 eV`.
+
+!!! note "Dec 16 `NO/Ni(100)` Closure Remains in Force"
+    Minimal `SZ` basis artifacts (`~4.2–5.1 eV` BSSE shift and `NO` `pi/pi*` collapse at separation) preclude quantitative barrier or spin-ordering claims on `SZ` `NO/Ni4/Ni9(100)`. **The Dec 16 `NO/Ni(100)` closure remains in force** pending `DZ`-tier evaluation and an explicit `TS_diss` / MECP verification gate.
 - **Stage 4 — Codimension-2 same-spin Harvey MECP diagnostic:** Starting from `step 16`, 1D Harvey projected-gradient MECP (`cpmcscf_rtol=1e-6`, `compute_nacme=False`) reduced `||g_tan||_inf` from `1.82e-02` to `7.21e-03 Ha/Bohr` and hit a minimum gap of **`|ΔE| = 8.36e-04 Ha` (`0.0227 eV`) at `it 2`**, then entered a clean 2-cycle oscillation (`1.65 ↔ 1.25 mHa` across `it 5–8`). Physically, same-spin (`S=0/S=0`) adiabatic crossings with nonzero derivative coupling (`||h_01|| = 0.0119 Ha/Bohr`) are **codimension-2** (requiring both `x1 = g1 - g0` and `h_01` to vanish), whereas 1D Harvey MECP closes `x1` alone.
 
 !!! tip "Track 4 Validation Verdict"
