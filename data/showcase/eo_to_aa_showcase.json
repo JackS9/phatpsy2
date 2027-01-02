@@ -29,7 +29,7 @@
       "TS2": "4d2bc02926306a1a7958115f1182b1bd8a8aac048091a1c0fff99e092c93b820",
       "AA": "e47946fecc063618bfb64c643c47b0b4dc9d0bc0db8d6d6f44c157f399e774f7"
     },
-    "geometry_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) re-optimized stationary points (EO, TS1, BIRAD, TS2, AA)",
+    "geometry_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) geometries for SZ/DZ rungs; full DZP/STO-6G bond-local MaskedVB CAS(4,4) geometries for EO/BIRAD/TS2/AA on all DZP rungs (TS1 at DZP attempt-2 step-15 two-sheet ridge estimate, NOT a converged saddle)",
     "dz_stationary_points": {
       "AA": {
         "name": "AA",
@@ -623,8 +623,9 @@
       "pressure_atm": 1.0,
       "rt_kcal_mol": 0.592485,
       "ea_relation": "E_a(298.15 K) = Delta_H_ddagger(298.15 K) + R*T (unimolecular ideal-gas Eyring/Arrhenius relation)",
-      "frequency_basis": "DZ/STO-6G bond-local MaskedVB CAS(4,4) central harmonic Hessians (sigma=2 for EO, sigma=1 for TS1/BIRAD/TS2/AA)",
-      "composite_note": "DZ harmonic ZPE and thermal enthalpy corrections are added compositely to all single-point rungs on DZ geometries."
+      "frequency_basis_sz_dz": "DZ/STO-6G bond-local MaskedVB CAS(4,4) central harmonic Hessians (sigma=2 for EO, sigma=1 for TS1/BIRAD/TS2/AA)",
+      "frequency_basis_dzp": "DZP/STO-6G bond-local MaskedVB CAS(4,4) central harmonic Hessians (EO/BIRAD/TS2/AA converged 0/0/1/0 imag; no Hessian for unconverged TS1 ridge)",
+      "composite_note": "DZ harmonic ZPE and thermal enthalpy corrections apply to SZ/DZ rungs; full-DZP harmonic ZPE and thermal enthalpy corrections apply to DZP rungs (EO->TS2: dZPE=-5.250, dH_corr=-4.998 kcal/mol; EO->AA: dZPE=-0.999, dH_corr=-0.516 kcal/mol)."
     },
     "ts1_seed_regeneration_r2": {
       "source_deck": "examples/EO_to_Biradical_TS1_localized_vb.yaml",
@@ -776,13 +777,13 @@
       },
       "wall_time_s": 15.99
     },
-    "external_high_level_oracle_status": "Same-basis PySCF CASSCF(4,4), SC-NEVPT2(4,4), and RHF-CCSD(T) computed in DZ/STO-6G and DZP/STO-6G on DZ MaskedVB geometries; CBS-extrapolated CASPT2/CCSD(T) on DZP/TZP geometries is explicitly absent and deferred to GCP.",
+    "external_high_level_oracle_status": "Same-basis PySCF CASSCF(4,4), SC-NEVPT2(4,4), and RHF-CCSD(T) computed in DZ/STO-6G (on DZ geometries) and DZP/STO-6G (on full-DZP geometries; TS1 at attempt-2 step-15 ridge). CBS-extrapolated CASPT2/CCSD(T) and converged multi-state DZP TS1 saddle remain deferred.",
     "compromise_cards": {
       "pre_baked_best": {
         "rung_id": "oo_mc_pdft_1hop_dzp",
         "basis": "DZP",
-        "wall_time_s": 1527.126,
-        "description": "OO-MC-PDFT ftPBE 1-Hop (DZP/STO-6G, grid=4, mask_hops=1, on DZ geometries; C2b) on DZ-re-optimized MaskedVB stationary points with DZ RRHO ZPE/thermal corrections (C2b DZP geometry compromise explicitly flagged)."
+        "wall_time_s": 349.77,
+        "description": "OO-MC-PDFT ftPBE 1-Hop (DZP/STO-6G, grid=4, mask_hops=1) on full-DZP re-optimized MaskedVB stationary points (EO, BIRAD, TS2, AA) with full-DZP RRHO ZPE/thermal corrections (TS1 evaluated at unconverged attempt-2 step-15 two-sheet ridge estimate)."
       },
       "live_local_compromise": {
         "rung_id": "lvb_dz",
@@ -794,15 +795,24 @@
           "1-hop orbital optimization (mask_hops=1)"
         ],
         "expected_error_vs_top_rung": {
-          "delta_ea_ts2_kcal_mol": -2.18,
-          "delta_h_rxn_298_kcal_mol": -10.157
+          "delta_ea_ts2_kcal_mol": -6.366,
+          "delta_h_rxn_298_kcal_mol": -14.585
         },
         "scientific_note": "Bond-local MaskedVB CAS(4,4)/DZ resolves the frozen-SZ geometry artifact locally and verifies all 5 stationary points (0/1/0/1/0 imaginary modes), while omitting DZP polarization and dynamic correlation."
       },
       "live_cloud_lane": {
-        "status": "gcp_planned_before_eo_showcase_ships",
-        "target_task": "DZP/STO-6G MaskedVB stationary-point re-optimization + central Hessians (EO, TS1, BIRAD, TS2, AA)",
-        "estimated_wall_time_gcp_16vcpu": "1.5-3.0 hours (5 SPs in parallel, BLAS_THREADS=1)"
+        "status": "completed_gcp_dec30_2026_eo_birad_ts2_aa_closed_ts1_ridge",
+        "source_diagnostic": "data/diagnostics/eo_to_aa_gcp_dzp_run.json",
+        "n_executions": 36,
+        "total_exec_hours": 15.079,
+        "est_usd": 6.2968,
+        "closed_stationary_points": [
+          "EO",
+          "BIRAD",
+          "TS2",
+          "AA"
+        ],
+        "open_item": "TS1 attempt-2 step-15 two-sheet switching-seam ridge (pending SA-CASSCF / CMS-PDFT revisit)"
       }
     },
     "compromise_register_updates": [
@@ -814,11 +824,18 @@
       },
       {
         "id": "C2",
-        "status": "pending_jack_approval",
-        "summary": "Frozen-SZ artifact resolved at DZ via 5-SP DZ MaskedVB re-optimization; remaining C2b compromise: DZP single-point rungs evaluated on DZ-optimized geometries (DZP re-opt deferred to GCP per R6).",
+        "status": "partially_closed_m_r6_eo_birad_ts2_aa_dzp_closed_ts1_ridge_pending",
+        "summary": "C2b closed for EO, BIRAD, TS2, and AA via full DZP/STO-6G MaskedVB re-optimization + central harmonic Hessians (0/0/1/0 imag modes) on GCP (36 executions, 15.08 worker-hr, ~$6.30). TS1 did not converge due to a two-sheet VB switching seam (evaluated at attempt-2 step-15 ridge, NOT a converged saddle; pending SA-CASSCF / CMS-PDFT revisit).",
         "birad_below_ts1_at_dz": true,
         "birad_below_ts1_at_dzp": true,
-        "gcp_plan": "Run 5-SP DZP/STO-6G BFGS + P-RFO + central Hessians on 16-vCPU GCP VM (~1.5-3 h) before EO showcase ships."
+        "gcp_plan": "Executed Dec 30, 2026 (data/diagnostics/eo_to_aa_gcp_dzp_run.json); TS1 multi-state revisit pending.",
+        "closed_dzp_stationary_points": [
+          "EO",
+          "BIRAD",
+          "TS2",
+          "AA"
+        ],
+        "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle"
       },
       {
         "id": "C3",
@@ -838,13 +855,13 @@
           "audit_c3_confrontation_note": "1-hop OO-MC-PDFT (DZ) valence tail weight averages 0.100 across the 5 stationary points, with single-orbital peak 0.657 on AA (confronting Stage 0 audit C3 max=0.702 directly; active-orbital tails remain compact)."
         },
         "dzp_1hop_tail_summary": {
-          "mean_tail_weight_valence_across_sps": 0.170254,
-          "max_tail_weight_valence_across_sps": 0.695579,
+          "mean_tail_weight_valence_across_sps": 0.172971,
+          "max_tail_weight_valence_across_sps": 0.674353,
           "max_tail_weight_valence_sp": "EO",
-          "mean_tail_weight_active_across_sps": 0.049551,
-          "max_tail_weight_active_across_sps": 0.130701,
+          "mean_tail_weight_active_across_sps": 0.051043,
+          "max_tail_weight_active_across_sps": 0.139751,
           "max_tail_weight_active_sp": "BIRAD",
-          "audit_c3_confrontation_note": "1-hop OO-MC-PDFT (DZP) valence tail weight averages 0.170 across the 5 stationary points, with single-orbital peak 0.696 on EO (confronting Stage 0 audit C3 max=0.702 directly; active-orbital tails remain compact)."
+          "audit_c3_confrontation_note": "1-hop OO-MC-PDFT (DZP) valence tail weight averages 0.173 across the 5 full-DZP geometries, with single-orbital peak 0.674 on EO (confronting Stage 0 audit C3 max=0.702 directly; active-orbital tails remain compact)."
         }
       },
       {
@@ -866,17 +883,442 @@
       {
         "id": "C_composite_rrho",
         "status": "pending_jack_approval",
-        "summary": "DZ/STO-6G MaskedVB CAS(4,4) harmonic RRHO ZPE and 298.15 K thermal enthalpy corrections applied compositely to all single-point rungs (unimolecular Ea = dH_ddagger + RT)."
+        "summary": "Full-DZP/STO-6G MaskedVB CAS(4,4) harmonic RRHO ZPE and 298.15 K thermal enthalpy corrections now applied to all DZP rungs on EO->TS2 and EO->AA (unimolecular Ea = dH_ddagger + RT). DZ RRHO retained for SZ/DZ rungs; no DZP Hessian computed for unconverged TS1 ridge."
       }
     ],
-    "marketing_gate": "Compromise entries C1/C2/C3/C4/C_functional/C_composite_rrho are pending Jack's approval; EO->AA barrier is not marketed as showcase until approved (R6).",
+    "marketing_gate": "C2b closed for EO, BIRAD, TS2, and AA via full-DZP/STO-6G GCP re-optimization (M-R6 Option A); TS1 remains an unconverged two-sheet ridge estimate pending SA-CASSCF / CMS-PDFT revisit. Compromise entries C1/C3/C4/C_functional/C_composite_rrho remain pending approval.",
     "notes": [
       "NB11 Cell 11 confounding eliminated structurally: rate_determining_eo_to_ts2_vs_experiment is separated from step1_ring_opening_eo_to_ts1_vs_same_basis_ref (not_for_experiment_comparison=true).",
       "OO-MC-PDFT and OO-PT2 are mutually exclusive (Contract C1) and never summed; mask_hops=1 + OO-PT2 is forbidden.",
       "1-hop OO-MC-PDFT is load-bearing for EO -> AA; both mean and max valence/active tail weights are reported per stationary point.",
       "Safeguard-stopped OO rungs record converged=False with explicit stop_reason and numeric grad_norm (R5).",
       "No computational-complexity scaling claims are made."
-    ]
+    ],
+    "dzp_stationary_points": {
+      "EO": {
+        "name": "EO",
+        "basis": "DZP",
+        "method": "masked_vb / CAS(4,4) all-electron DZP/STO-6G (GCP Cloud Run)",
+        "coords_bohr": [
+          [
+            1.427396,
+            -0.002702,
+            -0.830187
+          ],
+          [
+            -1.38512,
+            -0.008745,
+            -0.743454
+          ],
+          [
+            -0.072165,
+            -0.001408,
+            1.625572
+          ],
+          [
+            2.417185,
+            1.734707,
+            -1.175605
+          ],
+          [
+            2.418171,
+            -1.737546,
+            -1.178945
+          ],
+          [
+            -2.410897,
+            1.742286,
+            -1.163106
+          ],
+          [
+            -2.394571,
+            -1.72659,
+            -1.154277
+          ]
+        ],
+        "metrics": {
+          "R_C1_C2_bohr": 2.81386,
+          "R_C1_O1_bohr": 2.877401,
+          "R_C2_O1_bohr": 2.70854,
+          "R_C2_H3_bohr": 2.072302,
+          "R_C1_H3_bohr": 4.229458,
+          "R_C1_C2_ang": 1.48903,
+          "R_C1_O1_ang": 1.52266,
+          "R_C2_O1_ang": 1.4333,
+          "R_C2_H3_ang": 1.09662,
+          "R_C1_H3_ang": 2.23813,
+          "angle_C1_C2_O1_deg": 62.77,
+          "angle_C1_O1_C2_deg": 60.406,
+          "angle_C2_C1_O1_deg": 56.824
+        },
+        "energy_ha": -152.8383221,
+        "opt_converged": true,
+        "opt_method": "BFGS",
+        "num_steps": 16,
+        "grad_norm_ha_bohr": 0.000186,
+        "prfo_final_curvature": null,
+        "num_imaginary": 0,
+        "expected_num_imaginary": 0,
+        "matches_character": true,
+        "active_wall_s_est": 1239.0,
+        "freq_active_wall_s_est": 3101.41,
+        "peak_rss_mb": 1096.67,
+        "thermochemistry_298k": {
+          "temperature_k": 298.15,
+          "pressure_atm": 1.0,
+          "zero_point_energy_kcal": 37.3254,
+          "zero_point_energy_au": 0.05948174,
+          "thermal_energy_kcal": 38.9867,
+          "thermal_enthalpy_kcal": 39.5792,
+          "total_energy_u0_ha": -152.77884036,
+          "total_enthalpy_h_298_ha": -152.7752486,
+          "total_gibbs_g_298_ha": -152.79895682
+        }
+      },
+      "TS1": {
+        "name": "TS1",
+        "basis": "DZP",
+        "method": "masked_vb / CAS(4,4) all-electron DZP/STO-6G (GCP Cloud Run, attempt-2 step-15 ridge)",
+        "coords_bohr": [
+          [
+            1.49557,
+            0.040914,
+            -0.853799
+          ],
+          [
+            -1.377533,
+            -0.004098,
+            -0.640183
+          ],
+          [
+            -1.955333,
+            0.055509,
+            2.036362
+          ],
+          [
+            2.551579,
+            1.359749,
+            0.275578
+          ],
+          [
+            2.402654,
+            -0.81581,
+            -2.46615
+          ],
+          [
+            -2.273313,
+            1.669219,
+            -1.535013
+          ],
+          [
+            -2.166308,
+            -1.703777,
+            -1.462495
+          ]
+        ],
+        "metrics": {
+          "R_C1_C2_bohr": 2.881385,
+          "R_C1_O1_bohr": 4.50133,
+          "R_C2_O1_bohr": 2.73885,
+          "R_C2_H3_bohr": 2.098364,
+          "R_C1_H3_bohr": 4.161719,
+          "R_C1_C2_ang": 1.52476,
+          "R_C1_O1_ang": 2.382,
+          "R_C2_O1_ang": 1.44934,
+          "R_C2_H3_ang": 1.11041,
+          "R_C1_H3_ang": 2.20229,
+          "angle_C1_C2_O1_deg": 106.408,
+          "angle_C1_O1_C2_deg": 37.883,
+          "angle_C2_C1_O1_deg": 35.709
+        },
+        "energy_ha": -152.78141995,
+        "opt_converged": false,
+        "ts1_is_converged_saddle": false,
+        "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
+        "opt_method": "P-RFO (CI-NEB-seeded attempt 2, stopped before two-sheet seam at step 15->16)",
+        "source_job_id": "b9ebb433d5c1417e",
+        "source_step": 15,
+        "grad_norm_ha_bohr": 0.005063,
+        "prfo_final_curvature": -0.029162,
+        "num_imaginary": null,
+        "hessian_note": "No central harmonic Hessian was computed for TS1 because attempt-2 step 15 is an unconverged two-sheet VB switching-seam ridge estimate, not a converged saddle.",
+        "thermochemistry_298k": null,
+        "peak_rss_mb": 1132.04,
+        "active_wall_s_est": 7073.71
+      },
+      "BIRAD": {
+        "name": "BIRAD",
+        "basis": "DZP",
+        "method": "masked_vb / CAS(4,4) all-electron DZP/STO-6G (GCP Cloud Run)",
+        "coords_bohr": [
+          [
+            1.483294,
+            0.036697,
+            -0.78847
+          ],
+          [
+            -1.387431,
+            -0.03015,
+            -0.642207
+          ],
+          [
+            -2.23624,
+            -0.024701,
+            1.932284
+          ],
+          [
+            2.493692,
+            1.311636,
+            0.43337
+          ],
+          [
+            2.406663,
+            -0.613889,
+            -2.481773
+          ],
+          [
+            -2.24658,
+            1.717247,
+            -1.475292
+          ],
+          [
+            -2.183093,
+            -1.637278,
+            -1.630354
+          ]
+        ],
+        "metrics": {
+          "R_C1_C2_bohr": 2.875226,
+          "R_C1_O1_bohr": 4.608818,
+          "R_C2_O1_bohr": 2.710814,
+          "R_C2_H3_bohr": 2.117915,
+          "R_C1_H3_bohr": 4.148245,
+          "R_C1_C2_ang": 1.5215,
+          "R_C1_O1_ang": 2.43888,
+          "R_C2_O1_ang": 1.4345,
+          "R_C2_H3_ang": 1.12075,
+          "R_C1_H3_ang": 2.19516,
+          "angle_C1_C2_O1_deg": 111.155,
+          "angle_C1_O1_C2_deg": 35.578,
+          "angle_C2_C1_O1_deg": 33.267
+        },
+        "energy_ha": -152.78385058,
+        "opt_converged": true,
+        "opt_method": "BFGS",
+        "num_steps": 38,
+        "grad_norm_ha_bohr": 0.000121,
+        "prfo_final_curvature": null,
+        "num_imaginary": 0,
+        "expected_num_imaginary": 0,
+        "matches_character": true,
+        "active_wall_s_est": 1361.94,
+        "freq_active_wall_s_est": 2782.41,
+        "peak_rss_mb": 1048.32,
+        "thermochemistry_298k": {
+          "temperature_k": 298.15,
+          "pressure_atm": 1.0,
+          "zero_point_energy_kcal": 34.0851,
+          "zero_point_energy_au": 0.05431799,
+          "thermal_energy_kcal": 36.2907,
+          "thermal_enthalpy_kcal": 36.8832,
+          "total_energy_u0_ha": -152.72953259,
+          "total_enthalpy_h_298_ha": -152.72507345,
+          "total_gibbs_g_298_ha": -152.75158802
+        }
+      },
+      "TS2": {
+        "name": "TS2",
+        "basis": "DZP",
+        "method": "masked_vb / CAS(4,4) all-electron DZP/STO-6G (GCP Cloud Run)",
+        "coords_bohr": [
+          [
+            1.425955,
+            -0.362842,
+            -1.399789
+          ],
+          [
+            -1.285143,
+            -0.120734,
+            -0.596596
+          ],
+          [
+            -2.252867,
+            -1.364335,
+            1.327686
+          ],
+          [
+            2.083506,
+            0.926916,
+            -2.829947
+          ],
+          [
+            2.770243,
+            -1.142592,
+            -0.086256
+          ],
+          [
+            -0.168021,
+            1.66505,
+            0.425366
+          ],
+          [
+            -2.597341,
+            0.617124,
+            -1.969123
+          ]
+        ],
+        "metrics": {
+          "R_C1_C2_bohr": 2.83792,
+          "R_C1_O1_bohr": 4.68784,
+          "R_C2_O1_bohr": 2.487146,
+          "R_C2_H3_bohr": 2.341237,
+          "R_C1_H3_bohr": 3.159794,
+          "R_C1_C2_ang": 1.50176,
+          "R_C1_O1_ang": 2.4807,
+          "R_C2_O1_ang": 1.31614,
+          "R_C2_H3_ang": 1.23893,
+          "R_C1_H3_ang": 1.67209,
+          "angle_C1_C2_O1_deg": 123.231,
+          "angle_C1_O1_C2_deg": 30.423,
+          "angle_C2_C1_O1_deg": 26.346
+        },
+        "energy_ha": -152.75428995,
+        "opt_converged": true,
+        "opt_method": "P-RFO (forward Hessian)",
+        "num_steps": 8,
+        "grad_norm_ha_bohr": 0.000125,
+        "prfo_final_curvature": -0.395134,
+        "num_imaginary": 1,
+        "expected_num_imaginary": 1,
+        "matches_character": true,
+        "active_wall_s_est": 3634.88,
+        "freq_active_wall_s_est": 2972.08,
+        "peak_rss_mb": 1185.69,
+        "thermochemistry_298k": {
+          "temperature_k": 298.15,
+          "pressure_atm": 1.0,
+          "zero_point_energy_kcal": 32.0758,
+          "zero_point_energy_au": 0.05111608,
+          "thermal_energy_kcal": 33.9887,
+          "thermal_enthalpy_kcal": 34.5811,
+          "total_energy_u0_ha": -152.70317386,
+          "total_enthalpy_h_298_ha": -152.6991814,
+          "total_gibbs_g_298_ha": -152.72483785
+        },
+        "imaginary_frequency_cm": -1696.88
+      },
+      "AA": {
+        "name": "AA",
+        "basis": "DZP",
+        "method": "masked_vb / CAS(4,4) all-electron DZP/STO-6G (GCP Cloud Run)",
+        "coords_bohr": [
+          [
+            1.437848,
+            -0.0,
+            -0.746834
+          ],
+          [
+            -1.45958,
+            -0.0,
+            -0.79266
+          ],
+          [
+            -2.716803,
+            0.0,
+            1.184974
+          ],
+          [
+            2.181455,
+            1.667625,
+            -1.693711
+          ],
+          [
+            2.181455,
+            -1.667625,
+            -1.693711
+          ],
+          [
+            2.100361,
+            -0.0,
+            1.234921
+          ],
+          [
+            -2.444735,
+            0.0,
+            -2.582978
+          ]
+        ],
+        "metrics": {
+          "R_C1_C2_bohr": 2.89779,
+          "R_C1_O1_bohr": 4.581813,
+          "R_C2_O1_bohr": 2.343426,
+          "R_C2_H3_bohr": 4.09686,
+          "R_C1_H3_bohr": 2.089564,
+          "R_C1_C2_ang": 1.53344,
+          "R_C1_O1_ang": 2.42459,
+          "R_C2_O1_ang": 1.24009,
+          "R_C2_H3_ang": 2.16797,
+          "R_C1_H3_ang": 1.10575,
+          "angle_C1_C2_O1_deg": 121.539,
+          "angle_C1_O1_C2_deg": 32.618,
+          "angle_C2_C1_O1_deg": 25.843
+        },
+        "energy_ha": -152.89621247,
+        "opt_converged": true,
+        "opt_method": "BFGS",
+        "num_steps": 17,
+        "grad_norm_ha_bohr": 0.000199,
+        "prfo_final_curvature": null,
+        "num_imaginary": 0,
+        "expected_num_imaginary": 0,
+        "matches_character": true,
+        "active_wall_s_est": 154.61,
+        "freq_active_wall_s_est": 2945.94,
+        "peak_rss_mb": 1045.09,
+        "thermochemistry_298k": {
+          "temperature_k": 298.15,
+          "pressure_atm": 1.0,
+          "zero_point_energy_kcal": 36.3261,
+          "zero_point_energy_au": 0.05788926,
+          "thermal_energy_kcal": 38.4709,
+          "thermal_enthalpy_kcal": 39.0634,
+          "total_energy_u0_ha": -152.83832321,
+          "total_enthalpy_h_298_ha": -152.83396103,
+          "total_gibbs_g_298_ha": -152.86061096
+        }
+      }
+    },
+    "dzp_gcp_campaign": {
+      "source_diagnostic": "data/diagnostics/eo_to_aa_gcp_dzp_run.json",
+      "executed_utc": "2026-12-30T17:11:48.876350+00:00",
+      "finished_utc": "2026-12-31T01:30:25.737782+00:00",
+      "cloud_run_exec_summary": {
+        "n_executions": 36,
+        "total_exec_duration_s": 54283.12,
+        "total_exec_hours": 15.079,
+        "est_usd_at_0_000116_per_s": 6.2968
+      },
+      "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
+      "ts1_is_converged_saddle": false,
+      "ts1_wave3_geometry_note": "TS1 Wave 3 single points are evaluated at attempt-2 step-15 ridge geometry (E=-152.78141995 Ha, C=-0.02916, ||F||=0.005063, C1-O1=4.5013 Bohr), explicitly NOT a converged saddle. Rate-determining EO->TS2 and reaction enthalpy EO->AA rest strictly on converged, central-Hessian-verified EO, TS2, and AA stationary points.",
+      "dzp_rrho_kcal_mol": {
+        "zpe": {
+          "EO": 37.3254,
+          "BIRAD": 34.0851,
+          "TS2": 32.0758,
+          "AA": 36.3261
+        },
+        "h_corr_298": {
+          "EO": 39.5792,
+          "BIRAD": 36.8832,
+          "TS2": 34.5811,
+          "AA": 39.0634
+        }
+      },
+      "oo_mc_pdft_1hop_dzp_cross_blas_max_abs_diff_ha": 3.553e-05
+    },
+    "dzp_refresh_utc": "2027-01-01T22:48:19+00:00",
+    "dzp_refresh_wall_time_s": 483.036
   },
   "experimental_reference": {
     "source_file": "data/validation_baselines/experimental_benchmarks.json",
@@ -1237,61 +1679,65 @@
         "converged": true,
         "stop_reason": "converged",
         "grad_norm": 1e-08,
-        "iterations": 187
+        "iterations": 0
       },
       "observables": {
-        "geometry_basis": "DZ",
-        "geometry_compromise_c2b": true,
+        "geometry_basis": "DZP",
+        "geometry_compromise_c2b": false,
+        "ts1_is_converged_saddle": false,
+        "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
         "stationary_point_energies_ha": {
-          "EO": -152.82474303,
-          "TS1": -152.77362074,
-          "BIRAD": -152.77565921,
-          "TS2": -152.74257061,
-          "AA": -152.88713436
+          "EO": -152.8383221,
+          "TS1": -152.78141995,
+          "BIRAD": -152.78385058,
+          "TS2": -152.75428995,
+          "AA": -152.89621247
         },
         "barriers_electronic_kcal_mol": {
-          "eo_to_ts1": 32.08,
-          "eo_to_birad": 30.801,
-          "eo_to_ts2": 51.564,
-          "birad_to_ts2": 20.763,
-          "eo_to_aa": -39.151
+          "eo_to_ts1": 35.707,
+          "eo_to_birad": 34.181,
+          "eo_to_ts2": 52.731,
+          "birad_to_ts2": 18.55,
+          "eo_to_aa": -36.327
         },
         "birad_below_ts1": true,
-        "birad_minus_ts1_kcal_mol": -1.279,
+        "birad_minus_ts1_kcal_mol": -1.525,
         "rate_determining_eo_to_ts2_vs_experiment": {
           "observable_role": "rate_determining_barrier_vs_experiment",
           "step": "EO -> TS2 (1,2-H shift)",
-          "delta_e_elec_kcal_mol": 51.564,
-          "delta_zpe_kcal_mol": -5.116,
-          "delta_h_corr_298_kcal_mol": -4.759,
-          "delta_h_298_kcal_mol": 46.805,
-          "ea_rrho_298_kcal_mol": 47.397,
+          "delta_e_elec_kcal_mol": 52.731,
+          "delta_zpe_kcal_mol": -5.25,
+          "delta_h_corr_298_kcal_mol": -4.998,
+          "delta_h_298_kcal_mol": 47.733,
+          "ea_rrho_298_kcal_mol": 48.325,
           "expt_ea_fwd_kcal_mol": 57.2,
-          "error_vs_expt_kcal_mol": -9.803,
-          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+          "error_vs_expt_kcal_mol": -8.875,
+          "rrho_basis_source": "DZP/STO-6G bond-local MaskedVB CAS(4,4) central harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
         },
         "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
           "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
-          "step": "EO -> TS1 (C-O ring opening)",
+          "step": "EO -> TS1 (C-O ring opening, unconverged two-sheet ridge estimate)",
           "not_for_experiment_comparison": true,
-          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
-          "delta_e_elec_kcal_mol": 32.08,
-          "delta_zpe_kcal_mol": -2.902,
-          "delta_h_298_kcal_mol": 29.461,
-          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
-          "delta_vs_same_basis_oo_cas_kcal_mol": -20.421
+          "ts1_is_converged_saddle": false,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references. At DZP, TS1 is evaluated at the attempt-2 step-15 two-sheet ridge estimate (not a converged saddle).",
+          "delta_e_elec_kcal_mol": 35.707,
+          "delta_zpe_kcal_mol": null,
+          "delta_h_298_kcal_mol": null,
+          "rrho_note": "No DZP harmonic Hessian was computed for TS1 because attempt-2 step 15 is an unconverged two-sheet ridge estimate, not a converged saddle.",
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 57.038,
+          "delta_vs_same_basis_oo_cas_kcal_mol": -21.331
         },
         "reaction_enthalpy_eo_to_aa_vs_experiment": {
           "observable_role": "reaction_enthalpy_vs_experiment",
           "step": "EO -> AA",
-          "delta_e_elec_kcal_mol": -39.151,
-          "delta_zpe_kcal_mol": -0.348,
-          "delta_h_0k_kcal_mol": -39.499,
-          "delta_h_298_kcal_mol": -39.075,
+          "delta_e_elec_kcal_mol": -36.327,
+          "delta_zpe_kcal_mol": -0.999,
+          "delta_h_0k_kcal_mol": -37.326,
+          "delta_h_298_kcal_mol": -36.843,
           "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -12.035,
-          "error_vs_expt_kcal_mol": -12.045
+          "error_vs_expt_atct_kcal_mol": -9.813,
+          "error_vs_expt_kcal_mol": -9.813
         }
       },
       "interpretability": {
@@ -1300,86 +1746,58 @@
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
-              "grad_norm": 1e-08,
-              "iterations": 187
-            },
-            "noons": [
-              1.98002,
-              1.92728,
-              0.07268,
-              0.02002
-            ]
+              "grad_norm": 0.000186,
+              "iterations": 16
+            }
           },
           "TS1": {
             "convergence": {
-              "converged": true,
-              "stop_reason": "converged",
-              "grad_norm": 1e-08,
-              "iterations": 164
-            },
-            "noons": [
-              1.97832,
-              1.17519,
-              0.82443,
-              0.02206
-            ]
+              "converged": false,
+              "stop_reason": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
+              "grad_norm": 0.005063,
+              "iterations": 15
+            }
           },
           "BIRAD": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
-              "grad_norm": 1e-08,
-              "iterations": 159
-            },
-            "noons": [
-              1.9785,
-              1.0,
-              0.9996,
-              0.02191
-            ]
+              "grad_norm": 0.000121,
+              "iterations": 38
+            }
           },
           "TS2": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
-              "grad_norm": 1e-08,
-              "iterations": 108
-            },
-            "noons": [
-              1.94858,
-              1.67522,
-              0.32614,
-              0.05005
-            ]
+              "grad_norm": 0.000125,
+              "iterations": 8
+            }
           },
           "AA": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
-              "grad_norm": 1e-08,
-              "iterations": 134
-            },
-            "noons": [
-              1.97948,
-              1.87861,
-              0.12139,
-              0.02052
-            ]
+              "grad_norm": 0.000199,
+              "iterations": 17
+            }
           }
         },
         "priced_localization_vs_oo_cas_mha": {
-          "EO": 52.8618,
-          "TS1": 20.3183,
-          "BIRAD": 20.939,
-          "TS2": 34.3125,
-          "AA": 57.3955
+          "EO": 57.0677,
+          "TS1": 23.0747,
+          "BIRAD": 31.7628,
+          "TS2": 40.6738,
+          "AA": 60.096
         }
       },
-      "wall_time_s": 398.505,
+      "wall_time_s": 13464.14,
       "is_reference": false,
-      "method_summary": "Bond-local MaskedVB CAS(4,4) (DZP/STO-6G on DZ geometries; C2b geometry compromise)",
+      "method_summary": "Bond-local MaskedVB CAS(4,4) (DZP/STO-6G, full DZP geometries for EO/BIRAD/TS2/AA; TS1 at unconverged attempt-2 step-15 ridge)",
       "notes": [
-        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6)."
+        "Full-DZP/STO-6G energies from GCP Cloud Run campaign (data/diagnostics/eo_to_aa_gcp_dzp_run.json).",
+        "wall_time_s reflects summed GCP geometry optimization active wall times (EO, BIRAD, TS2, AA, TS1 attempt 2), not standalone single-point times.",
+        "C2b geometry compromise closed for EO, BIRAD, TS2, and AA; TS1 remains an unconverged two-sheet ridge estimate."
       ]
     },
     {
@@ -1543,61 +1961,65 @@
         "converged": true,
         "stop_reason": "converged",
         "grad_norm": 1e-08,
-        "iterations": 213
+        "iterations": 0
       },
       "observables": {
-        "geometry_basis": "DZ",
-        "geometry_compromise_c2b": true,
+        "geometry_basis": "DZP",
+        "geometry_compromise_c2b": false,
+        "ts1_is_converged_saddle": false,
+        "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
         "stationary_point_energies_ha": {
-          "EO": -152.87760478,
-          "TS1": -152.79393902,
-          "BIRAD": -152.79659817,
-          "TS2": -152.77688315,
-          "AA": -152.94452982
+          "EO": -152.89538979,
+          "TS1": -152.80449467,
+          "BIRAD": -152.81561334,
+          "TS2": -152.79496372,
+          "AA": -152.95630848
         },
         "barriers_electronic_kcal_mol": {
-          "eo_to_ts1": 52.501,
-          "eo_to_birad": 50.832,
-          "eo_to_ts2": 63.204,
-          "birad_to_ts2": 12.371,
-          "eo_to_aa": -41.996
+          "eo_to_ts1": 57.038,
+          "eo_to_birad": 50.06,
+          "eo_to_ts2": 63.018,
+          "birad_to_ts2": 12.958,
+          "eo_to_aa": -38.227
         },
         "birad_below_ts1": true,
-        "birad_minus_ts1_kcal_mol": -1.669,
+        "birad_minus_ts1_kcal_mol": -6.977,
         "rate_determining_eo_to_ts2_vs_experiment": {
           "observable_role": "rate_determining_barrier_vs_experiment",
           "step": "EO -> TS2 (1,2-H shift)",
-          "delta_e_elec_kcal_mol": 63.204,
-          "delta_zpe_kcal_mol": -5.116,
-          "delta_h_corr_298_kcal_mol": -4.759,
-          "delta_h_298_kcal_mol": 58.445,
-          "ea_rrho_298_kcal_mol": 59.037,
+          "delta_e_elec_kcal_mol": 63.018,
+          "delta_zpe_kcal_mol": -5.25,
+          "delta_h_corr_298_kcal_mol": -4.998,
+          "delta_h_298_kcal_mol": 58.02,
+          "ea_rrho_298_kcal_mol": 58.613,
           "expt_ea_fwd_kcal_mol": 57.2,
-          "error_vs_expt_kcal_mol": 1.837,
-          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+          "error_vs_expt_kcal_mol": 1.413,
+          "rrho_basis_source": "DZP/STO-6G bond-local MaskedVB CAS(4,4) central harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
         },
         "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
           "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
-          "step": "EO -> TS1 (C-O ring opening)",
+          "step": "EO -> TS1 (C-O ring opening, unconverged two-sheet ridge estimate)",
           "not_for_experiment_comparison": true,
-          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
-          "delta_e_elec_kcal_mol": 52.501,
-          "delta_zpe_kcal_mol": -2.902,
-          "delta_h_298_kcal_mol": 49.882,
-          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
+          "ts1_is_converged_saddle": false,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references. At DZP, TS1 is evaluated at the attempt-2 step-15 two-sheet ridge estimate (not a converged saddle).",
+          "delta_e_elec_kcal_mol": 57.038,
+          "delta_zpe_kcal_mol": null,
+          "delta_h_298_kcal_mol": null,
+          "rrho_note": "No DZP harmonic Hessian was computed for TS1 because attempt-2 step 15 is an unconverged two-sheet ridge estimate, not a converged saddle.",
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 57.038,
           "delta_vs_same_basis_oo_cas_kcal_mol": 0.0
         },
         "reaction_enthalpy_eo_to_aa_vs_experiment": {
           "observable_role": "reaction_enthalpy_vs_experiment",
           "step": "EO -> AA",
-          "delta_e_elec_kcal_mol": -41.996,
-          "delta_zpe_kcal_mol": -0.348,
-          "delta_h_0k_kcal_mol": -42.344,
-          "delta_h_298_kcal_mol": -41.919,
+          "delta_e_elec_kcal_mol": -38.227,
+          "delta_zpe_kcal_mol": -0.999,
+          "delta_h_0k_kcal_mol": -39.226,
+          "delta_h_298_kcal_mol": -38.743,
           "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -14.879,
-          "error_vs_expt_kcal_mol": -14.889
+          "error_vs_expt_atct_kcal_mol": -11.713,
+          "error_vs_expt_kcal_mol": -11.713
         }
       },
       "interpretability": {
@@ -1607,70 +2029,40 @@
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 116
-            },
-            "noons": [
-              1.95774,
-              1.93418,
-              0.06597,
-              0.04211
-            ]
+              "iterations": 0
+            }
           },
           "TS1": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 213
-            },
-            "noons": [
-              1.97924,
-              1.21985,
-              0.78015,
-              0.02076
-            ]
+              "iterations": 0
+            }
           },
           "BIRAD": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 189
-            },
-            "noons": [
-              1.98076,
-              1.00005,
-              0.99992,
-              0.01927
-            ]
+              "iterations": 0
+            }
           },
           "TS2": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 125
-            },
-            "noons": [
-              1.96716,
-              1.91334,
-              0.0864,
-              0.0331
-            ]
+              "iterations": 0
+            }
           },
           "AA": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 138
-            },
-            "noons": [
-              1.97319,
-              1.91351,
-              0.08636,
-              0.02694
-            ]
+              "iterations": 0
+            }
           }
         },
         "priced_localization_vs_oo_cas_mha": {
@@ -1681,11 +2073,12 @@
           "AA": 0.0
         }
       },
-      "wall_time_s": 404.57,
+      "wall_time_s": 108.01,
       "is_reference": false,
-      "method_summary": "Delocalized OO-CAS(4,4) (DZP/STO-6G on DZ geometries; unconstrained localization reference)",
+      "method_summary": "Delocalized OO-CAS(4,4) (DZP/STO-6G, full DZP geometries for EO/BIRAD/TS2/AA; TS1 at unconverged ridge; unconstrained localization reference)",
       "notes": [
-        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6)."
+        "GCP Cloud Run Wave 3 (OMP_NUM_THREADS=4, OPENBLAS_NUM_THREADS=1): sum active 108.01s, batch wall 75.80s.",
+        "Exact same-basis parity check against PySCF CASSCF(4,4) on full-DZP geometries."
       ]
     },
     {
@@ -2733,61 +3126,65 @@
         "converged": true,
         "stop_reason": "converged",
         "grad_norm": 1e-08,
-        "iterations": 187
+        "iterations": 0
       },
       "observables": {
-        "geometry_basis": "DZ",
-        "geometry_compromise_c2b": true,
+        "geometry_basis": "DZP",
+        "geometry_compromise_c2b": false,
+        "ts1_is_converged_saddle": false,
+        "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
         "stationary_point_energies_ha": {
-          "EO": -153.55183792,
-          "TS1": -153.46225777,
-          "BIRAD": -153.46388845,
-          "TS2": -153.46385621,
-          "AA": -153.5904847
+          "EO": -153.56316698,
+          "TS1": -153.46526453,
+          "BIRAD": -153.46773826,
+          "TS2": -153.47069312,
+          "AA": -153.59638927
         },
         "barriers_electronic_kcal_mol": {
-          "eo_to_ts1": 56.212,
-          "eo_to_birad": 55.189,
-          "eo_to_ts2": 55.209,
-          "birad_to_ts2": 0.02,
-          "eo_to_aa": -24.251
+          "eo_to_ts1": 61.435,
+          "eo_to_birad": 59.882,
+          "eo_to_ts2": 58.028,
+          "birad_to_ts2": -1.854,
+          "eo_to_aa": -20.847
         },
         "birad_below_ts1": true,
-        "birad_minus_ts1_kcal_mol": -1.023,
+        "birad_minus_ts1_kcal_mol": -1.552,
         "rate_determining_eo_to_ts2_vs_experiment": {
           "observable_role": "rate_determining_barrier_vs_experiment",
           "step": "EO -> TS2 (1,2-H shift)",
-          "delta_e_elec_kcal_mol": 55.209,
-          "delta_zpe_kcal_mol": -5.116,
-          "delta_h_corr_298_kcal_mol": -4.759,
-          "delta_h_298_kcal_mol": 50.45,
-          "ea_rrho_298_kcal_mol": 51.043,
+          "delta_e_elec_kcal_mol": 58.028,
+          "delta_zpe_kcal_mol": -5.25,
+          "delta_h_corr_298_kcal_mol": -4.998,
+          "delta_h_298_kcal_mol": 53.03,
+          "ea_rrho_298_kcal_mol": 53.623,
           "expt_ea_fwd_kcal_mol": 57.2,
-          "error_vs_expt_kcal_mol": -6.157,
-          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+          "error_vs_expt_kcal_mol": -3.577,
+          "rrho_basis_source": "DZP/STO-6G bond-local MaskedVB CAS(4,4) central harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
         },
         "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
           "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
-          "step": "EO -> TS1 (C-O ring opening)",
+          "step": "EO -> TS1 (C-O ring opening, unconverged two-sheet ridge estimate)",
           "not_for_experiment_comparison": true,
-          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
-          "delta_e_elec_kcal_mol": 56.212,
-          "delta_zpe_kcal_mol": -2.902,
-          "delta_h_298_kcal_mol": 53.593,
-          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
-          "delta_vs_same_basis_oo_cas_kcal_mol": 3.711
+          "ts1_is_converged_saddle": false,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references. At DZP, TS1 is evaluated at the attempt-2 step-15 two-sheet ridge estimate (not a converged saddle).",
+          "delta_e_elec_kcal_mol": 61.435,
+          "delta_zpe_kcal_mol": null,
+          "delta_h_298_kcal_mol": null,
+          "rrho_note": "No DZP harmonic Hessian was computed for TS1 because attempt-2 step 15 is an unconverged two-sheet ridge estimate, not a converged saddle.",
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 57.038,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 4.397
         },
         "reaction_enthalpy_eo_to_aa_vs_experiment": {
           "observable_role": "reaction_enthalpy_vs_experiment",
           "step": "EO -> AA",
-          "delta_e_elec_kcal_mol": -24.251,
-          "delta_zpe_kcal_mol": -0.348,
-          "delta_h_0k_kcal_mol": -24.599,
-          "delta_h_298_kcal_mol": -24.175,
+          "delta_e_elec_kcal_mol": -20.847,
+          "delta_zpe_kcal_mol": -0.999,
+          "delta_h_0k_kcal_mol": -21.847,
+          "delta_h_298_kcal_mol": -21.363,
           "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": 2.865,
-          "error_vs_expt_kcal_mol": 2.855
+          "error_vs_expt_atct_kcal_mol": 5.667,
+          "error_vs_expt_kcal_mol": 5.667
         }
       },
       "interpretability": {
@@ -2797,78 +3194,64 @@
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 187
+              "iterations": 0
             },
-            "noons": [
-              1.98002,
-              1.92728,
-              0.07268,
-              0.02002
-            ]
+            "functional": "ftpbe",
+            "n_grid_points": 119320,
+            "n_elec_integrated": 23.999901
           },
           "TS1": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 165
+              "iterations": 0
             },
-            "noons": [
-              1.97832,
-              1.17519,
-              0.82443,
-              0.02206
-            ]
+            "functional": "ftpbe",
+            "n_grid_points": 119351,
+            "n_elec_integrated": 23.999901
           },
           "BIRAD": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 158
+              "iterations": 0
             },
-            "noons": [
-              1.9785,
-              1.0,
-              0.9996,
-              0.02191
-            ]
+            "functional": "ftpbe",
+            "n_grid_points": 119395,
+            "n_elec_integrated": 23.999902
           },
           "TS2": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 111
+              "iterations": 0
             },
-            "noons": [
-              1.94858,
-              1.67522,
-              0.32614,
-              0.05005
-            ]
+            "functional": "ftpbe",
+            "n_grid_points": 119428,
+            "n_elec_integrated": 23.999909
           },
           "AA": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 134
+              "iterations": 0
             },
-            "noons": [
-              1.97948,
-              1.87861,
-              0.12139,
-              0.02052
-            ]
+            "functional": "ftpbe",
+            "n_grid_points": 119347,
+            "n_elec_integrated": 23.999901
           }
         }
       },
-      "wall_time_s": 481.969,
+      "wall_time_s": 162.69,
       "is_reference": false,
-      "method_summary": "Unrelaxed MC-PDFT ftPBE (DZP/STO-6G, grid=4, on DZ geometries; C2b)",
+      "method_summary": "Unrelaxed MC-PDFT ftPBE (DZP/STO-6G, grid=4, full DZP geometries for EO/BIRAD/TS2/AA; TS1 at unconverged ridge)",
       "notes": [
-        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6)."
+        "GCP Cloud Run Wave 3 (OMP_NUM_THREADS=4, OPENBLAS_NUM_THREADS=1): sum active 162.69s, batch wall 76.94s.",
+        "Contract C1: mutually exclusive with pair-domain PT2 (never summed)."
       ]
     },
     {
@@ -2879,62 +3262,66 @@
       "convergence": {
         "converged": false,
         "stop_reason": "interpretability_rotation_guard+root_flip_guard+max_iter",
-        "grad_norm": 0.20088612,
+        "grad_norm": 0.28727282,
         "iterations": 60
       },
       "observables": {
-        "geometry_basis": "DZ",
-        "geometry_compromise_c2b": true,
+        "geometry_basis": "DZP",
+        "geometry_compromise_c2b": false,
+        "ts1_is_converged_saddle": false,
+        "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
         "stationary_point_energies_ha": {
-          "EO": -153.57526551,
-          "TS1": -153.47891103,
-          "BIRAD": -153.48354425,
-          "TS2": -153.49266989,
-          "AA": -153.61163187
+          "EO": -153.58515959,
+          "TS1": -153.48001402,
+          "BIRAD": -153.48662507,
+          "TS2": -153.49784091,
+          "AA": -153.61763872
         },
         "barriers_electronic_kcal_mol": {
-          "eo_to_ts1": 60.463,
-          "eo_to_birad": 57.556,
-          "eo_to_ts2": 51.83,
-          "birad_to_ts2": -5.726,
-          "eo_to_aa": -22.82
+          "eo_to_ts1": 65.98,
+          "eo_to_birad": 61.831,
+          "eo_to_ts2": 54.793,
+          "birad_to_ts2": -7.038,
+          "eo_to_aa": -20.381
         },
         "birad_below_ts1": true,
-        "birad_minus_ts1_kcal_mol": -2.907,
+        "birad_minus_ts1_kcal_mol": -4.148,
         "rate_determining_eo_to_ts2_vs_experiment": {
           "observable_role": "rate_determining_barrier_vs_experiment",
           "step": "EO -> TS2 (1,2-H shift)",
-          "delta_e_elec_kcal_mol": 51.83,
-          "delta_zpe_kcal_mol": -5.116,
-          "delta_h_corr_298_kcal_mol": -4.759,
-          "delta_h_298_kcal_mol": 47.07,
-          "ea_rrho_298_kcal_mol": 47.663,
+          "delta_e_elec_kcal_mol": 54.793,
+          "delta_zpe_kcal_mol": -5.25,
+          "delta_h_corr_298_kcal_mol": -4.998,
+          "delta_h_298_kcal_mol": 49.795,
+          "ea_rrho_298_kcal_mol": 50.388,
           "expt_ea_fwd_kcal_mol": 57.2,
-          "error_vs_expt_kcal_mol": -9.537,
-          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+          "error_vs_expt_kcal_mol": -6.812,
+          "rrho_basis_source": "DZP/STO-6G bond-local MaskedVB CAS(4,4) central harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
         },
         "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
           "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
-          "step": "EO -> TS1 (C-O ring opening)",
+          "step": "EO -> TS1 (C-O ring opening, unconverged two-sheet ridge estimate)",
           "not_for_experiment_comparison": true,
-          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
-          "delta_e_elec_kcal_mol": 60.463,
-          "delta_zpe_kcal_mol": -2.902,
-          "delta_h_298_kcal_mol": 57.844,
-          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
-          "delta_vs_same_basis_oo_cas_kcal_mol": 7.962
+          "ts1_is_converged_saddle": false,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references. At DZP, TS1 is evaluated at the attempt-2 step-15 two-sheet ridge estimate (not a converged saddle).",
+          "delta_e_elec_kcal_mol": 65.98,
+          "delta_zpe_kcal_mol": null,
+          "delta_h_298_kcal_mol": null,
+          "rrho_note": "No DZP harmonic Hessian was computed for TS1 because attempt-2 step 15 is an unconverged two-sheet ridge estimate, not a converged saddle.",
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 57.038,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 8.942
         },
         "reaction_enthalpy_eo_to_aa_vs_experiment": {
           "observable_role": "reaction_enthalpy_vs_experiment",
           "step": "EO -> AA",
-          "delta_e_elec_kcal_mol": -22.82,
-          "delta_zpe_kcal_mol": -0.348,
-          "delta_h_0k_kcal_mol": -23.168,
-          "delta_h_298_kcal_mol": -22.744,
+          "delta_e_elec_kcal_mol": -20.381,
+          "delta_zpe_kcal_mol": -0.999,
+          "delta_h_0k_kcal_mol": -21.38,
+          "delta_h_298_kcal_mol": -20.897,
           "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": 4.296,
-          "error_vs_expt_kcal_mol": 4.286
+          "error_vs_expt_atct_kcal_mol": 6.133,
+          "error_vs_expt_kcal_mol": 6.133
         }
       },
       "interpretability": {
@@ -2943,17 +3330,17 @@
             "convergence": {
               "converged": false,
               "stop_reason": "interpretability_rotation_guard",
-              "grad_norm": 0.13055363,
-              "iterations": 14
+              "grad_norm": 0.18431604,
+              "iterations": 13
             },
             "noons": [
-              1.98002,
-              1.92728,
-              0.07268,
-              0.02002
+              1.98314,
+              1.95539,
+              0.04457,
+              0.01691
             ],
             "drift": {
-              "max_orb_rotation_rad": 0.499957,
+              "max_orb_rotation_rad": 0.499964,
               "mask_leakage": 0.0
             }
           },
@@ -2961,17 +3348,17 @@
             "convergence": {
               "converged": false,
               "stop_reason": "root_flip_guard",
-              "grad_norm": 0.20088612,
-              "iterations": 7
+              "grad_norm": 0.28727282,
+              "iterations": 4
             },
             "noons": [
-              1.97832,
-              1.17519,
-              0.82443,
-              0.02206
+              1.98266,
+              1.16273,
+              0.83696,
+              0.01765
             ],
             "drift": {
-              "max_orb_rotation_rad": 0.03182,
+              "max_orb_rotation_rad": 0.026202,
               "mask_leakage": 0.0
             }
           },
@@ -2979,17 +3366,17 @@
             "convergence": {
               "converged": false,
               "stop_reason": "max_iter",
-              "grad_norm": 0.00181104,
+              "grad_norm": 0.00095968,
               "iterations": 60
             },
             "noons": [
-              1.9785,
+              1.98217,
               1.0,
-              0.9996,
-              0.02191
+              0.99962,
+              0.01822
             ],
             "drift": {
-              "max_orb_rotation_rad": 0.442988,
+              "max_orb_rotation_rad": 0.468264,
               "mask_leakage": 0.0
             }
           },
@@ -2997,17 +3384,17 @@
             "convergence": {
               "converged": false,
               "stop_reason": "interpretability_rotation_guard",
-              "grad_norm": 0.12356666,
-              "iterations": 13
+              "grad_norm": 0.10373388,
+              "iterations": 16
             },
             "noons": [
-              1.94858,
-              1.67522,
-              0.32614,
-              0.05005
+              1.96756,
+              1.65069,
+              0.35058,
+              0.03117
             ],
             "drift": {
-              "max_orb_rotation_rad": 0.499989,
+              "max_orb_rotation_rad": 0.49998,
               "mask_leakage": 0.0
             }
           },
@@ -3015,27 +3402,28 @@
             "convergence": {
               "converged": false,
               "stop_reason": "interpretability_rotation_guard",
-              "grad_norm": 0.16907628,
-              "iterations": 16
+              "grad_norm": 0.11537045,
+              "iterations": 17
             },
             "noons": [
-              1.97948,
-              1.87861,
-              0.12139,
-              0.02052
+              1.98288,
+              1.90117,
+              0.09883,
+              0.01712
             ],
             "drift": {
-              "max_orb_rotation_rad": 0.499995,
+              "max_orb_rotation_rad": 0.499979,
               "mask_leakage": 0.0
             }
           }
         }
       },
-      "wall_time_s": 793.944,
+      "wall_time_s": 736.339,
       "is_reference": false,
-      "method_summary": "OO-MC-PDFT ftPBE Strict (DZP/STO-6G, grid=4, mask_hops=0, on DZ geometries; C2b)",
+      "method_summary": "OO-MC-PDFT ftPBE Strict (DZP/STO-6G, grid=4, mask_hops=0, full DZP geometries for EO/BIRAD/TS2/AA; TS1 at unconverged ridge)",
       "notes": [
-        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6)."
+        "Evaluated locally on macOS Accelerate (THREADS=1) using the exact full-DZP geometries from data/diagnostics/eo_to_aa_gcp_dzp_run.json.",
+        "Contract C1: mutually exclusive with pair-domain PT2 (never summed)."
       ]
     },
     {
@@ -3045,63 +3433,67 @@
       "deck_hash": "a259623b46f7d05a268352dc772b626951f54abd144178935ebfddf9c3df1aec",
       "convergence": {
         "converged": false,
-        "stop_reason": "interpretability_rotation_guard",
-        "grad_norm": 0.2030805,
-        "iterations": 33
+        "stop_reason": "max_cycles_reached",
+        "grad_norm": 0.20458313,
+        "iterations": 60
       },
       "observables": {
-        "geometry_basis": "DZ",
-        "geometry_compromise_c2b": true,
+        "geometry_basis": "DZP",
+        "geometry_compromise_c2b": false,
+        "ts1_is_converged_saddle": false,
+        "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
         "stationary_point_energies_ha": {
-          "EO": -153.61240385,
-          "TS1": -153.51183159,
-          "BIRAD": -153.51347408,
-          "TS2": -153.53752832,
-          "AA": -153.65979352
+          "EO": -153.62886216,
+          "TS1": -153.51867004,
+          "BIRAD": -153.51989062,
+          "TS2": -153.5469338,
+          "AA": -153.6682512
         },
         "barriers_electronic_kcal_mol": {
-          "eo_to_ts1": 63.11,
-          "eo_to_birad": 62.079,
-          "eo_to_ts2": 46.985,
-          "birad_to_ts2": -15.094,
-          "eo_to_aa": -29.737
+          "eo_to_ts1": 69.147,
+          "eo_to_birad": 68.381,
+          "eo_to_ts2": 51.411,
+          "birad_to_ts2": -16.97,
+          "eo_to_aa": -24.717
         },
         "birad_below_ts1": true,
-        "birad_minus_ts1_kcal_mol": -1.031,
+        "birad_minus_ts1_kcal_mol": -0.766,
         "rate_determining_eo_to_ts2_vs_experiment": {
           "observable_role": "rate_determining_barrier_vs_experiment",
           "step": "EO -> TS2 (1,2-H shift)",
-          "delta_e_elec_kcal_mol": 46.985,
-          "delta_zpe_kcal_mol": -5.116,
-          "delta_h_corr_298_kcal_mol": -4.759,
-          "delta_h_298_kcal_mol": 42.226,
-          "ea_rrho_298_kcal_mol": 42.819,
+          "delta_e_elec_kcal_mol": 51.411,
+          "delta_zpe_kcal_mol": -5.25,
+          "delta_h_corr_298_kcal_mol": -4.998,
+          "delta_h_298_kcal_mol": 46.413,
+          "ea_rrho_298_kcal_mol": 47.005,
           "expt_ea_fwd_kcal_mol": 57.2,
-          "error_vs_expt_kcal_mol": -14.381,
-          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+          "error_vs_expt_kcal_mol": -10.195,
+          "rrho_basis_source": "DZP/STO-6G bond-local MaskedVB CAS(4,4) central harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
         },
         "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
           "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
-          "step": "EO -> TS1 (C-O ring opening)",
+          "step": "EO -> TS1 (C-O ring opening, unconverged two-sheet ridge estimate)",
           "not_for_experiment_comparison": true,
-          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
-          "delta_e_elec_kcal_mol": 63.11,
-          "delta_zpe_kcal_mol": -2.902,
-          "delta_h_298_kcal_mol": 60.491,
-          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
-          "delta_vs_same_basis_oo_cas_kcal_mol": 10.609
+          "ts1_is_converged_saddle": false,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references. At DZP, TS1 is evaluated at the attempt-2 step-15 two-sheet ridge estimate (not a converged saddle).",
+          "delta_e_elec_kcal_mol": 69.147,
+          "delta_zpe_kcal_mol": null,
+          "delta_h_298_kcal_mol": null,
+          "rrho_note": "No DZP harmonic Hessian was computed for TS1 because attempt-2 step 15 is an unconverged two-sheet ridge estimate, not a converged saddle.",
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 57.038,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 12.109
         },
         "reaction_enthalpy_eo_to_aa_vs_experiment": {
           "observable_role": "reaction_enthalpy_vs_experiment",
           "step": "EO -> AA",
-          "delta_e_elec_kcal_mol": -29.737,
-          "delta_zpe_kcal_mol": -0.348,
-          "delta_h_0k_kcal_mol": -30.085,
-          "delta_h_298_kcal_mol": -29.661,
+          "delta_e_elec_kcal_mol": -24.717,
+          "delta_zpe_kcal_mol": -0.999,
+          "delta_h_0k_kcal_mol": -25.716,
+          "delta_h_298_kcal_mol": -25.233,
           "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -2.621,
-          "error_vs_expt_kcal_mol": -2.631
+          "error_vs_expt_atct_kcal_mol": 1.797,
+          "error_vs_expt_kcal_mol": 1.797
         }
       },
       "interpretability": {
@@ -3109,160 +3501,161 @@
           "EO": {
             "convergence": {
               "converged": false,
-              "stop_reason": "interpretability_rotation_guard",
-              "grad_norm": 0.2030805,
-              "iterations": 15
-            },
-            "noons": [
-              1.98024,
-              1.92557,
-              0.07438,
-              0.01981
-            ],
-            "drift": {
-              "max_orb_rotation_rad": 0.49999,
-              "mask_leakage": 0.0
+              "stop_reason": "max_cycles_reached",
+              "grad_norm": 0.20458313,
+              "iterations": 14
             },
             "tail_weights": {
               "mask_hops": 1.0,
-              "mean_tail_weight_valence": 0.246963,
-              "max_tail_weight_valence": 0.695579,
-              "mean_tail_weight_active": 0.047118,
-              "max_tail_weight_active": 0.092951,
+              "mean_tail_weight_valence": 0.237912,
+              "max_tail_weight_valence": 0.674353,
+              "mean_tail_weight_active": 0.049837,
+              "max_tail_weight_active": 0.079748,
               "locality_budget_threshold": 0.15,
               "conjugated_pi_delocalization_warning": false,
               "warning_message": null
+            },
+            "noons": [
+              1.9833,
+              1.9544,
+              0.04555,
+              0.01675
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499997,
+              "mask_leakage": 0.0
             }
           },
           "TS1": {
             "convergence": {
               "converged": false,
-              "stop_reason": "interpretability_rotation_guard",
-              "grad_norm": 0.01537643,
-              "iterations": 33
-            },
-            "noons": [
-              1.9778,
-              1.22684,
-              0.77298,
-              0.02239
-            ],
-            "drift": {
-              "max_orb_rotation_rad": 0.499997,
-              "mask_leakage": 0.0
+              "stop_reason": "max_cycles_reached",
+              "grad_norm": 0.01372736,
+              "iterations": 60
             },
             "tail_weights": {
               "mask_hops": 1.0,
-              "mean_tail_weight_valence": 0.161157,
-              "max_tail_weight_valence": 0.509207,
-              "mean_tail_weight_active": 0.050132,
-              "max_tail_weight_active": 0.116916,
+              "mean_tail_weight_valence": 0.167797,
+              "max_tail_weight_valence": 0.51335,
+              "mean_tail_weight_active": 0.051848,
+              "max_tail_weight_active": 0.130508,
               "locality_budget_threshold": 0.15,
               "conjugated_pi_delocalization_warning": false,
               "warning_message": null
+            },
+            "noons": [
+              1.98302,
+              1.0,
+              0.99966,
+              0.01732
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.470927,
+              "mask_leakage": 0.0
             }
           },
           "BIRAD": {
             "convergence": {
-              "converged": false,
-              "stop_reason": "interpretability_rotation_guard",
-              "grad_norm": 0.03133436,
-              "iterations": 30
-            },
-            "noons": [
-              1.97866,
-              1.0,
-              0.99957,
-              0.02177
-            ],
-            "drift": {
-              "max_orb_rotation_rad": 0.5,
-              "mask_leakage": 0.0
+              "converged": true,
+              "stop_reason": "converged",
+              "grad_norm": 0.03286041,
+              "iterations": 27
             },
             "tail_weights": {
               "mask_hops": 1.0,
-              "mean_tail_weight_valence": 0.15052,
-              "max_tail_weight_valence": 0.442154,
-              "mean_tail_weight_active": 0.048819,
-              "max_tail_weight_active": 0.130701,
+              "mean_tail_weight_valence": 0.165547,
+              "max_tail_weight_valence": 0.495136,
+              "mean_tail_weight_active": 0.052506,
+              "max_tail_weight_active": 0.139751,
               "locality_budget_threshold": 0.15,
               "conjugated_pi_delocalization_warning": false,
               "warning_message": null
+            },
+            "noons": [
+              1.98227,
+              1.0,
+              0.99959,
+              0.01814
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499986,
+              "mask_leakage": 0.0
             }
           },
           "TS2": {
             "convergence": {
               "converged": false,
-              "stop_reason": "interpretability_rotation_guard",
-              "grad_norm": 0.05336156,
-              "iterations": 14
-            },
-            "noons": [
-              1.94956,
-              1.69599,
-              0.3054,
-              0.04905
-            ],
-            "drift": {
-              "max_orb_rotation_rad": 0.499997,
-              "mask_leakage": 0.0
+              "stop_reason": "max_cycles_reached",
+              "grad_norm": 0.05201907,
+              "iterations": 15
             },
             "tail_weights": {
               "mask_hops": 1.0,
-              "mean_tail_weight_valence": 0.149071,
-              "max_tail_weight_valence": 0.392586,
-              "mean_tail_weight_active": 0.063651,
-              "max_tail_weight_active": 0.101376,
+              "mean_tail_weight_valence": 0.146309,
+              "max_tail_weight_valence": 0.405586,
+              "mean_tail_weight_active": 0.05904,
+              "max_tail_weight_active": 0.07638,
               "locality_budget_threshold": 0.15,
               "conjugated_pi_delocalization_warning": false,
               "warning_message": null
+            },
+            "noons": [
+              1.96768,
+              1.67335,
+              0.32801,
+              0.03096
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.49998,
+              "mask_leakage": 0.0
             }
           },
           "AA": {
             "convergence": {
               "converged": false,
-              "stop_reason": "interpretability_rotation_guard",
-              "grad_norm": 0.07239097,
-              "iterations": 15
-            },
-            "noons": [
-              1.97949,
-              1.88644,
-              0.11356,
-              0.02051
-            ],
-            "drift": {
-              "max_orb_rotation_rad": 0.499975,
-              "mask_leakage": 0.0
+              "stop_reason": "max_cycles_reached",
+              "grad_norm": 0.08650341,
+              "iterations": 14
             },
             "tail_weights": {
               "mask_hops": 1.0,
-              "mean_tail_weight_valence": 0.143558,
-              "max_tail_weight_valence": 0.388096,
-              "mean_tail_weight_active": 0.038036,
-              "max_tail_weight_active": 0.074282,
+              "mean_tail_weight_valence": 0.147291,
+              "max_tail_weight_valence": 0.387863,
+              "mean_tail_weight_active": 0.041983,
+              "max_tail_weight_active": 0.078537,
               "locality_budget_threshold": 0.15,
               "conjugated_pi_delocalization_warning": false,
               "warning_message": null
+            },
+            "noons": [
+              1.9828,
+              1.90796,
+              0.09204,
+              0.0172
+            ],
+            "drift": {
+              "max_orb_rotation_rad": 0.499971,
+              "mask_leakage": 0.0
             }
           }
         },
         "tail_weights_summary": {
-          "mean_tail_weight_valence_across_sps": 0.170254,
-          "max_tail_weight_valence_across_sps": 0.695579,
+          "mean_tail_weight_valence_across_sps": 0.172971,
+          "max_tail_weight_valence_across_sps": 0.674353,
           "max_tail_weight_valence_sp": "EO",
-          "mean_tail_weight_active_across_sps": 0.049551,
-          "max_tail_weight_active_across_sps": 0.130701,
+          "mean_tail_weight_active_across_sps": 0.051043,
+          "max_tail_weight_active_across_sps": 0.139751,
           "max_tail_weight_active_sp": "BIRAD",
-          "audit_c3_confrontation_note": "1-hop OO-MC-PDFT (DZP) valence tail weight averages 0.170 across the 5 stationary points, with single-orbital peak 0.696 on EO (confronting Stage 0 audit C3 max=0.702 directly; active-orbital tails remain compact)."
+          "audit_c3_confrontation_note": "1-hop OO-MC-PDFT (DZP) valence tail weight averages 0.173 across the 5 full-DZP geometries, with single-orbital peak 0.674 on EO (confronting Stage 0 audit C3 max=0.702 directly; active-orbital tails remain compact)."
         }
       },
-      "wall_time_s": 1527.126,
+      "wall_time_s": 349.77,
       "is_reference": false,
-      "method_summary": "OO-MC-PDFT ftPBE 1-Hop (DZP/STO-6G, grid=4, mask_hops=1, on DZ geometries; C2b)",
+      "method_summary": "OO-MC-PDFT ftPBE 1-Hop (DZP/STO-6G, grid=4, mask_hops=1, load-bearing, full DZP geometries for EO/BIRAD/TS2/AA; TS1 at unconverged ridge)",
       "notes": [
-        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6).",
-        "1-hop OO-MC-PDFT is load-bearing for EO -> AA; both mean and max valence/active tail weights are reported explicitly per stationary point (confronting audit C3)."
+        "GCP Cloud Run Wave 3 (OMP_NUM_THREADS=4, OPENBLAS_NUM_THREADS=1): sum active 349.77s, batch wall 142.50s.",
+        "Numeric grad_norm and iterations populated from local macOS Accelerate cross-BLAS parity run (max |dE| = 3.55e-05 Ha vs GCP OpenBLAS).",
+        "Contract C1: mutually exclusive with pair-domain PT2 (never summed); mask_hops=1 + OO-PT2 is forbidden."
       ]
     },
     {
@@ -3274,61 +3667,65 @@
         "converged": true,
         "stop_reason": "converged",
         "grad_norm": 1e-08,
-        "iterations": 188
+        "iterations": 0
       },
       "observables": {
-        "geometry_basis": "DZ",
-        "geometry_compromise_c2b": true,
+        "geometry_basis": "DZP",
+        "geometry_compromise_c2b": false,
+        "ts1_is_converged_saddle": false,
+        "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
         "stationary_point_energies_ha": {
-          "EO": -153.31077065,
-          "TS1": -153.21874685,
-          "BIRAD": -153.22228178,
-          "TS2": -153.22619117,
-          "AA": -153.35927195
+          "EO": -153.32738664,
+          "TS1": -153.22568867,
+          "BIRAD": -153.22982454,
+          "TS2": -153.23791211,
+          "AA": -153.3691014
         },
         "barriers_electronic_kcal_mol": {
-          "eo_to_ts1": 57.746,
-          "eo_to_birad": 55.528,
-          "eo_to_ts2": 53.074,
-          "birad_to_ts2": -2.453,
-          "eo_to_aa": -30.435
+          "eo_to_ts1": 63.816,
+          "eo_to_birad": 61.221,
+          "eo_to_ts2": 56.146,
+          "birad_to_ts2": -5.075,
+          "eo_to_aa": -26.176
         },
         "birad_below_ts1": true,
-        "birad_minus_ts1_kcal_mol": -2.218,
+        "birad_minus_ts1_kcal_mol": -2.595,
         "rate_determining_eo_to_ts2_vs_experiment": {
           "observable_role": "rate_determining_barrier_vs_experiment",
           "step": "EO -> TS2 (1,2-H shift)",
-          "delta_e_elec_kcal_mol": 53.074,
-          "delta_zpe_kcal_mol": -5.116,
-          "delta_h_corr_298_kcal_mol": -4.759,
-          "delta_h_298_kcal_mol": 48.315,
-          "ea_rrho_298_kcal_mol": 48.908,
+          "delta_e_elec_kcal_mol": 56.146,
+          "delta_zpe_kcal_mol": -5.25,
+          "delta_h_corr_298_kcal_mol": -4.998,
+          "delta_h_298_kcal_mol": 51.148,
+          "ea_rrho_298_kcal_mol": 51.74,
           "expt_ea_fwd_kcal_mol": 57.2,
-          "error_vs_expt_kcal_mol": -8.292,
-          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+          "error_vs_expt_kcal_mol": -5.46,
+          "rrho_basis_source": "DZP/STO-6G bond-local MaskedVB CAS(4,4) central harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
         },
         "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
           "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
-          "step": "EO -> TS1 (C-O ring opening)",
+          "step": "EO -> TS1 (C-O ring opening, unconverged two-sheet ridge estimate)",
           "not_for_experiment_comparison": true,
-          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
-          "delta_e_elec_kcal_mol": 57.746,
-          "delta_zpe_kcal_mol": -2.902,
-          "delta_h_298_kcal_mol": 55.127,
-          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
-          "delta_vs_same_basis_oo_cas_kcal_mol": 5.245
+          "ts1_is_converged_saddle": false,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references. At DZP, TS1 is evaluated at the attempt-2 step-15 two-sheet ridge estimate (not a converged saddle).",
+          "delta_e_elec_kcal_mol": 63.816,
+          "delta_zpe_kcal_mol": null,
+          "delta_h_298_kcal_mol": null,
+          "rrho_note": "No DZP harmonic Hessian was computed for TS1 because attempt-2 step 15 is an unconverged two-sheet ridge estimate, not a converged saddle.",
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 57.038,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 6.778
         },
         "reaction_enthalpy_eo_to_aa_vs_experiment": {
           "observable_role": "reaction_enthalpy_vs_experiment",
           "step": "EO -> AA",
-          "delta_e_elec_kcal_mol": -30.435,
-          "delta_zpe_kcal_mol": -0.348,
-          "delta_h_0k_kcal_mol": -30.783,
-          "delta_h_298_kcal_mol": -30.358,
+          "delta_e_elec_kcal_mol": -26.176,
+          "delta_zpe_kcal_mol": -0.999,
+          "delta_h_0k_kcal_mol": -27.176,
+          "delta_h_298_kcal_mol": -26.692,
           "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -3.318,
-          "error_vs_expt_kcal_mol": -3.328
+          "error_vs_expt_atct_kcal_mol": 0.338,
+          "error_vs_expt_kcal_mol": 0.338
         }
       },
       "interpretability": {
@@ -3338,79 +3735,49 @@
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 188
-            },
-            "noons": [
-              1.98002,
-              1.92728,
-              0.07268,
-              0.02002
-            ]
+              "iterations": 0
+            }
           },
           "TS1": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 163
-            },
-            "noons": [
-              1.97832,
-              1.17519,
-              0.82443,
-              0.02206
-            ]
+              "iterations": 0
+            }
           },
           "BIRAD": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
-              "grad_norm": 0.0,
-              "iterations": 161
-            },
-            "noons": [
-              1.9785,
-              1.0,
-              0.9996,
-              0.02191
-            ]
+              "grad_norm": 1e-08,
+              "iterations": 0
+            }
           },
           "TS2": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 111
-            },
-            "noons": [
-              1.94858,
-              1.67522,
-              0.32614,
-              0.05005
-            ]
+              "iterations": 0
+            }
           },
           "AA": {
             "convergence": {
               "converged": true,
               "stop_reason": "converged",
               "grad_norm": 1e-08,
-              "iterations": 137
-            },
-            "noons": [
-              1.97948,
-              1.87861,
-              0.12139,
-              0.02052
-            ]
+              "iterations": 0
+            }
           }
         }
       },
-      "wall_time_s": 540.628,
+      "wall_time_s": 145.11,
       "is_reference": false,
-      "method_summary": "Unrelaxed pair-domain PT2 (tier_1, DZP/STO-6G, on DZ geometries; C2b, Contract C1)",
+      "method_summary": "Unrelaxed pair-domain PT2 (tier_1, DZP/STO-6G, full DZP geometries for EO/BIRAD/TS2/AA; TS1 at unconverged ridge; Contract C1 cross-check)",
       "notes": [
-        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6).",
-        "Contract C1 cross-check: pair-domain PT2 is mutually exclusive with MC-PDFT (never summed)."
+        "GCP Cloud Run Wave 3 (OMP_NUM_THREADS=4, OPENBLAS_NUM_THREADS=1): sum active 145.11s, batch wall 94.57s.",
+        "Contract C1: mutually exclusive with MC-PDFT / OO-MC-PDFT (never summed)."
       ]
     },
     {
@@ -3421,62 +3788,66 @@
       "convergence": {
         "converged": false,
         "stop_reason": "ref_rise_guard",
-        "grad_norm": 0.41584806,
-        "iterations": 8
+        "grad_norm": 0.40011431,
+        "iterations": 7
       },
       "observables": {
-        "geometry_basis": "DZ",
-        "geometry_compromise_c2b": true,
+        "geometry_basis": "DZP",
+        "geometry_compromise_c2b": false,
+        "ts1_is_converged_saddle": false,
+        "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
         "stationary_point_energies_ha": {
-          "EO": -153.33841268,
-          "TS1": -153.24248699,
-          "BIRAD": -153.24602958,
-          "TS2": -153.25878222,
-          "AA": -153.38212456
+          "EO": -153.35298792,
+          "TS1": -153.24820517,
+          "BIRAD": -153.2524155,
+          "TS2": -153.26935083,
+          "AA": -153.39073066
         },
         "barriers_electronic_kcal_mol": {
-          "eo_to_ts1": 60.194,
-          "eo_to_birad": 57.971,
-          "eo_to_ts2": 49.969,
-          "birad_to_ts2": -8.002,
-          "eo_to_aa": -27.43
+          "eo_to_ts1": 65.752,
+          "eo_to_birad": 63.11,
+          "eo_to_ts2": 52.483,
+          "birad_to_ts2": -10.627,
+          "eo_to_aa": -23.684
         },
         "birad_below_ts1": true,
-        "birad_minus_ts1_kcal_mol": -2.223,
+        "birad_minus_ts1_kcal_mol": -2.642,
         "rate_determining_eo_to_ts2_vs_experiment": {
           "observable_role": "rate_determining_barrier_vs_experiment",
           "step": "EO -> TS2 (1,2-H shift)",
-          "delta_e_elec_kcal_mol": 49.969,
-          "delta_zpe_kcal_mol": -5.116,
-          "delta_h_corr_298_kcal_mol": -4.759,
-          "delta_h_298_kcal_mol": 45.21,
-          "ea_rrho_298_kcal_mol": 45.802,
+          "delta_e_elec_kcal_mol": 52.483,
+          "delta_zpe_kcal_mol": -5.25,
+          "delta_h_corr_298_kcal_mol": -4.998,
+          "delta_h_298_kcal_mol": 47.485,
+          "ea_rrho_298_kcal_mol": 48.077,
           "expt_ea_fwd_kcal_mol": 57.2,
-          "error_vs_expt_kcal_mol": -11.398,
-          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+          "error_vs_expt_kcal_mol": -9.123,
+          "rrho_basis_source": "DZP/STO-6G bond-local MaskedVB CAS(4,4) central harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
         },
         "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
           "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
-          "step": "EO -> TS1 (C-O ring opening)",
+          "step": "EO -> TS1 (C-O ring opening, unconverged two-sheet ridge estimate)",
           "not_for_experiment_comparison": true,
-          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
-          "delta_e_elec_kcal_mol": 60.194,
-          "delta_zpe_kcal_mol": -2.902,
-          "delta_h_298_kcal_mol": 57.575,
-          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
-          "delta_vs_same_basis_oo_cas_kcal_mol": 7.693
+          "ts1_is_converged_saddle": false,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references. At DZP, TS1 is evaluated at the attempt-2 step-15 two-sheet ridge estimate (not a converged saddle).",
+          "delta_e_elec_kcal_mol": 65.752,
+          "delta_zpe_kcal_mol": null,
+          "delta_h_298_kcal_mol": null,
+          "rrho_note": "No DZP harmonic Hessian was computed for TS1 because attempt-2 step 15 is an unconverged two-sheet ridge estimate, not a converged saddle.",
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 57.038,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 8.714
         },
         "reaction_enthalpy_eo_to_aa_vs_experiment": {
           "observable_role": "reaction_enthalpy_vs_experiment",
           "step": "EO -> AA",
-          "delta_e_elec_kcal_mol": -27.43,
-          "delta_zpe_kcal_mol": -0.348,
-          "delta_h_0k_kcal_mol": -27.777,
-          "delta_h_298_kcal_mol": -27.353,
+          "delta_e_elec_kcal_mol": -23.684,
+          "delta_zpe_kcal_mol": -0.999,
+          "delta_h_0k_kcal_mol": -24.683,
+          "delta_h_298_kcal_mol": -24.2,
           "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -0.313,
-          "error_vs_expt_kcal_mol": -0.323
+          "error_vs_expt_atct_kcal_mol": 2.83,
+          "error_vs_expt_kcal_mol": 2.83
         }
       },
       "interpretability": {
@@ -3485,100 +3856,50 @@
             "convergence": {
               "converged": false,
               "stop_reason": "ref_rise_guard",
-              "grad_norm": 0.41584806,
-              "iterations": 8
-            },
-            "noons": [
-              1.98002,
-              1.92728,
-              0.07268,
-              0.02002
-            ],
-            "drift": {
-              "max_orb_rotation_rad": 0.107606,
-              "mask_leakage": 0.0
+              "grad_norm": 0.40011431,
+              "iterations": 5
             }
           },
           "TS1": {
             "convergence": {
               "converged": false,
               "stop_reason": "ref_rise_guard",
-              "grad_norm": 0.3254288,
-              "iterations": 7
-            },
-            "noons": [
-              1.97832,
-              1.17519,
-              0.82443,
-              0.02206
-            ],
-            "drift": {
-              "max_orb_rotation_rad": 0.086748,
-              "mask_leakage": 0.0
+              "grad_norm": 0.31103537,
+              "iterations": 6
             }
           },
           "BIRAD": {
             "convergence": {
               "converged": false,
               "stop_reason": "ref_rise_guard",
-              "grad_norm": 0.31946754,
+              "grad_norm": 0.30444304,
               "iterations": 7
-            },
-            "noons": [
-              1.9785,
-              1.0,
-              0.9996,
-              0.02191
-            ],
-            "drift": {
-              "max_orb_rotation_rad": 0.093749,
-              "mask_leakage": 0.0
             }
           },
           "TS2": {
             "convergence": {
               "converged": false,
               "stop_reason": "ref_rise_guard",
-              "grad_norm": 0.39675197,
-              "iterations": 6
-            },
-            "noons": [
-              1.94858,
-              1.67522,
-              0.32614,
-              0.05005
-            ],
-            "drift": {
-              "max_orb_rotation_rad": 0.12334,
-              "mask_leakage": 0.0
+              "grad_norm": 0.38125828,
+              "iterations": 5
             }
           },
           "AA": {
             "convergence": {
               "converged": false,
               "stop_reason": "ref_rise_guard",
-              "grad_norm": 0.35515803,
-              "iterations": 6
-            },
-            "noons": [
-              1.97948,
-              1.87861,
-              0.12139,
-              0.02052
-            ],
-            "drift": {
-              "max_orb_rotation_rad": 0.102889,
-              "mask_leakage": 0.0
+              "grad_norm": 0.34026774,
+              "iterations": 7
             }
           }
         }
       },
-      "wall_time_s": 1601.257,
+      "wall_time_s": 472.21,
       "is_reference": false,
-      "method_summary": "OO-PT2 (tier_1, DZP/STO-6G, mask_hops=0, on DZ geometries; C2b, Contract C1)",
+      "method_summary": "OO-PT2 (tier_1, DZP/STO-6G, mask_hops=0, full DZP geometries for EO/BIRAD/TS2/AA; TS1 at unconverged ridge; Contract C1 cross-check)",
       "notes": [
-        "Compromise C2b: DZP single-point energies evaluated on DZ MaskedVB geometries; DZP stationary-point re-optimization is deferred to GCP before EO showcase ships (R6).",
-        "Contract C1 cross-check: pair-domain PT2 is mutually exclusive with MC-PDFT (never summed)."
+        "GCP Cloud Run Wave 3 (OMP_NUM_THREADS=4, OPENBLAS_NUM_THREADS=1): sum active 472.21s, batch wall 177.23s.",
+        "Contract C1: mutually exclusive with MC-PDFT / OO-MC-PDFT (never summed)."
       ]
     },
     {
@@ -3980,58 +4301,62 @@
         "iterations": 1
       },
       "observables": {
-        "geometry_basis": "DZ",
-        "geometry_compromise_c2b": true,
+        "geometry_basis": "DZP",
+        "geometry_compromise_c2b": false,
+        "ts1_is_converged_saddle": false,
+        "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
         "stationary_point_energies_ha": {
-          "EO": -152.87760478,
-          "TS1": -152.80388599,
-          "BIRAD": -152.80433618,
-          "TS2": -152.77688315,
-          "AA": -152.94452982
+          "EO": -152.89538979,
+          "TS1": -152.81358657,
+          "BIRAD": -152.81367826,
+          "TS2": -152.79496372,
+          "AA": -152.95630848
         },
         "barriers_electronic_kcal_mol": {
-          "eo_to_ts1": 46.259,
-          "eo_to_birad": 45.977,
-          "eo_to_ts2": 63.204,
-          "birad_to_ts2": 17.227,
-          "eo_to_aa": -41.996
+          "eo_to_ts1": 51.332,
+          "eo_to_birad": 51.275,
+          "eo_to_ts2": 63.018,
+          "birad_to_ts2": 11.744,
+          "eo_to_aa": -38.227
         },
         "birad_below_ts1": true,
-        "birad_minus_ts1_kcal_mol": -0.282,
+        "birad_minus_ts1_kcal_mol": -0.058,
         "rate_determining_eo_to_ts2_vs_experiment": {
           "observable_role": "rate_determining_barrier_vs_experiment",
           "step": "EO -> TS2 (1,2-H shift)",
-          "delta_e_elec_kcal_mol": 63.204,
-          "delta_zpe_kcal_mol": -5.116,
-          "delta_h_corr_298_kcal_mol": -4.759,
-          "delta_h_298_kcal_mol": 58.445,
-          "ea_rrho_298_kcal_mol": 59.037,
+          "delta_e_elec_kcal_mol": 63.018,
+          "delta_zpe_kcal_mol": -5.25,
+          "delta_h_corr_298_kcal_mol": -4.998,
+          "delta_h_298_kcal_mol": 58.02,
+          "ea_rrho_298_kcal_mol": 58.613,
           "expt_ea_fwd_kcal_mol": 57.2,
-          "error_vs_expt_kcal_mol": 1.837,
-          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+          "error_vs_expt_kcal_mol": 1.413,
+          "rrho_basis_source": "DZP/STO-6G bond-local MaskedVB CAS(4,4) central harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
         },
         "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
           "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
-          "step": "EO -> TS1 (C-O ring opening)",
+          "step": "EO -> TS1 (C-O ring opening, unconverged two-sheet ridge estimate)",
           "not_for_experiment_comparison": true,
-          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
-          "delta_e_elec_kcal_mol": 46.259,
-          "delta_zpe_kcal_mol": -2.902,
-          "delta_h_298_kcal_mol": 43.64,
-          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
-          "delta_vs_same_basis_oo_cas_kcal_mol": -6.242
+          "ts1_is_converged_saddle": false,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references. At DZP, TS1 is evaluated at the attempt-2 step-15 two-sheet ridge estimate (not a converged saddle).",
+          "delta_e_elec_kcal_mol": 51.332,
+          "delta_zpe_kcal_mol": null,
+          "delta_h_298_kcal_mol": null,
+          "rrho_note": "No DZP harmonic Hessian was computed for TS1 because attempt-2 step 15 is an unconverged two-sheet ridge estimate, not a converged saddle.",
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 57.038,
+          "delta_vs_same_basis_oo_cas_kcal_mol": -5.706
         },
         "reaction_enthalpy_eo_to_aa_vs_experiment": {
           "observable_role": "reaction_enthalpy_vs_experiment",
           "step": "EO -> AA",
-          "delta_e_elec_kcal_mol": -41.996,
-          "delta_zpe_kcal_mol": -0.348,
-          "delta_h_0k_kcal_mol": -42.344,
-          "delta_h_298_kcal_mol": -41.919,
+          "delta_e_elec_kcal_mol": -38.227,
+          "delta_zpe_kcal_mol": -0.999,
+          "delta_h_0k_kcal_mol": -39.226,
+          "delta_h_298_kcal_mol": -38.743,
           "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -14.879,
-          "error_vs_expt_kcal_mol": -14.889
+          "error_vs_expt_atct_kcal_mol": -11.713,
+          "error_vs_expt_kcal_mol": -11.713
         }
       },
       "interpretability": {
@@ -4044,10 +4369,10 @@
               "iterations": 1
             },
             "noons": [
-              2.56685,
-              2.10949,
-              1.68966,
-              1.65527
+              2.75921,
+              2.2144,
+              1.74782,
+              1.71315
             ]
           },
           "TS1": {
@@ -4058,10 +4383,10 @@
               "iterations": 1
             },
             "noons": [
-              2.3963,
-              1.99955,
-              1.7353,
-              1.69433
+              2.59641,
+              2.08931,
+              1.79352,
+              1.69525
             ]
           },
           "BIRAD": {
@@ -4072,10 +4397,10 @@
               "iterations": 1
             },
             "noons": [
-              2.4062,
-              1.98985,
-              1.6974,
-              1.55426
+              2.59617,
+              2.07522,
+              1.69449,
+              1.62488
             ]
           },
           "TS2": {
@@ -4086,10 +4411,10 @@
               "iterations": 1
             },
             "noons": [
-              2.34803,
-              2.0212,
-              1.67619,
-              1.59326
+              2.44527,
+              2.07607,
+              1.68022,
+              1.64358
             ]
           },
           "AA": {
@@ -4100,19 +4425,19 @@
               "iterations": 1
             },
             "noons": [
-              2.50198,
-              1.96183,
-              1.67199,
-              1.6038
+              2.68025,
+              2.04612,
+              1.67383,
+              1.63356
             ]
           }
         }
       },
-      "wall_time_s": 98.53,
+      "wall_time_s": 63.486,
       "is_reference": true,
-      "method_summary": "PySCF CASSCF(4,4) (DZP/STO-6G on DZ geometries, exact reference)",
+      "method_summary": "PySCF CASSCF(4,4) (DZP/STO-6G on full-DZP geometries (TS1 ridge), exact reference)",
       "notes": [
-        "External PySCF oracle evaluated in identical DZP/STO-6G basis on DZ MaskedVB geometries."
+        "External PySCF oracle evaluated in identical DZP/STO-6G basis on full-DZP MaskedVB geometries (EO, BIRAD, TS2, AA converged; TS1 at attempt-2 step-15 ridge)."
       ]
     },
     {
@@ -4127,58 +4452,62 @@
         "iterations": 1
       },
       "observables": {
-        "geometry_basis": "DZ",
-        "geometry_compromise_c2b": true,
+        "geometry_basis": "DZP",
+        "geometry_compromise_c2b": false,
+        "ts1_is_converged_saddle": false,
+        "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
         "stationary_point_energies_ha": {
-          "EO": -153.31786112,
-          "TS1": -153.22707277,
-          "BIRAD": -153.2277393,
-          "TS2": -153.22645082,
-          "AA": -153.36609434
+          "EO": -153.33455049,
+          "TS1": -153.23504453,
+          "BIRAD": -153.23602228,
+          "TS2": -153.24782713,
+          "AA": -153.37648481
         },
         "barriers_electronic_kcal_mol": {
-          "eo_to_ts1": 56.971,
-          "eo_to_birad": 56.552,
-          "eo_to_ts2": 57.361,
-          "birad_to_ts2": 0.809,
-          "eo_to_aa": -30.267
+          "eo_to_ts1": 62.441,
+          "eo_to_birad": 61.827,
+          "eo_to_ts2": 54.42,
+          "birad_to_ts2": -7.408,
+          "eo_to_aa": -26.314
         },
         "birad_below_ts1": true,
-        "birad_minus_ts1_kcal_mol": -0.418,
+        "birad_minus_ts1_kcal_mol": -0.614,
         "rate_determining_eo_to_ts2_vs_experiment": {
           "observable_role": "rate_determining_barrier_vs_experiment",
           "step": "EO -> TS2 (1,2-H shift)",
-          "delta_e_elec_kcal_mol": 57.361,
-          "delta_zpe_kcal_mol": -5.116,
-          "delta_h_corr_298_kcal_mol": -4.759,
-          "delta_h_298_kcal_mol": 52.602,
-          "ea_rrho_298_kcal_mol": 53.194,
+          "delta_e_elec_kcal_mol": 54.42,
+          "delta_zpe_kcal_mol": -5.25,
+          "delta_h_corr_298_kcal_mol": -4.998,
+          "delta_h_298_kcal_mol": 49.422,
+          "ea_rrho_298_kcal_mol": 50.014,
           "expt_ea_fwd_kcal_mol": 57.2,
-          "error_vs_expt_kcal_mol": -4.006,
-          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+          "error_vs_expt_kcal_mol": -7.186,
+          "rrho_basis_source": "DZP/STO-6G bond-local MaskedVB CAS(4,4) central harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
         },
         "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
           "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
-          "step": "EO -> TS1 (C-O ring opening)",
+          "step": "EO -> TS1 (C-O ring opening, unconverged two-sheet ridge estimate)",
           "not_for_experiment_comparison": true,
-          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
-          "delta_e_elec_kcal_mol": 56.971,
-          "delta_zpe_kcal_mol": -2.902,
-          "delta_h_298_kcal_mol": 54.351,
-          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
-          "delta_vs_same_basis_oo_cas_kcal_mol": 4.47
+          "ts1_is_converged_saddle": false,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references. At DZP, TS1 is evaluated at the attempt-2 step-15 two-sheet ridge estimate (not a converged saddle).",
+          "delta_e_elec_kcal_mol": 62.441,
+          "delta_zpe_kcal_mol": null,
+          "delta_h_298_kcal_mol": null,
+          "rrho_note": "No DZP harmonic Hessian was computed for TS1 because attempt-2 step 15 is an unconverged two-sheet ridge estimate, not a converged saddle.",
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 57.038,
+          "delta_vs_same_basis_oo_cas_kcal_mol": 5.403
         },
         "reaction_enthalpy_eo_to_aa_vs_experiment": {
           "observable_role": "reaction_enthalpy_vs_experiment",
           "step": "EO -> AA",
-          "delta_e_elec_kcal_mol": -30.267,
-          "delta_zpe_kcal_mol": -0.348,
-          "delta_h_0k_kcal_mol": -30.614,
-          "delta_h_298_kcal_mol": -30.19,
+          "delta_e_elec_kcal_mol": -26.314,
+          "delta_zpe_kcal_mol": -0.999,
+          "delta_h_0k_kcal_mol": -27.313,
+          "delta_h_298_kcal_mol": -26.83,
           "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -3.15,
-          "error_vs_expt_kcal_mol": -3.16
+          "error_vs_expt_atct_kcal_mol": 0.2,
+          "error_vs_expt_kcal_mol": 0.2
         }
       },
       "interpretability": {
@@ -4225,11 +4554,11 @@
           }
         }
       },
-      "wall_time_s": 0.614,
+      "wall_time_s": 0.666,
       "is_reference": true,
-      "method_summary": "PySCF SC-NEVPT2(4,4) (DZP/STO-6G on DZ geometries, multireference oracle)",
+      "method_summary": "PySCF SC-NEVPT2(4,4) (DZP/STO-6G on full-DZP geometries (TS1 ridge), multireference oracle)",
       "notes": [
-        "External PySCF oracle evaluated in identical DZP/STO-6G basis on DZ MaskedVB geometries."
+        "External PySCF oracle evaluated in identical DZP/STO-6G basis on full-DZP MaskedVB geometries (EO, BIRAD, TS2, AA converged; TS1 at attempt-2 step-15 ridge)."
       ]
     },
     {
@@ -4244,58 +4573,62 @@
         "iterations": 1
       },
       "observables": {
-        "geometry_basis": "DZ",
-        "geometry_compromise_c2b": true,
+        "geometry_basis": "DZP",
+        "geometry_compromise_c2b": false,
+        "ts1_is_converged_saddle": false,
+        "ts1_saddle_status": "unconverged_two_sheet_ridge_estimate_NOT_a_converged_saddle",
         "stationary_point_energies_ha": {
-          "EO": -153.36859817,
-          "TS1": -153.35972406,
-          "BIRAD": -153.18104534,
-          "TS2": -153.2889764,
-          "AA": -153.42112828
+          "EO": -153.38515868,
+          "TS1": -153.3752935,
+          "BIRAD": -153.63426844,
+          "TS2": -153.30037923,
+          "AA": -153.43039606
         },
         "barriers_electronic_kcal_mol": {
-          "eo_to_ts1": 5.569,
-          "eo_to_birad": 117.691,
-          "eo_to_ts2": 49.963,
-          "birad_to_ts2": -67.728,
-          "eo_to_aa": -32.963
+          "eo_to_ts1": 6.19,
+          "eo_to_birad": -156.319,
+          "eo_to_ts2": 53.2,
+          "birad_to_ts2": 209.519,
+          "eo_to_aa": -28.387
         },
-        "birad_below_ts1": false,
-        "birad_minus_ts1_kcal_mol": 112.123,
+        "birad_below_ts1": true,
+        "birad_minus_ts1_kcal_mol": -162.509,
         "rate_determining_eo_to_ts2_vs_experiment": {
           "observable_role": "rate_determining_barrier_vs_experiment",
           "step": "EO -> TS2 (1,2-H shift)",
-          "delta_e_elec_kcal_mol": 49.963,
-          "delta_zpe_kcal_mol": -5.116,
-          "delta_h_corr_298_kcal_mol": -4.759,
-          "delta_h_298_kcal_mol": 45.204,
-          "ea_rrho_298_kcal_mol": 45.797,
+          "delta_e_elec_kcal_mol": 53.2,
+          "delta_zpe_kcal_mol": -5.25,
+          "delta_h_corr_298_kcal_mol": -4.998,
+          "delta_h_298_kcal_mol": 48.202,
+          "ea_rrho_298_kcal_mol": 48.794,
           "expt_ea_fwd_kcal_mol": 57.2,
-          "error_vs_expt_kcal_mol": -11.403,
-          "rrho_basis_source": "DZ/STO-6G bond-local MaskedVB CAS(4,4) harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
+          "error_vs_expt_kcal_mol": -8.406,
+          "rrho_basis_source": "DZP/STO-6G bond-local MaskedVB CAS(4,4) central harmonic frequencies (T=298.15 K, P=1 atm; unimolecular Ea = dH_ddagger + RT)"
         },
         "step1_ring_opening_eo_to_ts1_vs_same_basis_ref": {
           "observable_role": "step1_ring_opening_vs_same_basis_ref_only",
-          "step": "EO -> TS1 (C-O ring opening)",
+          "step": "EO -> TS1 (C-O ring opening, unconverged two-sheet ridge estimate)",
           "not_for_experiment_comparison": true,
-          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references (eliminates NB11 Cell 11 confounding).",
-          "delta_e_elec_kcal_mol": 5.569,
-          "delta_zpe_kcal_mol": -2.902,
-          "delta_h_298_kcal_mol": 2.95,
-          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 52.501,
-          "delta_vs_same_basis_oo_cas_kcal_mol": -46.932
+          "ts1_is_converged_saddle": false,
+          "reason": "Step 1 (EO -> TS1) is NOT the rate-determining barrier for EO -> AA; compare only against same-basis OO-CAS / NEVPT2 / CCSD(T) references. At DZP, TS1 is evaluated at the attempt-2 step-15 two-sheet ridge estimate (not a converged saddle).",
+          "delta_e_elec_kcal_mol": 6.19,
+          "delta_zpe_kcal_mol": null,
+          "delta_h_298_kcal_mol": null,
+          "rrho_note": "No DZP harmonic Hessian was computed for TS1 because attempt-2 step 15 is an unconverged two-sheet ridge estimate, not a converged saddle.",
+          "same_basis_oo_cas_eo_to_ts1_kcal_mol": 57.038,
+          "delta_vs_same_basis_oo_cas_kcal_mol": -50.848
         },
         "reaction_enthalpy_eo_to_aa_vs_experiment": {
           "observable_role": "reaction_enthalpy_vs_experiment",
           "step": "EO -> AA",
-          "delta_e_elec_kcal_mol": -32.963,
-          "delta_zpe_kcal_mol": -0.348,
-          "delta_h_0k_kcal_mol": -33.311,
-          "delta_h_298_kcal_mol": -32.887,
+          "delta_e_elec_kcal_mol": -28.387,
+          "delta_zpe_kcal_mol": -0.999,
+          "delta_h_0k_kcal_mol": -29.386,
+          "delta_h_298_kcal_mol": -28.903,
           "expt_atct_delta_h_298_kcal_mol": -27.03,
           "expt_atct_uncertainty_kcal_mol": 0.1,
-          "error_vs_expt_atct_kcal_mol": -5.847,
-          "error_vs_expt_kcal_mol": -5.857
+          "error_vs_expt_atct_kcal_mol": -1.873,
+          "error_vs_expt_kcal_mol": -1.873
         }
       },
       "interpretability": {
@@ -4307,7 +4640,7 @@
               "grad_norm": 0.0,
               "iterations": 1
             },
-            "t1_diagnostic": 0.01259
+            "t1_diagnostic": 0.01054
           },
           "TS1": {
             "convergence": {
@@ -4316,7 +4649,7 @@
               "grad_norm": 0.0,
               "iterations": 1
             },
-            "t1_diagnostic": 0.13448
+            "t1_diagnostic": 0.13254
           },
           "BIRAD": {
             "convergence": {
@@ -4325,7 +4658,7 @@
               "grad_norm": 0.0,
               "iterations": 1
             },
-            "t1_diagnostic": 0.10586
+            "t1_diagnostic": 0.20384
           },
           "TS2": {
             "convergence": {
@@ -4334,7 +4667,7 @@
               "grad_norm": 0.0,
               "iterations": 1
             },
-            "t1_diagnostic": 0.04252
+            "t1_diagnostic": 0.04061
           },
           "AA": {
             "convergence": {
@@ -4343,15 +4676,15 @@
               "grad_norm": 0.0,
               "iterations": 1
             },
-            "t1_diagnostic": 0.01474
+            "t1_diagnostic": 0.01305
           }
         }
       },
-      "wall_time_s": 57.764,
+      "wall_time_s": 78.969,
       "is_reference": true,
-      "method_summary": "PySCF RHF-CCSD(T) (DZP/STO-6G on DZ geometries; T1 diagnostic reported for biradical/TS caveat)",
+      "method_summary": "PySCF RHF-CCSD(T) (DZP/STO-6G on full-DZP geometries (TS1 ridge); T1 diagnostic reported for biradical/TS caveat)",
       "notes": [
-        "External PySCF oracle evaluated in identical DZP/STO-6G basis on DZ MaskedVB geometries.",
+        "External PySCF oracle evaluated in identical DZP/STO-6G basis on full-DZP MaskedVB geometries (EO, BIRAD, TS2, AA converged; TS1 at attempt-2 step-15 ridge).",
         "Closed-shell RHF-CCSD(T) is single-reference; inspect per-SP t1_diagnostic (>0.02 indicates multireference character on TS1/BIRAD/TS2)."
       ]
     }

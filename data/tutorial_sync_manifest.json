@@ -589,11 +589,11 @@
               "rate_determining_eo_to_ts2_vs_experiment",
               "ea_rrho_298_kcal_mol"
             ],
-            "expected": 51.044,
+            "expected": 53.623,
             "tol": 0.05,
             "unit": "kcal/mol",
             "display_tokens": [
-              "51.04"
+              "53.62"
             ],
             "surfaces": [
               "docs",
@@ -612,11 +612,11 @@
               "reaction_enthalpy_eo_to_aa_vs_experiment",
               "delta_h_298_kcal_mol"
             ],
-            "expected": -24.175,
+            "expected": -21.363,
             "tol": 0.05,
             "unit": "kcal/mol",
             "display_tokens": [
-              "-24.18"
+              "-21.36"
             ],
             "surfaces": [
               "docs",
@@ -826,11 +826,11 @@
               "rate_determining_eo_to_ts2_vs_experiment",
               "ea_rrho_298_kcal_mol"
             ],
-            "expected": 42.818,
+            "expected": 47.005,
             "tol": 0.05,
             "unit": "kcal/mol",
             "display_tokens": [
-              "42.82"
+              "47.01"
             ],
             "surfaces": [
               "notebook"

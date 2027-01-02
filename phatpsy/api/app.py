@@ -104,7 +104,7 @@ CONSOLE_TUTORIAL_EXAMPLES: tuple[Dict[str, Any], ...] = (
         "dataset": "data/showcase/eo_to_aa_showcase.json",
         "recommended_endpoint": "/api/v1/vb",
         "basis": "DZP",
-        "spin_note": "Closed-shell singlet (CAS(4e,4o), 10 inactive + 4 active on {C1,C2,O1,H3}, DZP default; C2b on DZ-reopt 0/1/0/1/0 stationary points, GCP DZP re-opt & barrier approval pending): top converged mc_pdft_dzp (ftPBE, grid 4) rate-determining EO->TS2 Ea(298 K)=51.04 kcal/mol vs expt 57.2 kcal/mol (dH‡298=50.45, dE‡=55.21); EO->AA dH298=-24.18 vs reconciled ATcT TN 1.228 -27.03+/-0.10 kcal/mol (-113.11+/-0.40 kJ/mol). EO->TS1 compared to same-basis refs only. Guard-stopped 1-hop oo_mc_pdft_1hop_dzp (Ea=42.82, dH298=-29.66) and mutually exclusive pt2_dzp/oo_pt2_dzp (never summed). Use lvb_dz/lvb_sz for fast live runs.",
+        "spin_note": "Closed-shell singlet (CAS(4e,4o), 10 inactive + 4 active on {C1,C2,O1,H3}, DZP default; C2b closed for EO/BIRAD/TS2/AA on full-DZP 0/0/1/0 stationary points, TS1 two-sheet ridge & barrier approval pending): top converged mc_pdft_dzp (ftPBE, grid 4) rate-determining EO->TS2 Ea(298 K)=53.62 kcal/mol vs expt 57.2 kcal/mol (dH‡298=53.03, dE‡=58.03); EO->AA dH298=-21.36 vs reconciled ATcT TN 1.228 -27.03+/-0.10 kcal/mol (-113.11+/-0.40 kJ/mol). EO->TS1 compared to same-basis refs only. Truncated 1-hop oo_mc_pdft_1hop_dzp (Ea=47.01, dH298=-25.23) and mutually exclusive pt2_dzp (Ea=51.74, dH298=-26.69)/oo_pt2_dzp (never summed). Use lvb_dz/lvb_sz for fast live runs.",
         "docs_path": "docs/user/eo_to_aa.md",
     },
     {
