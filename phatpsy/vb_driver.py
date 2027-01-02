@@ -5584,13 +5584,52 @@ class LocalizedVBDriver:
                 )
 
             L_bp = getattr(ints, "L_backproj", None)
-            is_embedded_pdft = (
+            has_spec_env_pdft = (
                 ab_ints is not None
                 and C_env_all is not None
                 and C_env_all.shape[1] > 0
                 and L_bp is not None
                 and L_bp.shape[0] == ab_ints.nao
             )
+            has_core_only_pdft = (
+                not has_spec_env_pdft
+                and not spectator_atoms
+                and core_mode in ("exact_backprojected", "unprojected_eri")
+                and full_ints is not None
+                and C_core_active.shape[1] > 0
+                and L_bp is not None
+                and L_bp.shape[0] == full_ints.nao
+                and (
+                    getattr(full_ints, "eri", None) is not None
+                    or getattr(full_ints, "eri_store", None) is not None
+                    or pyscf_ctx is not None
+                )
+            )
+            is_embedded_pdft = has_spec_env_pdft or has_core_only_pdft
+            if has_spec_env_pdft:
+                pdft_full_ints = ab_ints
+                pdft_pyscf_ctx = pyscf_ctx_ab
+                pdft_C_env = C_env_all
+                pdft_D_env_tot = D_env_tot_ab
+                pdft_env_sc = env_spin_channels_ref[0]
+                pdft_atoms = list(active_atoms) + list(spectator_atoms)
+                pdft_is_slab = True
+            elif has_core_only_pdft:
+                pdft_full_ints = full_ints
+                pdft_pyscf_ctx = pyscf_ctx
+                pdft_C_env = C_core_active
+                pdft_D_env_tot = None
+                pdft_env_sc = None
+                pdft_atoms = list(active_atoms)
+                pdft_is_slab = False
+            else:
+                pdft_full_ints = None
+                pdft_pyscf_ctx = None
+                pdft_C_env = None
+                pdft_D_env_tot = None
+                pdft_env_sc = None
+                pdft_atoms = list(active_atoms)
+                pdft_is_slab = False
 
             if is_ms_pdft:
                 fci_n_thr = int(getattr(ctrl, "fci_n_threads", 1))
@@ -5630,42 +5669,41 @@ class LocalizedVBDriver:
                     if n_bath_active > 0:
                         Ci_pdft = Ci_emb
                         Ca_pdft = Ca_emb
-                    all_atoms_pdft = list(active_atoms) + list(spectator_atoms)
-                    all_z = [int(_atomic_num(a)) for a in all_atoms_pdft]
-                    all_xyz = [[float(c) for c in a.xyz] for a in all_atoms_pdft]
-                    _env_sc = env_spin_channels_ref[0]
+                    all_z = [int(_atomic_num(a)) for a in pdft_atoms]
+                    all_xyz = [[float(c) for c in a.xyz] for a in pdft_atoms]
+                    _env_sc = pdft_env_sc
                     if _env_sc is not None:
-                        C_env_orth = C_env_all
-                        D_env_orth = D_env_tot_ab
+                        C_env_orth = pdft_C_env
+                        D_env_orth = pdft_D_env_tot
                     else:
-                        Ge = 0.5 * (C_env_all.T @ ab_ints.S @ C_env_all + (C_env_all.T @ ab_ints.S @ C_env_all).T)
+                        Ge = 0.5 * (pdft_C_env.T @ pdft_full_ints.S @ pdft_C_env + (pdft_C_env.T @ pdft_full_ints.S @ pdft_C_env).T)
                         we, ve = np.linalg.eigh(Ge)
-                        C_env_orth = C_env_all @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
+                        C_env_orth = pdft_C_env @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
                         D_env_orth = 2.0 * (C_env_orth @ C_env_orth.T)
-                    if getattr(ab_ints, "eri", None) is not None:
-                        Jm_ab, Km_ab = ab_ints.jk_matrices()
-                        coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(ab_ints.nao, ab_ints.nao)
-                        K_env_full = (Km_ab @ D_env_orth.ravel()).reshape(ab_ints.nao, ab_ints.nao)
-                    elif getattr(ab_ints, "eri_store", None) is not None:
-                        coul_fn = ab_ints.coulomb_from_density
-                        _, K_env_full = ab_ints.jk_from_density(D_env_orth)
-                    elif pyscf_ctx_ab is not None:
-                        coul_fn = lambda D_mat: pyscf_jk_from_ctx(pyscf_ctx_ab, D_mat)[0]
-                        _, K_env_full = pyscf_jk_from_ctx(pyscf_ctx_ab, D_env_orth)
+                    if getattr(pdft_full_ints, "eri", None) is not None:
+                        Jm_ab, Km_ab = pdft_full_ints.jk_matrices()
+                        coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(pdft_full_ints.nao, pdft_full_ints.nao)
+                        K_env_full = (Km_ab @ D_env_orth.ravel()).reshape(pdft_full_ints.nao, pdft_full_ints.nao)
+                    elif getattr(pdft_full_ints, "eri_store", None) is not None:
+                        coul_fn = pdft_full_ints.coulomb_from_density
+                        _, K_env_full = pdft_full_ints.jk_from_density(D_env_orth)
+                    elif pdft_pyscf_ctx is not None:
+                        coul_fn = lambda D_mat: pyscf_jk_from_ctx(pdft_pyscf_ctx, D_mat)[0]
+                        _, K_env_full = pyscf_jk_from_ctx(pdft_pyscf_ctx, D_env_orth)
                     else:
-                        raise RuntimeError("Embedded CMS-PDFT requires ab_ints ERI or pyscf_ctx_ab Coulomb/exchange")
+                        raise RuntimeError("Embedded CMS-PDFT requires full ERI or PySCF context Coulomb/exchange")
 
                     k_env_act = L_bp.T @ K_env_full @ L_bp
-                    ao_eval_ab = STO6GAOEvaluator(ab_ints.basis, n_prim=n_prim_pdft)
+                    ao_eval_ab = STO6GAOEvaluator(pdft_full_ints.basis, n_prim=n_prim_pdft)
                     mol_grid_ab = build_molecular_grid(
                         all_z, all_xyz, grid_level=g_lvl, grid_prune=g_prune, radii_adjust=g_rad
                     )
-                    modes_to_run = [s_mode] if s_mode is not None else ["s1", "s2"]
+                    modes_to_run = [s_mode] if s_mode is not None else (["s1", "s2"] if pdft_is_slab else ["s1"])
                     cms_out: Dict[str, Any] = {}
                     cms_mc_out: Dict[str, Any] = {}
                     for sm in modes_to_run:
                         r_cms_sm = evaluate_cms_pdft_embedded(
-                            ab_ints, ints, C_env_orth, L_bp, all_z, all_xyz,
+                            pdft_full_ints, ints, C_env_orth, L_bp, all_z, all_xyz,
                             Ci_pdft, Ca_pdft, nelec_act, civecs_ms,
                             coulomb_eval_fn=coul_fn,
                             weights=weights_ms,
@@ -5719,33 +5757,36 @@ class LocalizedVBDriver:
                 oo_skip_guard = bool(getattr(ctrl, "mc_pdft_skip_trial_grid_on_guard", True))
                 fci_n_thr = int(getattr(ctrl, "fci_n_threads", 1))
                 if is_embedded_pdft:
+                    if has_core_only_pdft and core_mode != "exact_backprojected":
+                        raise ValueError(
+                            f"OO-MC-PDFT with frozen cores requires core_embedding='exact_backprojected' or 'all_electron', got {core_mode!r}."
+                        )
                     if s_mode not in (None, "s1"):
                         raise ValueError(
                             f"OO-MC-PDFT Option J1 supports embedded slab_mode='s1' only, got {s_mode!r}."
                         )
-                    all_atoms_pdft = list(active_atoms) + list(spectator_atoms)
-                    all_z = [int(_atomic_num(a)) for a in all_atoms_pdft]
-                    all_xyz = [[float(c) for c in a.xyz] for a in all_atoms_pdft]
-                    env_sc_oo = env_spin_channels_ref[0]
+                    all_z = [int(_atomic_num(a)) for a in pdft_atoms]
+                    all_xyz = [[float(c) for c in a.xyz] for a in pdft_atoms]
+                    env_sc_oo = pdft_env_sc
                     if env_sc_oo is not None:
-                        C_env_orth = np.zeros((ab_ints.nao, 0), dtype=float)
+                        C_env_orth = np.zeros((pdft_full_ints.nao, 0), dtype=float)
                     else:
-                        Ge = 0.5 * (C_env_all.T @ ab_ints.S @ C_env_all + (C_env_all.T @ ab_ints.S @ C_env_all).T)
+                        Ge = 0.5 * (pdft_C_env.T @ pdft_full_ints.S @ pdft_C_env + (pdft_C_env.T @ pdft_full_ints.S @ pdft_C_env).T)
                         we, ve = np.linalg.eigh(Ge)
-                        C_env_orth = C_env_all @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
-                    if getattr(ab_ints, "eri", None) is not None:
-                        Jm_ab, _ = ab_ints.jk_matrices()
-                        coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(ab_ints.nao, ab_ints.nao)
-                    elif getattr(ab_ints, "eri_store", None) is not None:
-                        coul_fn = ab_ints.coulomb_from_density
-                    elif pyscf_ctx_ab is not None:
-                        coul_fn = lambda D_mat: pyscf_jk_from_ctx(pyscf_ctx_ab, D_mat)[0]
+                        C_env_orth = pdft_C_env @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
+                    if getattr(pdft_full_ints, "eri", None) is not None:
+                        Jm_ab, _ = pdft_full_ints.jk_matrices()
+                        coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(pdft_full_ints.nao, pdft_full_ints.nao)
+                    elif getattr(pdft_full_ints, "eri_store", None) is not None:
+                        coul_fn = pdft_full_ints.coulomb_from_density
+                    elif pdft_pyscf_ctx is not None:
+                        coul_fn = lambda D_mat: pyscf_jk_from_ctx(pdft_pyscf_ctx, D_mat)[0]
                     else:
-                        raise RuntimeError("Embedded MC-PDFT requires ab_ints ERI or pyscf_ctx_ab Coulomb/exchange")
+                        raise RuntimeError("Embedded MC-PDFT requires full ERI or PySCF context Coulomb/exchange")
 
                     use_mm_ao = getattr(ints, "eri_storage_mode", "memory") == "memmap"
                     slab_ctx = build_frozen_slab_pdft_context(
-                        ab_ints,
+                        pdft_full_ints,
                         ints,
                         C_env_orth,
                         L_bp,
@@ -5773,7 +5814,7 @@ class LocalizedVBDriver:
                             n_prim=n_prim_pdft,
                             slab_ctx=slab_ctx,
                             trust_config=tr_cfg,
-                            is_slab=True,
+                            is_slab=pdft_is_slab,
                             diag_hess_mode="pdft_fock",
                             cache_ao_grid=oo_cache_ao,
                             skip_trial_grid_on_guard=oo_skip_guard,
@@ -5859,44 +5900,43 @@ class LocalizedVBDriver:
                     }
                 else:
                     rdm_state = solve_active_rdm12(ints, Ci_pdft, Ca_pdft, nelec_act)
-                all_atoms_pdft = list(active_atoms) + list(spectator_atoms)
-                all_z = [int(_atomic_num(a)) for a in all_atoms_pdft]
-                all_xyz = [[float(c) for c in a.xyz] for a in all_atoms_pdft]
+                all_z = [int(_atomic_num(a)) for a in pdft_atoms]
+                all_xyz = [[float(c) for c in a.xyz] for a in pdft_atoms]
                 # Use exact spin-resolved environment density when spin-polarized spectators are present
-                _env_sc = env_spin_channels_ref[0]
+                _env_sc = pdft_env_sc
                 if _env_sc is not None:
-                    C_env_orth = C_env_all
-                    D_env_orth = D_env_tot_ab
+                    C_env_orth = pdft_C_env
+                    D_env_orth = pdft_D_env_tot
                 else:
-                    # S-orthonormalize C_env_all
-                    Ge = 0.5 * (C_env_all.T @ ab_ints.S @ C_env_all + (C_env_all.T @ ab_ints.S @ C_env_all).T)
+                    # S-orthonormalize pdft_C_env
+                    Ge = 0.5 * (pdft_C_env.T @ pdft_full_ints.S @ pdft_C_env + (pdft_C_env.T @ pdft_full_ints.S @ pdft_C_env).T)
                     we, ve = np.linalg.eigh(Ge)
-                    C_env_orth = C_env_all @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
+                    C_env_orth = pdft_C_env @ (ve @ np.diag(np.maximum(we, 1.0e-14) ** -0.5) @ ve.T)
                     D_env_orth = 2.0 * (C_env_orth @ C_env_orth.T)
 
-                if getattr(ab_ints, "eri", None) is not None:
-                    Jm_ab, Km_ab = ab_ints.jk_matrices()
-                    coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(ab_ints.nao, ab_ints.nao)
-                    K_env_full = (Km_ab @ D_env_orth.ravel()).reshape(ab_ints.nao, ab_ints.nao)
-                elif getattr(ab_ints, "eri_store", None) is not None:
-                    coul_fn = ab_ints.coulomb_from_density
-                    _, K_env_full = ab_ints.jk_from_density(D_env_orth)
-                elif pyscf_ctx_ab is not None:
-                    coul_fn = lambda D_mat: pyscf_jk_from_ctx(pyscf_ctx_ab, D_mat)[0]
-                    _, K_env_full = pyscf_jk_from_ctx(pyscf_ctx_ab, D_env_orth)
+                if getattr(pdft_full_ints, "eri", None) is not None:
+                    Jm_ab, Km_ab = pdft_full_ints.jk_matrices()
+                    coul_fn = lambda D_mat: (Jm_ab @ D_mat.ravel()).reshape(pdft_full_ints.nao, pdft_full_ints.nao)
+                    K_env_full = (Km_ab @ D_env_orth.ravel()).reshape(pdft_full_ints.nao, pdft_full_ints.nao)
+                elif getattr(pdft_full_ints, "eri_store", None) is not None:
+                    coul_fn = pdft_full_ints.coulomb_from_density
+                    _, K_env_full = pdft_full_ints.jk_from_density(D_env_orth)
+                elif pdft_pyscf_ctx is not None:
+                    coul_fn = lambda D_mat: pyscf_jk_from_ctx(pdft_pyscf_ctx, D_mat)[0]
+                    _, K_env_full = pyscf_jk_from_ctx(pdft_pyscf_ctx, D_env_orth)
                 else:
-                    raise RuntimeError("Embedded MC-PDFT requires ab_ints ERI or pyscf_ctx_ab Coulomb/exchange")
+                    raise RuntimeError("Embedded MC-PDFT requires full ERI or PySCF context Coulomb/exchange")
 
                 k_env_act = L_bp.T @ K_env_full @ L_bp
-                ao_eval_ab = STO6GAOEvaluator(ab_ints.basis, n_prim=n_prim_pdft)
+                ao_eval_ab = STO6GAOEvaluator(pdft_full_ints.basis, n_prim=n_prim_pdft)
                 mol_grid_ab = build_molecular_grid(
                     all_z, all_xyz, grid_level=g_lvl, grid_prune=g_prune, radii_adjust=g_rad
                 )
-                modes_to_run = [s_mode] if s_mode is not None else ["s1", "s2"]
+                modes_to_run = [s_mode] if s_mode is not None else (["s1", "s2"] if pdft_is_slab else ["s1"])
                 emb_out: Dict[str, Any] = {}
                 for sm in modes_to_run:
                     r_sm = evaluate_mc_pdft_embedded(
-                        ab_ints,
+                        pdft_full_ints,
                         ints,
                         C_env_orth,
                         L_bp,
