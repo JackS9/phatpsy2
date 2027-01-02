@@ -49,17 +49,17 @@ All 34 rungs in Sections 1–3 below are labeled **`spectator_treatment: "frozen
 | Site | Rung | Status (`stop_reason`) | $E_{\mathrm{ads}}$ (kcal/mol) | $d_{\min}(\mathrm{Ni\text{–}C})$ (Bohr) | $d(\mathrm{C\text{–}O})$ (Bohr) | $\omega_{\mathrm{CO}}$ / $\Delta\omega_{\mathrm{CO}}$ ($\text{cm}^{-1}$) | $\mathrm{BO}(\mathrm{C\text{–}O})$ | Wall (s) |
 | :--- | :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: |
 | **Top** | `lvb_sz_top` | converged (`g = 1.57e-6`) | $+22.244$ | $3.4155$ | $2.3928$ | `1867.8 / -204.6` | $1.9962$ | $114.9$ |
-| **Top** | `mc_pdft_sz_top` | converged (grid 4) | $+84.359$ | $3.4155$ | $2.3928$ | `1992.2 / -182.2` | $1.9962$ | $123.9$ |
-| **Top** | `oo_mc_pdft_strict_sz_top` | **guard-stopped** (`interpretability_rotation_guard`) | $+26.101$ | $3.4155$ | $2.3928$ | — | $1.9962$ | $220.3$ |
-| **Top** | `oo_mc_pdft_1hop_sz_top` | **guard-stopped** (`ref_rise_guard`) | $-52.100$ | $3.4155$ | $2.3928$ | — | $1.9701$ | $231.3$ |
+| **Top** | `mc_pdft_sz_top` | converged (grid 4) | $-18.042$ | $3.4155$ | $2.3928$ | `1992.2 / -253.5` | $1.9962$ | $123.9$ |
+| **Top** | `oo_mc_pdft_strict_sz_top` | **guard-stopped** (`interpretability_rotation_guard`) | $-77.683$ | $3.4155$ | $2.3928$ | — | $1.9962$ | $220.3$ |
+| **Top** | `oo_mc_pdft_1hop_sz_top` | **guard-stopped** (`ref_rise_guard`) | $-155.884$ | $3.4155$ | $2.3928$ | — | $1.9701$ | $231.3$ |
 | **Top** | `pt2_sz_top` | converged (mutually exclusive) | $+23.262$ | $3.4155$ | $2.3928$ | — | $1.9962$ | $87.2$ |
 | **Bridge** | `lvb_sz_bridge` | converged (`g = 2.50e-7`) | $-8.383$ | $3.2033$ | $2.5583$ | `1536.2 / -536.2` | $1.4330$ | $140.4$ |
-| **Bridge** | `mc_pdft_sz_bridge` | converged (grid 4) | $-41.603$ | $3.2033$ | $2.5583$ | `1312.3 / -862.1` | $1.4330$ | $115.3$ |
-| **Bridge** | `oo_mc_pdft_1hop_sz_bridge` | **guard-stopped** (`ref_rise_guard`) | $-215.187$ | $3.2033$ | $2.5583$ | — | $1.3652$ | $302.6$ |
+| **Bridge** | `mc_pdft_sz_bridge` | converged (grid 4) | $-144.005$ | $3.2033$ | $2.5583$ | `1312.3 / -933.4` | $1.4330$ | $115.3$ |
+| **Bridge** | `oo_mc_pdft_1hop_sz_bridge` | **guard-stopped** (`ref_rise_guard`) | $-318.971$ | $3.2033$ | $2.5583$ | — | $1.3652$ | $302.6$ |
 | **Bridge** | `pt2_sz_bridge` | converged (mutually exclusive) | $-25.818$ | $3.2033$ | $2.5583$ | — | $1.4330$ | $111.8$ |
 | **Hollow** | `lvb_sz_hollow` | converged (`g = 9.50e-6`) | $-15.682$ | $3.5752$ | $2.5992$ | `1300.8 / -771.6` | $1.3532$ | $98.2$ |
-| **Hollow** | `mc_pdft_sz_hollow` | converged (grid 4) | $-36.368$ | $3.5752$ | $2.5992$ | `926.8 / -1247.6` | $1.3532$ | $129.5$ |
-| **Hollow** | `oo_mc_pdft_1hop_sz_hollow` | **guard-stopped** (`max_iter`) | $-431.425$ | $3.5752$ | $2.5992$ | — | $1.2038$ | $613.7$ |
+| **Hollow** | `mc_pdft_sz_hollow` | converged (grid 4) | $-138.770$ | $3.5752$ | $2.5992$ | `926.8 / -1318.9` | $1.3532$ | $129.5$ |
+| **Hollow** | `oo_mc_pdft_1hop_sz_hollow` | **guard-stopped** (`max_iter`) | $-535.209$ | $3.5752$ | $2.5992$ | — | $1.2038$ | $613.7$ |
 | **Hollow** | `pt2_sz_hollow` | converged (mutually exclusive) | $-25.840$ | $3.5752$ | $2.5992$ | — | $1.3532$ | $104.2$ |
 
 ### 2. Polarized `SZP_mixed` Multi-Site Ordering on $\mathrm{CO}/\mathrm{Ni}_4/\mathrm{Ni}_9$ (Restoring Ni $4p$ & C/O $3d$)
@@ -71,9 +71,9 @@ Adding Ni $4p$ and C/O $3d$ polarization (`SZP_mixed`, `227` AOs, evaluated at e
 | `lvb_szp_mixed_top` | `max_cycles_reached` (`0.0223`) | $+31.803$ | $0.000$ | $2.4051$ | $0.1948$ | $1053.6$ |
 | `lvb_szp_mixed_bridge` | `max_cycles_reached` (`0.0220`) | $+23.675$ | $-8.128$ | $2.0486$ | $0.7027$ | $1020.1$ |
 | `lvb_szp_mixed_hollow` | `max_cycles_reached` (`0.1633`) | $+104.064$ | $+72.261$ | $1.8101$ | $1.0672$ | $1224.7$ |
-| **`mc_pdft_szp_mixed_top`** | `max_cycles_reached` (`0.0038`, grid 4) | **$+6.770$** | **$0.000$** | $2.4060$ | $0.1941$ | **$1646.0$** |
-| `mc_pdft_szp_mixed_bridge` | `max_cycles_reached` (`0.0313`, grid 4) | $+45.445$ | $+38.675$ | $2.0499$ | $0.6963$ | $1764.8$ |
-| `mc_pdft_szp_mixed_hollow` | `max_cycles_reached` (`0.0629`, grid 4) | $+89.510$ | $+82.740$ | $1.8118$ | $1.0584$ | $1805.6$ |
+| **`mc_pdft_szp_mixed_top`** | `max_cycles_reached` (`0.0038`, grid 4) | **$-96.995$** | **$0.000$** | $2.4060$ | $0.1941$ | **$1646.0$** |
+| `mc_pdft_szp_mixed_bridge` | `max_cycles_reached` (`0.0313`, grid 4) | $-58.319$ | $+38.676$ | $2.0499$ | $0.6963$ | $1764.8$ |
+| `mc_pdft_szp_mixed_hollow` | `max_cycles_reached` (`0.0629`, grid 4) | $-14.254$ | $+82.741$ | $1.8118$ | $1.0584$ | $1805.6$ |
 | `pt2_szp_mixed_top` | `max_cycles_reached` (`0.0034`) | $-164.595$ | $0.000$ | $2.4060$ | $0.1954$ | $1124.8$ |
 | `pt2_szp_mixed_bridge` | `max_cycles_reached` (`0.0290`) | $-138.351$ | $+26.244$ | $2.0511$ | $0.6959$ | $1193.8$ |
 | `pt2_szp_mixed_hollow` | `max_cycles_reached` (`0.0331`) | $-97.872$ | $+66.723$ | $1.8167$ | $1.0590$ | $1235.8$ |
@@ -87,12 +87,12 @@ On the compact 1-active-Ni atop cluster (`183` AOs at `DZP_mixed`), bare VB, unr
 | `co_ni1_ni8_lvb_sz` | `SZ` | converged (`g = 1.31e-6`) | $+6.880$ | `3.4621 / 2.3981` | `1832.7 / -239.8` | $50.6$ |
 | `co_ni1_ni8_lvb_szp_mixed` | `SZP_mixed` | converged (`g = 3.30e-7`) | $+41.576$ | `3.5586 / 2.2446` | `1943.5 / -393.8` | $76.1$ |
 | **`co_ni1_ni8_lvb_dzp_mixed`** | `DZP_mixed` | **converged** (`g = 2.79e-6`) | **$-47.680$** | `3.5457 / 2.2409` | `2035.9 / -317.2` | $172.9$ |
-| `co_ni1_ni8_mc_pdft_dzp_mixed` | `DZP_mixed` | converged (grid 4) | $+128.123^*$ | `3.5457 / 2.2409` | `1998.8 / -1077.9` | $224.6$ |
-| `co_ni1_ni8_oo_mc_pdft_strict_dzp_mixed` | `DZP_mixed` | **guard-stopped** (`interpretability_rotation_guard`) | $+401.231^*$ | `3.5457 / 2.2409` | — | $247.7$ |
+| `co_ni1_ni8_mc_pdft_dzp_mixed` | `DZP_mixed` | converged (grid 4) | $-94.007^*$ | `3.5457 / 2.2409` | `1998.8 / -978.4` | $224.6$ |
+| `co_ni1_ni8_oo_mc_pdft_strict_dzp_mixed` | `DZP_mixed` | **guard-stopped** (`interpretability_rotation_guard`) | $-83.727^*$ | `3.5457 / 2.2409` | — | $247.7$ |
 | `co_ni1_ni8_pt2_dzp_mixed` | `DZP_mixed` | converged (mutually exclusive) | $-93.235$ | `3.5457 / 2.2409` | — | $92.6$ |
 | `co_ni1_ni8_oo_pt2_dzp_mixed` | `DZP_mixed` | **guard-stopped** (`ref_rise_guard`) | $-82.535$ | `3.5457 / 2.2409` | — | $171.1$ |
 
-*$^*$ At `DZP_mixed`, `CO/Ni1/Ni8` bare VB gives a bound atop state (`-47.680 kcal/mol`, `BO(C-O) = 1.9911`, `BO(Ni-C) = 0.1674`), while unrelaxed `ftPBE` shifts the embedded vs. gas-CO reference balance sharply due to asymmetric active/spectator basis mismatch (**TM-C1**); mutually exclusive `pt2_dzp_mixed` gives `-93.235 kcal/mol`.*
+*$^*$ At `DZP_mixed`, `CO/Ni1/Ni8` bare VB gives a bound atop state (`-47.680 kcal/mol`, `BO(C-O) = 1.9911`, `BO(Ni-C) = 0.1674`). After fixing frozen-core `MC-PDFT` on isolated gas `CO`, unrelaxed `co_ni1_ni8_mc_pdft_dzp_mixed` (`-94.007 kcal/mol`) and guard-stopped `co_ni1_ni8_oo_mc_pdft_strict_dzp_mixed` (`-83.727 kcal/mol`) closely agree with mutually exclusive `pt2_dzp_mixed` (`-93.235 kcal/mol`) and `oo_pt2_dzp_mixed` (`-82.535 kcal/mol`), with the remaining overbinding relative to experiment (`-29.6 kcal/mol`) attributable to the asymmetric `DZP_mixed` active/spectator basis mismatch (**TM-C1**).*
 
 ### 4. Clean-Slab-Seeded Frozen-Spectator Rungs (`SZ`, Zero Polarization Bleed) & $\Delta E_{\mathrm{super}}$ Pricing
 
@@ -106,11 +106,11 @@ To avoid spurious image-adsorbate polarization bleed from adsorbate-bound active
 | **Top** | **`sc_clean_seeded_lvb_sz_top`** | converged (`g = 1e-8`) | **$+69.469$** | $+22.244$ | $+47.225$ | `2.000101` | `2.1804 / +0.0222` | $317.5$ |
 | **Bridge** | `sc_clean_seeded_lvb_sz_bridge` | converged (`g = 0.0`) | $+80.797$ | $-8.383$ | $+89.180$ | `2.000369` | `1.4458 / -0.0269` | $173.2$ |
 | **Hollow** | `sc_clean_seeded_lvb_sz_hollow` | converged (`g = 0.0`) | $+90.745$ | $-15.682$ | $+106.427$ | `2.000373` | `1.4169 / -0.1054` | $190.1$ |
-| **Top** | `sc_clean_seeded_mc_pdft_sz_top` | converged (grid 4) | $+84.027$ | $+84.359$ | $-0.332$ | `2.000101` | `2.1804 / +0.0222` | $209.1$ |
-| **Bridge** | `sc_clean_seeded_mc_pdft_sz_bridge` | converged (grid 4) | $+34.850$ | $-41.603$ | $+76.453$ | `2.000369` | `1.4458 / -0.0269` | $185.3$ |
-| **Hollow** | `sc_clean_seeded_mc_pdft_sz_hollow` | converged (grid 4) | $-78.399$ | $-36.368$ | $-42.031$ | `2.000373` | `1.4169 / -0.1054` | $216.0$ |
+| **Top** | `sc_clean_seeded_mc_pdft_sz_top` | converged (grid 4) | $-18.374$ | $-18.042$ | $-0.332$ | `2.000101` | `2.1804 / +0.0222` | $209.1$ |
+| **Bridge** | `sc_clean_seeded_mc_pdft_sz_bridge` | converged (grid 4) | $-67.551$ | $-144.005$ | $+76.454$ | `2.000369` | `1.4458 / -0.0269` | $185.3$ |
+| **Hollow** | `sc_clean_seeded_mc_pdft_sz_hollow` | converged (grid 4) | $-180.800$ | $-138.770$ | $-42.030$ | `2.000373` | `1.4169 / -0.1054` | $216.0$ |
 
-- **Honest site ordering (`SZ`):** Bare VB clean-seeded ordering flips from **`[hollow, bridge, top]`** (frozen baseline) to **`[top, bridge, hollow]`** even before adding Ni $4p$, though all three bare-VB `SZ` states remain unbound (`+69.5` to `+90.7 kcal/mol`) at the frozen-baseline-optimized geometries; `MC-PDFT` (`ftPBE`, grid 4) at minimal `SZ` still strongly favors 4-fold hollow (`[hollow, bridge, top]`, `-78.399 kcal/mol`), consistent with GGA high-coordination overbinding (**TM-C4**). Full-cluster virial ratios improve to **`2.0001–2.0004`** across all six rungs.
+- **Honest site ordering (`SZ`):** Bare VB clean-seeded ordering flips from **`[hollow, bridge, top]`** (frozen baseline) to **`[top, bridge, hollow]`** even before adding Ni $4p$, though all three bare-VB `SZ` states remain unbound (`+69.5` to `+90.7 kcal/mol`) at the frozen-baseline-optimized geometries; `MC-PDFT` (`ftPBE`, grid 4) at minimal `SZ` still strongly favors 4-fold hollow (`[hollow, bridge, top]`, `-180.800 kcal/mol`), consistent with GGA high-coordination overbinding (**TM-C4**). Full-cluster virial ratios improve to **`2.0001–2.0004`** across all six rungs.
 
 ---
 

@@ -1124,12 +1124,12 @@
               "observables",
               "e_ads_kcal_mol"
             ],
-            "expected": 6.77,
+            "expected": -96.995,
             "tol": 0.05,
             "unit": "kcal/mol",
             "display_tokens": [
-              "6.770",
-              "6.77"
+              "-96.995",
+              "-97.00"
             ],
             "surfaces": [
               "docs",

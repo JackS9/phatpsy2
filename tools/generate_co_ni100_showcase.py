@@ -2035,6 +2035,227 @@ def update_co_ni100_clean_seeded(
     return data
 
 
+def refresh_gas_co_mc_pdft(output_path: Path = DEFAULT_OUTPUT) -> Dict[str, Any]:
+    """Recompute core-only exact_backprojected gas CO MC-PDFT/OO-MC-PDFT refs and CO_Ni1 SZ entry.
+
+    Only zero-spectator decks (``gas_co_references`` across SZ/SZP/DZP and ``size_series_sz[0]``
+    for ``CO_Ni1``) were affected by the non-spectator ``core_embedding='exact_backprojected'``
+    core-density drop bug in ``phatpsy/vb_driver.py``. All embedded slab and adsorbate-slab
+    energies (``CO/Ni4/Ni9``, ``CO/Ni1/Ni8``, clean ``Ni4/Ni9``, clean ``Ni1/Ni8``) had spectators
+    and remain unchanged.
+    """
+    from tools._tm_showcase_common import compute_isolated_ni_reference
+
+    data = json.loads(output_path.read_text(encoding="utf-8"))
+    prov = data["provenance"]
+    gas_refs = prov["gas_co_references"]
+    basis_map = {"SZ": "SZ", "SZP_mixed": "SZP", "DZP_mixed": "DZP"}
+
+    _log("Refreshing gas CO MC-PDFT / OO-MC-PDFT references (core_embedding=exact_backprojected)...")
+    mu_co = (ATOMIC_MASSES_AMU["C"] * ATOMIC_MASSES_AMU["O"]) / (
+        ATOMIC_MASSES_AMU["C"] + ATOMIC_MASSES_AMU["O"]
+    )
+    h_r = 0.02
+
+    for basis in ("SZ", "SZP", "DZP"):
+        entry = gas_refs[basis]
+        r_eq = float(entry["r_e_bohr"])
+        for corr in ("mc_pdft", "oo_mc_pdft"):
+            old_e = float(entry["energies"][corr]["energy_ha"])
+            dk_c = configure_tm_deck(
+                make_gas_co_deck(r_eq),
+                basis_label=basis,
+                correlation=corr,
+                convergence=1.0e-6,
+                max_cycles=1000,
+            )
+            tc = time.perf_counter()
+            res_c = run_localized_vb(dk_c, quiet=True)
+            wt_c = round(time.perf_counter() - tc, 3)
+            e_c, conv_c, _ = extract_energy_and_conv(res_c, corr)
+            ne_int = float(res_c["mc_pdft"]["n_elec_integrated"])
+            if abs(ne_int - 14.0) >= 1.0e-3:
+                raise RuntimeError(
+                    f"Gas CO {basis} {corr} integrated {ne_int:.6f} electrons (expected 14.0)."
+                )
+            entry["energies"][corr] = {
+                "energy_ha": round(e_c, 8),
+                "convergence": conv_c.to_dict(),
+                "wall_time_s": wt_c,
+            }
+            _log(
+                f"  Gas CO {basis:3s} {corr:10s}: {old_e:.8f} -> {e_c:.8f} Ha "
+                f"(d={(e_c - old_e) * HARTREE_TO_EV:+.4f} eV, n_elec={ne_int:.6f}, "
+                f"conv={conv_c.converged}, stop={conv_c.stop_reason})"
+            )
+
+        # 3-point finite-difference harmonic frequency for MC-PDFT around unchanged VB r_eq
+        old_w = float(entry["omega_co_mc_pdft_cm"])
+        res_0_mp = run_localized_vb(
+            configure_tm_deck(
+                make_gas_co_deck(r_eq),
+                basis_label=basis,
+                correlation="mc_pdft",
+                convergence=1.0e-6,
+                max_cycles=1000,
+            ),
+            quiet=True,
+        )
+        w_co_mp = _extract_warm_orbitals(res_0_mp)
+        e_0 = extract_energy_and_conv(res_0_mp, "mc_pdft")[0]
+        e_m = extract_energy_and_conv(
+            run_localized_vb(
+                configure_tm_deck(
+                    make_gas_co_deck(r_eq - h_r),
+                    basis_label=basis,
+                    correlation="mc_pdft",
+                    convergence=1.0e-6,
+                    max_cycles=1000,
+                ),
+                quiet=True,
+                warm_orbitals=w_co_mp,
+            ),
+            "mc_pdft",
+        )[0]
+        e_p = extract_energy_and_conv(
+            run_localized_vb(
+                configure_tm_deck(
+                    make_gas_co_deck(r_eq + h_r),
+                    basis_label=basis,
+                    correlation="mc_pdft",
+                    convergence=1.0e-6,
+                    max_cycles=1000,
+                ),
+                quiet=True,
+                warm_orbitals=w_co_mp,
+            ),
+            "mc_pdft",
+        )[0]
+        d2e = (e_p - 2.0 * e_0 + e_m) / (h_r * h_r)
+        omega_mp = float(FREQ_CONV_FACTOR * math.sqrt(max(d2e, 0.0) / mu_co))
+        entry["omega_co_mc_pdft_cm"] = round(omega_mp, 2)
+        _log(f"  Gas CO {basis:3s} omega_co_mc_pdft_cm: {old_w:.2f} -> {omega_mp:.2f} cm^-1")
+
+    # Algebraically update every MC-PDFT / OO-MC-PDFT rung in data["rungs"]
+    rungs_by_id: Dict[str, Dict[str, Any]] = {}
+    for rung in data["rungs"]:
+        rid = rung["rung_id"]
+        rungs_by_id[rid] = rung
+        obs = rung.get("observables", {})
+        cfam = obs.get("correlation_family")
+        if cfam not in ("mc_pdft", "oo_mc_pdft"):
+            continue
+        gas_basis = basis_map[rung["basis"]]
+        corr = "oo_mc_pdft" if "oo_mc_pdft" in rid else "mc_pdft"
+        e_gas = float(gas_refs[gas_basis]["energies"][corr]["energy_ha"])
+        old_kcal = obs.get("e_ads_kcal_mol")
+        obs["gas_co_energy_ha"] = round(e_gas, 8)
+        e_ads_ha = float(obs["total_energy_ha"]) - float(obs["clean_slab_energy_ha"]) - e_gas
+        obs["e_ads_ha"] = round(e_ads_ha, 8)
+        obs["e_ads_ev"] = round(e_ads_ha * HARTREE_TO_EV, 4)
+        obs["e_ads_kcal_mol"] = round(e_ads_ha * HARTREE_TO_KCAL, 3)
+        if "omega_co_gas_cm" in obs and corr == "mc_pdft":
+            obs["omega_co_gas_cm"] = gas_refs[gas_basis]["omega_co_mc_pdft_cm"]
+            obs["delta_omega_co_cm"] = round(
+                float(obs["omega_co_cm"]) - float(obs["omega_co_gas_cm"]), 2
+            )
+        _log(
+            f"  Rung {rid:40s}: E_ads {old_kcal} -> {obs['e_ads_kcal_mol']:+.3f} kcal/mol "
+            f"({obs['e_ads_ev']:+.4f} eV)"
+        )
+
+    # Recompute CO_Ni1 (n_spectator_atoms == 0) SZ MC-PDFT entry in size_series_sz
+    iso_cache: Dict[str, Any] = {}
+    ni1_iso_mp = compute_isolated_ni_reference("SZ", "mc_pdft", iso_cache)
+    dk_co_ni1 = configure_tm_deck(
+        make_co_ni1_deck(3.307, 2.173),
+        basis_label="SZ",
+        correlation="mc_pdft",
+        convergence=1.0e-6,
+        max_cycles=500,
+    )
+    t_ni1 = time.perf_counter()
+    res_ni1 = run_localized_vb(dk_co_ni1, quiet=True)
+    wt_ni1 = round(time.perf_counter() - t_ni1, 3)
+    e_ni1_mp, conv_ni1, _ = extract_energy_and_conv(res_ni1, "mc_pdft")
+    ne_ni1 = float(res_ni1["mc_pdft"]["n_elec_integrated"])
+    if abs(ne_ni1 - 42.0) >= 1.0e-3:
+        raise RuntimeError(f"CO/Ni1 SZ integrated {ne_ni1:.6f} electrons (expected 42.0).")
+    e_co_mp_sz = float(gas_refs["SZ"]["energies"]["mc_pdft"]["energy_ha"])
+    for item in prov.get("size_series_sz", []):
+        if item.get("cluster") == "CO_Ni1":
+            old_val = item.get("e_ads_mc_pdft_kcal_mol")
+            item["e_ads_mc_pdft_kcal_mol"] = round(
+                (e_ni1_mp - float(ni1_iso_mp["energy_ha"]) - e_co_mp_sz) * HARTREE_TO_KCAL, 3
+            )
+            item["converged"] = bool(conv_ni1.converged)
+            item["wall_time_s"] = wt_ni1
+            _log(
+                f"  size_series_sz CO_Ni1 MC-PDFT: {old_val} -> {item['e_ads_mc_pdft_kcal_mol']:+.3f} "
+                f"kcal/mol (n_elec={ne_ni1:.6f}, ni1_iso={ni1_iso_mp['energy_ha']:.8f})"
+            )
+        elif item.get("cluster") == "CO_Ni4_Ni9_top":
+            item["e_ads_mc_pdft_kcal_mol"] = rungs_by_id["mc_pdft_sz_top"]["observables"]["e_ads_kcal_mol"]
+
+    # Update multi_site_summary["levels"] for MC-PDFT / OO-MC-PDFT levels
+    for lvl in prov.get("multi_site_summary", {}).get("levels", []):
+        lname = str(lvl.get("level", ""))
+        if "mc_pdft" not in lname:
+            continue
+        e_map: Dict[str, float] = {}
+        dw_map: Dict[str, float] = {}
+        for site in SITES:
+            rid = f"{lname}_{site}"
+            if rid in rungs_by_id:
+                obs_s = rungs_by_id[rid]["observables"]
+                e_map[site] = float(obs_s["e_ads_kcal_mol"])
+                if "delta_omega_co_cm" in obs_s and obs_s["delta_omega_co_cm"] is not None:
+                    dw_map[site] = float(obs_s["delta_omega_co_cm"])
+        if e_map:
+            lvl["e_ads_kcal_mol"] = e_map
+            if "top" in e_map:
+                e_top = e_map["top"]
+                lvl["delta_e_vs_top_kcal_mol"] = {
+                    s: round(v - e_top, 3) for s, v in e_map.items()
+                }
+                lvl["delta_e_vs_top_ev"] = {
+                    s: round((v - e_top) / (HARTREE_TO_KCAL / HARTREE_TO_EV), 4)
+                    for s, v in e_map.items()
+                }
+            lvl["lowest_energy_site"] = min(e_map, key=lambda s: e_map[s])
+        if dw_map:
+            lvl["delta_omega_co_cm"] = dw_map
+
+    # Update super_cycle_pricing["comparisons"] for MC-PDFT rows
+    for row in prov.get("super_cycle_pricing", {}).get("comparisons", []):
+        if row.get("correlation") != "mc_pdft":
+            continue
+        rid_f = row["frozen_baseline_rung_id"]
+        rid_c = row["clean_seeded_rung_id"]
+        ef = float(rungs_by_id[rid_f]["observables"]["e_ads_kcal_mol"])
+        ec = float(rungs_by_id[rid_c]["observables"]["e_ads_kcal_mol"])
+        row["e_ads_frozen_kcal_mol"] = ef
+        row["e_ads_clean_seeded_kcal_mol"] = ec
+        diff_kcal = ec - ef
+        row["delta_e_ads_super_kcal_mol"] = round(diff_kcal, 3)
+        row["delta_e_ads_super_ev"] = round(diff_kcal / (HARTREE_TO_KCAL / HARTREE_TO_EV), 5)
+
+    # Record refresh provenance note
+    refresh_note = (
+        "Refreshed zero-spectator gas_co_references (SZ/SZP/DZP MC-PDFT & OO-MC-PDFT, "
+        "omega_co_mc_pdft_cm) and size_series_sz CO_Ni1 MC-PDFT via --refresh-gas-co-mc-pdft "
+        "after fixing core-only exact_backprojected MC-PDFT core-density drop in phatpsy/vb_driver.py "
+        "(embedded slab and adsorbate-slab energies were unaffected)."
+    )
+    notes = prov.setdefault("notes", [])
+    if refresh_note not in notes:
+        notes.append(refresh_note)
+
+    output_path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+    _log(f"Updated {output_path}")
+    return data
+
+
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Generate TM Stage D CO/Ni(100) showcase dataset (schema 1.0).")
     parser.add_argument("--output", type=Path, default=DEFAULT_OUTPUT, help="Output JSON path.")
@@ -2048,10 +2269,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
         action="store_true",
         help="Preserve existing frozen baseline rungs 0..33 and append R11 clean-slab-seeded SZ rungs.",
     )
+    parser.add_argument(
+        "--refresh-gas-co-mc-pdft",
+        action="store_true",
+        help="Recompute zero-spectator gas CO MC-PDFT/OO-MC-PDFT references and CO_Ni1 SZ entry and update derived E_ads.",
+    )
     args = parser.parse_args(argv)
 
     if args.update_clean_seeded:
         update_co_ni100_clean_seeded(output_path=args.output, warm_dir=args.warm_dir)
+        return 0
+
+    if args.refresh_gas_co_mc_pdft:
+        refresh_gas_co_mc_pdft(output_path=args.output)
         return 0
 
     generate_co_ni100_showcase(
