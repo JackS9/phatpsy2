@@ -1,0 +1,928 @@
+{
+  "schema_version": "1.0",
+  "study": "Track 4: EO -> AA DZP/STO-6G TS1 multi-state validation (CAS(4,4) hysteresis vs CAS(6,5) SA(2)+CMS-PDFT)",
+  "started_utc": "2027-01-02T01:17:52+00:00",
+  "source_gcp_diagnostic": "data/diagnostics/eo_to_aa_gcp_dzp_run.json",
+  "where_ran": {
+    "venue": "local-macos",
+    "platform": "macOS-15.8.1-x86_64-i386-64bit",
+    "arch": "x86_64",
+    "python_version": "3.12.2",
+    "threads_env": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "1"
+    },
+    "continuation_threads_env": {
+      "OPENBLAS_NUM_THREADS": "1",
+      "OMP_NUM_THREADS": "4"
+    }
+  },
+  "gcp_cost_usd": 0.0,
+  "stage1_cas44_hysteresis": {
+    "rows_ascending": [
+      {
+        "step": 0,
+        "r_c1_o1_bohr": 4.2593,
+        "r_c1_c2_bohr": 2.8592,
+        "sheet_a_fwd_gcp_ha": -152.7862511,
+        "sheet_b_bwd_ha": -152.7862511,
+        "de_b_minus_a_mha": -0.0,
+        "sheet_b_converged": true,
+        "sheet_b_cycles": 138,
+        "sheet_b_noons": [
+          1.98266,
+          1.40792,
+          0.59183,
+          0.01759
+        ],
+        "wall_time_s": 41.87
+      },
+      {
+        "step": 5,
+        "r_c1_o1_bohr": 4.3664,
+        "r_c1_c2_bohr": 2.8694,
+        "sheet_a_fwd_gcp_ha": -152.78427146,
+        "sheet_b_bwd_ha": -152.78427146,
+        "de_b_minus_a_mha": 0.0,
+        "sheet_b_converged": true,
+        "sheet_b_cycles": 144,
+        "sheet_b_noons": [
+          1.98258,
+          1.32575,
+          0.67399,
+          0.01768
+        ],
+        "wall_time_s": 41.48
+      },
+      {
+        "step": 10,
+        "r_c1_o1_bohr": 4.4382,
+        "r_c1_c2_bohr": 2.8755,
+        "sheet_a_fwd_gcp_ha": -152.78259774,
+        "sheet_b_bwd_ha": -152.78067282,
+        "de_b_minus_a_mha": 1.9249,
+        "sheet_b_converged": true,
+        "sheet_b_cycles": 161,
+        "sheet_b_noons": [
+          1.98304,
+          1.0,
+          0.9997,
+          0.01725
+        ],
+        "wall_time_s": 45.1
+      },
+      {
+        "step": 12,
+        "r_c1_o1_bohr": 4.4622,
+        "r_c1_c2_bohr": 2.8776,
+        "sheet_a_fwd_gcp_ha": -152.78205065,
+        "sheet_b_bwd_ha": -152.78128668,
+        "de_b_minus_a_mha": 0.764,
+        "sheet_b_converged": true,
+        "sheet_b_cycles": 143,
+        "sheet_b_noons": [
+          1.983,
+          1.0,
+          0.9997,
+          0.01731
+        ],
+        "wall_time_s": 42.34
+      },
+      {
+        "step": 13,
+        "r_c1_o1_bohr": 4.4743,
+        "r_c1_c2_bohr": 2.8788,
+        "sheet_a_fwd_gcp_ha": -152.78180961,
+        "sheet_b_bwd_ha": -152.78159841,
+        "de_b_minus_a_mha": 0.2112,
+        "sheet_b_converged": true,
+        "sheet_b_cycles": 142,
+        "sheet_b_noons": [
+          1.98297,
+          1.0,
+          0.99969,
+          0.01734
+        ],
+        "wall_time_s": 42.33
+      },
+      {
+        "step": 14,
+        "r_c1_o1_bohr": 4.4868,
+        "r_c1_c2_bohr": 2.88,
+        "sheet_a_fwd_gcp_ha": -152.78159519,
+        "sheet_b_bwd_ha": -152.78190422,
+        "de_b_minus_a_mha": -0.309,
+        "sheet_b_converged": true,
+        "sheet_b_cycles": 152,
+        "sheet_b_noons": [
+          1.98294,
+          1.0,
+          0.99969,
+          0.01737
+        ],
+        "wall_time_s": 43.04
+      },
+      {
+        "step": 15,
+        "r_c1_o1_bohr": 4.5013,
+        "r_c1_c2_bohr": 2.8814,
+        "sheet_a_fwd_gcp_ha": -152.78141995,
+        "sheet_b_bwd_ha": -152.78224354,
+        "de_b_minus_a_mha": -0.8236,
+        "sheet_b_converged": true,
+        "sheet_b_cycles": 119,
+        "sheet_b_noons": [
+          1.98289,
+          1.0,
+          0.99968,
+          0.01742
+        ],
+        "wall_time_s": 38.09
+      },
+      {
+        "step": 16,
+        "r_c1_o1_bohr": 4.521,
+        "r_c1_c2_bohr": 2.8831,
+        "sheet_a_fwd_gcp_ha": -152.78267988,
+        "sheet_b_bwd_ha": -152.78267986,
+        "de_b_minus_a_mha": 0.0,
+        "sheet_b_converged": true,
+        "sheet_b_cycles": 176,
+        "sheet_b_noons": [
+          1.98283,
+          1.0,
+          0.99968,
+          0.0175
+        ],
+        "wall_time_s": 40.92
+      }
+    ],
+    "crossing_bracket": {
+      "lower_step": 13,
+      "upper_step": 14,
+      "r_c1_o1_bohr_range": [
+        4.4743,
+        4.4868
+      ],
+      "de_b_minus_a_mha_range": [
+        0.2112,
+        -0.309
+      ]
+    },
+    "wall_time_s": 335.19
+  },
+  "updated_utc": "2027-01-02T02:42:27+00:00",
+  "peak_rss_mb": 847.16,
+  "stage2_cas65_sa2_cms_profile": {
+    "active_space": "CAS(6e,5o) on {C1,C2,O1,H3} (9 inactive + 5 active, 100 dets)",
+    "functional": "ftpbe",
+    "grid_level": 4,
+    "anchors": {
+      "EO": {
+        "converged": true,
+        "cycles": 194,
+        "sa_energy_ha": -152.69358489,
+        "sa_root_energies_ha": [
+          -152.84085576,
+          -152.54631402
+        ],
+        "sa_gap_ev": 8.01489,
+        "active_natural_occupations": [
+          1.98369,
+          1.94977,
+          1.49916,
+          0.5504,
+          0.01698
+        ],
+        "cms_root_energies_ha": [
+          -153.57404292,
+          -153.27787132
+        ],
+        "cms_gap_ev": 8.05924,
+        "cms_diabatize_converged": true,
+        "cms_diabatize_grad_norm": 2.983724378680108e-16,
+        "cms_diabatize_iters": 2,
+        "cms_q_aa_ha": 17.01521332,
+        "cms_heff_pdft_ha": [
+          [
+            -153.5740235219629,
+            -0.002396772840515163
+          ],
+          [
+            -0.002396772840515163,
+            -153.27789071694403
+          ]
+        ],
+        "cms_rot_angle_deg": -0.4663,
+        "wall_time_s": 97.23,
+        "r_c1_o1_bohr": 2.8774
+      },
+      "BIRAD": {
+        "converged": true,
+        "cycles": 174,
+        "sa_energy_ha": -152.78705778,
+        "sa_root_energies_ha": [
+          -152.78896598,
+          -152.78514958
+        ],
+        "sa_gap_ev": 0.10385,
+        "active_natural_occupations": [
+          1.98229,
+          1.50875,
+          1.49941,
+          0.99114,
+          0.0184
+        ],
+        "cms_root_energies_ha": [
+          -153.47617419,
+          -153.47064322
+        ],
+        "cms_gap_ev": 0.15051,
+        "cms_diabatize_converged": true,
+        "cms_diabatize_grad_norm": 3.3480163086352377e-16,
+        "cms_diabatize_iters": 2,
+        "cms_q_aa_ha": 15.84342594,
+        "cms_heff_pdft_ha": [
+          [
+            -153.47616630985337,
+            0.00020856601501284544
+          ],
+          [
+            0.00020856601501284544,
+            -153.4706510943683
+          ]
+        ],
+        "cms_rot_angle_deg": 3.1375,
+        "wall_time_s": 82.1,
+        "r_c1_o1_bohr": 4.6088,
+        "sa_e0_rel_eo_kcal_mol": 32.561,
+        "cms_e0_rel_eo_kcal_mol": 61.414
+      }
+    },
+    "ridge_ascending": [
+      {
+        "converged": true,
+        "cycles": 142,
+        "sa_energy_ha": -152.78487619,
+        "sa_root_energies_ha": [
+          -152.79277491,
+          -152.77697748
+        ],
+        "sa_gap_ev": 0.42987,
+        "active_natural_occupations": [
+          1.98318,
+          1.5964,
+          1.49964,
+          0.90342,
+          0.01736
+        ],
+        "cms_root_energies_ha": [
+          -153.48410366,
+          -153.46552499
+        ],
+        "cms_gap_ev": 0.50555,
+        "cms_diabatize_converged": true,
+        "cms_diabatize_grad_norm": 2.38524477946811e-16,
+        "cms_diabatize_iters": 2,
+        "cms_q_aa_ha": 15.93323226,
+        "cms_heff_pdft_ha": [
+          [
+            -153.48408210730716,
+            -0.0006323849624387812
+          ],
+          [
+            -0.0006323849624387812,
+            -153.4655465401273
+          ]
+        ],
+        "cms_rot_angle_deg": -2.2961,
+        "wall_time_s": 82.99,
+        "step": 0,
+        "r_c1_o1_bohr": 4.2593,
+        "sa_e0_rel_eo_kcal_mol": 30.171,
+        "sa_e1_rel_eo_kcal_mol": 40.084,
+        "cms_e0_rel_eo_kcal_mol": 56.438,
+        "cms_e1_rel_eo_kcal_mol": 68.096
+      },
+      {
+        "converged": true,
+        "cycles": 161,
+        "sa_energy_ha": -152.78611801,
+        "sa_root_energies_ha": [
+          -152.79078121,
+          -152.78145481
+        ],
+        "sa_gap_ev": 0.25378,
+        "active_natural_occupations": [
+          1.9831,
+          1.5648,
+          1.49965,
+          0.93499,
+          0.01746
+        ],
+        "cms_root_energies_ha": [
+          -153.48014364,
+          -153.46956234
+        ],
+        "cms_gap_ev": 0.28793,
+        "cms_diabatize_converged": true,
+        "cms_diabatize_grad_norm": 1.214306433183765e-16,
+        "cms_diabatize_iters": 2,
+        "cms_q_aa_ha": 15.88542309,
+        "cms_heff_pdft_ha": [
+          [
+            -153.47995916992065,
+            -0.0013848940742883231
+          ],
+          [
+            -0.0013848940742883231,
+            -153.46974681186953
+          ]
+        ],
+        "cms_rot_angle_deg": -8.6383,
+        "wall_time_s": 88.09,
+        "step": 5,
+        "r_c1_o1_bohr": 4.3664,
+        "sa_e0_rel_eo_kcal_mol": 31.422,
+        "sa_e1_rel_eo_kcal_mol": 37.275,
+        "cms_e0_rel_eo_kcal_mol": 58.923,
+        "cms_e1_rel_eo_kcal_mol": 65.563
+      },
+      {
+        "converged": true,
+        "cycles": 117,
+        "sa_energy_ha": -152.78650726,
+        "sa_root_energies_ha": [
+          -152.78907594,
+          -152.78393859
+        ],
+        "sa_gap_ev": 0.13979,
+        "active_natural_occupations": [
+          1.98303,
+          1.54147,
+          1.49965,
+          0.95831,
+          0.01754
+        ],
+        "cms_root_energies_ha": [
+          -153.47702147,
+          -153.47170868
+        ],
+        "cms_gap_ev": 0.14457,
+        "cms_diabatize_converged": true,
+        "cms_diabatize_grad_norm": 3.1086244689504383e-15,
+        "cms_diabatize_iters": 3,
+        "cms_q_aa_ha": 15.85415799,
+        "cms_heff_pdft_ha": [
+          [
+            -153.47652029112604,
+            -0.0015529010199505366
+          ],
+          [
+            -0.0015529010199505366,
+            -153.47220986022535
+          ]
+        ],
+        "cms_rot_angle_deg": -18.5984,
+        "wall_time_s": 75.57,
+        "step": 10,
+        "r_c1_o1_bohr": 4.4382,
+        "sa_e0_rel_eo_kcal_mol": 32.492,
+        "sa_e1_rel_eo_kcal_mol": 35.716,
+        "cms_e0_rel_eo_kcal_mol": 60.882,
+        "cms_e1_rel_eo_kcal_mol": 64.216
+      },
+      {
+        "converged": true,
+        "cycles": 129,
+        "sa_energy_ha": -152.78672596,
+        "sa_root_energies_ha": [
+          -152.78804433,
+          -152.78540759
+        ],
+        "sa_gap_ev": 0.07175,
+        "active_natural_occupations": [
+          1.98295,
+          1.52616,
+          1.49963,
+          0.97362,
+          0.01763
+        ],
+        "cms_root_energies_ha": [
+          -153.4751257,
+          -153.47266567
+        ],
+        "cms_gap_ev": 0.06694,
+        "cms_diabatize_converged": true,
+        "cms_diabatize_grad_norm": 7.254613576535007e-15,
+        "cms_diabatize_iters": 3,
+        "cms_q_aa_ha": 15.8367536,
+        "cms_heff_pdft_ha": [
+          [
+            -153.47426075890596,
+            -0.0011745887910515895
+          ],
+          [
+            -0.0011745887910515895,
+            -153.47353061673383
+          ]
+        ],
+        "cms_rot_angle_deg": -31.4958,
+        "wall_time_s": 77.87,
+        "step": 14,
+        "r_c1_o1_bohr": 4.4868,
+        "sa_e0_rel_eo_kcal_mol": 33.14,
+        "sa_e1_rel_eo_kcal_mol": 34.794,
+        "cms_e0_rel_eo_kcal_mol": 62.071,
+        "cms_e1_rel_eo_kcal_mol": 63.615
+      },
+      {
+        "converged": true,
+        "cycles": 131,
+        "sa_energy_ha": -152.78681156,
+        "sa_root_energies_ha": [
+          -152.78786203,
+          -152.78576109
+        ],
+        "sa_gap_ev": 0.05717,
+        "active_natural_occupations": [
+          1.98292,
+          1.52257,
+          1.49962,
+          0.97722,
+          0.01767
+        ],
+        "cms_root_energies_ha": [
+          -153.474825,
+          -153.47278501
+        ],
+        "cms_gap_ev": 0.05551,
+        "cms_diabatize_converged": true,
+        "cms_diabatize_grad_norm": 5.1486592766991635e-15,
+        "cms_diabatize_iters": 3,
+        "cms_q_aa_ha": 15.83375391,
+        "cms_heff_pdft_ha": [
+          [
+            -153.47374694155945,
+            -0.0010183370178240558
+          ],
+          [
+            -0.0010183370178240558,
+            -153.47386306659195
+          ]
+        ],
+        "cms_rot_angle_deg": -37.896,
+        "wall_time_s": 81.45,
+        "step": 15,
+        "r_c1_o1_bohr": 4.5013,
+        "sa_e0_rel_eo_kcal_mol": 33.254,
+        "sa_e1_rel_eo_kcal_mol": 34.572,
+        "cms_e0_rel_eo_kcal_mol": 62.26,
+        "cms_e1_rel_eo_kcal_mol": 63.54
+      },
+      {
+        "converged": true,
+        "cycles": 153,
+        "sa_energy_ha": -152.7869459,
+        "sa_root_energies_ha": [
+          -152.78778406,
+          -152.78610773
+        ],
+        "sa_gap_ev": 0.04562,
+        "active_natural_occupations": [
+          1.98286,
+          1.51893,
+          1.49959,
+          0.98088,
+          0.01774
+        ],
+        "cms_root_energies_ha": [
+          -153.47475228,
+          -153.4727652
+        ],
+        "cms_gap_ev": 0.05407,
+        "cms_diabatize_converged": true,
+        "cms_diabatize_grad_norm": 2.8171909249863347e-15,
+        "cms_diabatize_iters": 3,
+        "cms_q_aa_ha": 15.83274107,
+        "cms_heff_pdft_ha": [
+          [
+            -153.4743109843605,
+            -0.0008259223709800034
+          ],
+          [
+            -0.0008259223709800034,
+            -153.47320649965798
+          ]
+        ],
+        "cms_rot_angle_deg": -40.0972,
+        "wall_time_s": 83.42,
+        "step": 16,
+        "r_c1_o1_bohr": 4.521,
+        "sa_e0_rel_eo_kcal_mol": 33.303,
+        "sa_e1_rel_eo_kcal_mol": 34.355,
+        "cms_e0_rel_eo_kcal_mol": 62.306,
+        "cms_e1_rel_eo_kcal_mol": 63.553
+      }
+    ],
+    "wall_time_s": 668.72,
+    "step16_to_birad_interp": [
+      {
+        "converged": true,
+        "cycles": 163,
+        "sa_energy_ha": -152.78717786,
+        "sa_root_energies_ha": [
+          -152.78800271,
+          -152.78635301
+        ],
+        "sa_gap_ev": 0.04489,
+        "active_natural_occupations": [
+          1.98274,
+          1.5156,
+          1.49955,
+          0.98423,
+          0.01788
+        ],
+        "cms_root_energies_ha": [
+          -153.47501393,
+          -153.4724888
+        ],
+        "cms_gap_ev": 0.06871,
+        "cms_diabatize_converged": true,
+        "cms_diabatize_grad_norm": 5.412337245047638e-16,
+        "cms_diabatize_iters": 2,
+        "cms_q_aa_ha": 15.83816752,
+        "cms_heff_pdft_ha": [
+          [
+            -153.47488420758205,
+            -0.0005574376170360829
+          ],
+          [
+            -0.0005574376170360829,
+            -153.4726185179347
+          ]
+        ],
+        "cms_rot_angle_deg": -21.2582,
+        "wall_time_s": 70.95,
+        "frac_s16_to_birad": 0.25,
+        "r_c1_o1_bohr": 4.5411,
+        "sa_e0_rel_eo_kcal_mol": 33.166,
+        "sa_e1_rel_eo_kcal_mol": 34.201,
+        "cms_e0_rel_eo_kcal_mol": 62.142,
+        "cms_e1_rel_eo_kcal_mol": 63.726
+      },
+      {
+        "converged": true,
+        "cycles": 134,
+        "sa_energy_ha": -152.78726697,
+        "sa_root_energies_ha": [
+          -152.78836144,
+          -152.78617251
+        ],
+        "sa_gap_ev": 0.05956,
+        "active_natural_occupations": [
+          1.9826,
+          1.51278,
+          1.4995,
+          0.98708,
+          0.01804
+        ],
+        "cms_root_energies_ha": [
+          -153.47540303,
+          -153.47196631
+        ],
+        "cms_gap_ev": 0.09352,
+        "cms_diabatize_converged": true,
+        "cms_diabatize_grad_norm": 1.0390993621101074e-15,
+        "cms_diabatize_iters": 2,
+        "cms_q_aa_ha": 15.84178223,
+        "cms_heff_pdft_ha": [
+          [
+            -153.47537804146938,
+            -0.0002919963585127361
+          ],
+          [
+            -0.0002919963585127361,
+            -153.47199129705322
+          ]
+        ],
+        "cms_rot_angle_deg": -7.7368,
+        "wall_time_s": 66.92,
+        "frac_s16_to_birad": 0.5,
+        "r_c1_o1_bohr": 4.5625,
+        "sa_e0_rel_eo_kcal_mol": 32.941,
+        "sa_e1_rel_eo_kcal_mol": 34.314,
+        "cms_e0_rel_eo_kcal_mol": 61.897,
+        "cms_e1_rel_eo_kcal_mol": 64.054
+      },
+      {
+        "converged": true,
+        "cycles": 143,
+        "sa_energy_ha": -152.78722465,
+        "sa_root_energies_ha": [
+          -152.78870942,
+          -152.78573988
+        ],
+        "sa_gap_ev": 0.08081,
+        "active_natural_occupations": [
+          1.98245,
+          1.5105,
+          1.49945,
+          0.98938,
+          0.01822
+        ],
+        "cms_root_energies_ha": [
+          -153.4758041,
+          -153.47133369
+        ],
+        "cms_gap_ev": 0.12165,
+        "cms_diabatize_converged": true,
+        "cms_diabatize_grad_norm": 1.734723475976807e-17,
+        "cms_diabatize_iters": 2,
+        "cms_q_aa_ha": 15.84354668,
+        "cms_heff_pdft_ha": [
+          [
+            -153.4758038155747,
+            -3.5348308004556905e-05
+          ],
+          [
+            -3.5348308004556905e-05,
+            -153.47133397213233
+          ]
+        ],
+        "cms_rot_angle_deg": -0.6821,
+        "wall_time_s": 74.81,
+        "frac_s16_to_birad": 0.75,
+        "r_c1_o1_bohr": 4.5851,
+        "sa_e0_rel_eo_kcal_mol": 32.722,
+        "sa_e1_rel_eo_kcal_mol": 34.586,
+        "cms_e0_rel_eo_kcal_mol": 61.646,
+        "cms_e1_rel_eo_kcal_mol": 64.451
+      }
+    ],
+    "peak_summary": {
+      "sa_peak_e0_rel_eo_kcal_mol": 33.303,
+      "sa_birad_e0_rel_eo_kcal_mol": 32.561,
+      "sa_peak_above_birad_kcal_mol": 0.742,
+      "cms_peak_e0_rel_eo_kcal_mol": 62.306,
+      "cms_birad_e0_rel_eo_kcal_mol": 61.414,
+      "cms_peak_above_birad_kcal_mol": 0.892
+    }
+  },
+  "stage3_oracles": {
+    "sa_cpmcscf_fd": {
+      "step_size_bohr": 0.0002,
+      "single_sa_grad_wall_s": 268.97,
+      "interstate_h01_norm_ha_bohr": 0.011875,
+      "max_abs_err_ha_bohr": 1.619e-07,
+      "passes_1e6_gate": true,
+      "cpmcscf_diagnostics": {
+        "root_0": {
+          "converged": true,
+          "residual_norm": 6.630055317812238e-10,
+          "rhs_norm": 0.07994550521390274,
+          "n_iter": 606,
+          "solver_used": "minres"
+        },
+        "root_1": {
+          "converged": true,
+          "residual_norm": 6.368018508911263e-10,
+          "rhs_norm": 0.07994550649308244,
+          "n_iter": 606,
+          "solver_used": "minres"
+        },
+        "nacme_0_1": {
+          "converged": true,
+          "residual_norm": 7.392304942660039e-10,
+          "rhs_norm": 0.0788915453621274,
+          "n_iter": 612,
+          "solver_used": "minres"
+        }
+      },
+      "checks": [
+        {
+          "coord": "O1_z",
+          "root": 0,
+          "g_analytic_ha_bohr": 0.0141871506,
+          "g_fd_ha_bohr": 0.014187231,
+          "abs_err_ha_bohr": 8.037e-08
+        },
+        {
+          "coord": "O1_z",
+          "root": 1,
+          "g_analytic_ha_bohr": 0.0162651072,
+          "g_fd_ha_bohr": 0.0162650151,
+          "abs_err_ha_bohr": 9.204e-08
+        },
+        {
+          "coord": "C1_x",
+          "root": 0,
+          "g_analytic_ha_bohr": -3.3805e-06,
+          "g_fd_ha_bohr": -3.5424e-06,
+          "abs_err_ha_bohr": 1.619e-07
+        },
+        {
+          "coord": "C1_x",
+          "root": 1,
+          "g_analytic_ha_bohr": -0.0037324579,
+          "g_fd_ha_bohr": -0.0037323078,
+          "abs_err_ha_bohr": 1.501e-07
+        }
+      ]
+    },
+    "pyscf_sa2_cas65_parity": {
+      "rows": {
+        "EO": {
+          "deloc_oo_cas65_sa_ha": -152.73797615,
+          "deloc_oo_cas65_roots_ha": [
+            -152.8826209,
+            -152.5933314
+          ],
+          "deloc_converged": true,
+          "deloc_wall_time_s": 64.49,
+          "pyscf_sa2_cas65": {
+            "converged": true,
+            "spin_constrained_singlet": true,
+            "spin_square_avg": 8.066e-13,
+            "multiplicity_avg": 1.0,
+            "sa_energy_ha": -152.73797615,
+            "root_energies_ha": [
+              -152.88262091,
+              -152.59333139
+            ],
+            "gap_ev": 7.87197,
+            "wall_time_s": 24.94
+          },
+          "deloc_minus_pyscf_ha": 0.0,
+          "bond_local_minus_deloc_mha": 44.3913,
+          "pyscf_sa2_cas65_raw_spin_mixed": {
+            "sa_energy_ha": -152.75094024,
+            "roots_ha": [
+              -152.88300498,
+              -152.6188755
+            ],
+            "spin_square_avg": 1.0
+          }
+        },
+        "BIRAD": {
+          "deloc_oo_cas65_sa_ha": -152.81147577,
+          "deloc_oo_cas65_roots_ha": [
+            -152.81318726,
+            -152.80976427
+          ],
+          "deloc_converged": true,
+          "deloc_wall_time_s": 79.31,
+          "pyscf_sa2_cas65": {
+            "converged": true,
+            "spin_constrained_singlet": true,
+            "spin_square_avg": 3.096e-12,
+            "multiplicity_avg": 1.0,
+            "sa_energy_ha": -152.81147577,
+            "root_energies_ha": [
+              -152.81318723,
+              -152.8097643
+            ],
+            "gap_ev": 0.09314,
+            "wall_time_s": 23.84
+          },
+          "deloc_minus_pyscf_ha": 0.0,
+          "bond_local_minus_deloc_mha": 24.418,
+          "pyscf_sa2_cas65_raw_spin_mixed": {
+            "sa_energy_ha": -152.81595264,
+            "roots_ha": [
+              -152.81683266,
+              -152.81507262
+            ],
+            "spin_square_avg": 1.0
+          }
+        },
+        "TS1_step15": {
+          "deloc_oo_cas65_sa_ha": -152.81194104,
+          "deloc_oo_cas65_roots_ha": [
+            -152.81295988,
+            -152.81092219
+          ],
+          "deloc_converged": true,
+          "deloc_wall_time_s": 78.16,
+          "pyscf_sa2_cas65": {
+            "converged": true,
+            "spin_constrained_singlet": true,
+            "spin_square_avg": 3.067e-11,
+            "multiplicity_avg": 1.0,
+            "sa_energy_ha": -152.81194104,
+            "root_energies_ha": [
+              -152.81295992,
+              -152.81092215
+            ],
+            "gap_ev": 0.05545,
+            "wall_time_s": 20.46
+          },
+          "deloc_minus_pyscf_ha": 0.0,
+          "bond_local_minus_deloc_mha": 25.1295,
+          "pyscf_sa2_cas65_raw_spin_mixed": {
+            "sa_energy_ha": -152.81522722,
+            "roots_ha": [
+              -152.81611782,
+              -152.81433662
+            ],
+            "spin_square_avg": 1.0
+          }
+        }
+      },
+      "max_abs_deloc_minus_pyscf_ha": 0.0,
+      "passes_1e4_ha_gate": true,
+      "spin_mixing_note": "Unconstrained PySCF state_average_([0.5, 0.5]) mixed one S=0 singlet and one S=1 triplet (<S^2> = 1.0000). Enforcing pure singlet via mc.fix_spin_(ss=0.0, shift=0.5) (<S^2> <= 3.1e-11) gives exact 8-decimal-place parity with PHATPSY deloc SA(2)-OO-CAS(6,5)."
+    },
+    "wall_time_s": 939.73
+  },
+  "stage4_harvey_mecp_diagnostic": {
+    "converged": false,
+    "stop_reason": "avoided_crossing_2cycle_oscillation_codim2_same_spin",
+    "start_geometry": "TS1 attempt-2 step 16 (R(C1-O1)=4.5210 Bohr)",
+    "cpmcscf_rtol": 1e-06,
+    "compute_nacme_during_opt": false,
+    "n_iterations_observed": 8,
+    "min_abs_delta_e_ha": 0.000836,
+    "min_abs_delta_e_ev": 0.0227,
+    "min_abs_delta_e_iter": 2,
+    "min_tangent_grad_inf": 0.00721,
+    "min_tangent_grad_inf_iter": 7,
+    "interstate_h01_norm_ha_bohr_step15": 0.011875,
+    "physics_note": "Same-spin (S=0/S=0) adiabatic SA(2) crossings with nonzero derivative coupling (||h_01|| = 0.011875 Ha/Bohr at step 15) are codimension-2 (requiring both the energy-difference gradient x1 = g1 - g0 and the coupling vector h_01 to vanish). The 1D Harvey projected-gradient MECP closes x1 alone (exact for different-spin crossings or uncoupled diabatic sheets), producing a clean 2-cycle oscillation between |dE|=1.66 mHa (it 5/7) and 1.23 mHa (it 6/8) while ||g_tan||_inf fell monotonically from 1.82e-2 to 7.21e-3 Ha/Bohr.",
+    "history": [
+      {
+        "iter": 1,
+        "e0_ha": -152.787784,
+        "e1_ha": -152.786108,
+        "abs_delta_e_ha": 0.00168,
+        "abs_delta_e_ev": 0.0456,
+        "tangent_grad_inf": 0.0182,
+        "eval_wall_s": 289.2
+      },
+      {
+        "iter": 2,
+        "e0_ha": -152.787371,
+        "e1_ha": -152.786535,
+        "abs_delta_e_ha": 0.000836,
+        "abs_delta_e_ev": 0.0227,
+        "tangent_grad_inf": 0.0169,
+        "eval_wall_s": 288.4
+      },
+      {
+        "iter": 3,
+        "e0_ha": -152.787729,
+        "e1_ha": -152.786289,
+        "abs_delta_e_ha": 0.00144,
+        "abs_delta_e_ev": 0.0392,
+        "tangent_grad_inf": 0.0133,
+        "eval_wall_s": 294.7
+      },
+      {
+        "iter": 4,
+        "e0_ha": -152.787742,
+        "e1_ha": -152.786588,
+        "abs_delta_e_ha": 0.00115,
+        "abs_delta_e_ev": 0.0314,
+        "tangent_grad_inf": 0.0107,
+        "eval_wall_s": 312.9
+      },
+      {
+        "iter": 5,
+        "e0_ha": -152.788032,
+        "e1_ha": -152.786362,
+        "abs_delta_e_ha": 0.00167,
+        "abs_delta_e_ev": 0.0454,
+        "tangent_grad_inf": 0.00803,
+        "eval_wall_s": 311.7
+      },
+      {
+        "iter": 6,
+        "e0_ha": -152.78776,
+        "e1_ha": -152.786547,
+        "abs_delta_e_ha": 0.00121,
+        "abs_delta_e_ev": 0.033,
+        "tangent_grad_inf": 0.00986,
+        "eval_wall_s": 303.4
+      },
+      {
+        "iter": 7,
+        "e0_ha": -152.788077,
+        "e1_ha": -152.786424,
+        "abs_delta_e_ha": 0.00165,
+        "abs_delta_e_ev": 0.045,
+        "tangent_grad_inf": 0.00721,
+        "eval_wall_s": 288.0
+      },
+      {
+        "iter": 8,
+        "e0_ha": -152.787799,
+        "e1_ha": -152.78655,
+        "abs_delta_e_ha": 0.00125,
+        "abs_delta_e_ev": 0.034,
+        "tangent_grad_inf": 0.00975,
+        "eval_wall_s": 297.8
+      }
+    ]
+  },
+  "finished_utc": "2027-01-02T02:42:27+00:00"
+}
